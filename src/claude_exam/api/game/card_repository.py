@@ -20,7 +20,6 @@ Rounds are the same `game_rounds` documents as v1 (`RoundRepository`); their ent
 
 import asyncio
 
-from bson import ObjectId
 from pymongo.asynchronous.collection import AsyncCollection
 
 from claude_exam.api.scenario_catalog import BY_KEY, STAGE_KEYS
@@ -60,12 +59,10 @@ def card_query(filters: dict, exclude: list[str] = ()) -> dict:
 
 
 class CardRepository:
-    """Reads `game_question`. `examination` is only asked whether a question exists, so
-    adding an unknown one is a 404 and an unserved one a 422."""
+    """Reads `game_question` (the pipeline writes it: `pipeline.records.GameQuestionRepository`)."""
 
-    def __init__(self, cards: AsyncCollection, examination: AsyncCollection | None = None) -> None:
+    def __init__(self, cards: AsyncCollection) -> None:
         self.cards = cards
-        self.examination = examination
 
     async def _fetch(self, query: dict, size: int, shuffle: bool, key: bool) -> list[dict]:
         pipeline: list[dict] = [{"$match": query}]
@@ -110,11 +107,6 @@ class CardRepository:
 
     async def served_ids(self) -> list[str]:
         return [str(i) for i in await self.cards.distinct("question_id", SERVED)]
-
-    async def question_exists(self, question_id: str) -> bool:
-        if self.examination is None or not ObjectId.is_valid(question_id):
-            return False
-        return await self.examination.find_one({"_id": ObjectId(question_id)}, {"_id": 1}) is not None
 
     async def sections(self) -> list[str]:
         return await self.cards.distinct("section", SERVED)

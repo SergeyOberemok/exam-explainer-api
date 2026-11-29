@@ -1,0 +1,14 @@
+"""Why a question request failed."""
+
+from claude_exam.api.errors import ApiError
+
+
+class QuestionNotFound(ApiError):
+    # Also the game's code (`game/errors.py` imports it): part of the Unity contract.
+    status_code, code, detail = 404, "question_not_found", "question not found"
+
+
+class DuplicateQuestion(ApiError):
+    status_code, code, detail = 409, "question_duplicate", (
+        "the bank already holds a question with this text and these answers"
+    )

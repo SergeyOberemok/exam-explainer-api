@@ -132,8 +132,9 @@ def test_icons_are_not_picked_for_a_decomposition_of_an_earlier_text():
     import asyncio
 
     from claude_exam.api.pipeline.icons import assign_and_store
+    from claude_exam.api.pipeline.records import DecompositionRepository
 
-    class Store:
+    class Collection:
         async def find_one(self, query):
             return {"question_id": query["question_id"], "text_hash": "old", "entities": {}}
 
@@ -142,7 +143,7 @@ def test_icons_are_not_picked_for_a_decomposition_of_an_earlier_text():
 
     doc = {"_id": "q1", "prompt": {"question": "Which mode?", "answers": ["a", "b"]}}
     try:
-        asyncio.run(assign_and_store(Ica(), Store(), doc, "claude-haiku-5-5"))
+        asyncio.run(assign_and_store(Ica(), DecompositionRepository(Collection()), doc, "claude-haiku-5-5"))
     except ApiError as exc:
         assert exc.status_code == 404
     else:

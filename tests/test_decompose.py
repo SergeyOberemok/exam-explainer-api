@@ -43,6 +43,7 @@ from claude_exam.api.pipeline.flow import (
     with_question_label,
 )
 from claude_exam.api.pipeline.question_view import key_free
+from claude_exam.api.pipeline.records import DecompositionRepository
 from claude_exam.api.pipeline.text import normalize
 from claude_exam.api.schemas import (
     DecisionFlow,
@@ -566,7 +567,7 @@ async def test_resolve_is_outdated_with_its_flow_and_an_old_record_shape_still_r
     store = mongo.get_default_database()["question_decomposition"]
     record = store.docs[0]
     assert record["parts"] and record["input_key"]
-    stores = batch.Stores(None, None, None, store)
+    stores = batch.Stores(None, None, None, DecompositionRepository(store))
     assert await batch.is_current("resolve", stores, q)
     # A changed flow prompt outdates the flow, and so the resolution that continues it.
     from claude_exam.api.pipeline import flow

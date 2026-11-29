@@ -11,25 +11,25 @@ from fastapi import (
     Query,
     UploadFile,
 )
-from pydantic import ValidationError
 
 from claude_exam.api.dependencies import (
-    AsyncCollectionDep,
-    AsyncDecompositionCollectionDep,
-    AsyncGameQuestionCollectionDep,
     AsyncJobsCollectionDep,
     AsyncMongoClientDep,
-    AsyncObjectivesCollectionDep,
-    AsyncStoryCollectionDep,
+    DecompositionRepoDep,
     ExaminationDocDep,
     ExclusiveRunDep,
     LlmDep,
+    ObjectivesRepoDep,
     PipelineConcurrencyDep,
     QuestionObjectIdDep,
+    QuestionRecordsDep,
+    QuestionRepositoryDep,
+    QuestionServiceDep,
     SimplificationLockDep,
+    StoresDep,
+    StoryRepoDep,
 )
 from claude_exam.api.game.domain import story_of
-from claude_exam.api.ingest import plan_import
 from claude_exam.api.llm.types import ModelId
 from claude_exam.api.normalization import normalize_result
 from claude_exam.api.pipeline import hold
@@ -120,7 +120,7 @@ JobStarterDep = Annotated[_JobStarter, Depends(_JobStarter)]
 @router.post("/import")
 async def import_practice_exam(
     file: UploadFile,
-    collection: AsyncCollectionDep,
+    questions: QuestionServiceDep,
     starter: JobStarterDep,
     simplify: Annotated[
         bool, Query(description="Start the background pipeline job after import")
@@ -171,20 +171,11 @@ async def import_practice_exam(
 
     source = file.filename or "unknown"
     documents = [normalize_result(item, source) for item in results]
-    hashes = [doc["text_hash"] for doc in documents]
-    stored = {
-        doc["text_hash"]
-        async for doc in collection.find({"text_hash": {"$in": hashes}}, {"text_hash": 1})
-    }
-    new, report = plan_import(documents, stored)
     if dry_run:
+        report = await questions.plan(documents)
         return ImportResult(source=source, inserted=0, dry_run=True, **report)
 
-    if manual:
-        new = [{**doc, hold.FIELD: hold.MANUAL} for doc in new]
-    inserted_ids: list[ObjectId] = []
-    if new:
-        inserted_ids = (await collection.insert_many(new)).inserted_ids
+    inserted_ids, report = await questions.import_documents(documents, manual)
 
     job_id: str | None = None
     if simplify and not manual:
@@ -197,11 +188,7 @@ async def import_practice_exam(
 
 @router.post("/pipeline/backfill", status_code=202)
 async def backfill_pipeline(
-    collection: AsyncCollectionDep,
-    objectives: AsyncObjectivesCollectionDep,
-    story: AsyncStoryCollectionDep,
-    decomposition: AsyncDecompositionCollectionDep,
-    game_question: AsyncGameQuestionCollectionDep,
+    stores: StoresDep,
     starter: JobStarterDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     only_missing: Annotated[
@@ -229,10 +216,9 @@ async def backfill_pipeline(
     applied; `only_missing=false` redoes everything. Track it via
     `GET /examination/jobs/{job_id}`.
     """
-    stores = Stores(collection, objectives, story, decomposition, game_question)
     question_ids: list[ObjectId] = []
     query = hold.with_hold({"source": source} if source else {}, include_manual)
-    async for doc in collection.find(query):
+    async for doc in stores.examination.find(query):
         if only_missing and not await missing_stages("full", stores, doc):
             continue
         question_ids.append(doc["_id"])
@@ -245,7 +231,7 @@ async def backfill_pipeline(
 @router.post("/{question_id}/icons")
 async def pick_question_icons(
     doc: ExaminationDocDep,
-    decomposition: AsyncDecompositionCollectionDep,
+    decomposition: DecompositionRepoDep,
     llm: LlmDep,
     _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
@@ -261,8 +247,8 @@ async def pick_question_icons(
 
 @router.post("/icons/backfill", status_code=202)
 async def backfill_icons(
-    collection: AsyncCollectionDep,
-    decomposition: AsyncDecompositionCollectionDep,
+    questions: QuestionRepositoryDep,
+    decomposition: DecompositionRepoDep,
     starter: JobStarterDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     only_missing: Annotated[
@@ -278,12 +264,12 @@ async def backfill_icons(
     those without current icons: none yet, or picked from another catalog, prompt or
     set of entities); track it via `GET /examination/jobs/{job_id}`.
     """
-    stores = Stores(collection, None, None, decomposition)
+    stores = Stores(questions, None, None, decomposition)
     question_ids: list[ObjectId] = []
-    async for record in decomposition.find({}, {"question_id": 1}):
-        if not ObjectId.is_valid(record.get("question_id", "")):
+    async for question_id in decomposition.question_ids():
+        if not ObjectId.is_valid(question_id or ""):
             continue
-        doc = await collection.find_one({"_id": ObjectId(record["question_id"])})
+        doc = await questions.get(ObjectId(question_id))
         if doc is None or (hold.is_held(doc) and not include_manual):
             continue
         if only_missing and await is_current("icons", stores, doc):
@@ -295,28 +281,18 @@ async def backfill_icons(
 
 @router.get("/{question_id}/decomposition")
 async def get_question_decomposition(
-    question_id: QuestionObjectIdDep,
-    decomposition: AsyncDecompositionCollectionDep,
+    question_id: QuestionObjectIdDep, records: QuestionRecordsDep
 ) -> DecompositionRecord:
     """The stored decomposition, pre-answer flow and resolution of one question (404
-    when it has none). Includes the answer key (the resolution)."""
-    record = await decomposition.find_one({"question_id": str(question_id)})
-    if record is None:
-        raise HTTPException(status_code=404, detail="question has no decomposition")
-    try:
-        return DecompositionRecord(**record)
-    except ValidationError as exc:
-        # A decomposition of an older shape: what it holds is outdated anyway.
-        raise HTTPException(
-            status_code=404,
-            detail="the stored decomposition is outdated or malformed; decompose it again",
-        ) from exc
+    `missing_input` when it has none, or only one of an older shape). Includes the
+    answer key (the resolution)."""
+    return await records.decomposition_record(str(question_id))
 
 
 @router.post("/{question_id}/decompose")
 async def decompose_question(
     doc: ExaminationDocDep,
-    decomposition: AsyncDecompositionCollectionDep,
+    decomposition: DecompositionRepoDep,
     llm: LlmDep,
     _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
@@ -331,7 +307,7 @@ async def decompose_question(
 @router.post("/{question_id}/flow")
 async def draw_question_flow(
     doc: ExaminationDocDep,
-    decomposition: AsyncDecompositionCollectionDep,
+    decomposition: DecompositionRepoDep,
     llm: LlmDep,
     _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
@@ -346,8 +322,8 @@ async def draw_question_flow(
 @router.post("/{question_id}/resolve")
 async def resolve_question(
     doc: ExaminationDocDep,
-    decomposition: AsyncDecompositionCollectionDep,
-    story: AsyncStoryCollectionDep,
+    decomposition: DecompositionRepoDep,
+    story: StoryRepoDep,
     llm: LlmDep,
     _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
@@ -357,7 +333,7 @@ async def resolve_question(
     `flow.py`), its consequences set in the question's place in the story. 404 without
     a flow, 409 while a job runs. The game document (`compose`) is outdated until the
     next full or compose job."""
-    place = story_of(doc, await story.find_one({"question_id": str(doc["_id"])}))
+    place = story_of(doc, await story.get(str(doc["_id"])))
     return await resolve_and_store(
         llm, decomposition, doc, model_id, max_tokens, place=place
     )
@@ -366,7 +342,7 @@ async def resolve_question(
 @router.post("/{question_id}/objectives")
 async def tag_question_objectives(
     doc: ExaminationDocDep,
-    objectives: AsyncObjectivesCollectionDep,
+    objectives: ObjectivesRepoDep,
     llm: LlmDep,
     _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
@@ -383,8 +359,8 @@ async def tag_question_objectives(
 
 @router.post("/objectives/backfill", status_code=202)
 async def backfill_objectives(
-    collection: AsyncCollectionDep,
-    objectives: AsyncObjectivesCollectionDep,
+    questions: QuestionRepositoryDep,
+    objectives: ObjectivesRepoDep,
     starter: JobStarterDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     only_missing: Annotated[
@@ -409,9 +385,9 @@ async def backfill_objectives(
     track it via `GET /examination/jobs/{job_id}`.
     """
     question_ids: list[ObjectId] = []
-    stores = Stores(collection, objectives, None)
+    stores = Stores(questions, objectives, None)
     query = hold.with_hold({"section": section} if section else {}, include_manual)
-    async for doc in collection.find(query):
+    async for doc in questions.find(query):
         if only_missing and await is_current("objectives", stores, doc):
             continue
         question_ids.append(doc["_id"])
@@ -426,7 +402,7 @@ async def backfill_objectives(
 @router.post("/{question_id}/story")
 async def write_question_story(
     doc: ExaminationDocDep,
-    story: AsyncStoryCollectionDep,
+    story: StoryRepoDep,
     llm: LlmDep,
     _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
@@ -448,8 +424,8 @@ async def write_question_story(
 @router.post("/{question_id}/beat")
 async def write_question_beat(
     doc: ExaminationDocDep,
-    story: AsyncStoryCollectionDep,
-    decomposition: AsyncDecompositionCollectionDep,
+    story: StoryRepoDep,
+    decomposition: DecompositionRepoDep,
     llm: LlmDep,
     _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
@@ -460,7 +436,7 @@ async def write_question_beat(
     stored on its `question_story` record (a seed's hand-written beat too). 404 without
     a current story record (the stage comes from it); 409 while a job runs.
     """
-    record = await decomposition.find_one({"question_id": str(doc["_id"])})
+    record = await decomposition.get(str(doc["_id"]))
     return await beat_and_store(
         llm, story, doc, model_id, max_tokens, read_decomposition(record, doc)
     )
@@ -468,8 +444,8 @@ async def write_question_beat(
 
 @router.post("/story/backfill", status_code=202)
 async def backfill_story(
-    collection: AsyncCollectionDep,
-    story: AsyncStoryCollectionDep,
+    questions: QuestionRepositoryDep,
+    story: StoryRepoDep,
     starter: JobStarterDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     only_missing: Annotated[
@@ -494,8 +470,8 @@ async def backfill_story(
     `GET /examination/jobs/{job_id}`.
     """
     question_ids: list[ObjectId] = []
-    stores = Stores(collection, None, story)
-    async for doc in collection.find(hold.with_hold({}, include_manual)):
+    stores = Stores(questions, None, story)
+    async for doc in questions.find(hold.with_hold({}, include_manual)):
         if only_missing and not await missing_stages("story", stores, doc):
             continue
         question_ids.append(doc["_id"])

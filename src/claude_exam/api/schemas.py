@@ -65,6 +65,52 @@ class Question(QuestionSummary):
     related_lectures: list[Any]
 
 
+class QuestionCreate(BaseModel):
+    """The body of `POST /questions/`: one question, shaped like an item of an imported
+    practice-exam file. It is stored as the import stores one (HTML stripped,
+    `text_hash` set)."""
+
+    section: str = Field(min_length=1, max_length=200)
+    assessment_type: str = Field(default="multiple-choice", max_length=100)
+    source: str = Field(default="api", min_length=1, max_length=300)
+    question: str = Field(min_length=1, max_length=20_000)
+    answers: list[Annotated[str, Field(min_length=1, max_length=5_000)]] = Field(
+        min_length=2, max_length=10
+    )
+    # One per answer, or none.
+    feedbacks: list[Annotated[str, Field(max_length=5_000)]] = []
+    # Answer letters ("a" is the first answer).
+    correct_response: list[Annotated[str, Field(pattern=r"^[a-z]$")]] = Field(min_length=1)
+    explanation: str = Field(default="", max_length=20_000)
+    related_lectures: list[Any] = []
+
+    @model_validator(mode="after")
+    def _aligned(self) -> "QuestionCreate":
+        if self.feedbacks and len(self.feedbacks) != len(self.answers):
+            raise ValueError("feedbacks must have one entry per answer, or none")
+        out_of_range = [
+            c for c in self.correct_response if ord(c) - ord("a") >= len(self.answers)
+        ]
+        if out_of_range:
+            raise ValueError(f"correct_response names no answer: {', '.join(out_of_range)}")
+        return self
+
+    def as_item(self) -> dict:
+        """The question as an item of an imported file (`normalize_result` reads it)."""
+        return {
+            "section": self.section,
+            "assessment_type": self.assessment_type,
+            "prompt": {
+                "question": self.question,
+                "answers": list(self.answers),
+                "feedbacks": list(self.feedbacks),
+                "explanation": self.explanation,
+            },
+            "correct_response": list(self.correct_response),
+            "related_lectures": list(self.related_lectures),
+        }
+
+
 # Question search. Unlike the /game models, these DO carry the answer key: they back
 # the study skills (look up the answer / explanation for a question), not the game.
 class SearchHit(BaseModel):

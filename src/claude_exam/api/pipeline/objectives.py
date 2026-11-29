@@ -14,8 +14,6 @@ objective is rejected, and the question stays untagged until it is tagged again
 
 import logging
 
-from pymongo.asynchronous.collection import AsyncCollection
-
 from claude_exam.api.game.domain import answers_of, correct_indices, letter_to_index
 from claude_exam.api.llm.ask import ask_json
 from claude_exam.api.llm.errors import ReplyRejected
@@ -28,7 +26,7 @@ from claude_exam.api.objective_catalog import (
     normalize_section,
 )
 from claude_exam.api.pipeline.errors import NotProcessable
-from claude_exam.api.pipeline.records import upsert_record
+from claude_exam.api.pipeline.records import ObjectivesRepository
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
 from claude_exam.api.schemas import QuestionObjectives
 
@@ -276,7 +274,7 @@ async def tag_question(
 
 async def tag_and_store(
     llm: InterrogationService,
-    objectives: AsyncCollection,
+    objectives: ObjectivesRepository,
     doc: dict,
     model_id: ModelId,
     max_tokens: int | None = None,
@@ -284,8 +282,7 @@ async def tag_and_store(
     """Tag one `examination` question and store the result, replacing an earlier record
     of the same question. Errors propagate and leave the earlier record as it was."""
     fields, meta = await tag_question(llm, doc, model_id, max_tokens)
-    stored = await upsert_record(
-        objectives,
+    stored = await objectives.upsert(
         str(doc["_id"]),
         {
             **fields,

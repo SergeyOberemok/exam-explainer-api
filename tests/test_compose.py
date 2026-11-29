@@ -40,14 +40,7 @@ def no_backoff(monkeypatch):
 
 
 def stores_of(mongo) -> Stores:
-    db = mongo.get_default_database()
-    return Stores(
-        db["examination"],
-        db["question_objectives"],
-        db["question_story"],
-        db["question_decomposition"],
-        db["game_question"],
-    )
+    return Stores.from_db(mongo.get_default_database())
 
 
 async def composed(**ica):

@@ -2,13 +2,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from claude_exam.api.dependencies import AsyncCollectionDep
+from claude_exam.api.dependencies import QuestionServiceDep
 from claude_exam.api.schemas import (
     SEARCH_TEXT_MAX,
     SearchRequest,
     SearchResponse,
 )
-from claude_exam.api.search import search_questions
 from claude_exam.api.security import require_api_key, search_rate_limit
 
 # Study lookup: finds questions by text and returns the answer key and explanation.
@@ -32,24 +31,19 @@ AssessmentType = Annotated[str, Query(max_length=100)]
 # Returns the answer key, so it needs the API key when one is configured.
 @router.get("/questions", dependencies=[Depends(require_api_key)])
 async def search(
-    collection: AsyncCollectionDep,
+    service: QuestionServiceDep,
     q: SearchText,
     section: Section = "",
     assessment_type: AssessmentType = "",
     limit: Limit = 5,
 ) -> SearchResponse:
-    return await search_questions(
-        collection, q, section=section, assessment_type=assessment_type, limit=limit
-    )
+    return await service.search(q, section=section, assessment_type=assessment_type, limit=limit)
 
 
 @router.post("/questions", dependencies=[Depends(require_api_key)])
-async def search_by_body(
-    collection: AsyncCollectionDep, body: SearchRequest
-) -> SearchResponse:
+async def search_by_body(service: QuestionServiceDep, body: SearchRequest) -> SearchResponse:
     """`GET /v1/search/questions` with the fields in a JSON body."""
-    return await search_questions(
-        collection,
+    return await service.search(
         body.q,
         section=body.section,
         assessment_type=body.assessment_type,

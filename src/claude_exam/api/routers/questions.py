@@ -1,18 +1,17 @@
-import asyncio
+"""The question bank: list, read and create questions (`questions/service.py`). There is no
+update or delete. The text search of the bank is `/v1/search/questions`
+(`routers/search.py`)."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
 
 from claude_exam.api.dependencies import (
-    AsyncCollectionDep,
     PaginationDep,
     QuestionFiltersDep,
-    QuestionObjectIdDep,
+    QuestionServiceDep,
 )
-from claude_exam.api.schemas import (
-    Question,
-    QuestionPage,
-    QuestionSummary,
-)
+from claude_exam.api.schemas import Question, QuestionCreate, QuestionPage
 from claude_exam.api.security import require_api_key
 
 # Returns the answer key and feedback, so it needs the API key when one is configured.
@@ -21,55 +20,35 @@ router = APIRouter(
 )
 
 
-def to_summary(doc: dict) -> QuestionSummary:
-    return QuestionSummary(
-        id=str(doc["_id"]),
-        section=doc.get("section", ""),
-        assessment_type=doc.get("assessment_type", ""),
-        source=doc.get("source", ""),
-        question=(doc.get("prompt") or {}).get("question", ""),
-    )
-
-
-def to_question(doc: dict) -> Question:
-    prompt = doc.get("prompt") or {}
-    return Question(
-        **to_summary(doc).model_dump(),
-        answers=prompt.get("answers", []),
-        feedbacks=prompt.get("feedbacks", []),
-        correct_response=doc.get("correct_response", []),
-        explanation=prompt.get("explanation", ""),
-        related_lectures=doc.get("related_lectures", []),
-    )
-
-
 @router.get("/")
 async def list_questions(
-    collection: AsyncCollectionDep,
-    pagination: PaginationDep,
-    filters: QuestionFiltersDep,
+    service: QuestionServiceDep, pagination: PaginationDep, filters: QuestionFiltersDep
 ) -> QuestionPage:
-    query = filters.to_mongo()
-    cursor = (
-        collection.find(query)
-        .sort("_id", 1)
-        .skip(pagination.offset)
-        .limit(pagination.limit)
-    )
-    docs, total = await asyncio.gather(cursor.to_list(), collection.count_documents(query))
-    return QuestionPage(
-        items=[to_summary(doc) for doc in docs],
-        total=total,
-        offset=pagination.offset,
-        limit=pagination.limit,
-    )
+    """Questions in id order, filtered, one page at a time."""
+    return await service.page(filters, pagination.offset, pagination.limit)
 
 
 @router.get("/{question_id}")
-async def get_question(
-    object_id: QuestionObjectIdDep, collection: AsyncCollectionDep
+async def get_question(question_id: str, service: QuestionServiceDep) -> Question:
+    """One question with its answer key, feedback and explanation (404
+    `question_not_found`)."""
+    return await service.get(question_id)
+
+
+@router.post("/", status_code=201)
+async def create_question(
+    body: QuestionCreate,
+    service: QuestionServiceDep,
+    manual: Annotated[
+        bool,
+        Query(
+            description="Store it held for manual processing: the game does not play it "
+            "and the backfills skip it until it is processed from the evaluation page"
+        ),
+    ] = False,
 ) -> Question:
-    doc = await collection.find_one({"_id": object_id})
-    if doc is None:
-        raise HTTPException(status_code=404, detail="question not found")
-    return to_question(doc)
+    """Store one question as an import of it would (HTML stripped, `text_hash` set); 409
+    `question_duplicate` when the bank holds one with the same text and answers. No
+    pipeline job starts: run the pipeline backfill, or process it from the evaluation
+    page."""
+    return await service.create(body, manual)

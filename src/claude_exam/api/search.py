@@ -1,14 +1,11 @@
+"""The text search of the question bank: what `$text` is asked and how a hit is shown.
+The query runs in `QuestionRepository.ranked`; the study search is
+`QuestionService.search`, the game's `CardService.search`."""
+
 import re
 
-from pymongo.asynchronous.collection import AsyncCollection
-
-from claude_exam.api.game.domain import answers_of, correct_indices, ids_filter
-from claude_exam.api.schemas import (
-    GameCard,
-    GameCardList,
-    SearchHit,
-    SearchResponse,
-)
+from claude_exam.api.game.domain import answers_of, correct_indices
+from claude_exam.api.schemas import SearchHit
 
 # Ranking is done by MongoDB: a weighted text index (`TEXT_INDEX_*`, created in the
 # app lifespan) scored with `$meta: "textScore"`.
@@ -25,8 +22,6 @@ TEXT_INDEX_WEIGHTS = {
     "prompt.explanation": 2,
     "prompt.answers": 1,
 }
-
-SCORE = {"$meta": "textScore"}
 
 # In `$search`, `"..."` is a phrase every match must contain and a word starting with `-`
 # is excluded. Pasted text is plain words: a pasted `--max-turns` would otherwise hide
@@ -62,45 +57,3 @@ def to_hit(doc: dict) -> SearchHit:
         correct_answers=[answers[i] for i in correct_indices(doc)],
         explanation=prompt.get("explanation") or "",
     )
-
-
-async def find_ranked(
-    collection: AsyncCollection, flt: dict, limit: int
-) -> list[dict]:
-    cursor = collection.find(flt, {"score": SCORE}).sort({"score": SCORE}).limit(limit)
-    return await cursor.to_list()
-
-
-async def search_questions(
-    collection: AsyncCollection,
-    query: str,
-    *,
-    section: str = "",
-    assessment_type: str = "",
-    limit: int = 5,
-) -> SearchResponse:
-    docs = await find_ranked(collection, build_filter(query, section, assessment_type), limit)
-    items = [to_hit(d) for d in docs]
-    return SearchResponse(items=items, total=len(items))
-
-
-async def search_game_cards(
-    collection: AsyncCollection,
-    cards: AsyncCollection,
-    query: str,
-    *,
-    section: str = "",
-    assessment_type: str = "",
-    limit: int = 5,
-) -> GameCardList:
-    """The `/v2` game search: the text is matched against `examination` (its text
-    index), only for questions the game serves (a `game_question` document, not held),
-    and the hits come back as their composed cards, best first, without the key."""
-    served = await cards.distinct("question_id", {"held": False})
-    flt = {**build_filter(query, section, assessment_type), "_id": ids_filter(served)}
-    docs = await find_ranked(collection, flt, limit)
-    ids = [str(d["_id"]) for d in docs]
-    found = await cards.find({"question_id": {"$in": ids}}, {"key": 0}).to_list()
-    by_id = {d["question_id"]: d for d in found}
-    items = [GameCard.model_validate(by_id[i]["public"]) for i in ids if i in by_id]
-    return GameCardList(items=items, total=len(items))

@@ -7,6 +7,7 @@ same repository calls against a real MongoDB when one is configured, to keep the
 """
 
 import copy
+import re
 
 from bson import ObjectId
 
@@ -93,6 +94,12 @@ def matches(doc, query):
             elif op == "$size":
                 if not isinstance(value, list) or len(value) != arg:
                     return False
+            elif op == "$regex":
+                flags = re.IGNORECASE if "i" in cond.get("$options", "") else 0
+                if not any(isinstance(v, str) and re.search(arg, v, flags) for v in _values(value)):
+                    return False
+            elif op == "$options":
+                continue
             else:
                 raise NotImplementedError(op)
     return True
@@ -116,6 +123,13 @@ class FakeCursor:
 
     async def to_list(self):
         return self.docs[: self.limit_value] if self.limit_value else list(self.docs)
+
+    def __aiter__(self):
+        async def docs():
+            for doc in await self.to_list():
+                yield doc
+
+        return docs()
 
 
 class FakeCollection:
@@ -149,6 +163,16 @@ class FakeCollection:
 
     async def distinct(self, field, query=None):
         return sorted({d[field] for d in self.docs if field in d and matches(d, query or {})})
+
+    async def insert_many(self, docs):
+        for doc in docs:
+            doc.setdefault("_id", ObjectId())
+        self.docs.extend(copy.deepcopy(docs))
+
+        class Result:
+            inserted_ids = [doc["_id"] for doc in docs]
+
+        return Result()
 
 
 class FakeRounds:

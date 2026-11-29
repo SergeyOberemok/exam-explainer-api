@@ -20,6 +20,7 @@ from claude_exam.api.game.domain import (
 from claude_exam.api.game.repository import RoundRepository
 from claude_exam.api.game.service import RoundRules
 from claude_exam.api.objective_catalog import OBJECTIVES
+from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.scenario_catalog import COMPANY, COMPANY_INTRO, SCENARIOS, STAGES
 from claude_exam.api.schemas import (
     GameCard,
@@ -67,9 +68,18 @@ def card_answer_result(question_id: str, answer_index: int, entry: dict) -> Game
 
 
 class CardService(RoundRules):
-    def __init__(self, cards: CardRepository, rounds: RoundRepository) -> None:
+    """`questions` (the bank) is only asked whether a question exists, so adding an
+    unknown one is a 404 and an unserved one a 422."""
+
+    def __init__(
+        self,
+        cards: CardRepository,
+        rounds: RoundRepository,
+        questions: QuestionRepository | None = None,
+    ) -> None:
         self.cards = cards
         self.rounds = rounds
+        self.questions = questions
 
     def _result(self, question_id: str, answer_index: int, entry: dict) -> GameCardAnswerResult:
         return card_answer_result(question_id, answer_index, entry)
@@ -152,7 +162,7 @@ class CardService(RoundRules):
         has changes nothing and returns it again."""
         doc = await self.cards.get(question_id)
         if doc is None:
-            if await self.cards.question_exists(question_id):
+            if self.questions is not None and await self.questions.exists(question_id):
                 raise errors.QuestionNotPlayable()
             raise errors.QuestionNotFound()
         if not await self.rounds.add_question(round_id, question_id, card_entry(doc)):

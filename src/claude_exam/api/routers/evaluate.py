@@ -15,15 +15,12 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
 from claude_exam.api.dependencies import (
-    AsyncCollectionDep,
-    AsyncDecompositionCollectionDep,
-    AsyncGameQuestionCollectionDep,
     AsyncMongoClientDep,
-    AsyncObjectivesCollectionDep,
-    AsyncStoryCollectionDep,
     ExaminationDocDep,
     LlmDep,
+    QuestionRecordsDep,
     SimplificationLockDep,
+    StoresDep,
     refuse_while_a_job_runs,
 )
 from claude_exam.api.llm.types import ModelId
@@ -37,6 +34,7 @@ from claude_exam.api.pipeline.batch import (
 )
 from claude_exam.api.pipeline.compose import set_held
 from claude_exam.api.pipeline.preview import DRY_STAGES, Result, original_view, run_dry
+from claude_exam.api.pipeline.records_service import QuestionRecords
 from claude_exam.api.schemas import JobStage
 from claude_exam.api.security import require_api_key
 from claude_exam.html_clean import clean_question
@@ -119,11 +117,7 @@ async def get_options() -> EvaluationOptions:
 
 @router.get("/questions")
 async def list_held_questions(
-    collection: AsyncCollectionDep,
-    decomposition: AsyncDecompositionCollectionDep,
-    game_question: AsyncGameQuestionCollectionDep,
-    story: AsyncStoryCollectionDep,
-    objectives: AsyncObjectivesCollectionDep,
+    stores: StoresDep,
     source: Annotated[
         str | None, Query(max_length=300, description="Only questions imported from this file")
     ] = None,
@@ -131,10 +125,9 @@ async def list_held_questions(
 ) -> HeldQuestionList:
     """The questions held for manual processing (imported with `manual=true`), oldest
     first, each with the steps of the full pipeline it still needs."""
-    stores = Stores(collection, objectives, story, decomposition, game_question)
     query = {**hold.HELD, **({"source": source} if source else {})}
     items = []
-    async for doc in collection.find(query).sort("_id", 1).limit(limit):
+    async for doc in stores.examination.find(query, limit):
         text = " ".join(clean_question((doc.get("prompt") or {}).get("question", "")).split())
         items.append(
             HeldQuestion(
@@ -145,28 +138,18 @@ async def list_held_questions(
                 missing=await missing_stages("full", stores, doc),
             )
         )
-    return HeldQuestionList(items=items, total=await collection.count_documents(query))
+    return HeldQuestionList(items=items, total=await stores.examination.count(query))
 
 
 @router.get("/questions/{question_id}")
-async def get_evaluation(
-    doc: ExaminationDocDep,
-    collection: AsyncCollectionDep,
-    decomposition: AsyncDecompositionCollectionDep,
-    game_question: AsyncGameQuestionCollectionDep,
-    story: AsyncStoryCollectionDep,
-    objectives: AsyncObjectivesCollectionDep,
-) -> EvaluationView:
+async def get_evaluation(doc: ExaminationDocDep, stores: StoresDep) -> EvaluationView:
     """The original question (with its key, whether it is held for manual processing and
     the steps it still needs) and what the pipeline stored for it."""
-    query = {"question_id": str(doc["_id"])}
-    result = Result.from_records(
-        doc, await decomposition.find_one(query), await game_question.find_one(query)
-    )
-    stores = Stores(collection, objectives, story, decomposition, game_question)
+    records = await stores.records.load(str(doc["_id"]))
+    result = Result.from_records(doc, records.decomposition, records.game_question)
     return EvaluationView(
         original={
-            **original_view(doc, await story.find_one(query), await objectives.find_one(query)),
+            **original_view(doc, records.story, records.objectives),
             "held": hold.is_held(doc),
             "missing": await missing_stages("full", stores, doc),
         },
@@ -175,8 +158,7 @@ async def get_evaluation(
 
 
 async def _set_hold(doc: dict, held: bool, stores: Stores) -> HoldState:
-    update = {"$set": {hold.FIELD: hold.MANUAL}} if held else {"$unset": {hold.FIELD: ""}}
-    await stores.examination.update_one({"_id": doc["_id"]}, update)
+    await stores.examination.set_hold(doc["_id"], held)
     await set_held(stores.game_question, str(doc["_id"]), held)
     return HoldState(
         id=str(doc["_id"]), held=held, missing=await missing_stages("full", stores, doc)
@@ -184,36 +166,18 @@ async def _set_hold(doc: dict, held: bool, stores: Stores) -> HoldState:
 
 
 @router.post("/questions/{question_id}/release")
-async def release_question(
-    doc: ExaminationDocDep,
-    collection: AsyncCollectionDep,
-    decomposition: AsyncDecompositionCollectionDep,
-    game_question: AsyncGameQuestionCollectionDep,
-    story: AsyncStoryCollectionDep,
-    objectives: AsyncObjectivesCollectionDep,
-) -> HoldState:
+async def release_question(doc: ExaminationDocDep, stores: StoresDep) -> HoldState:
     """Releases a held question into the game (and the backfills) as it is, whatever
     steps it still lacks. A real run releases it by itself once its steps are done."""
-    return await _set_hold(
-        doc, False, Stores(collection, objectives, story, decomposition, game_question)
-    )
+    return await _set_hold(doc, False, stores)
 
 
 @router.post("/questions/{question_id}/hold")
-async def hold_question(
-    doc: ExaminationDocDep,
-    collection: AsyncCollectionDep,
-    decomposition: AsyncDecompositionCollectionDep,
-    game_question: AsyncGameQuestionCollectionDep,
-    story: AsyncStoryCollectionDep,
-    objectives: AsyncObjectivesCollectionDep,
-) -> HoldState:
+async def hold_question(doc: ExaminationDocDep, stores: StoresDep) -> HoldState:
     """Holds a question for manual processing: the game no longer plays it and the
     backfills skip it. A real run that leaves none of its required steps missing
     releases it again."""
-    return await _set_hold(
-        doc, True, Stores(collection, objectives, story, decomposition, game_question)
-    )
+    return await _set_hold(doc, True, stores)
 
 
 def _refuse_persist_while_a_job_runs(
@@ -233,9 +197,7 @@ async def run_evaluation(
     body: EvaluationRunRequest,
     doc: ExaminationDocDep,
     llm: LlmDep,
-    decomposition: AsyncDecompositionCollectionDep,
-    story: AsyncStoryCollectionDep,
-    objectives: AsyncObjectivesCollectionDep,
+    records: QuestionRecordsDep,
     mongo: AsyncMongoClientDep,
     lock: SimplificationLockDep,
 ) -> AsyncIterable[EvaluationEvent]:
@@ -244,30 +206,22 @@ async def run_evaluation(
     By default a dry run from the stored records: writes nothing. With `persist` it is a
     real run that writes the records (any step of the `full` job; 409 while a job runs)."""
     if body.persist:
-        async for event in _persist_evaluation(
-            body, doc, llm, mongo, lock, decomposition, story
-        ):
+        async for event in _persist_evaluation(body, doc, llm, mongo, lock, records):
             yield event
         return
-    query = {"question_id": str(doc["_id"])}
-    result = Result.from_records(doc, await decomposition.find_one(query))
-    story_record = await story.find_one(query)
-    tags = await objectives.find_one(query)
+    stored = await records.load(str(doc["_id"]))
+    result = Result.from_records(doc, stored.decomposition)
     async for step in run_dry(
-        llm, doc, result, story_record, body.stages, body.model, objectives_record=tags
+        llm, doc, result, stored.story, body.stages, body.model, objectives_record=stored.objectives
     ):
         yield EvaluationEvent(**step, result=result.as_json(doc))
     yield EvaluationEvent(stage="done", status="done", result=result.as_json(doc))
 
 
-async def _stored_result(doc: dict, decomposition, story, game=None) -> Result:
-    query = {"question_id": str(doc["_id"])}
-    result = Result.from_records(
-        doc,
-        await decomposition.find_one(query),
-        await game.find_one(query) if game is not None else None,
-    )
-    result.beat = ((await story.find_one(query)) or {}).get("beat") or ""
+async def _stored_result(doc: dict, records: QuestionRecords) -> Result:
+    stored = await records.load(str(doc["_id"]))
+    result = Result.from_records(doc, stored.decomposition, stored.game_question)
+    result.beat = (stored.story or {}).get("beat") or ""
     return result
 
 
@@ -277,8 +231,7 @@ async def _persist_evaluation(
     llm,
     mongo,
     lock,
-    decomposition,
-    story,
+    records: QuestionRecords,
 ) -> AsyncIterable[EvaluationEvent]:
     """Real run: each step is a one-question job (`batch.run_simplification_job`, the path
     of the import and the backfill), so its result is WRITTEN; after each step the stored
@@ -309,11 +262,7 @@ async def _persist_evaluation(
             "seconds": round(time.monotonic() - started, 1),
             "detail": error["detail"] if error else "",
         }
-        result = await _stored_result(
-            doc, decomposition, story, mongo.get_default_database()["game_question"]
-        )
+        result = await _stored_result(doc, records)
         yield EvaluationEvent(**step, result=result.as_json(doc))
-    result = await _stored_result(
-        doc, decomposition, story, mongo.get_default_database()["game_question"]
-    )
+    result = await _stored_result(doc, records)
     yield EvaluationEvent(stage="done", status="done", result=result.as_json(doc))

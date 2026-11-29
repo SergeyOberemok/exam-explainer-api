@@ -86,15 +86,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 
 async def dry_run(args, llm: InterrogationService, db, doc: dict) -> Result:
-    question_id = str(doc["_id"])
-    result = Result.from_records(
-        doc,
-        await db["question_decomposition"].find_one({"question_id": question_id}),
-    )
-    story = await db["question_story"].find_one({"question_id": question_id})
-    tags = await db["question_objectives"].find_one({"question_id": question_id})
+    records = await batch.Stores.from_db(db).records.load(str(doc["_id"]))
+    story = records.story
+    result = Result.from_records(doc, records.decomposition)
     async for step in run_dry(
-        llm, doc, result, story, args.stage_list, args.model, objectives_record=tags
+        llm, doc, result, story, args.stage_list, args.model, objectives_record=records.objectives
     ):
         print_step(step)
     if result.beat is None:
@@ -123,14 +119,9 @@ async def real_run(args, llm: InterrogationService, mongo: AsyncMongoClient, db,
     )
     raw = await jobs.find_one({"_id": inserted.inserted_id})
     job = SimplificationJob(**{**raw, "id": str(raw.pop("_id"))})
-    question_id = str(doc["_id"])
-    result = Result.from_records(
-        doc,
-        await db["question_decomposition"].find_one({"question_id": question_id}),
-        await db["game_question"].find_one({"question_id": question_id}),
-    )
-    story = await db["question_story"].find_one({"question_id": question_id})
-    result.beat = (story or {}).get("beat") or ""
+    records = await batch.Stores.from_db(db).records.load(str(doc["_id"]))
+    result = Result.from_records(doc, records.decomposition, records.game_question)
+    result.beat = (records.story or {}).get("beat") or ""
     failed = {e.stage: e for e in job.errors}
     for stage in args.stage_list:
         error = failed.get(stage)
@@ -248,7 +239,7 @@ async def main(argv: list[str]) -> int:
     llm = build_llm(settings)
     try:
         db = mongo.get_default_database()
-        doc = await db["examination"].find_one({"_id": args.object_id})
+        doc = await batch.Stores.from_db(db).examination.get(args.object_id)
         if doc is None:
             print(f"no question {args.question_id}")
             return 2

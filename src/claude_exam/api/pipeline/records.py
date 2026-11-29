@@ -1,7 +1,14 @@
-"""How a step writes its result: one record per question, keyed by `question_id`.
+"""The repositories of the records the pipeline derives from a question: one record per
+question, keyed by `question_id` (the examination `_id` as a string). Nothing else in
+the pipeline or the routers talks to these collections.
 
-Two kinds of write:
-- `upsert_record`: the step owns the whole record (objectives, story, decomposition) and
+- `ObjectivesRepository` (`question_objectives`), `StoryRepository` (`question_story`),
+  `DecompositionRepository` (`question_decomposition`: also the icons, flow and
+  resolution built on the decomposition) and `GameQuestionRepository` (`game_question`,
+  the composed documents; the game reads them through its own `CardRepository`).
+
+Two kinds of write (`RecordRepository`):
+- `upsert`: the step owns the whole record (objectives, story, decomposition) and
   replaces it, creating it the first time.
 - `set_if_unchanged`: the step adds fields to a record another step wrote (icons, flow and
   resolution on the decomposition; the beat on the story). It is conditional on the
@@ -10,12 +17,14 @@ Two kinds of write:
   may retry.
 """
 
+from collections.abc import AsyncIterator
 from datetime import datetime, timezone
 
 from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
 
-from claude_exam.api.pipeline.errors import RecordChanged
+from claude_exam.api.pipeline.errors import MissingInput, RecordChanged
+from claude_exam.api.scenario_catalog import text_hash
 
 
 def utc_now() -> datetime:
@@ -28,27 +37,86 @@ def upsert_fields(fields: dict, now: datetime) -> dict:
     return {"$set": {**fields, "updated_at": now}, "$setOnInsert": {"created_at": now}}
 
 
-async def upsert_record(store: AsyncCollection, question_id: str, fields: dict) -> dict:
-    """Write `fields` on the record of `question_id`, creating it when there is none;
-    returns the record as stored."""
-    return await store.find_one_and_update(
-        {"question_id": question_id},
-        upsert_fields(fields, utc_now()),
-        upsert=True,
-        return_document=ReturnDocument.AFTER,
-    )
+def matches(record: dict | None, doc: dict) -> bool:
+    """Whether a stored record was written for the question's text as it is (an edited
+    question has none until that step runs again)."""
+    return record is not None and record.get("text_hash") == text_hash(doc)
 
 
-async def set_if_unchanged(
-    store: AsyncCollection, record: dict, fields: dict, conflict: str
-) -> dict:
-    """Write `fields` on `record` unless it was rewritten since it was read (then
-    `RecordChanged` with `conflict` as its detail); returns the record as stored."""
-    stored = await store.find_one_and_update(
-        {"question_id": record["question_id"], "updated_at": record["updated_at"]},
-        {"$set": {**fields, "updated_at": utc_now()}},
-        return_document=ReturnDocument.AFTER,
-    )
-    if stored is None:
-        raise RecordChanged(conflict)
-    return stored
+class RecordRepository:
+    """One collection of per-question records."""
+
+    def __init__(self, collection: AsyncCollection) -> None:
+        self.collection = collection
+
+    async def get(self, question_id: str) -> dict | None:
+        return await self.collection.find_one({"question_id": question_id})
+
+    async def question_ids(self, query: dict | None = None) -> AsyncIterator[str]:
+        """The question ids of the records matching `query` (all by default); a record
+        without one is left out."""
+        async for record in self.collection.find(query or {}, {"question_id": 1}):
+            if record.get("question_id"):
+                yield record["question_id"]
+
+    async def upsert(self, question_id: str, fields: dict) -> dict:
+        """Write `fields` on the record of `question_id`, creating it when there is
+        none; returns the record as stored."""
+        return await self.collection.find_one_and_update(
+            {"question_id": question_id},
+            upsert_fields(fields, utc_now()),
+            upsert=True,
+            return_document=ReturnDocument.AFTER,
+        )
+
+    async def set_if_unchanged(self, record: dict, fields: dict, conflict: str) -> dict:
+        """Write `fields` on `record` unless it was rewritten since it was read (then
+        `RecordChanged` with `conflict` as its detail); returns the record as stored."""
+        stored = await self.collection.find_one_and_update(
+            {"question_id": record["question_id"], "updated_at": record["updated_at"]},
+            {"$set": {**fields, "updated_at": utc_now()}},
+            return_document=ReturnDocument.AFTER,
+        )
+        if stored is None:
+            raise RecordChanged(conflict)
+        return stored
+
+    async def delete(self, question_id: str) -> None:
+        await self.collection.delete_one({"question_id": question_id})
+
+
+class ObjectivesRepository(RecordRepository):
+    """`question_objectives`: the learning objectives of a question (`objectives.py`)."""
+
+
+class StoryRepository(RecordRepository):
+    """`question_story`: chapter, stage, beat and story lines (`story.py`, `beat.py`)."""
+
+
+class DecompositionRepository(RecordRepository):
+    """`question_decomposition`: the decomposition with its parts and entities, and the
+    icons, flow and resolution built on it (`decompose.py`, `icons.py`, `flow.py`)."""
+
+    async def current(self, doc: dict) -> dict:
+        """The question's decomposition record, written for its text as it is
+        (`matches`): what the steps built on the decomposition start from.
+        `MissingInput` (404) when there is none."""
+        record = await self.get(str(doc["_id"]))
+        if not matches(record, doc):
+            raise MissingInput("question has no current decomposition")
+        return record
+
+
+class GameQuestionRepository(RecordRepository):
+    """`game_question`, as the pipeline writes it (`compose.py`). The game reads the
+    same documents through `game.card_repository.CardRepository` (served ones only,
+    never the key)."""
+
+    async def replace(self, question_id: str, fields: dict) -> None:
+        """Store the composed document of `question_id` (`fields` carry `updated_at`)."""
+        await self.collection.find_one_and_update(
+            {"question_id": question_id}, {"$set": fields}, upsert=True
+        )
+
+    async def set_held(self, question_id: str, held: bool) -> None:
+        await self.collection.update_one({"question_id": question_id}, {"$set": {"held": held}})

@@ -34,7 +34,6 @@ outdates it, and nothing has to be bumped.
 import json
 
 from pydantic import ValidationError
-from pymongo.asynchronous.collection import AsyncCollection
 
 from claude_exam.api.game.domain import (
     MAX_ANSWERS,
@@ -68,7 +67,7 @@ from claude_exam.api.pipeline.errors import NotProcessable
 from claude_exam.api.pipeline.icons import listed_actions
 from claude_exam.api.pipeline.leaks import answer_only_entities
 from claude_exam.api.pipeline.question_view import key_free, the_ask
-from claude_exam.api.pipeline.records import utc_now
+from claude_exam.api.pipeline.records import GameQuestionRepository, utc_now
 from claude_exam.api.pipeline.step_key import step_key
 from claude_exam.api.scenario_catalog import text_hash
 from claude_exam.api.schemas import (
@@ -299,7 +298,7 @@ def input_key(
 
 
 async def compose_and_store(
-    store: AsyncCollection,
+    store: GameQuestionRepository,
     doc: dict,
     objectives: dict | None,
     story: dict | None,
@@ -311,7 +310,7 @@ async def compose_and_store(
     question_id = str(doc["_id"])
     composed, lacks = compose(doc, objectives, story, decomposition)
     if composed is None:
-        await store.delete_one({"question_id": question_id})
+        await store.delete(question_id)
         raise NotProcessable(f"not ready for the game, missing: {', '.join(lacks)}")
     fields = {
         **composed,
@@ -321,12 +320,14 @@ async def compose_and_store(
         "held": hold.is_held(doc),
         "updated_at": utc_now(),
     }
-    await store.find_one_and_update({"question_id": question_id}, {"$set": fields}, upsert=True)
+    await store.replace(question_id, fields)
     return fields
 
 
-async def set_held(store: AsyncCollection | None, question_id: str, held: bool) -> None:
+async def set_held(
+    store: GameQuestionRepository | None, question_id: str, held: bool
+) -> None:
     """Mirror a question's hold (`hold.py`) on its game document, so a held question is
     not served."""
     if store is not None:
-        await store.update_one({"question_id": question_id}, {"$set": {"held": held}})
+        await store.set_held(question_id, held)

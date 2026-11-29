@@ -1,5 +1,4 @@
 import asyncio
-import re
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Annotated
@@ -11,6 +10,7 @@ from pymongo import AsyncMongoClient
 from pymongo.asynchronous.collection import AsyncCollection
 
 from claude_exam.api.game.card_repository import CardRepository
+from claude_exam.api.game.card_search import CardSearch
 from claude_exam.api.game.card_service import CardService
 from claude_exam.api.game.errors import (
     QuestionNotFound,
@@ -19,6 +19,16 @@ from claude_exam.api.game.errors import (
 from claude_exam.api.game.repository import RoundRepository
 from claude_exam.api.llm.providers.ica.client import IcaClient
 from claude_exam.api.llm.service import InterrogationService
+from claude_exam.api.pipeline.batch import Stores
+from claude_exam.api.pipeline.records import (
+    DecompositionRepository,
+    GameQuestionRepository,
+    ObjectivesRepository,
+    StoryRepository,
+)
+from claude_exam.api.pipeline.records_service import QuestionRecords
+from claude_exam.api.questions.repository import QuestionRepository
+from claude_exam.api.questions.service import QuestionFilters, QuestionService
 
 
 def get_llm(request: Request) -> InterrogationService:
@@ -168,17 +178,92 @@ def get_question_object_id(question_id: str) -> ObjectId:
 QuestionObjectIdDep = Annotated[ObjectId, Depends(get_question_object_id)]
 
 
+def get_question_repository(collection: AsyncCollectionDep) -> QuestionRepository:
+    return QuestionRepository(collection)
+
+
+QuestionRepositoryDep = Annotated[QuestionRepository, Depends(get_question_repository)]
+
+
+def get_question_service(questions: QuestionRepositoryDep) -> QuestionService:
+    """The question bank: read, search, create (`questions/service.py`)."""
+    return QuestionService(questions)
+
+
+QuestionServiceDep = Annotated[QuestionService, Depends(get_question_service)]
+
+
 async def get_examination_doc(
-    question_id: QuestionObjectIdDep, collection: AsyncCollectionDep
+    question_id: QuestionObjectIdDep, service: QuestionServiceDep
 ) -> dict:
-    """The `examination` document of the path's `question_id` (404 when there is none)."""
-    doc = await collection.find_one({"_id": question_id})
-    if doc is None:
-        raise HTTPException(status_code=404, detail="question not found")
-    return doc
+    """The `examination` document of the path's `question_id` (404 `question_not_found`
+    when there is none)."""
+    return await service.get_document(question_id)
 
 
 ExaminationDocDep = Annotated[dict, Depends(get_examination_doc)]
+
+
+# The repositories of the records the pipeline derives from a question
+# (`pipeline/records.py`), each over its collection dependency so tests can override
+# the collections.
+def get_objectives_repository(collection: AsyncObjectivesCollectionDep) -> ObjectivesRepository:
+    return ObjectivesRepository(collection)
+
+
+ObjectivesRepoDep = Annotated[ObjectivesRepository, Depends(get_objectives_repository)]
+
+
+def get_story_repository(collection: AsyncStoryCollectionDep) -> StoryRepository:
+    return StoryRepository(collection)
+
+
+StoryRepoDep = Annotated[StoryRepository, Depends(get_story_repository)]
+
+
+def get_decomposition_repository(
+    collection: AsyncDecompositionCollectionDep,
+) -> DecompositionRepository:
+    return DecompositionRepository(collection)
+
+
+DecompositionRepoDep = Annotated[DecompositionRepository, Depends(get_decomposition_repository)]
+
+
+def get_game_question_repository(
+    collection: AsyncGameQuestionCollectionDep,
+) -> GameQuestionRepository:
+    return GameQuestionRepository(collection)
+
+
+GameQuestionRepoDep = Annotated[GameQuestionRepository, Depends(get_game_question_repository)]
+
+
+def get_stores(
+    questions: QuestionRepositoryDep,
+    objectives: ObjectivesRepoDep,
+    story: StoryRepoDep,
+    decomposition: DecompositionRepoDep,
+    game_question: GameQuestionRepoDep,
+) -> Stores:
+    """Every repository a pipeline job reads and writes."""
+    return Stores(questions, objectives, story, decomposition, game_question)
+
+
+StoresDep = Annotated[Stores, Depends(get_stores)]
+
+
+def get_question_records(
+    objectives: ObjectivesRepoDep,
+    story: StoryRepoDep,
+    decomposition: DecompositionRepoDep,
+    game_question: GameQuestionRepoDep,
+) -> QuestionRecords:
+    """Reads what the pipeline stored for a question (`pipeline/records_service.py`)."""
+    return QuestionRecords(objectives, story, decomposition, game_question)
+
+
+QuestionRecordsDep = Annotated[QuestionRecords, Depends(get_question_records)]
 
 
 def get_round_object_id(round_id: str) -> ObjectId:
@@ -198,10 +283,22 @@ def get_card_service(
     rounds: AsyncRoundsCollectionDep,
 ) -> CardService:
     """The `/v2/game` service, over the composed `game_question` documents."""
-    return CardService(CardRepository(cards, examination), RoundRepository(rounds))
+    return CardService(
+        CardRepository(cards), RoundRepository(rounds), QuestionRepository(examination)
+    )
 
 
 CardServiceDep = Annotated[CardService, Depends(get_card_service)]
+
+
+def get_card_search(
+    cards: AsyncGameQuestionCollectionDep, examination: AsyncCollectionDep
+) -> CardSearch:
+    """The `/v2` game search (`game/card_search.py`)."""
+    return CardSearch(CardRepository(cards), QuestionRepository(examination))
+
+
+CardSearchDep = Annotated[CardSearch, Depends(get_card_search)]
 
 
 @dataclass
@@ -218,26 +315,6 @@ def get_pagination(
 
 
 PaginationDep = Annotated[Pagination, Depends(get_pagination)]
-
-
-@dataclass
-class QuestionFilters:
-    source: str | None = None
-    section: str | None = None
-    assessment_type: str | None = None
-    q: str | None = None
-
-    def to_mongo(self) -> dict:
-        query: dict = {}
-        if self.source:
-            query["source"] = self.source
-        if self.section:
-            query["section"] = self.section
-        if self.assessment_type:
-            query["assessment_type"] = self.assessment_type
-        if self.q:
-            query["prompt.question"] = {"$regex": re.escape(self.q), "$options": "i"}
-        return query
 
 
 def get_question_filters(

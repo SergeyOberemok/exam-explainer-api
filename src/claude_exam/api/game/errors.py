@@ -1,14 +1,11 @@
 """Why a game request failed. Each `code` is part of the API contract with the Unity client."""
 
 from claude_exam.api.errors import ApiError
+from claude_exam.api.questions.errors import QuestionNotFound as QuestionNotFound
 
 
 class RoundNotFound(ApiError):
     status_code, code, detail = 404, "round_not_found", "round not found"
-
-
-class QuestionNotFound(ApiError):
-    status_code, code, detail = 404, "question_not_found", "question not found"
 
 
 class QuestionNotInRound(ApiError):

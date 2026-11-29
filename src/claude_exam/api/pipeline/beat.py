@@ -19,8 +19,6 @@ seed record keeps its hand-written beat (current as it is).
 
 import logging
 
-from pymongo.asynchronous.collection import AsyncCollection
-
 from claude_exam.api.game.domain import story_of, usable_story
 from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.service import InterrogationService
@@ -29,7 +27,7 @@ from claude_exam.api.pipeline.errors import MissingInput, NotProcessable
 from claude_exam.api.pipeline.exam_terms import widened
 from claude_exam.api.pipeline.leaks import answer_only, leak_errors, terms_key
 from claude_exam.api.pipeline.question_view import KeyFreeQuestion, key_free
-from claude_exam.api.pipeline.records import set_if_unchanged
+from claude_exam.api.pipeline.records import StoryRepository
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
 from claude_exam.api.pipeline.story import (
     MAX_LINE_CHARS,
@@ -199,7 +197,7 @@ async def beat_item(
 
 async def beat_and_store(
     llm: InterrogationService,
-    story: AsyncCollection,
+    story: StoryRepository,
     doc: dict,
     model_id: ModelId,
     max_tokens: int | None = None,
@@ -207,14 +205,13 @@ async def beat_and_store(
 ) -> QuestionStory:
     """Write the beat of a question onto its story record. 404 without a usable story
     record (the stage comes from it); 409 when the record changed meanwhile."""
-    record = await story.find_one({"question_id": str(doc["_id"])})
+    record = await story.get(str(doc["_id"]))
     if usable_story(doc, record) is None:
         raise MissingInput("question has no current story record")
     beat, meta = await beat_item(
         llm, doc, story_of(doc, record), model_id, max_tokens, decomposition
     )
-    stored = await set_if_unchanged(
-        story,
+    stored = await story.set_if_unchanged(
         record,
         {
             "beat": beat,

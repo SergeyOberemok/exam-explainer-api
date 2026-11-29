@@ -21,6 +21,7 @@ from claude_exam.api.pipeline.flow import flow_errors
 from claude_exam.api.pipeline.keys import Records, is_current
 from claude_exam.api.pipeline.leaks import AnswerOnly, answer_only, leak, leak_errors
 from claude_exam.api.pipeline.question_view import key_free
+from claude_exam.api.pipeline.records import StoryRepository
 from claude_exam.api.scenario_catalog import text_hash
 from claude_exam.api.schemas import QuestionDecomposition
 
@@ -155,7 +156,7 @@ async def test_the_beat_is_written_on_the_story_record_and_a_seed_beat_is_curren
     stories = mongo.get_default_database()["question_story"]
     # No story record: nothing to set the beat in.
     with pytest.raises(ApiError) as exc:
-        await beat_and_store(ica, stories, q, MODEL)
+        await beat_and_store(ica, StoryRepository(stories), q, MODEL)
     assert exc.value.status_code == 404 and ica.calls == []
 
     await run_job(mongo, ica, [q["_id"]], "full")

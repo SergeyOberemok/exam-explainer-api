@@ -19,6 +19,7 @@ from claude_exam.api.game import card_service, errors, repository
 from claude_exam.api.game.card_repository import CardRepository
 from claude_exam.api.game.card_service import CardService
 from claude_exam.api.game.repository import RoundRepository
+from claude_exam.api.questions.repository import QuestionRepository
 
 MONGO_URL = os.environ.get("TEST_MONGO_URL")
 pytestmark = [
@@ -76,7 +77,11 @@ async def make_service(db, count):
     if ids:
         await db["game_question"].insert_many([card(i) for i in ids])
         await db["examination"].insert_many([{"_id": ObjectId(i)} for i in ids])
-    svc = CardService(CardRepository(db["game_question"], db["examination"]), RoundRepository(db["game_rounds"]))
+    svc = CardService(
+        CardRepository(db["game_question"]),
+        RoundRepository(db["game_rounds"]),
+        QuestionRepository(db["examination"]),
+    )
     return svc, ids
 
 
@@ -141,7 +146,11 @@ async def test_round_cap_uses_the_question_ids_index(db, monkeypatch):
 async def test_v2_rounds_serve_composed_documents_and_answer_once(db):
     ids = [str(ObjectId()) for _ in range(3)]
     await db["game_question"].insert_many([card(ids[0]), card(ids[1]), card(ids[2], held=True)])
-    svc = CardService(CardRepository(db["game_question"], db["examination"]), RoundRepository(db["game_rounds"]))
+    svc = CardService(
+        CardRepository(db["game_question"]),
+        RoundRepository(db["game_rounds"]),
+        QuestionRepository(db["examination"]),
+    )
 
     started = await svc.create_round(5, "", "")
     assert sorted(c.id for c in started.items) == sorted(ids[:2]) and started.total == 2

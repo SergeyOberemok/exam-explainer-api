@@ -25,7 +25,6 @@ import logging
 from collections import defaultdict
 
 from pydantic import ValidationError
-from pymongo.asynchronous.collection import AsyncCollection
 
 from claude_exam.api.game.domain import correct_indices
 from claude_exam.api.icon_catalog import ICON_KEYS, ICONS
@@ -34,7 +33,6 @@ from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
 from claude_exam.api.pipeline.decompose import (
-    current_record,
     has_flow,
     invented_numbers,
     read_decomposition,
@@ -44,7 +42,7 @@ from claude_exam.api.pipeline.decompose import (
 from claude_exam.api.pipeline.errors import MissingInput, NotProcessable
 from claude_exam.api.pipeline.leaks import answer_only, leak_errors, points_at_correct
 from claude_exam.api.pipeline.question_view import KeyFreeQuestion, key_free, the_ask
-from claude_exam.api.pipeline.records import set_if_unchanged
+from claude_exam.api.pipeline.records import DecompositionRepository
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
 from claude_exam.api.pipeline.story import people
 from claude_exam.api.scenario_catalog import BY_KEY, COMPANY, COMPANY_INTRO, STAGES
@@ -744,26 +742,30 @@ async def resolve_item(
     return Resolution.model_validate(parsed), meta
 
 
-async def _record(store: AsyncCollection, doc: dict) -> tuple[dict, QuestionDecomposition]:
-    record = await current_record(store, doc)
+async def _record(
+    store: DecompositionRepository, doc: dict
+) -> tuple[dict, QuestionDecomposition]:
+    record = await store.current(doc)
     decomposition = read_decomposition(record, doc)
     if decomposition is None:
         raise MissingInput("question has no current decomposition")
     return record, decomposition
 
 
-async def _conditional_set(store: AsyncCollection, record: dict, fields: dict) -> DecompositionRecord:
+async def _conditional_set(
+    store: DecompositionRepository, record: dict, fields: dict
+) -> DecompositionRecord:
     # Conditional on the record not having been rewritten meanwhile: the flow references
     # the ids of the decomposition that was sent.
-    stored = await set_if_unchanged(
-        store, record, fields, conflict="decomposition changed while the flow was written; retry"
+    stored = await store.set_if_unchanged(
+        record, fields, conflict="decomposition changed while the flow was written; retry"
     )
     return DecompositionRecord(**stored)
 
 
 async def flow_and_store(
     llm: InterrogationService,
-    store: AsyncCollection,
+    store: DecompositionRepository,
     doc: dict,
     model_id: ModelId,
     max_tokens: int | None = None,
@@ -788,7 +790,7 @@ async def flow_and_store(
 
 async def resolve_and_store(
     llm: InterrogationService,
-    store: AsyncCollection,
+    store: DecompositionRepository,
     doc: dict,
     model_id: ModelId,
     max_tokens: int | None = None,

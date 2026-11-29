@@ -18,9 +18,6 @@ list changes.
 import logging
 from datetime import datetime
 
-from pymongo import ReturnDocument
-from pymongo.asynchronous.collection import AsyncCollection
-
 from claude_exam.api.game.domain import answers_of, correct_indices
 from claude_exam.api.llm.ask import ask_json
 from claude_exam.api.llm.errors import ReplyRejected
@@ -28,7 +25,7 @@ from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
 from claude_exam.api.pipeline.errors import NotProcessable
 from claude_exam.api.pipeline.leaks import MIN_ANSWER_CHARS
-from claude_exam.api.pipeline.records import upsert_fields, utc_now
+from claude_exam.api.pipeline.records import StoryRepository, upsert_fields
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
 from claude_exam.api.pipeline.text import squash
 from claude_exam.api.scenario_catalog import (
@@ -309,7 +306,7 @@ def upsert_update(fields: dict, meta: CallMeta | None, now: datetime) -> dict:
 
 async def story_and_store(
     llm: InterrogationService,
-    story: AsyncCollection,
+    story: StoryRepository,
     doc: dict,
     model_id: ModelId,
     max_tokens: int | None = None,
@@ -320,21 +317,16 @@ async def story_and_store(
     `difficulty` (1-3, 0 when unknown) places it among the model-written records of its
     stage. Errors propagate and leave the earlier record as it was."""
     fields, meta = await write_story(llm, doc, model_id, max_tokens)
-    stored = await story.find_one_and_update(
-        {"question_id": str(doc["_id"])},
-        upsert_update(
-            {
-                **record_fields(doc, fields, "ica", ICA_ORDER + difficulty),
-                "input_key": input_key(doc),
-                # The beat was written for the old stage: `beat.py` writes it again.
-                "beat": "",
-                "beat_ica": None,
-                "beat_input_key": None,
-            },
-            meta,
-            utc_now(),
-        ),
-        upsert=True,
-        return_document=ReturnDocument.AFTER,
+    stored = await story.upsert(
+        str(doc["_id"]),
+        {
+            **record_fields(doc, fields, "ica", ICA_ORDER + difficulty),
+            "input_key": input_key(doc),
+            # The beat was written for the old stage: `beat.py` writes it again.
+            "beat": "",
+            "beat_ica": None,
+            "beat_input_key": None,
+            "ica": meta.model_dump(),
+        },
     )
     return QuestionStory(**stored)

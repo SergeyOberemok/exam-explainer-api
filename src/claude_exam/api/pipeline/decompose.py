@@ -25,14 +25,13 @@ on the previous one (icons, flow, resolution).
 import logging
 
 from pydantic import ValidationError
-from pymongo.asynchronous.collection import AsyncCollection
 
 from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
 from claude_exam.api.pipeline.entities import derive_entities
-from claude_exam.api.pipeline.errors import MissingInput, NotProcessable
+from claude_exam.api.pipeline.errors import NotProcessable
 from claude_exam.api.pipeline.exam_terms import lost_numbers
 from claude_exam.api.pipeline.leaks import (
     answer_only,
@@ -47,7 +46,7 @@ from claude_exam.api.pipeline.question_view import (
     key_free,
     the_ask,
 )
-from claude_exam.api.pipeline.records import upsert_record
+from claude_exam.api.pipeline.records import DecompositionRepository, matches
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
 from claude_exam.api.pipeline.text import content_words, normalize
 from claude_exam.api.scenario_catalog import text_hash
@@ -381,22 +380,6 @@ async def decompose_item(
     return QuestionDecomposition.model_validate(parsed), meta
 
 
-def matches(record: dict | None, doc: dict) -> bool:
-    """Whether a stored decomposition was written for the question's text as it is (an
-    edited question has none until it is decomposed again)."""
-    return record is not None and record.get("text_hash") == text_hash(doc)
-
-
-async def current_record(store: AsyncCollection, doc: dict) -> dict:
-    """The question's decomposition record, written for its text as it is (`matches`):
-    what the steps built on the decomposition (icons, flow, resolution) start from.
-    `MissingInput` (404) when there is none."""
-    record = await store.find_one({"question_id": str(doc["_id"])})
-    if not matches(record, doc):
-        raise MissingInput("question has no current decomposition")
-    return record
-
-
 def scenario_view(
     decomposition: QuestionDecomposition, doc: KeyFreeQuestion | dict
 ) -> QuestionDecomposition:
@@ -504,7 +487,7 @@ def has_resolution(record: dict | None) -> bool:
 
 
 async def store_decomposition(
-    store: AsyncCollection,
+    store: DecompositionRepository,
     doc: dict,
     decomposition: QuestionDecomposition,
     meta: CallMeta,
@@ -513,8 +496,7 @@ async def store_decomposition(
     from it in code); the icons, flow and resolution of an earlier decomposition go
     with it (they reference its ids)."""
     q = key_free(doc)
-    stored = await upsert_record(
-        store,
+    stored = await store.upsert(
         str(doc["_id"]),
         {
             "text_hash": text_hash(doc),
@@ -539,7 +521,7 @@ async def store_decomposition(
 
 async def decompose_and_store(
     llm: InterrogationService,
-    store: AsyncCollection,
+    store: DecompositionRepository,
     doc: dict,
     model_id: ModelId,
     max_tokens: int | None = None,

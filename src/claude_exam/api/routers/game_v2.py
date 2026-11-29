@@ -17,8 +17,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query
 
 from claude_exam.api.dependencies import (
-    AsyncCollectionDep,
-    AsyncGameQuestionCollectionDep,
+    CardSearchDep,
     CardServiceDep,
     RoundObjectIdDep,
 )
@@ -42,7 +41,6 @@ from claude_exam.api.schemas import (
     GameStory,
     SearchRequest,
 )
-from claude_exam.api.search import search_game_cards
 from claude_exam.api.security import round_rate_limit, search_rate_limit
 
 router = APIRouter(prefix="/game", tags=["game v2"])
@@ -153,8 +151,7 @@ async def get_story(service: CardServiceDep) -> GameStory:
 
 @search_router.get("/game-questions")
 async def search_cards(
-    collection: AsyncCollectionDep,
-    cards: AsyncGameQuestionCollectionDep,
+    service: CardSearchDep,
     q: SearchText,
     section: Annotated[str, Query(max_length=200)] = "",
     assessment_type: Annotated[str, Query(max_length=100)] = "",
@@ -162,19 +159,13 @@ async def search_cards(
 ) -> GameCardList:
     """Served questions matching `q`, best first, without their answer key. To play one,
     add it to a round with `POST /v2/game/rounds/{round_id}/questions`."""
-    return await search_game_cards(
-        collection, cards, q, section=section, assessment_type=assessment_type, limit=limit
-    )
+    return await service.search(q, section=section, assessment_type=assessment_type, limit=limit)
 
 
 @search_router.post("/game-questions")
-async def search_cards_by_body(
-    collection: AsyncCollectionDep, cards: AsyncGameQuestionCollectionDep, body: SearchRequest
-) -> GameCardList:
+async def search_cards_by_body(service: CardSearchDep, body: SearchRequest) -> GameCardList:
     """`GET /v2/search/game-questions` with the fields in a JSON body."""
-    return await search_game_cards(
-        collection,
-        cards,
+    return await service.search(
         body.q,
         section=body.section,
         assessment_type=body.assessment_type,

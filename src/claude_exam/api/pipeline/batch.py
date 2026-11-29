@@ -19,8 +19,16 @@ from claude_exam.api.pipeline.flow import flow_and_store, resolve_and_store
 from claude_exam.api.pipeline.icons import assign_and_store
 from claude_exam.api.pipeline.keys import Records
 from claude_exam.api.pipeline.objectives import tag_and_store
-from claude_exam.api.pipeline.records import utc_now
+from claude_exam.api.pipeline.records import (
+    DecompositionRepository,
+    GameQuestionRepository,
+    ObjectivesRepository,
+    StoryRepository,
+    utc_now,
+)
+from claude_exam.api.pipeline.records_service import QuestionRecords
 from claude_exam.api.pipeline.story import story_and_store
+from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.schemas import JobMode, JobStage
 
 logger = logging.getLogger(__name__)
@@ -78,12 +86,30 @@ _LEGACY_COUNTER = {"icons": "icons_failed"}
 
 
 class Stores(NamedTuple):
-    examination: object
-    objectives: object
-    story: object
-    decomposition: object = None
+    """The repositories a job reads and writes. A backfill that only checks some steps
+    leaves the others None."""
+
+    examination: QuestionRepository
+    objectives: ObjectivesRepository | None
+    story: StoryRepository | None
+    decomposition: DecompositionRepository | None = None
     # `game_question`, the composed documents the game serves (`compose.py`).
-    game_question: object = None
+    game_question: GameQuestionRepository | None = None
+
+    @classmethod
+    def from_db(cls, db) -> "Stores":
+        """Every repository, over the collections of `db`."""
+        return cls(
+            QuestionRepository(db["examination"]),
+            ObjectivesRepository(db["question_objectives"]),
+            StoryRepository(db["question_story"]),
+            DecompositionRepository(db["question_decomposition"]),
+            GameQuestionRepository(db["game_question"]),
+        )
+
+    @property
+    def records(self) -> QuestionRecords:
+        return QuestionRecords(self.objectives, self.story, self.decomposition, self.game_question)
 
 
 def new_job(
@@ -137,31 +163,19 @@ async def _with_retry(operation, jobs, job_id: ObjectId) -> None:
 
 async def _story(stores: Stores, doc: dict) -> dict:
     """Where the question stands in the story today (chapter, stage, beat)."""
-    record = await stores.story.find_one({"question_id": str(doc["_id"])})
-    return story_of(doc, record)
+    return story_of(doc, await stores.story.get(str(doc["_id"])))
 
 
 async def _decomposition(stores: Stores, doc: dict):
     """The question's current decomposition (None without one), for the leak checks."""
     if stores.decomposition is None:
         return None
-    record = await stores.decomposition.find_one({"question_id": str(doc["_id"])})
-    return read_decomposition(record, doc)
+    return read_decomposition(await stores.decomposition.get(str(doc["_id"])), doc)
 
 
 async def load_records(stores: Stores, doc: dict) -> Records:
     """The question's stored records, as `pipeline_keys` reads them."""
-    query = {"question_id": str(doc["_id"])}
-
-    async def find(collection) -> dict | None:
-        return await collection.find_one(query) if collection is not None else None
-
-    return Records(
-        objectives=await find(stores.objectives),
-        story=await find(stores.story),
-        decomposition=await find(stores.decomposition),
-        game_question=await find(stores.game_question),
-    )
+    return await stores.records.load(str(doc["_id"]))
 
 
 async def is_current(stage: JobStage, stores: Stores, doc: dict) -> bool:
@@ -188,9 +202,7 @@ async def release_if_ready(stores: Stores, doc: dict) -> bool:
     missing = await missing_stages("full", stores, doc)
     if any(stage not in hold.OPTIONAL_STAGES for stage in missing):
         return False
-    await stores.examination.update_one(
-        {"_id": doc["_id"], **hold.HELD}, {"$unset": {hold.FIELD: ""}}
-    )
+    await stores.examination.release(doc["_id"])
     await set_held(stores.game_question, str(doc["_id"]), False)
     return True
 
@@ -202,7 +214,7 @@ def _step(stage: JobStage, llm: InterrogationService, stores: Stores, doc: dict,
         await tag_and_store(llm, stores.objectives, doc, model_id)
 
     async def story():
-        tags = await stores.objectives.find_one({"question_id": str(doc["_id"])})
+        tags = await stores.objectives.get(str(doc["_id"]))
         await story_and_store(
             llm, stores.story, doc, model_id, difficulty=difficulty_of(tags)
         )
@@ -276,7 +288,7 @@ async def _process(
 
     stage: JobStage = stages[0]
     try:
-        doc = await stores.examination.find_one({"_id": object_id})
+        doc = await stores.examination.get(object_id)
         if doc is None:
             raise MissingInput("question not found")
         for stage in stages:
@@ -349,13 +361,7 @@ async def run_simplification_job(
     `scripts/run_pipeline.py` runs a chosen few steps for one question.
     """
     db = mongo.get_default_database()
-    stores = Stores(
-        db["examination"],
-        db["question_objectives"],
-        db["question_story"],
-        db["question_decomposition"],
-        db["game_question"],
-    )
+    stores = Stores.from_db(db)
     jobs = db["simplification_jobs"]
 
     status = "completed"

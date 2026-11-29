@@ -14,8 +14,6 @@ decomposition clears them.
 import logging
 import re
 
-from pymongo.asynchronous.collection import AsyncCollection
-
 from claude_exam.api.icon_catalog import (
     ACTION_FALLBACK,
     ICONS,
@@ -28,12 +26,11 @@ from claude_exam.api.llm.errors import ReplyRejected
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
 from claude_exam.api.pipeline.decompose import (
-    current_record,
     read_decomposition,
     scenario_view,
 )
 from claude_exam.api.pipeline.question_view import KeyFreeQuestion, key_free
-from claude_exam.api.pipeline.records import set_if_unchanged
+from claude_exam.api.pipeline.records import DecompositionRepository
 from claude_exam.api.pipeline.step_key import step_key
 from claude_exam.api.schemas import (
     AnswerEntities,
@@ -339,7 +336,7 @@ def stored_entities(record: dict | None) -> PromptEntities:
 
 async def assign_and_store(
     llm: InterrogationService,
-    store: AsyncCollection,
+    store: DecompositionRepository,
     doc: dict,
     model_id: ModelId,
     max_tokens: int | None = None,
@@ -348,15 +345,14 @@ async def assign_and_store(
     `question_decomposition` record (`icons`, the `icon` fields inside `entities`, and
     `icons_ica`). 404 without a decomposition; errors propagate."""
     # A record written for an earlier text of the question names other entities.
-    existing = await current_record(store, doc)
+    existing = await store.current(doc)
     q = key_free(doc)
     entities = stored_entities(existing)
     decomposition = read_decomposition(existing, doc)
     with_icons, picked, meta = await pick_icons(llm, q, entities, model_id, max_tokens, decomposition)
     # Conditional: the icons belong to the entities that were sent, so they must not
     # land on a record rewritten meanwhile (a new decomposition has new entities).
-    stored = await set_if_unchanged(
-        store,
+    stored = await store.set_if_unchanged(
         existing,
         {
             "entities": with_icons.model_dump(),

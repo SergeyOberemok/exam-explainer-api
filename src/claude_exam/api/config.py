@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -9,6 +10,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=REPO_ROOT / ".env", extra="ignore")
 
     database_url: str
+    # The model provider the pipeline asks (`llm.providers.build_llm`).
+    llm_provider: Literal["ica"] = "ica"
     ica_api_key: str
     ica_url: str
     ica_assistant: str | None = None

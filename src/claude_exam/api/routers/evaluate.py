@@ -11,25 +11,33 @@ import time
 from collections.abc import AsyncIterable
 from typing import Annotated, Any, get_args
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 
-from claude_exam.api import hold
-from claude_exam.api.batch import STAGES, Stores, missing_stages, new_job, run_simplification_job
-from claude_exam.api.compose import set_held
 from claude_exam.api.dependencies import (
     AsyncCollectionDep,
-    AsyncMongoClientDep,
     AsyncDecompositionCollectionDep,
     AsyncGameQuestionCollectionDep,
+    AsyncMongoClientDep,
     AsyncObjectivesCollectionDep,
     AsyncStoryCollectionDep,
     ExaminationDocDep,
-    IcaClientDep,
+    LlmDep,
     SimplificationLockDep,
+    refuse_while_a_job_runs,
 )
-from claude_exam.api.pipeline_preview import DRY_STAGES, Result, original_view, run_dry
-from claude_exam.api.schemas import IcaModelId, JobStage
+from claude_exam.api.llm.types import ModelId
+from claude_exam.api.pipeline import hold
+from claude_exam.api.pipeline.batch import (
+    STAGES,
+    Stores,
+    missing_stages,
+    new_job,
+    run_simplification_job,
+)
+from claude_exam.api.pipeline.compose import set_held
+from claude_exam.api.pipeline.preview import DRY_STAGES, Result, original_view, run_dry
+from claude_exam.api.schemas import JobStage
 from claude_exam.api.security import require_api_key
 from claude_exam.html_clean import clean_question
 
@@ -45,7 +53,7 @@ class EvaluationView(BaseModel):
 
 class EvaluationRunRequest(BaseModel):
     stages: list[JobStage] = Field(default_factory=lambda: list(DRY_STAGES), min_length=1)
-    model: IcaModelId = "claude-haiku-5-5"
+    model: ModelId = "claude-haiku-5-5"
     persist: bool = Field(
         default=False,
         description="a real run: the steps write their records (any step of the full job)",
@@ -104,7 +112,7 @@ async def get_options() -> EvaluationOptions:
     return EvaluationOptions(
         stages=list(STAGES["full"]),
         dry_stages=list(DRY_STAGES),
-        models=list(get_args(IcaModelId)),
+        models=list(get_args(ModelId)),
         default_model="claude-haiku-5-5",
     )
 
@@ -213,11 +221,8 @@ def _refuse_persist_while_a_job_runs(
 ) -> None:
     """A real run shares the job lock, so it answers 409 instead of waiting (checked before
     the stream starts: an error inside it could no longer change the status)."""
-    if body.persist and lock.locked():
-        raise HTTPException(
-            status_code=409,
-            detail="a simplification job is running; retry when it has finished",
-        )
+    if body.persist:
+        refuse_while_a_job_runs(lock)
 
 
 @router.post(
@@ -227,7 +232,7 @@ def _refuse_persist_while_a_job_runs(
 async def run_evaluation(
     body: EvaluationRunRequest,
     doc: ExaminationDocDep,
-    ica: IcaClientDep,
+    llm: LlmDep,
     decomposition: AsyncDecompositionCollectionDep,
     story: AsyncStoryCollectionDep,
     objectives: AsyncObjectivesCollectionDep,
@@ -240,7 +245,7 @@ async def run_evaluation(
     real run that writes the records (any step of the `full` job; 409 while a job runs)."""
     if body.persist:
         async for event in _persist_evaluation(
-            body, doc, ica, mongo, lock, decomposition, story
+            body, doc, llm, mongo, lock, decomposition, story
         ):
             yield event
         return
@@ -249,7 +254,7 @@ async def run_evaluation(
     story_record = await story.find_one(query)
     tags = await objectives.find_one(query)
     async for step in run_dry(
-        ica, doc, result, story_record, body.stages, body.model, objectives_record=tags
+        llm, doc, result, story_record, body.stages, body.model, objectives_record=tags
     ):
         yield EvaluationEvent(**step, result=result.as_json(doc))
     yield EvaluationEvent(stage="done", status="done", result=result.as_json(doc))
@@ -269,7 +274,7 @@ async def _stored_result(doc: dict, decomposition, story, game=None) -> Result:
 async def _persist_evaluation(
     body: EvaluationRunRequest,
     doc: dict,
-    ica,
+    llm,
     mongo,
     lock,
     decomposition,
@@ -286,7 +291,7 @@ async def _persist_evaluation(
         )
         await run_simplification_job(
             mongo,
-            ica,
+            llm,
             lock,
             inserted.inserted_id,
             [doc["_id"]],

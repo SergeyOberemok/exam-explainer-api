@@ -1,4 +1,4 @@
-"""The game document of a question (`game_question`): the pipeline's last step, no ICA call.
+"""The game document of a question (`game_question`): the pipeline's last step, no model call.
 
 The game reads one document per question and nothing else. This step puts it together
 from what the earlier steps stored, so the rules for what is usable (a decomposition
@@ -32,14 +32,10 @@ outdates it, and nothing has to be bumped.
 """
 
 import json
-from datetime import datetime, timezone
 
-from fastapi import HTTPException
 from pydantic import ValidationError
 from pymongo.asynchronous.collection import AsyncCollection
 
-from claude_exam.api import hold
-from claude_exam.api.decompose import has_flow, has_resolution, read_decomposition
 from claude_exam.api.game.domain import (
     MAX_ANSWERS,
     answers_of,
@@ -62,9 +58,18 @@ from claude_exam.api.icon_catalog import (
     TYPE_FALLBACK,
     known,
 )
-from claude_exam.api.icons import listed_actions
-from claude_exam.api.leaks import answer_only_entities
-from claude_exam.api.question_view import key_free, the_ask
+from claude_exam.api.pipeline import hold
+from claude_exam.api.pipeline.decompose import (
+    has_flow,
+    has_resolution,
+    read_decomposition,
+)
+from claude_exam.api.pipeline.errors import NotProcessable
+from claude_exam.api.pipeline.icons import listed_actions
+from claude_exam.api.pipeline.leaks import answer_only_entities
+from claude_exam.api.pipeline.question_view import key_free, the_ask
+from claude_exam.api.pipeline.records import utc_now
+from claude_exam.api.pipeline.step_key import step_key
 from claude_exam.api.scenario_catalog import text_hash
 from claude_exam.api.schemas import (
     GameAction,
@@ -77,7 +82,6 @@ from claude_exam.api.schemas import (
     QuestionIcons,
     Resolution,
 )
-from claude_exam.api.step_key import step_key
 
 # Bump when the same records compose into a different document.
 CODE_VERSION = "1"
@@ -308,16 +312,14 @@ async def compose_and_store(
     composed, lacks = compose(doc, objectives, story, decomposition)
     if composed is None:
         await store.delete_one({"question_id": question_id})
-        raise HTTPException(
-            status_code=422, detail=f"not ready for the game, missing: {', '.join(lacks)}"
-        )
+        raise NotProcessable(f"not ready for the game, missing: {', '.join(lacks)}")
     fields = {
         **composed,
         "question_id": question_id,
         "text_hash": text_hash(doc),
         "input_key": key_of(composed),
         "held": hold.is_held(doc),
-        "updated_at": datetime.now(timezone.utc),
+        "updated_at": utc_now(),
     }
     await store.find_one_and_update({"question_id": question_id}, {"$set": fields}, upsert=True)
     return fields

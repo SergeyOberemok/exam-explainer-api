@@ -8,35 +8,40 @@ The last test runs the same pipeline against a real MongoDB (opt-in, like
 import asyncio
 import copy
 import json
-import re
 import os
+import re
 import secrets
 from types import SimpleNamespace
 
 import pytest
 from bson import ObjectId
-from fakes import MISSING, get_path, matches, set_path
-from fastapi import HTTPException
+from fakes import MISSING, OverIca, get_path, matches, set_path
 from fastapi.testclient import TestClient
 from pymongo import AsyncMongoClient
 
-from claude_exam.api import batch
-from claude_exam.api.batch import new_job, run_simplification_job
 from claude_exam.api.dependencies import (
-    get_async_game_question_collection,
     get_async_collection,
     get_async_decomposition_collection,
+    get_async_game_question_collection,
     get_async_jobs_collection,
     get_async_mongo_client,
     get_async_objectives_collection,
     get_async_story_collection,
-    get_ica_client,
+    get_llm,
     get_simplification_lock,
 )
+from claude_exam.api.errors import ApiError
+from claude_exam.api.llm.errors import LlmRateLimited
 from claude_exam.api.main import app
+from claude_exam.api.pipeline import batch
+from claude_exam.api.pipeline.batch import new_job, run_simplification_job
+from claude_exam.api.pipeline.story import ICA_ORDER as STORY_ORDER
 from claude_exam.api.scenario_catalog import text_hash
-from claude_exam.api.schemas import DecompositionRecord, PromptEntities, SimplificationJob
-from claude_exam.api.story import ICA_ORDER as STORY_ORDER
+from claude_exam.api.schemas import (
+    DecompositionRecord,
+    PromptEntities,
+    SimplificationJob,
+)
 
 pytestmark = pytest.mark.anyio
 MONGO_URL = os.environ.get("TEST_MONGO_URL")
@@ -296,7 +301,7 @@ def resolution_reply(n_answers=2, correct=(1,)):
     }
 
 
-class ScriptedIca:
+class ScriptedIca(OverIca):
     """Answers the calls of each pipeline step from separate queues (an
     Exception item is raised); defaults to good replies once a queue is empty. Records
     the call kinds."""
@@ -428,7 +433,7 @@ async def test_decompose_mode_stores_parts_entities_icons_flow_and_resolution():
 async def test_icons_failure_after_the_decomposition_is_partial_not_a_failed_job():
     q = question()
     mongo = FakeMongo([q])
-    ica = ScriptedIca(icons=[HTTPException(status_code=400, detail="boom")])
+    ica = ScriptedIca(icons=[ApiError("boom")])
     job = await run_job(mongo, ica, [q["_id"]], "decompose")
     assert (job.status, job.succeeded, job.failed, job.icons_failed) == ("completed", 0, 1, 1)
     assert job.errors[0].stage == "icons"
@@ -441,7 +446,7 @@ async def test_icons_job_picks_only_where_missing_and_keeps_the_rest():
     mongo = FakeMongo([q])
     ica = ScriptedIca(
         decompose=[reply(decomposition_with_plan_mode())],
-        icons=[HTTPException(status_code=400, detail="x")],
+        icons=[ApiError("x")],
     )
     await run_job(mongo, ica, [q["_id"]], "decompose")  # entities stored, icons failed
     before = await decomposed(mongo, q)
@@ -463,7 +468,7 @@ async def test_a_new_decomposition_drops_the_old_icons():
     q = question()
     mongo, ica = FakeMongo([q]), ScriptedIca(decompose=[reply(decomposition_with_plan_mode())] * 2)
     await run_job(mongo, ica, [q["_id"]], "decompose")
-    ica.queues["icons"].append(HTTPException(status_code=400, detail="x"))
+    ica.queues["icons"].append(ApiError("x"))
     job = await run_job(mongo, ica, [q["_id"]], "decompose")
     record = await decomposed(mongo, q)
     assert job.icons_failed == 1
@@ -474,7 +479,7 @@ async def test_a_new_decomposition_drops_the_old_icons():
 async def test_a_failed_step_is_reported_with_its_stage_and_what_needs_it_is_not_tried():
     q = in_chapter(section=TAGGABLE)
     mongo = FakeMongo([q])
-    ica = ScriptedIca(story=[HTTPException(status_code=400, detail="bad key")])
+    ica = ScriptedIca(story=[ApiError("bad key")])
     job = await run_job(mongo, ica, [q["_id"]], "story")
     assert ica.calls == ["story"]  # no beat without a story
     assert (job.status, job.failed) == ("failed", 1)
@@ -484,7 +489,7 @@ async def test_a_failed_step_is_reported_with_its_stage_and_what_needs_it_is_not
 async def test_a_step_retries_transient_errors():
     q = question(section=TAGGABLE)
     mongo = FakeMongo([q])
-    ica = ScriptedIca(objectives=[HTTPException(status_code=429, detail="slow down")])
+    ica = ScriptedIca(objectives=[LlmRateLimited("slow down")])
     job = await run_job(mongo, ica, [q["_id"]], "objectives")
     assert ica.calls == ["objectives", "objectives"]
     assert job.succeeded == 1
@@ -544,7 +549,7 @@ async def test_objectives_job_skips_current_records_and_redoes_outdated_ones(mon
     assert (job.skipped, job.succeeded) == (1, 0) and ica.calls == ["objectives"]
 
     # The prompt changed since (no version bumped): the record is outdated, tagged again.
-    from claude_exam.api import objectives
+    from claude_exam.api.pipeline import objectives
 
     monkeypatch.setattr(objectives, "_SYSTEM_MESSAGE", objectives._SYSTEM_MESSAGE + "\nNew rule.")
     db = mongo.get_default_database()
@@ -634,7 +639,7 @@ async def test_story_job_writes_a_record_and_skips_what_is_done(monkeypatch):
     assert (job.skipped, job.succeeded) == (1, 0) and ica.calls == ["story", "beat"]
 
     # A changed prompt: redone, unless the record is a hand-written seed one.
-    from claude_exam.api import story
+    from claude_exam.api.pipeline import story
 
     db = mongo.get_default_database()
     monkeypatch.setattr(story, "_SYSTEM_MESSAGE", story._SYSTEM_MESSAGE + "\nNew rule.")
@@ -688,7 +693,7 @@ def client_for(mongo, ica, lock=None):
     app.dependency_overrides[get_async_game_question_collection] = lambda: db["game_question"]
     app.dependency_overrides[get_async_jobs_collection] = lambda: db["simplification_jobs"]
     app.dependency_overrides[get_async_mongo_client] = lambda: mongo
-    app.dependency_overrides[get_ica_client] = lambda: ica
+    app.dependency_overrides[get_llm] = lambda: ica
     app.dependency_overrides[get_simplification_lock] = lambda: lock
     return TestClient(app)  # background tasks run before the call returns
 
@@ -751,7 +756,7 @@ def test_backfills_skip_held_questions_unless_asked():
 
 def test_a_held_question_stays_held_while_a_required_step_is_missing():
     held = in_chapter(section=TAGGABLE, pipeline_mode="manual")
-    ica = ScriptedIca(decompose=[HTTPException(status_code=400, detail="x")])
+    ica = ScriptedIca(decompose=[ApiError("x")])
     mongo = FakeMongo([held])
     client = client_for(mongo, ica)
     client.post("/examination/pipeline/backfill", params={"include_manual": "true"})
@@ -761,7 +766,7 @@ def test_a_held_question_stays_held_while_a_required_step_is_missing():
 def test_a_held_question_waits_for_its_resolution():
     # Without a resolution there is no game document, so releasing it would serve nothing.
     held = in_chapter(section=TAGGABLE, pipeline_mode="manual")
-    ica = ScriptedIca(resolve=[HTTPException(status_code=400, detail="x")])
+    ica = ScriptedIca(resolve=[ApiError("x")])
     mongo = FakeMongo([held])
     client = client_for(mongo, ica)
     client.post("/examination/pipeline/backfill", params={"include_manual": "true"})
@@ -783,7 +788,7 @@ def test_a_held_question_is_released_once_composed():
 
 def test_the_icons_backfill_skips_held_questions():
     mongo = FakeMongo()
-    ica = ScriptedIca(icons=[HTTPException(status_code=400, detail="x")])
+    ica = ScriptedIca(icons=[ApiError("x")])
     client = client_for(mongo, ica)
     upload(client)  # the icon step of the import job fails
     exam = mongo.get_default_database()["examination"].docs
@@ -794,7 +799,7 @@ def test_the_icons_backfill_skips_held_questions():
 
 def test_icons_backfill_and_single_question_route():
     mongo = FakeMongo()
-    ica = ScriptedIca(icons=[HTTPException(status_code=400, detail="x")])
+    ica = ScriptedIca(icons=[ApiError("x")])
     client = client_for(mongo, ica)
     upload(client)  # the icon step of the import job fails
     records = mongo.get_default_database()["question_decomposition"].docs
@@ -850,7 +855,7 @@ async def test_pipeline_against_mongodb():
         await db["examination"].insert_one(q)
         ica = ScriptedIca(
             decompose=[reply(decomposition_with_plan_mode())],
-            icons=[HTTPException(status_code=400, detail="x")],
+            icons=[ApiError("x")],
         )
         jobs = db["simplification_jobs"]
 

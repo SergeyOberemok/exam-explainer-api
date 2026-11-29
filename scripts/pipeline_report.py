@@ -29,13 +29,14 @@ from collections import Counter
 
 from pymongo import MongoClient
 
-from claude_exam.api import compose, decompose, hold, pipeline_keys
-from claude_exam.api.batch import STAGES
-from claude_exam.api.pipeline_keys import Records
 from claude_exam.api.game.domain import is_playable
 from claude_exam.api.objective_catalog import for_section, normalize_section
+from claude_exam.api.pipeline import compose, decompose, hold
+from claude_exam.api.pipeline import keys as pipeline_keys
+from claude_exam.api.pipeline.batch import STAGES
+from claude_exam.api.pipeline.flow import leak_warning
+from claude_exam.api.pipeline.keys import Records
 from claude_exam.api.scenario_catalog import unknown_paragraph
-from claude_exam.api.flow import leak_warning
 from claude_exam.api.schemas import DecisionFlow
 
 

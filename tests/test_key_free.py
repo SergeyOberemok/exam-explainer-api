@@ -9,8 +9,8 @@ from dataclasses import fields
 
 from test_jobs import decomposition_reply, flow_reply
 
-from claude_exam.api import beat, decompose, flow, icons, objectives, story
-from claude_exam.api.question_view import KeyFreeQuestion, key_free
+from claude_exam.api.pipeline import beat, decompose, flow, icons, objectives, story
+from claude_exam.api.pipeline.question_view import KeyFreeQuestion, key_free
 from claude_exam.api.schemas import DecisionFlow, PromptEntities, QuestionDecomposition
 
 FEEDBACK = "SENTINEL-FEEDBACK"

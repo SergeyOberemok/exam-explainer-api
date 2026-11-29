@@ -7,11 +7,12 @@ from pathlib import Path
 from fastapi import FastAPI
 from pymongo import AsyncMongoClient
 
-from claude_exam.api.batch import STALE_JOB_SECONDS
 from claude_exam.api.config import get_settings
 from claude_exam.api.errors import install_error_handlers
-from claude_exam.api.ica import IcaClient
 from claude_exam.api.indexes import ensure_indexes
+from claude_exam.api.llm.providers import build_llm
+from claude_exam.api.llm.providers.ica.service import IcaInterrogationService
+from claude_exam.api.pipeline.batch import STALE_JOB_SECONDS
 from claude_exam.api.routers.evaluate import router as evaluate_router
 from claude_exam.api.routers.examination import router as examination_router
 from claude_exam.api.routers.game_v2 import router as game_v2_router
@@ -47,13 +48,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Serializes simplification jobs within this process (limits ICA 429s).
     app.state.simplification_lock = asyncio.Semaphore(1)
     app.state.pipeline_concurrency = settings.pipeline_concurrency
-    ica_client = IcaClient(settings.ica_url, settings.ica_api_key)
-    app.state.ica_client = ica_client
+    llm = build_llm(settings)
+    app.state.llm = llm
+    # The `/ica` routes reach the same client directly (assistants and agents).
+    app.state.ica_client = llm.client if isinstance(llm, IcaInterrogationService) else None
     try:
         yield
     finally:
         await mongo.close()
-        await ica_client.aclose()
+        await llm.aclose()
 
 
 app = FastAPI(lifespan=lifespan)

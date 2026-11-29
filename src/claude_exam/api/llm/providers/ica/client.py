@@ -1,8 +1,20 @@
+"""The raw HTTP client of the IBM Consulting Advantage (ICA) gateway.
+
+The pipeline does not use it directly: it goes through `IcaInterrogationService`
+(`service.py`). The `/ica` routes use it for what only ICA has (assistants, agents).
+"""
+
 import re
 from typing import Any
 
 import httpx
-from fastapi import HTTPException
+
+from claude_exam.api.llm.errors import (
+    LlmNotFound,
+    LlmRateLimited,
+    LlmTimeout,
+    LlmUnavailable,
+)
 
 # The ICA gateway rejects non-browser user agents with HTTP 403.
 USER_AGENT = (
@@ -48,20 +60,16 @@ class IcaClient:
         try:
             response = await self._http.request(method, path, json=json)
         except httpx.TimeoutException as exc:
-            raise HTTPException(status_code=504, detail="ICA request timed out") from exc
+            raise LlmTimeout("ICA request timed out") from exc
         except httpx.HTTPError as exc:
-            raise HTTPException(
-                status_code=502, detail=f"ICA request failed: {exc}"
-            ) from exc
+            raise LlmUnavailable(f"ICA request failed: {exc}") from exc
 
         if response.is_error:
+            detail = f"ICA returned {response.status_code}: {response.text[:500]}"
             # ICA reports upstream model rate limits as HTTP 400 with a litellm RateLimitError body.
-            rate_limited = response.status_code == 429 or "RateLimitError" in response.text
-            status = 429 if rate_limited else 502
-            raise HTTPException(
-                status_code=status,
-                detail=f"ICA returned {response.status_code}: {response.text[:500]}",
-            )
+            if response.status_code == 429 or "RateLimitError" in response.text:
+                raise LlmRateLimited(detail)
+            raise LlmUnavailable(detail)
         return response.json()
 
     async def list_assistants(self) -> list[dict[str, Any]]:
@@ -80,9 +88,7 @@ class IcaClient:
             if assistant.get("name", "").lower() == key:
                 self._assistant_ids[key] = assistant["id"]
                 return assistant["id"]
-        raise HTTPException(
-            status_code=404, detail=f"ICA assistant not found: {name_or_id!r}"
-        )
+        raise LlmNotFound(f"ICA assistant not found: {name_or_id!r}")
 
     async def resolve_agent_id(self, name_or_id: str) -> str:
         """Resolve an agent name or id to its id (cached per name)."""
@@ -95,9 +101,7 @@ class IcaClient:
             if agent.get("name", "").lower() == key:
                 self._agent_ids[key] = agent["id"]
                 return agent["id"]
-        raise HTTPException(
-            status_code=404, detail=f"ICA agent not found: {name_or_id!r}"
-        )
+        raise LlmNotFound(f"ICA agent not found: {name_or_id!r}")
 
     async def chat(
         self,

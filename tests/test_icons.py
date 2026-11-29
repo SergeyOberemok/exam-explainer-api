@@ -1,11 +1,11 @@
 """The icon step: the catalog, parsing the model's picks and its fallbacks."""
 
 import pytest
-from fastapi import HTTPException
 from test_entities import DOC, GOOD_ICONS, VIEW, FakeIca, reply
 
+from claude_exam.api.errors import ApiError
 from claude_exam.api.icon_catalog import ICON_KEYS, ICONS, KIND_FALLBACK, known
-from claude_exam.api.icons import (
+from claude_exam.api.pipeline.icons import (
     _build_system_message,
     _build_user_message,
     parse_icons,
@@ -92,7 +92,7 @@ def test_question_without_entities_still_gets_icons():
     ],
 )
 def test_parse_rejects_bad_structure(reply_):
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(ApiError) as exc:
         parse_icons(reply_, entities(), 2)
     assert exc.value.status_code == 502
 
@@ -123,7 +123,7 @@ async def test_pick_icons_returns_entities_with_icons_and_meta():
 
 async def test_pick_icons_rejects_a_truncated_reply():
     ica = FakeIca(reply(GOOD_ICONS, finish_reason="length"))
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(ApiError) as exc:
         await pick_icons(ica, VIEW, entities(), "claude-haiku-5-5")
     assert exc.value.status_code == 502
 
@@ -131,9 +131,7 @@ async def test_pick_icons_rejects_a_truncated_reply():
 def test_icons_are_not_picked_for_a_decomposition_of_an_earlier_text():
     import asyncio
 
-    from fastapi import HTTPException
-
-    from claude_exam.api.icons import assign_and_store
+    from claude_exam.api.pipeline.icons import assign_and_store
 
     class Store:
         async def find_one(self, query):
@@ -145,14 +143,14 @@ def test_icons_are_not_picked_for_a_decomposition_of_an_earlier_text():
     doc = {"_id": "q1", "prompt": {"question": "Which mode?", "answers": ["a", "b"]}}
     try:
         asyncio.run(assign_and_store(Ica(), Store(), doc, "claude-haiku-5-5"))
-    except HTTPException as exc:
+    except ApiError as exc:
         assert exc.status_code == 404
     else:
         raise AssertionError("expected 404")
 
 
 def test_the_question_icon_may_not_point_at_an_answer():
-    from claude_exam.api.question_view import key_free
+    from claude_exam.api.pipeline.question_view import key_free
 
     # The same key as an answer card: the question's picture would favour that answer.
     result = parse_icons({**GOOD_ICONS, "question": "plan"}, entities(), 2)
@@ -171,7 +169,7 @@ def test_the_question_icon_may_not_point_at_an_answer():
 def _decomposed():
     from test_jobs import TAGGABLE, decomposition_with_plan_mode, in_chapter
 
-    from claude_exam.api.question_view import key_free
+    from claude_exam.api.pipeline.question_view import key_free
     from claude_exam.api.schemas import QuestionDecomposition
 
     d = decomposition_with_plan_mode()
@@ -198,7 +196,7 @@ def _decomposed():
 
 
 def test_the_prompt_lists_every_entity_and_the_actions_that_happened_by_id():
-    from claude_exam.api.icons import listed_actions
+    from claude_exam.api.pipeline.icons import listed_actions
 
     q, d = _decomposed()
     message = _build_user_message(q, PromptEntities(), d)
@@ -211,7 +209,7 @@ def test_the_prompt_lists_every_entity_and_the_actions_that_happened_by_id():
 
 
 def test_concepts_and_actions_get_the_picked_keys_or_fall_back_by_type():
-    from claude_exam.api.icons import parse_picks
+    from claude_exam.api.pipeline.icons import parse_picks
 
     q, d = _decomposed()
     reply_ = {
@@ -237,6 +235,6 @@ def test_concepts_and_actions_get_the_picked_keys_or_fall_back_by_type():
 
 def test_actions_must_be_an_object():
     q, d = _decomposed()
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(ApiError) as exc:
         parse_icons({**GOOD_ICONS, "actions": ["run"]}, entities(), 2, q, d)
     assert exc.value.status_code == 502

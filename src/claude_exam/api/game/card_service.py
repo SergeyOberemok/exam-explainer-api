@@ -11,7 +11,12 @@ from bson import ObjectId
 
 from claude_exam.api.game import errors
 from claude_exam.api.game.card_repository import CardRepository, card_query
-from claude_exam.api.game.domain import FIFTY_FIFTY_CHARGES, MAX_ROUND_QUESTIONS, OVERSAMPLE_FACTOR, dedupe
+from claude_exam.api.game.domain import (
+    FIFTY_FIFTY_CHARGES,
+    MAX_ROUND_QUESTIONS,
+    OVERSAMPLE_FACTOR,
+    dedupe,
+)
 from claude_exam.api.game.repository import RoundRepository
 from claude_exam.api.game.service import RoundRules
 from claude_exam.api.objective_catalog import OBJECTIVES

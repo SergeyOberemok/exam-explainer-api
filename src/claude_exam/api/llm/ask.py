@@ -1,0 +1,128 @@
+"""One model call that must answer with a JSON object.
+
+Every pipeline step (objectives, story, decomposition, icons, flow, resolution, beat)
+sends a system message and one user message and reads one JSON object back. This is that
+call: it rejects a reply the model did not finish and parses the rest, so a step only has
+to validate what the object says. It talks to an `InterrogationService` only, so it does
+not know which provider answers.
+
+Two levels:
+- `ask_json`: one call. With `schema` (a Pydantic model) the provider is asked for a
+  reply of that shape, as far as it supports one (ICA: `providers/ica/service.py`), so a
+  prompt still describes the object (`prompting.schema_skeleton`) and the caller still
+  validates it.
+- `ask_validated`: the call plus the repair loop. A reply that `validate` finds fault
+  with is sent back with those faults (`repair_note`), up to `max_attempts` replies;
+  after that it raises `ReplyRejected` (502), which a job retries.
+"""
+
+import json
+import logging
+from collections.abc import Callable
+
+from pydantic import BaseModel
+
+from claude_exam.api.llm.errors import LlmBadReply, ReplyRejected
+from claude_exam.api.llm.json_reply import extract_json
+from claude_exam.api.llm.service import InterrogationService
+from claude_exam.api.llm.types import CallMeta, ChatRequest
+
+logger = logging.getLogger(__name__)
+
+
+async def ask_json(
+    llm: InterrogationService,
+    model_id: str,
+    user: str,
+    *,
+    system: str,
+    what: str,
+    max_tokens: int | None = None,
+    schema: type[BaseModel] | None = None,
+) -> tuple[dict, CallMeta]:
+    """
+    Send `system` and `user` to the model and return the JSON object of its reply with
+    the call's metadata. `what` names the result in the error ("the story"). `schema` asks
+    for a reply of that model's shape (see the module doc); the object is returned as
+    parsed JSON either way, so validating it stays with the caller.
+    Raises `LlmBadReply` (502, which a job retries) when the model stopped early or the
+    reply holds no JSON object.
+    """
+    reply = await llm.complete(
+        ChatRequest(
+            model=model_id, system=system, user=user, max_tokens=max_tokens, schema=schema
+        )
+    )
+    if reply.stopped_early:
+        raise LlmBadReply(
+            f"model stopped with finish_reason={reply.finish_reason!r} — cannot parse {what}"
+        )
+    return extract_json(reply.text), CallMeta(
+        model_id=reply.model_id,
+        finish_reason=reply.finish_reason,
+        total_tokens=reply.total_tokens,
+    )
+
+
+def repair_note(previous: dict, errors: list[str]) -> str:
+    """What the model gets after a rejected reply: that reply and what is wrong with
+    it. Without its own text it writes a new one and loses something else."""
+    listed = "\n".join(f"- {e}" for e in errors)
+    return (
+        "\n\nYOUR PREVIOUS REPLY:\n"
+        f"{json.dumps(previous, ensure_ascii=False, indent=1)}\n\n"
+        "IT WAS REJECTED FOR THESE REASONS ONLY:\n"
+        f"{listed}\n"
+        "Reply with the same JSON object, changing only the places named above and "
+        "leaving every other sentence exactly as it is. Copy an exact term letter "
+        "for letter into the place it belongs."
+    )
+
+
+async def ask_validated(
+    llm: InterrogationService,
+    model_id: str,
+    user: str,
+    *,
+    system: str,
+    what: str,
+    validate: Callable[[dict], list[str]],
+    max_attempts: int = 3,
+    max_tokens: int | None = None,
+    schema: type[BaseModel] | None = None,
+    label: object = None,
+    transform: Callable[[dict], dict] | None = None,
+) -> tuple[dict, CallMeta]:
+    """
+    `ask_json`, then `transform(parsed)` (a repair made in code, such as cutting what
+    may not be there), then `validate` on the result: an empty list accepts the reply; a
+    non-empty one (sentences the model can act on) sends it back with them, up to
+    `max_attempts` replies in all, after which this raises `ReplyRejected` (502) with the
+    last faults. `validate` may itself raise (a reply of the wrong shape is not worth
+    repairing). The returned metadata counts the tokens of all attempts. `label` names
+    the question in the log. The transformed reply is what is returned and what a repair
+    note shows, so the model is never asked to fix what the code already removed.
+    """
+    errors: list[str] = []
+    parsed: dict = {}
+    tokens = 0
+    for attempt in range(1, max_attempts + 1):
+        parsed, meta = await ask_json(
+            llm,
+            model_id,
+            user + (repair_note(parsed, errors) if errors else ""),
+            system=system,
+            what=what,
+            max_tokens=max_tokens,
+            schema=schema,
+        )
+        tokens += meta.total_tokens
+        if transform is not None:
+            parsed = transform(parsed)
+        errors = validate(parsed)
+        if not errors:
+            meta.total_tokens = tokens
+            meta.attempts = attempt
+            return parsed, meta
+        logger.info("%s of %s needs repair: %s", what, label, "; ".join(errors))
+    raise ReplyRejected(f"Exam Explainer output rejected: {'; '.join(errors)}")

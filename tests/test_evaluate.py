@@ -5,18 +5,17 @@ import json
 
 import pytest
 from bson import ObjectId
-from fastapi import HTTPException
 from test_decompose import review_question
 from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, client_for, in_chapter, question
 
-from claude_exam.api import batch, ica_json
+from claude_exam.api.llm.errors import LlmBadReply
+from claude_exam.api.pipeline import batch
 from claude_exam.api.scenario_catalog import text_hash
 
 
 @pytest.fixture(autouse=True)
 def no_backoff(monkeypatch):
     monkeypatch.setattr(batch, "BACKOFF_SECONDS", 0)
-    monkeypatch.setattr(ica_json, "_NO_SCHEMA", set())
 
 
 def lines(response):
@@ -100,7 +99,7 @@ def test_a_dry_beat_needs_the_stored_story():
 
 def test_a_failed_step_is_reported_and_the_run_goes_on():
     q = question()
-    ica = ScriptedIca(decompose=[HTTPException(status_code=502, detail="bad reply")] * 5)
+    ica = ScriptedIca(decompose=[LlmBadReply("bad reply")] * 5)
     client = client_for(FakeMongo([q]), ica)
     events = lines(
         client.post(f"/evaluate/questions/{q['_id']}/run", json={"stages": ["decompose", "flow"]})
@@ -144,7 +143,7 @@ def test_a_persisted_run_writes_the_records_and_streams_what_is_stored():
 
 def test_a_persisted_step_that_fails_is_reported():
     q = question()
-    ica = ScriptedIca(decompose=[HTTPException(status_code=502, detail="bad reply")] * 5)
+    ica = ScriptedIca(decompose=[LlmBadReply("bad reply")] * 5)
     client = client_for(FakeMongo([q]), ica)
     events = lines(
         client.post(

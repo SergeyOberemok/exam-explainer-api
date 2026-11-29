@@ -2,7 +2,6 @@
 model picks for a question without a scenario paragraph."""
 
 import pytest
-from fastapi import HTTPException
 from test_jobs import (
     TAGGABLE,
     FakeMongo,
@@ -20,13 +19,15 @@ from test_jobs import (
     upload,
 )
 
-from claude_exam.api import batch
+from claude_exam.api.errors import ApiError
 from claude_exam.api.game.domain import story_of
 from claude_exam.api.ingest import plan_import
 from claude_exam.api.normalization import normalize_result
-from claude_exam.api.objectives import difficulty_of
+from claude_exam.api.pipeline import batch
+from claude_exam.api.pipeline.objectives import difficulty_of
+from claude_exam.api.pipeline.story import ICA_ORDER
+from claude_exam.api.pipeline.story import _build_system_message as story_system
 from claude_exam.api.scenario_catalog import BY_KEY
-from claude_exam.api.story import ICA_ORDER, _build_system_message as story_system
 
 pytestmark = pytest.mark.anyio
 # The ICA calls of a "full" job (the parts and entities are built from the
@@ -70,7 +71,7 @@ async def test_full_job_runs_every_step_in_order_and_stores_the_keys():
 
 async def test_full_job_run_again_does_only_what_is_missing():
     q = ready()
-    mongo, ica = FakeMongo([q]), ScriptedIca(icons=[HTTPException(status_code=400, detail="x")])
+    mongo, ica = FakeMongo([q]), ScriptedIca(icons=[ApiError("x")])
     first = await run_job(mongo, ica, [q["_id"]], "full")
     # The icon step failed; the flow and resolution do not need it and ran, and the
     # game document could not be composed without the icons.
@@ -104,7 +105,7 @@ async def test_a_failed_step_does_not_stop_the_steps_that_do_not_need_it():
     # Without a decomposition there are no icons, flow or resolution; the beat does not
     # need one.
     q2 = ready()
-    mongo, ica = FakeMongo([q2]), ScriptedIca(decompose=[HTTPException(status_code=400, detail="x")])
+    mongo, ica = FakeMongo([q2]), ScriptedIca(decompose=[ApiError("x")])
     job = await run_job(mongo, ica, [q2["_id"]], "full")
     assert ica.calls == ["objectives", "story", "decompose", "beat"]
     assert job.stages_failed == {"decompose": 1, "compose": 1} and job.status == "completed"
@@ -219,7 +220,7 @@ def test_difficulty_follows_the_tempting_answers_and_the_level():
 
 
 def test_a_rewrite_may_not_widen_a_fact():
-    from claude_exam.api.exam_terms import widened
+    from claude_exam.api.pipeline.exam_terms import widened
 
     assert widened("The agent posts these as definitive.", "The agent posts every finding as definitive.") == ["every"]
     assert widened("It reads all files.", "It reads all the files.") == []

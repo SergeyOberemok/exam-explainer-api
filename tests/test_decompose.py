@@ -2,10 +2,9 @@
 game text, the entities derived from a decomposition, structured outputs with their
 fallback, and the jobs and routes over them."""
 
-import copy
 
 import pytest
-from fastapi import HTTPException
+from fakes import OverIca
 from test_jobs import (
     FakeMongo,
     ScriptedIca,
@@ -21,24 +20,34 @@ from test_jobs import (
     run_job,
 )
 
-from claude_exam.api import batch, decompose, ica_json
-from claude_exam.api.decompose import MAX_PARTS, decomposition_errors, normalize, parts_from, scenario_view
-from claude_exam.api.entities import derive_entities
-from claude_exam.api.flow import (
+from claude_exam.api.errors import ApiError
+from claude_exam.api.llm import ask
+from claude_exam.api.llm.ask import ask_json
+from claude_exam.api.llm.errors import LlmUnavailable
+from claude_exam.api.llm.providers.ica.service import strict_schema
+from claude_exam.api.pipeline import batch, decompose
+from claude_exam.api.pipeline.decompose import (
+    MAX_PARTS,
+    decomposition_errors,
+    parts_from,
+    scenario_view,
+)
+from claude_exam.api.pipeline.entities import derive_entities
+from claude_exam.api.pipeline.flow import (
     flow_errors,
     leak_warning,
     mermaid,
     prune_after_question,
+    resolution_errors,
     the_ask,
     with_question_label,
-    resolution_errors,
 )
-from claude_exam.api.ica_json import ask_json, strict_schema
+from claude_exam.api.pipeline.question_view import key_free
+from claude_exam.api.pipeline.text import normalize
 from claude_exam.api.schemas import (
     DecisionFlow,
     QuestionDecomposition,
 )
-from claude_exam.api.question_view import key_free
 
 pytestmark = pytest.mark.anyio
 MODEL = "claude-haiku-5-5"
@@ -52,7 +61,6 @@ def anyio_backend():
 @pytest.fixture(autouse=True)
 def no_backoff(monkeypatch):
     monkeypatch.setattr(batch, "BACKOFF_SECONDS", 0)
-    monkeypatch.setattr(ica_json, "_NO_SCHEMA", set())
 
 
 def review_question(**kw):
@@ -320,7 +328,7 @@ async def test_ask_json_sends_the_schema_and_falls_back_when_it_is_refused():
         async def chat_model(self, *args, response_format=None, **kwargs):
             if response_format:
                 self.formats.append("refused")
-                raise HTTPException(status_code=502, detail="ICA returned 400: unsupported response_format")
+                raise LlmUnavailable("ICA returned 400: unsupported response_format")
             return await super().chat_model(*args, **kwargs)
 
     refusing = Refusing()
@@ -411,7 +419,7 @@ def test_derived_entities_keep_refs_drop_concepts_and_follow_the_answer_options(
 
 async def test_decompose_job_stores_flow_and_resolution_and_resumes():
     q = review_question()
-    mongo, ica = FakeMongo([q]), ScriptedIca(flow=[HTTPException(status_code=400, detail="x")])
+    mongo, ica = FakeMongo([q]), ScriptedIca(flow=[ApiError("x")])
     job = await run_job(mongo, ica, [q["_id"]], "decompose")
     assert ica.calls == ["decompose", "icons", "flow"] and job.stages_failed == {"flow": 1}
     db = mongo.get_default_database()
@@ -532,13 +540,13 @@ async def test_the_repair_note_shows_the_reply_as_the_code_repaired_it():
     replies = [{"keep": 1, "cut": 2}, {"keep": 2, "cut": 3}]
     prompts = []
 
-    class Ica:
+    class Ica(OverIca):
         async def chat_model(self, model, prompt, **kw):
             prompts.append(prompt)
             body = json.dumps(replies[len(prompts) - 1])
             return {"choices": [{"message": {"content": body}, "finish_reason": "stop"}]}
 
-    parsed, _ = await ica_json.ask_validated(
+    parsed, _ = await ask.ask_validated(
         Ica(),
         MODEL,
         "go",
@@ -561,7 +569,7 @@ async def test_resolve_is_outdated_with_its_flow_and_an_old_record_shape_still_r
     stores = batch.Stores(None, None, None, store)
     assert await batch.is_current("resolve", stores, q)
     # A changed flow prompt outdates the flow, and so the resolution that continues it.
-    from claude_exam.api import flow
+    from claude_exam.api.pipeline import flow
 
     monkeypatch.setattr(flow, "_FLOW_SYSTEM", flow._FLOW_SYSTEM + "\nNew rule.")
     assert not await batch.is_current("flow", stores, q)
@@ -636,7 +644,7 @@ def _resolved(keep_old: bool):
 
 
 def test_a_resolution_may_not_keep_the_old_branch_next_to_its_fix():
-    from claude_exam.api.flow import replaced_errors
+    from claude_exam.api.pipeline.flow import replaced_errors
 
     before = _branching_flow()
     errors = replaced_errors(before, DecisionFlow.model_validate(_resolved(keep_old=True)["flow"]))
@@ -644,7 +652,7 @@ def test_a_resolution_may_not_keep_the_old_branch_next_to_its_fix():
 
 
 def test_the_path_the_fix_replaced_is_pruned_in_code():
-    from claude_exam.api.flow import prune_replaced, replaced_errors
+    from claude_exam.api.pipeline.flow import prune_replaced, replaced_errors
 
     pruned = prune_replaced(_resolved(keep_old=False))
     ids = [n["id"] for n in pruned["flow"]["nodes"]]
@@ -658,7 +666,7 @@ def test_the_path_the_fix_replaced_is_pruned_in_code():
 
 
 def test_a_resolution_keeps_the_start_and_where_the_learner_chose():
-    from claude_exam.api.flow import replaced_errors
+    from claude_exam.api.pipeline.flow import replaced_errors
 
     flow = DecisionFlow.model_validate(_resolved(keep_old=False)["flow"])
     flow.nodes = [n for n in flow.nodes if n.id != "n2"]

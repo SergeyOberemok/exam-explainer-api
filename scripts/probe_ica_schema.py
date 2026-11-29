@@ -2,7 +2,7 @@
 
 Sends one tiny request per model with a strict JSON schema whose answer the model would
 not produce on its own (a fixed enum value and an integer), and prints per model whether
-the request was accepted and the reply matches the schema. `ica_json.ask_json` falls back
+the request was accepted and the reply matches the schema. `IcaInterrogationService` falls back
 to `json_object` for a model that rejects the format; this tells which case applies.
 
 Found on 2026-11-25: every model accepted the format and followed this flat schema, but
@@ -11,7 +11,7 @@ required field of a large one. So ICA's structured outputs are best effort: the 
 still spell out the object and the code gates still validate it.
 
 Usage: uv run python scripts/probe_ica_schema.py [MODEL ...]
-Without models every `IcaModelId` is probed. Costs one small ICA call per model.
+Without models every `ModelId` is probed. Costs one small ICA call per model.
 """
 
 import asyncio
@@ -19,11 +19,10 @@ import json
 import sys
 from typing import get_args
 
-from fastapi import HTTPException
-
 from claude_exam.api.config import get_settings
-from claude_exam.api.ica import IcaClient
-from claude_exam.api.schemas import IcaModelId
+from claude_exam.api.llm.errors import LlmError
+from claude_exam.api.llm.providers.ica.client import IcaClient
+from claude_exam.api.llm.types import ModelId
 
 SCHEMA = {
     "type": "object",
@@ -52,7 +51,7 @@ def matches(reply: dict) -> bool:
 async def probe(ica: IcaClient, model: str) -> str:
     try:
         data = await ica.chat_model(model, PROMPT, response_format=FORMAT)
-    except HTTPException as exc:
+    except LlmError as exc:
         return f"REJECTED ({exc.status_code}): {str(exc.detail)[:200]}"
     content = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
     try:
@@ -65,7 +64,7 @@ async def probe(ica: IcaClient, model: str) -> str:
 
 async def main() -> None:
     settings = get_settings()
-    models = sys.argv[1:] or list(get_args(IcaModelId))
+    models = sys.argv[1:] or list(get_args(ModelId))
     ica = IcaClient(settings.ica_url, settings.ica_api_key)
     try:
         for model in models:

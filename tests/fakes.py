@@ -1,13 +1,35 @@
-"""In-memory stand-ins for the PyMongo async collections the API uses.
+"""In-memory stand-ins for the PyMongo async collections the API uses, and the base of
+the fake model providers.
 
-They implement only the operators the code sends, with MongoDB's semantics for them
-(including array fields and `a.<n>` index paths). `tests/test_game_mongo.py` runs the same
-repository calls against a real MongoDB when one is configured, to keep these honest.
+The collections implement only the operators the code sends, with MongoDB's semantics for
+them (including array fields and `a.<n>` index paths). `tests/test_game_mongo.py` runs the
+same repository calls against a real MongoDB when one is configured, to keep these honest.
 """
 
 import copy
 
 from bson import ObjectId
+
+from claude_exam.api.llm.providers.ica.service import IcaInterrogationService
+
+
+class OverIca:
+    """Mixin for a fake ICA client (one with `chat_model` returning ICA's raw reply): it
+    is also an `InterrogationService`, answering through the real ICA adapter, so a test
+    exercises the adapter (reply shape, schema fallback) as production does. The
+    adapter's memory of refused schemas lives as long as the fake."""
+
+    def _service(self) -> IcaInterrogationService:
+        service = self.__dict__.get("_ica_service")
+        if service is None:
+            service = self.__dict__["_ica_service"] = IcaInterrogationService(self)
+        return service
+
+    async def complete(self, request):
+        return await self._service().complete(request)
+
+    async def aclose(self) -> None:
+        pass
 
 MISSING = object()
 

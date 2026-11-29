@@ -24,11 +24,11 @@ import sys
 from bson import ObjectId
 from pymongo import MongoClient
 
-from claude_exam.api.decompose import read_decomposition
-from claude_exam.api.entities import derive_entities
 from claude_exam.api.icon_catalog import KIND_FALLBACK, known
-from claude_exam.api.question_view import key_free
-from claude_exam.api.schemas import PromptEntities, VisualEntity
+from claude_exam.api.pipeline.decompose import read_decomposition
+from claude_exam.api.pipeline.entities import derive_entities
+from claude_exam.api.pipeline.question_view import key_free
+from claude_exam.api.schemas import VisualEntity
 
 
 def database_url(args: list[str]) -> str:

@@ -6,9 +6,18 @@ from pathlib import Path
 
 import pytest
 from bson import ObjectId
-from fastapi import HTTPException
 from test_entities import FakeIca, reply
 
+from claude_exam.api.errors import ApiError
+from claude_exam.api.pipeline.story import (
+    MAX_LINE_WORDS,
+    SEED_LINE_WORDS,
+    _build_system_message,
+    _build_user_message,
+    parse_story,
+    record_fields,
+    write_story,
+)
 from claude_exam.api.scenario_catalog import (
     BY_KEY,
     SCENARIOS,
@@ -17,15 +26,6 @@ from claude_exam.api.scenario_catalog import (
     split_scenario,
     stem_of,
     text_hash,
-)
-from claude_exam.api.story import (
-    MAX_LINE_WORDS,
-    SEED_LINE_WORDS,
-    _build_system_message,
-    _build_user_message,
-    parse_story,
-    record_fields,
-    write_story,
 )
 
 pytestmark = pytest.mark.anyio
@@ -112,7 +112,7 @@ def test_parse_returns_the_fields_to_store():
     ],
 )
 def test_parse_rejects_what_would_break_the_story(changes):
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(ApiError) as exc:
         parse_story({**GOOD, **changes}, DOC["prompt"]["answers"], correct=[1])
     assert exc.value.status_code == 502
 
@@ -127,7 +127,7 @@ def test_parse_rejects_what_would_break_the_story(changes):
     ],
 )
 def test_parse_rejects_a_seed_beat_that_is_empty_or_names_an_answer(beat):
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(ApiError) as exc:
         parse_story({**GOOD, "beat": beat}, DOC["prompt"]["answers"], correct=[1], with_beat=True)
     assert exc.value.status_code == 502
 
@@ -137,7 +137,7 @@ def test_lines_after_the_answer_may_name_a_wrong_answer_but_not_the_correct_one(
     wrong = {**GOOD, "fail": "Someone decided to lower the temperature, and nothing changed."}
     assert parse_story(wrong, answers, correct=[1])["fail"] == wrong["fail"]
     for name in ("win", "fail"):
-        with pytest.raises(HTTPException):
+        with pytest.raises(ApiError):
             parse_story({**GOOD, name: "They write explicit escalation criteria."}, answers, correct=[1])
     # Hand-written seed lines may be longer than the model's.
     long = {**GOOD, "win": " ".join(["word"] * (MAX_LINE_WORDS + 1))}
@@ -154,8 +154,8 @@ def test_messages_carry_the_chapter_and_the_stem_only():
 
 
 def test_without_a_cast_the_prompts_name_no_person():
-    from claude_exam.api import beat
-    from claude_exam.api.question_view import key_free
+    from claude_exam.api.pipeline import beat
+    from claude_exam.api.pipeline.question_view import key_free
 
     assert not any(s.cast for s in SCENARIOS)
     no_paragraph = with_question("The agent escalates too often. What should change?")
@@ -180,7 +180,7 @@ async def test_write_story_returns_fields_and_meta():
 
 
 async def test_write_story_rejects_a_truncated_reply():
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(ApiError) as exc:
         await write_story(FakeIca(reply(GOOD, finish_reason="length")), DOC, "claude-haiku-5-5")
     assert exc.value.status_code == 502
 
@@ -191,7 +191,7 @@ async def test_write_story_rejects_a_truncated_reply():
 )
 async def test_question_of_an_unknown_scenario_or_without_a_key_is_refused_without_calling_the_model(doc):
     ica = FakeIca(reply(GOOD))
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(ApiError) as exc:
         await write_story(ica, doc, "claude-haiku-5-5")
     assert exc.value.status_code == 422 and ica.calls == []
 

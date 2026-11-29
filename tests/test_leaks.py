@@ -2,7 +2,6 @@
 decomposition, the flow and the beat, and the semantic parts."""
 
 import pytest
-from fastapi import HTTPException
 from test_jobs import (
     FakeMongo,
     ScriptedIca,
@@ -12,16 +11,16 @@ from test_jobs import (
     question,
     reply,
     run_job,
-    story_reply,
 )
 
-from claude_exam.api import batch
-from claude_exam.api.beat import beat_and_store, beat_errors, beat_item
-from claude_exam.api.decompose import decomposition_errors
-from claude_exam.api.flow import flow_errors
-from claude_exam.api.leaks import AnswerOnly, answer_only, leak, leak_errors
-from claude_exam.api.pipeline_keys import Records, is_current
-from claude_exam.api.question_view import key_free
+from claude_exam.api.errors import ApiError
+from claude_exam.api.pipeline import batch
+from claude_exam.api.pipeline.beat import beat_and_store, beat_errors, beat_item
+from claude_exam.api.pipeline.decompose import decomposition_errors
+from claude_exam.api.pipeline.flow import flow_errors
+from claude_exam.api.pipeline.keys import Records, is_current
+from claude_exam.api.pipeline.leaks import AnswerOnly, answer_only, leak, leak_errors
+from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.scenario_catalog import text_hash
 from claude_exam.api.schemas import QuestionDecomposition
 
@@ -138,7 +137,7 @@ async def test_a_leaking_beat_is_sent_back_and_repaired():
 
 
 async def test_a_beat_needs_a_stage():
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(ApiError) as exc:
         await beat_item(ScriptedIca(), question(), {"scenario": "", "stage": ""}, MODEL)
     assert exc.value.status_code == 422
 
@@ -155,7 +154,7 @@ async def test_the_beat_is_written_on_the_story_record_and_a_seed_beat_is_curren
     mongo, ica = FakeMongo([q]), ScriptedIca()
     stories = mongo.get_default_database()["question_story"]
     # No story record: nothing to set the beat in.
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(ApiError) as exc:
         await beat_and_store(ica, stories, q, MODEL)
     assert exc.value.status_code == 404 and ica.calls == []
 
@@ -174,7 +173,7 @@ async def test_the_beat_is_written_on_the_story_record_and_a_seed_beat_is_curren
 
 
 def test_the_beat_key_covers_the_answer_only_entities_its_gate_tested():
-    from claude_exam.api import beat
+    from claude_exam.api.pipeline import beat
 
     q = question()
     q["prompt"]["question"] = (

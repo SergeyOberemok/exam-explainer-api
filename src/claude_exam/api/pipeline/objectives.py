@@ -1,4 +1,4 @@
-"""Learning-objective tagging of exam questions (an ICA call of its own).
+"""Learning-objective tagging of exam questions (a model call of its own).
 
 For one question the model picks, from the closed list in `objective_catalog.py`, the
 objective it tests (and up to two more it touches), a thinking level, which wrong
@@ -13,23 +13,24 @@ objective is rejected, and the question stays untagged until it is tagged again
 """
 
 import logging
-from datetime import datetime, timezone
 
-from fastapi import HTTPException
-from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
 
 from claude_exam.api.game.domain import answers_of, correct_indices, letter_to_index
-from claude_exam.api.ica import IcaClient
-from claude_exam.api.ica_json import ask_json
+from claude_exam.api.llm.ask import ask_json
+from claude_exam.api.llm.errors import ReplyRejected
+from claude_exam.api.llm.service import InterrogationService
+from claude_exam.api.llm.types import CallMeta, ModelId
 from claude_exam.api.objective_catalog import (
     OBJECTIVES,
     for_section,
     known,
     normalize_section,
 )
-from claude_exam.api.schemas import IcaMeta, IcaModelId, QuestionObjectives
-from claude_exam.api.step_key import key_or_none, step_key
+from claude_exam.api.pipeline.errors import NotProcessable
+from claude_exam.api.pipeline.records import upsert_record
+from claude_exam.api.pipeline.step_key import key_or_none, step_key
+from claude_exam.api.schemas import QuestionObjectives
 
 logger = logging.getLogger(__name__)
 
@@ -166,8 +167,8 @@ def parse_objectives(parsed: dict, section: str, n_answers: int, correct: list[i
     question while the section is only a label.
     """
 
-    def bad(msg: str) -> HTTPException:
-        return HTTPException(status_code=502, detail=f"Objectives output rejected: {msg}")
+    def bad(msg: str) -> ReplyRejected:
+        return ReplyRejected(f"Objectives output rejected: {msg}")
 
     primary = known(parsed.get("primary"))
     if primary is None:
@@ -248,13 +249,10 @@ def messages(doc: dict) -> tuple[str, str]:
     correct = correct_indices(doc)
     # Not retried by a job (unlike 502): asking again cannot help.
     if not n_answers or not correct:
-        raise HTTPException(status_code=422, detail="question has no answers or no answer key")
+        raise NotProcessable("question has no answers or no answer key")
     if not for_section(section):
-        raise HTTPException(
-            status_code=422,
-            detail=f"no objectives for section {normalize_section(section)!r}; "
-            "add them to objective_catalog.py",
-        )
+        raise NotProcessable(f"no objectives for section {normalize_section(section)!r}; "
+            "add them to objective_catalog.py")
     return _build_system_message(section, n_answers, correct), _build_user_message(doc, correct)
 
 
@@ -265,42 +263,36 @@ def input_key(doc: dict) -> str | None:
 
 
 async def tag_question(
-    ica: IcaClient, doc: dict, model_id: IcaModelId, max_tokens: int | None = None
-) -> tuple[dict, IcaMeta]:
-    """Ask the ICA chat model for the objective tags of one `examination` question."""
+    llm: InterrogationService, doc: dict, model_id: ModelId, max_tokens: int | None = None
+) -> tuple[dict, CallMeta]:
+    """Ask the model for the objective tags of one `examination` question."""
     system, user = messages(doc)
     parsed, meta = await ask_json(
-        ica, model_id, user, system=system, what="objectives", max_tokens=max_tokens
+        llm, model_id, user, system=system, what="objectives", max_tokens=max_tokens
     )
     section = doc.get("section") or ""
     return parse_objectives(parsed, section, len(answers_of(doc)), correct_indices(doc)), meta
 
 
 async def tag_and_store(
-    ica: IcaClient,
+    llm: InterrogationService,
     objectives: AsyncCollection,
     doc: dict,
-    model_id: IcaModelId,
+    model_id: ModelId,
     max_tokens: int | None = None,
 ) -> QuestionObjectives:
     """Tag one `examination` question and store the result, replacing an earlier record
     of the same question. Errors propagate and leave the earlier record as it was."""
-    fields, meta = await tag_question(ica, doc, model_id, max_tokens)
-    now = datetime.now(timezone.utc)
-    stored = await objectives.find_one_and_update(
-        {"question_id": str(doc["_id"])},
+    fields, meta = await tag_question(llm, doc, model_id, max_tokens)
+    stored = await upsert_record(
+        objectives,
+        str(doc["_id"]),
         {
-            "$set": {
-                **fields,
-                "section": doc.get("section") or "",
-                "input_key": input_key(doc),
-                "ica": meta.model_dump(),
-                "updated_at": now,
-            },
-            "$setOnInsert": {"created_at": now},
+            **fields,
+            "section": doc.get("section") or "",
+            "input_key": input_key(doc),
+            "ica": meta.model_dump(),
         },
-        upsert=True,
-        return_document=ReturnDocument.AFTER,
     )
     return QuestionObjectives(**stored)
 

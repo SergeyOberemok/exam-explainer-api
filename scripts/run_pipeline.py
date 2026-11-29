@@ -45,13 +45,15 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from pymongo import AsyncMongoClient
 
-from claude_exam.api import batch
 from claude_exam.api.config import get_settings
-from claude_exam.api.flow import mermaid
 from claude_exam.api.game.domain import answers_of, correct_indices
-from claude_exam.api.ica import IcaClient
-from claude_exam.api.pipeline_preview import Result, run_dry
-from claude_exam.api.schemas import IcaModelId, JobMode, JobStage, SimplificationJob
+from claude_exam.api.llm.providers import build_llm
+from claude_exam.api.llm.service import InterrogationService
+from claude_exam.api.llm.types import ModelId
+from claude_exam.api.pipeline import batch
+from claude_exam.api.pipeline.flow import mermaid
+from claude_exam.api.pipeline.preview import Result, run_dry
+from claude_exam.api.schemas import JobMode, JobStage, SimplificationJob
 from claude_exam.html_clean import clean_plain, clean_question
 
 
@@ -61,7 +63,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("database_url", nargs="?")
     parser.add_argument("--stages", default="")
     parser.add_argument("--mode", default="full", choices=list(batch.STAGES))
-    parser.add_argument("--model", default="claude-haiku-5-5", choices=list(get_args(IcaModelId)))
+    parser.add_argument("--model", default="claude-haiku-5-5", choices=list(get_args(ModelId)))
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--show", action="store_true")
@@ -80,10 +82,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return args
 
 
-# --- a dry run (claude_exam.api.pipeline_preview) or a real job ----------------------
+# --- a dry run (claude_exam.api.pipeline.preview) or a real job ----------------------
 
 
-async def dry_run(args, ica: IcaClient, db, doc: dict) -> Result:
+async def dry_run(args, llm: InterrogationService, db, doc: dict) -> Result:
     question_id = str(doc["_id"])
     result = Result.from_records(
         doc,
@@ -92,7 +94,7 @@ async def dry_run(args, ica: IcaClient, db, doc: dict) -> Result:
     story = await db["question_story"].find_one({"question_id": question_id})
     tags = await db["question_objectives"].find_one({"question_id": question_id})
     async for step in run_dry(
-        ica, doc, result, story, args.stage_list, args.model, objectives_record=tags
+        llm, doc, result, story, args.stage_list, args.model, objectives_record=tags
     ):
         print_step(step)
     if result.beat is None:
@@ -100,7 +102,7 @@ async def dry_run(args, ica: IcaClient, db, doc: dict) -> Result:
     return result
 
 
-async def real_run(args, ica: IcaClient, mongo: AsyncMongoClient, db, doc: dict) -> Result:
+async def real_run(args, llm: InterrogationService, mongo: AsyncMongoClient, db, doc: dict) -> Result:
     jobs = db["simplification_jobs"]
     mode: JobMode = args.mode
     inserted = await jobs.insert_one(
@@ -109,7 +111,7 @@ async def real_run(args, ica: IcaClient, mongo: AsyncMongoClient, db, doc: dict)
     print(f"  job {inserted.inserted_id} ({'all chosen steps' if args.force else 'only what is missing'})")
     await batch.run_simplification_job(
         mongo,
-        ica,
+        llm,
         asyncio.Semaphore(1),
         inserted.inserted_id,
         [doc["_id"]],
@@ -243,7 +245,7 @@ async def main(argv: list[str]) -> int:
     logging.getLogger("claude_exam").setLevel(logging.INFO)
     settings = get_settings()
     mongo = AsyncMongoClient(args.database_url or settings.database_url)
-    ica = IcaClient(settings.ica_url, settings.ica_api_key)
+    llm = build_llm(settings)
     try:
         db = mongo.get_default_database()
         doc = await db["examination"].find_one({"_id": args.object_id})
@@ -253,9 +255,9 @@ async def main(argv: list[str]) -> int:
         how = "dry run, nothing is written" if args.dry_run else "real run, records are updated"
         print(f"{args.question_id} ({doc.get('section', '')}) - {how}; steps: {', '.join(args.stage_list)}")
         if args.dry_run:
-            result = await dry_run(args, ica, db, doc)
+            result = await dry_run(args, llm, db, doc)
         else:
-            result = await real_run(args, ica, mongo, db, doc)
+            result = await real_run(args, llm, mongo, db, doc)
 
         if args.show:
             show(doc, result)
@@ -271,7 +273,7 @@ async def main(argv: list[str]) -> int:
             print(f"\nwritten to {args.out}")
         return 1 if any(s["status"].startswith("failed") for s in result.steps) else 0
     finally:
-        await ica.aclose()
+        await llm.aclose()
         await mongo.close()
 
 

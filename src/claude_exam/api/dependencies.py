@@ -1,5 +1,6 @@
 import asyncio
 import re
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Annotated
 
@@ -9,18 +10,32 @@ from fastapi import Depends, HTTPException, Query, Request
 from pymongo import AsyncMongoClient
 from pymongo.asynchronous.collection import AsyncCollection
 
+from claude_exam.api.game.card_repository import CardRepository
+from claude_exam.api.game.card_service import CardService
 from claude_exam.api.game.errors import (
     QuestionNotFound,
     RoundNotFound,
 )
-from claude_exam.api.game.card_repository import CardRepository
-from claude_exam.api.game.card_service import CardService
 from claude_exam.api.game.repository import RoundRepository
-from claude_exam.api.ica import IcaClient
+from claude_exam.api.llm.providers.ica.client import IcaClient
+from claude_exam.api.llm.service import InterrogationService
+
+
+def get_llm(request: Request) -> InterrogationService:
+    """The model provider the pipeline asks (`llm.providers.build_llm`)."""
+    return request.app.state.llm
+
+
+LlmDep = Annotated[InterrogationService, Depends(get_llm)]
 
 
 def get_ica_client(request: Request) -> IcaClient:
-    return request.app.state.ica_client
+    """The raw ICA client, for the `/ica` routes (assistants and agents are ICA-only).
+    503 when the configured provider is not ICA."""
+    client = getattr(request.app.state, "ica_client", None)
+    if client is None:
+        raise HTTPException(status_code=503, detail="the model provider is not ICA")
+    return client
 
 
 IcaClientDep = Annotated[IcaClient, Depends(get_ica_client)]
@@ -100,6 +115,28 @@ def get_simplification_lock(request: Request) -> asyncio.Semaphore:
 
 
 SimplificationLockDep = Annotated[asyncio.Semaphore, Depends(get_simplification_lock)]
+
+
+def refuse_while_a_job_runs(lock: asyncio.Semaphore) -> None:
+    """A route that asks the model on its own shares the job lock, so it never adds model
+    load on top of a running job: while one runs it answers 409 instead of waiting."""
+    if lock.locked():
+        raise HTTPException(
+            status_code=409,
+            detail="a simplification job is running; retry when it has finished",
+        )
+
+
+async def hold_job_lock(lock: SimplificationLockDep) -> AsyncIterator[None]:
+    """Holds the job lock for the route's body (409 while a job runs)."""
+    refuse_while_a_job_runs(lock)
+    async with lock:
+        yield
+
+
+# `scope="function"`: the lock is released when the route returns, before the response
+# is sent.
+ExclusiveRunDep = Annotated[None, Depends(hold_job_lock, scope="function")]
 
 
 def get_pipeline_concurrency(request: Request) -> int:

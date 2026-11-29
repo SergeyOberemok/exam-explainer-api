@@ -1,0 +1,44 @@
+"""Why a pipeline step refuses to run or to store, apart from model failures
+(`llm.errors`). None of these is retried by a job: asking again cannot help."""
+
+from claude_exam.api.errors import ApiError
+
+
+class NotProcessable(ApiError):
+    """The question cannot go through this step as it is (no answers, no answer key, no
+    objectives for its section, a scenario no chapter claims, not ready for the game)."""
+
+    status_code = 422
+    code = "not_processable"
+    detail = "the question cannot go through this step"
+
+
+class MissingInput(ApiError):
+    """A record this step reads is missing or outdated (the question, its story record,
+    decomposition or flow): run the step that writes it first."""
+
+    status_code = 404
+    code = "missing_input"
+    detail = "a record this step needs is missing"
+
+
+class RecordChanged(ApiError):
+    """The record was rewritten while this step worked on it; run the step again."""
+
+    status_code = 409
+    code = "record_changed"
+    detail = "the record changed meanwhile; retry"
+
+
+class NeedsStep(ApiError):
+    """A dry run step whose input an earlier step of the same run did not produce."""
+
+    status_code = 409
+    code = "needs_step"
+    detail = "run the step this one needs first"
+
+
+class NoDryRun(ApiError):
+    status_code = 400
+    code = "no_dry_run"
+    detail = "no dry run for this step: its stored record is used"

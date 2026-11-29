@@ -22,10 +22,8 @@ import pytest
 from bson import ObjectId
 from fakes import FakeCollection, FakeRounds
 from fastapi.testclient import TestClient
-
 from test_jobs import decomposition_reply, flow_reply, resolution_reply
 
-from claude_exam.api import compose
 from claude_exam.api.dependencies import (
     get_async_collection,
     get_async_game_question_collection,
@@ -33,6 +31,7 @@ from claude_exam.api.dependencies import (
 )
 from claude_exam.api.icon_catalog import ICONS
 from claude_exam.api.main import app
+from claude_exam.api.pipeline import compose
 from claude_exam.api.scenario_catalog import text_hash
 
 CONTRACT_DIR = Path(__file__).parent / "contract"

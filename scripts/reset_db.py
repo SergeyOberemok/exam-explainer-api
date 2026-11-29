@@ -23,7 +23,7 @@ import sys
 
 from pymongo import MongoClient
 
-from claude_exam.api import hold
+from claude_exam.api.pipeline import hold
 
 KEPT = "examination"
 

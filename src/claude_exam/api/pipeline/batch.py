@@ -1,33 +1,36 @@
 import asyncio
 import logging
-from datetime import datetime, timezone
 from typing import NamedTuple
 
 from bson import ObjectId
-from fastapi import HTTPException
 from pymongo import AsyncMongoClient
 
-from claude_exam.api import hold, pipeline_keys
-from claude_exam.api.beat import beat_and_store
-from claude_exam.api.compose import compose_and_store, set_held
-from claude_exam.api.decompose import decompose_and_store, read_decomposition
-from claude_exam.api.flow import flow_and_store, resolve_and_store
+from claude_exam.api.errors import ApiError
 from claude_exam.api.game.domain import difficulty_of, story_of
-from claude_exam.api.ica import IcaClient
-from claude_exam.api.icons import assign_and_store
-from claude_exam.api.objectives import tag_and_store
-from claude_exam.api.pipeline_keys import Records
-from claude_exam.api.schemas import IcaModelId, JobMode, JobStage
-from claude_exam.api.story import story_and_store
+from claude_exam.api.llm.service import InterrogationService
+from claude_exam.api.llm.types import ModelId
+from claude_exam.api.pipeline import hold
+from claude_exam.api.pipeline import keys as pipeline_keys
+from claude_exam.api.pipeline.beat import beat_and_store
+from claude_exam.api.pipeline.compose import compose_and_store, set_held
+from claude_exam.api.pipeline.decompose import decompose_and_store, read_decomposition
+from claude_exam.api.pipeline.errors import MissingInput
+from claude_exam.api.pipeline.flow import flow_and_store, resolve_and_store
+from claude_exam.api.pipeline.icons import assign_and_store
+from claude_exam.api.pipeline.keys import Records
+from claude_exam.api.pipeline.objectives import tag_and_store
+from claude_exam.api.pipeline.records import utc_now
+from claude_exam.api.pipeline.story import story_and_store
+from claude_exam.api.schemas import JobMode, JobStage
 
 logger = logging.getLogger(__name__)
 
-# Transient ICA failures worth retrying: rate limit, bad gateway / unparsable
+# Transient model failures worth retrying: rate limit, bad gateway / unparsable
 # model output, timeout. Value = max retries.
 RETRIES_BY_STATUS = {429: 3, 502: 2, 504: 2}
 BACKOFF_SECONDS = 5.0
-# A running job refreshes `heartbeat_at` before every ICA attempt. Must exceed
-# the ICA call timeout plus the longest backoff sleep.
+# A running job refreshes `heartbeat_at` before every model attempt. Must exceed
+# the model call timeout plus the longest backoff sleep.
 STALE_JOB_SECONDS = 15 * 60
 # Questions a job works on at the same time, unless the caller says otherwise
 # (`PIPELINE_CONCURRENCY` in the settings). The steps of one question stay in order.
@@ -83,19 +86,15 @@ class Stores(NamedTuple):
     game_question: object = None
 
 
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
 def new_job(
     source: str,
-    model_id: IcaModelId,
+    model_id: ModelId,
     total: int,
     mode: JobMode,
     only_missing: bool = False,
 ) -> dict:
     """A queued job document for `simplification_jobs` (the layout `SimplificationJob` reads)."""
-    now = _now()
+    now = utc_now()
     return {
         "source": source,
         "model_id": model_id,
@@ -118,18 +117,18 @@ def new_job(
 
 
 async def _heartbeat(jobs, job_id: ObjectId) -> None:
-    await jobs.update_one({"_id": job_id}, {"$set": {"heartbeat_at": _now()}})
+    await jobs.update_one({"_id": job_id}, {"$set": {"heartbeat_at": utc_now()}})
 
 
 async def _with_retry(operation, jobs, job_id: ObjectId) -> None:
-    """Run `operation()`, retrying transient ICA failures with backoff."""
+    """Run `operation()`, retrying transient model failures with backoff."""
     attempt = 0
     while True:
         await _heartbeat(jobs, job_id)
         try:
             await operation()
             return
-        except HTTPException as exc:
+        except ApiError as exc:
             if attempt >= RETRIES_BY_STATUS.get(exc.status_code, 0):
                 raise
             await asyncio.sleep(BACKOFF_SECONDS * 2**attempt)
@@ -196,27 +195,27 @@ async def release_if_ready(stores: Stores, doc: dict) -> bool:
     return True
 
 
-def _step(stage: JobStage, ica: IcaClient, stores: Stores, doc: dict, model_id: IcaModelId):
+def _step(stage: JobStage, llm: InterrogationService, stores: Stores, doc: dict, model_id: ModelId):
     """The operation of one pipeline step for one question."""
 
     async def objectives():
-        await tag_and_store(ica, stores.objectives, doc, model_id)
+        await tag_and_store(llm, stores.objectives, doc, model_id)
 
     async def story():
         tags = await stores.objectives.find_one({"question_id": str(doc["_id"])})
         await story_and_store(
-            ica, stores.story, doc, model_id, difficulty=difficulty_of(tags)
+            llm, stores.story, doc, model_id, difficulty=difficulty_of(tags)
         )
 
     async def decomposed():
-        await decompose_and_store(ica, stores.decomposition, doc, model_id)
+        await decompose_and_store(llm, stores.decomposition, doc, model_id)
 
     async def drawn():
-        await flow_and_store(ica, stores.decomposition, doc, model_id)
+        await flow_and_store(llm, stores.decomposition, doc, model_id)
 
     async def resolved():
         await resolve_and_store(
-            ica, stores.decomposition, doc, model_id, place=await _story(stores, doc)
+            llm, stores.decomposition, doc, model_id, place=await _story(stores, doc)
         )
 
     async def composed():
@@ -226,11 +225,11 @@ def _step(stage: JobStage, ica: IcaClient, stores: Stores, doc: dict, model_id: 
         )
 
     async def icons():
-        await assign_and_store(ica, stores.decomposition, doc, model_id)
+        await assign_and_store(llm, stores.decomposition, doc, model_id)
 
     async def written():
         await beat_and_store(
-            ica, stores.story, doc, model_id, decomposition=await _decomposition(stores, doc)
+            llm, stores.story, doc, model_id, decomposition=await _decomposition(stores, doc)
         )
 
     return {
@@ -247,11 +246,11 @@ def _step(stage: JobStage, ica: IcaClient, stores: Stores, doc: dict, model_id: 
 
 async def _process(
     object_id: ObjectId,
-    ica: IcaClient,
+    llm: InterrogationService,
     stores: Stores,
     jobs,
     job_id: ObjectId,
-    model_id: IcaModelId,
+    model_id: ModelId,
     mode: JobMode,
     only_missing: bool,
     stages: tuple[JobStage, ...] | None = None,
@@ -279,7 +278,7 @@ async def _process(
     try:
         doc = await stores.examination.find_one({"_id": object_id})
         if doc is None:
-            raise HTTPException(status_code=404, detail="question not found")
+            raise MissingInput("question not found")
         for stage in stages:
             if _NEEDS.get(stage) in blocked:
                 blocked.add(stage)
@@ -288,18 +287,18 @@ async def _process(
                 if only_missing and await is_current(stage, stores, doc):
                     skipped += 1
                     continue
-                await _with_retry(_step(stage, ica, stores, doc, model_id), jobs, job_id)
+                await _with_retry(_step(stage, llm, stores, doc, model_id), jobs, job_id)
                 stored += 1
-            except HTTPException as exc:
+            except ApiError as exc:
                 failed(stage, exc.status_code, str(exc.detail))
         await release_if_ready(stores, doc)
-    except HTTPException as exc:
+    except ApiError as exc:
         failed(stage, exc.status_code, str(exc.detail))
     except Exception as exc:  # keep the batch going on any per-question failure
         logger.exception("%s failed for %s", stage, question_id)
         failed(stage, 500, f"{type(exc).__name__}: {exc}")
 
-    update: dict = {"$inc": {"processed": 1}, "$set": {"heartbeat_at": _now()}}
+    update: dict = {"$inc": {"processed": 1}, "$set": {"heartbeat_at": utc_now()}}
     if errors:
         update["$inc"]["failed"] = 1
         update["$push"] = {"errors": {"$each": errors}}
@@ -320,11 +319,11 @@ async def _process(
 
 async def run_simplification_job(
     mongo: AsyncMongoClient,
-    ica: IcaClient,
+    llm: InterrogationService,
     lock: asyncio.Semaphore,
     job_id: ObjectId,
     question_ids: list[ObjectId],
-    model_id: IcaModelId,
+    model_id: ModelId,
     mode: JobMode = "full",
     only_missing: bool = False,
     concurrency: int = 1,
@@ -338,13 +337,13 @@ async def run_simplification_job(
     With `only_missing`, a step is skipped for a question that has its result by the
     time the job reaches it (`is_current`), and a question whose every step was skipped
     counts as `skipped`. So a repeated backfill, one queued behind an import job, or a
-    "full" job run again after a crash costs ICA calls only for what is left.
+    "full" job run again after a crash costs model calls only for what is left.
 
     The steps retry separately. A failure is recorded on the job with the step it comes
     from (`stage`) and the question goes on with the steps that do not need the failed
     one (`_NEEDS`); what was stored is kept. Progress is written after every question.
     Jobs in this process run one at a time (`lock`) so concurrent imports do not
-    multiply ICA load. The job fails only when no question got anything stored.
+    multiply model load. The job fails only when no question got anything stored.
 
     `stages` replaces the steps of `mode` (in the order given): how
     `scripts/run_pipeline.py` runs a chosen few steps for one question.
@@ -367,8 +366,8 @@ async def run_simplification_job(
                 {
                     "$set": {
                         "status": "running",
-                        "started_at": _now(),
-                        "heartbeat_at": _now(),
+                        "started_at": utc_now(),
+                        "heartbeat_at": utc_now(),
                     }
                 },
             )
@@ -378,7 +377,7 @@ async def run_simplification_job(
                 async with slots:
                     return await _process(
                         object_id,
-                        ica,
+                        llm,
                         stores,
                         jobs,
                         job_id,
@@ -389,7 +388,7 @@ async def run_simplification_job(
                     )
 
             results = await asyncio.gather(*(one(i) for i in question_ids))
-        # Every question failing (bad key, ICA down) is a failed job, not a completed one.
+        # Every question failing (bad key, provider down) is a failed job, not a completed one.
         if question_ids and not any(results):
             status = "failed"
     except Exception:
@@ -398,7 +397,7 @@ async def run_simplification_job(
 
     try:
         await jobs.update_one(
-            {"_id": job_id}, {"$set": {"status": status, "finished_at": _now()}}
+            {"_id": job_id}, {"$set": {"status": status, "finished_at": utc_now()}}
         )
     except Exception:
         # Mongo itself may be the reason we crashed; the stale-job sweep will catch it.

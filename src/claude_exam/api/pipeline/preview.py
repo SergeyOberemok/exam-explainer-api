@@ -11,23 +11,23 @@ A dry decomposition also builds its parts and entities, as storing it would.
 import time
 from collections.abc import AsyncIterator, Sequence
 
-from fastapi import HTTPException
-
-from claude_exam.api.beat import beat_item
-from claude_exam.api.compose import compose as compose_document
-from claude_exam.api.decompose import (
+from claude_exam.api.errors import ApiError
+from claude_exam.api.game.domain import answers_of, correct_indices, story_of
+from claude_exam.api.llm.service import InterrogationService
+from claude_exam.api.pipeline.beat import beat_item
+from claude_exam.api.pipeline.compose import compose as compose_document
+from claude_exam.api.pipeline.decompose import (
     decompose_item,
     has_flow,
     has_resolution,
     parts_from,
     read_decomposition,
 )
-from claude_exam.api.entities import derive_entities
-from claude_exam.api.flow import flow_item, leak_warning, mermaid, resolve_item
-from claude_exam.api.game.domain import answers_of, correct_indices, story_of
-from claude_exam.api.ica import IcaClient
-from claude_exam.api.icons import pick_icons, stored_entities
-from claude_exam.api.question_view import key_free
+from claude_exam.api.pipeline.entities import derive_entities
+from claude_exam.api.pipeline.errors import NeedsStep, NoDryRun, NotProcessable
+from claude_exam.api.pipeline.flow import flow_item, leak_warning, mermaid, resolve_item
+from claude_exam.api.pipeline.icons import pick_icons, stored_entities
+from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.scenario_catalog import (
     scenario_of,
     split_scenario,
@@ -136,11 +136,11 @@ class Result:
 
 def need(value, what: str) -> None:
     if value is None:
-        raise HTTPException(status_code=409, detail=f"needs {what}: run that step first (or store one)")
+        raise NeedsStep(f"needs {what}: run that step first (or store one)")
 
 
 async def run_dry(
-    ica: IcaClient,
+    llm: InterrogationService,
     doc: dict,
     result: Result,
     story_record: dict | None,
@@ -157,7 +157,7 @@ async def run_dry(
 
     async def run(stage: str, warnings: list[str]):
         if stage == "decompose":
-            result.decomposition, meta = await decompose_item(ica, doc, model)
+            result.decomposition, meta = await decompose_item(llm, doc, model)
             result.parts = parts_from(result.decomposition, q)
             result.entities = derive_entities(result.decomposition, q)
             result.icons = None
@@ -165,19 +165,19 @@ async def run_dry(
             return meta
         if stage == "beat":
             result.beat, meta = await beat_item(
-                ica, doc, story, model, decomposition=result.decomposition
+                llm, doc, story, model, decomposition=result.decomposition
             )
             story["beat"] = result.beat
             return meta
         if stage == "icons":
             need(result.decomposition, "a decomposition")
             result.entities, result.icons, meta = await pick_icons(
-                ica, q, result.entities or PromptEntities(), model, decomposition=result.decomposition
+                llm, q, result.entities or PromptEntities(), model, decomposition=result.decomposition
             )
             return meta
         if stage == "flow":
             need(result.decomposition, "a decomposition")
-            result.flow, meta = await flow_item(ica, doc, result.decomposition, model)
+            result.flow, meta = await flow_item(llm, doc, result.decomposition, model)
             result.resolution = None
             warning = leak_warning(doc, result.flow)
             if warning:
@@ -186,7 +186,7 @@ async def run_dry(
         if stage == "resolve":
             need(result.flow, "a flow")
             result.resolution, meta = await resolve_item(
-                ica, doc, result.decomposition, result.flow, model, place=story
+                llm, doc, result.decomposition, result.flow, model, place=story
             )
             return meta
         if stage == "compose":
@@ -200,12 +200,9 @@ async def run_dry(
             )
             result.game = {k: game[k] for k in ("public", "key")} if game else None
             if game is None:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"not ready for the game, missing: {', '.join(result.game_missing)}",
-                )
+                raise NotProcessable(f"not ready for the game, missing: {', '.join(result.game_missing)}")
             return None
-        raise HTTPException(status_code=400, detail="no dry run for this step: its stored record is used")
+        raise NoDryRun("no dry run for this step: its stored record is used")
 
     for stage in stages:
         if stage not in DRY_STAGES:
@@ -223,7 +220,7 @@ async def run_dry(
                 "tokens": meta.total_tokens if meta else 0,
                 "attempts": meta.attempts if meta else 0,
             }
-        except HTTPException as exc:
+        except ApiError as exc:
             step = {"stage": stage, "status": f"failed {exc.status_code}", "detail": str(exc.detail)}
         step["seconds"] = round(time.monotonic() - started, 1)
         step["warnings"] = warnings

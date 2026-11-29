@@ -1,4 +1,4 @@
-"""Decision flow and resolution of a question (two ICA calls): stage 2 of
+"""Decision flow and resolution of a question (two model calls): stage 2 of
 `docs/question_decomposition_decision_flow_spec.md`, split by what the player may see.
 
 - `flow` (before answering, key-free): built from the decomposition only. It shows the
@@ -22,39 +22,38 @@ sent back with its faults. Stored on the question's `question_decomposition` rec
 
 import json
 import logging
-
 from collections import defaultdict
-from datetime import datetime, timezone
 
-from fastapi import HTTPException
 from pydantic import ValidationError
-from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
 
-from claude_exam.api.decompose import (
+from claude_exam.api.game.domain import correct_indices
+from claude_exam.api.icon_catalog import ICON_KEYS, ICONS
+from claude_exam.api.llm.ask import ask_validated
+from claude_exam.api.llm.prompting import schema_skeleton
+from claude_exam.api.llm.service import InterrogationService
+from claude_exam.api.llm.types import CallMeta, ModelId
+from claude_exam.api.pipeline.decompose import (
+    current_record,
     has_flow,
     invented_numbers,
     read_decomposition,
     scenario_view,
     source_parts,
 )
-from claude_exam.api.game.domain import correct_indices
-from claude_exam.api.ica import IcaClient
-from claude_exam.api.ica_json import ask_validated, schema_skeleton
-from claude_exam.api.icon_catalog import ICON_KEYS, ICONS
-from claude_exam.api.leaks import answer_only, leak_errors, points_at_correct
-from claude_exam.api.question_view import KeyFreeQuestion, key_free, the_ask
+from claude_exam.api.pipeline.errors import MissingInput, NotProcessable
+from claude_exam.api.pipeline.leaks import answer_only, leak_errors, points_at_correct
+from claude_exam.api.pipeline.question_view import KeyFreeQuestion, key_free, the_ask
+from claude_exam.api.pipeline.records import set_if_unchanged
+from claude_exam.api.pipeline.step_key import key_or_none, step_key
+from claude_exam.api.pipeline.story import people
 from claude_exam.api.scenario_catalog import BY_KEY, COMPANY, COMPANY_INTRO, STAGES
-from claude_exam.api.story import people
 from claude_exam.api.schemas import (
     DecisionFlow,
     DecompositionRecord,
-    IcaMeta,
-    IcaModelId,
     QuestionDecomposition,
     Resolution,
 )
-from claude_exam.api.step_key import key_or_none, step_key
 from claude_exam.html_clean import clean_plain
 
 logger = logging.getLogger(__name__)
@@ -655,7 +654,7 @@ def resolve_messages(
     empty without a chapter); 422 unless it has exactly one correct answer (which a job
     does not retry)."""
     if len(correct_indices(doc)) != 1:
-        raise HTTPException(status_code=422, detail="the resolution needs exactly one correct answer")
+        raise NotProcessable("the resolution needs exactly one correct answer")
     questions = {n.id for n in flow.nodes if n.is_question}
     before = flow.model_copy(deep=True)
     before.nodes = [n for n in before.nodes if n.id not in questions]
@@ -686,18 +685,18 @@ def resolve_input_key(
 
 
 async def flow_item(
-    ica: IcaClient,
+    llm: InterrogationService,
     doc: dict,
     decomposition: QuestionDecomposition,
-    model_id: IcaModelId,
+    model_id: ModelId,
     max_tokens: int | None = None,
-) -> tuple[DecisionFlow, IcaMeta]:
+) -> tuple[DecisionFlow, CallMeta]:
     """The pre-answer flow of one question. The model reads the scenario and the stem
     and the decomposition's `scenario_view`: never the key, the answers, or what only
     they mention."""
     system, user = flow_messages(key_free(doc), decomposition)
     parsed, meta = await ask_validated(
-        ica,
+        llm,
         model_id,
         user,
         system=system,
@@ -717,20 +716,20 @@ async def flow_item(
 
 
 async def resolve_item(
-    ica: IcaClient,
+    llm: InterrogationService,
     doc: dict,
     decomposition: QuestionDecomposition,
     flow: DecisionFlow,
-    model_id: IcaModelId,
+    model_id: ModelId,
     max_tokens: int | None = None,
     *,
     place: dict | None,
-) -> tuple[Resolution, IcaMeta]:
+) -> tuple[Resolution, CallMeta]:
     """The resolution of one question: needs exactly one correct answer (422 otherwise,
     which a job does not retry). `place` sets its consequences in the story."""
     system, user = resolve_messages(doc, decomposition, flow, place)
     parsed, meta = await ask_validated(
-        ica,
+        llm,
         model_id,
         user,
         system=system,
@@ -746,39 +745,33 @@ async def resolve_item(
 
 
 async def _record(store: AsyncCollection, doc: dict) -> tuple[dict, QuestionDecomposition]:
-    record = await store.find_one({"question_id": str(doc["_id"])})
+    record = await current_record(store, doc)
     decomposition = read_decomposition(record, doc)
     if decomposition is None:
-        raise HTTPException(status_code=404, detail="question has no current decomposition")
+        raise MissingInput("question has no current decomposition")
     return record, decomposition
 
 
 async def _conditional_set(store: AsyncCollection, record: dict, fields: dict) -> DecompositionRecord:
     # Conditional on the record not having been rewritten meanwhile: the flow references
     # the ids of the decomposition that was sent.
-    stored = await store.find_one_and_update(
-        {"question_id": record["question_id"], "updated_at": record["updated_at"]},
-        {"$set": {**fields, "updated_at": datetime.now(timezone.utc)}},
-        return_document=ReturnDocument.AFTER,
+    stored = await set_if_unchanged(
+        store, record, fields, conflict="decomposition changed while the flow was written; retry"
     )
-    if stored is None:
-        raise HTTPException(
-            status_code=409, detail="decomposition changed while the flow was written; retry"
-        )
     return DecompositionRecord(**stored)
 
 
 async def flow_and_store(
-    ica: IcaClient,
+    llm: InterrogationService,
     store: AsyncCollection,
     doc: dict,
-    model_id: IcaModelId,
+    model_id: ModelId,
     max_tokens: int | None = None,
 ) -> DecompositionRecord:
     """Write the pre-answer flow of a decomposed question; its resolution goes with
     the old flow. 404 when the question has no current decomposition."""
     record, decomposition = await _record(store, doc)
-    flow, meta = await flow_item(ica, doc, decomposition, model_id, max_tokens)
+    flow, meta = await flow_item(llm, doc, decomposition, model_id, max_tokens)
     return await _conditional_set(
         store,
         record,
@@ -794,10 +787,10 @@ async def flow_and_store(
 
 
 async def resolve_and_store(
-    ica: IcaClient,
+    llm: InterrogationService,
     store: AsyncCollection,
     doc: dict,
-    model_id: IcaModelId,
+    model_id: ModelId,
     max_tokens: int | None = None,
     *,
     place: dict | None,
@@ -806,10 +799,10 @@ async def resolve_and_store(
     `place` is where the story puts the question (`game.domain.story_of`)."""
     record, decomposition = await _record(store, doc)
     if not has_flow(record):
-        raise HTTPException(status_code=404, detail="question has no current flow")
+        raise MissingInput("question has no current flow")
     flow = DecisionFlow.model_validate(record["flow"])
     resolution, meta = await resolve_item(
-        ica, doc, decomposition, flow, model_id, max_tokens, place=place
+        llm, doc, decomposition, flow, model_id, max_tokens, place=place
     )
     return await _conditional_set(
         store,

@@ -2,13 +2,14 @@ import json
 
 import pytest
 from bson import ObjectId
-from fastapi import HTTPException
+from fakes import OverIca
 
 """The visual entities: parsing a catalog reply (grounding, stable actors, limits) and
 deriving them from a decomposition, with no model call."""
 
-from claude_exam.api.entities import derive_entities, parse_entities
-from claude_exam.api.question_view import key_free
+from claude_exam.api.errors import ApiError
+from claude_exam.api.pipeline.entities import derive_entities, parse_entities
+from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.schemas import PromptEntities, QuestionDecomposition
 
 pytestmark = pytest.mark.anyio
@@ -78,7 +79,7 @@ def reply(payload, finish_reason="stop"):
     }
 
 
-class FakeIca:
+class FakeIca(OverIca):
     """Returns the queued replies in order; records every call."""
 
     def __init__(self, *replies):
@@ -169,7 +170,7 @@ def test_parse_dedupes_repeated_refs():
     ],
 )
 def test_parse_rejects_bad_structure(mutate):
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(ApiError) as exc:
         parse_entities(mutate(GOOD_ENTITIES), 2)
     assert exc.value.status_code == 502
 

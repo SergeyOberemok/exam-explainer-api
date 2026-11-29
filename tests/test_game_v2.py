@@ -21,14 +21,14 @@ from test_jobs import (
     reply,
 )
 
-from claude_exam.api import batch
-from claude_exam.api.batch import new_job, run_simplification_job
 from claude_exam.api.dependencies import (
     get_async_collection,
     get_async_game_question_collection,
     get_async_rounds_collection,
 )
 from claude_exam.api.main import app
+from claude_exam.api.pipeline import batch
+from claude_exam.api.pipeline.batch import new_job, run_simplification_job
 
 FOUR = ["acceptEdits mode", "plan mode", "auto mode", "bypass mode"]
 

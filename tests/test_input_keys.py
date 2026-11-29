@@ -15,8 +15,8 @@ from test_jobs import (
     run_job,
 )
 
-from claude_exam.api import batch, decompose, objectives, story
-from claude_exam.api.batch import STAGES, Stores
+from claude_exam.api.pipeline import batch, decompose, objectives, story
+from claude_exam.api.pipeline.batch import STAGES, Stores
 
 pytestmark = pytest.mark.anyio
 ALL = list(STAGES["full"])

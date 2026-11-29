@@ -18,14 +18,19 @@ from collections import Counter
 
 from pymongo import MongoClient
 
-from claude_exam.api.game.domain import chapter_of, is_playable, objectives_of, usable_story
+from claude_exam.api.game.domain import (
+    chapter_of,
+    is_playable,
+    objectives_of,
+    usable_story,
+)
+from claude_exam.api.pipeline import keys as pipeline_keys
+from claude_exam.api.pipeline.keys import Records
 from claude_exam.api.scenario_catalog import (
     SCENARIOS,
     STAGES,
     unknown_paragraph,
 )
-from claude_exam.api import pipeline_keys
-from claude_exam.api.pipeline_keys import Records
 
 
 def database_url(args: list[str]) -> str:

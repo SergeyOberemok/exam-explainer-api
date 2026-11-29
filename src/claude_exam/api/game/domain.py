@@ -10,9 +10,9 @@ import logging
 from bson import ObjectId
 from pydantic import ValidationError
 
-from claude_exam.api import decompose, hold
 from claude_exam.api.icon_catalog import known as known_icon
 from claude_exam.api.objective_catalog import known as known_objective
+from claude_exam.api.pipeline import decompose, hold
 from claude_exam.api.scenario_catalog import (
     known_scenario,
     known_stage,

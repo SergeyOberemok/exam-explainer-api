@@ -17,14 +17,19 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import HTTPException
 from pymongo import MongoClient
 
-from claude_exam.api.decompose import read_decomposition
+from claude_exam.api.errors import ApiError
 from claude_exam.api.game.domain import answers_of
-from claude_exam.api.leaks import answer_only, leak
+from claude_exam.api.pipeline.decompose import read_decomposition
+from claude_exam.api.pipeline.leaks import answer_only, leak
+from claude_exam.api.pipeline.story import (
+    SEED_LINE_WORDS,
+    parse_story,
+    record_fields,
+    upsert_update,
+)
 from claude_exam.api.scenario_catalog import scenario_of, text_hash
-from claude_exam.api.story import SEED_LINE_WORDS, parse_story, record_fields, upsert_update
 
 SEED = Path(__file__).resolve().parents[1] / "data" / "story_seed.json"
 
@@ -61,7 +66,7 @@ def seed_updates(
             continue
         try:
             fields = parse_story(item, answers_of(doc), max_words=SEED_LINE_WORDS, with_beat=True)
-        except HTTPException as exc:
+        except ApiError as exc:
             problems.append(f"{name}: {exc.detail}")
             continue
         decomposition = read_decomposition(decompositions.get(str(doc["_id"])), doc)

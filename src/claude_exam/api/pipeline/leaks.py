@@ -11,14 +11,15 @@ part, a flow label, the story beat) leaks when it
 
 `answer_only` computes those terms once per question, from the key-free view and, when
 there is one, its decomposition; `leak` tests one text and `leak_errors` turns the
-findings into gate messages for `ica_json.ask_validated`. Nothing here reads the answer
+findings into gate messages for `llm.ask.ask_validated`. Nothing here reads the answer
 key: `points_at_correct`, the soft check for reports, gets the correct index passed in.
 """
 
 import re
 from dataclasses import dataclass
 
-from claude_exam.api.question_view import KeyFreeQuestion, as_view
+from claude_exam.api.pipeline.question_view import KeyFreeQuestion, as_view
+from claude_exam.api.pipeline.text import normalize
 from claude_exam.api.schemas import QuestionDecomposition
 
 # An answer shorter than this is a word or two ("Opus", "Use hooks"): finding it in a
@@ -26,16 +27,6 @@ from claude_exam.api.schemas import QuestionDecomposition
 MIN_ANSWER_CHARS = 20
 # Names and aliases under this length match inside other words.
 MIN_TERM_CHARS = 4
-
-_QUOTES = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "`": ""})
-
-
-def normalize(text: str) -> str:
-    """Text as the checks compare it: lower case, straight quotes without backticks or
-    double quotes, whitespace collapsed, no trailing punctuation."""
-    text = text.translate(_QUOTES).replace('"', "").lower()
-    return re.sub(r"\s+", " ", text).strip(" .,;:")
-
 
 def names_in(entity, text: str) -> bool:
     """Whether `text` (normalized) names this entity, by its evidence, its name or one

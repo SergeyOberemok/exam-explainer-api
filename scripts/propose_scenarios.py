@@ -22,7 +22,11 @@ from collections import defaultdict
 
 from pymongo import MongoClient
 
-from claude_exam.api.scenario_catalog import SCENARIOS, split_scenario, unknown_paragraph
+from claude_exam.api.scenario_catalog import (
+    SCENARIOS,
+    split_scenario,
+    unknown_paragraph,
+)
 
 
 def database_url(args: list[str]) -> str:

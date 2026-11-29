@@ -7,7 +7,6 @@ import copy
 import json
 
 import pytest
-from fastapi import HTTPException
 from test_jobs import (
     TAGGABLE,
     FakeMongo,
@@ -22,8 +21,9 @@ from test_jobs import (
     run_job,
 )
 
-from claude_exam.api import batch, compose, flow
-from claude_exam.api.batch import Stores
+from claude_exam.api.errors import ApiError
+from claude_exam.api.pipeline import batch, compose, flow
+from claude_exam.api.pipeline.batch import Stores
 from claude_exam.api.schemas import GameCard, GameCardKey, QuestionDecomposition
 
 pytestmark = pytest.mark.anyio
@@ -124,7 +124,7 @@ async def test_a_question_is_composed_only_when_everything_is_there():
 
     # The resolution fails: no game document, and the job says what is missing.
     mongo = FakeMongo([q])
-    ica = ScriptedIca(resolve=[HTTPException(status_code=400, detail="x")])
+    ica = ScriptedIca(resolve=[ApiError("x")])
     job = await run_job(mongo, ica, [q["_id"]], "full")
     assert job.stages_failed == {"resolve": 1, "compose": 1}
     assert "resolution" in job.errors[-1].detail and job.errors[-1].status_code == 422

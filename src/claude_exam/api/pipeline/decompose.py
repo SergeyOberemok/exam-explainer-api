@@ -1,4 +1,4 @@
-"""Question decomposition (an ICA call): stage 1 of
+"""Question decomposition (a model call): stage 1 of
 `docs/question_decomposition_decision_flow_spec.md`.
 
 The model reads the ORIGINAL question and its answers, and nothing of the answer key
@@ -15,7 +15,7 @@ A reply must pass `decomposition_errors` before it is stored. These are the spec
 validation checklist, made into code: ids are unique and every reference resolves, every
 `explicit` item quotes its evidence from the question word for word, no number appears
 that the question does not have, and there is one answer option per answer. A failing
-reply is sent back with its faults (`ica_json.ask_validated`).
+reply is sent back with its faults (`llm.ask.ask_validated`).
 
 Stored in `question_decomposition` (`semantic`, `parts`, `entities`, `semantic_ica`,
 `text_hash`, `input_key`), one record per question. Writing it clears what was built
@@ -23,36 +23,39 @@ on the previous one (icons, flow, resolution).
 """
 
 import logging
-import re
-from datetime import datetime, timezone
 
-from fastapi import HTTPException
 from pydantic import ValidationError
-from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
 
-from claude_exam.api.entities import derive_entities
-from claude_exam.api.exam_terms import lost_numbers
-from claude_exam.api.ica import IcaClient
-from claude_exam.api.ica_json import ask_validated, schema_skeleton
-from claude_exam.api.leaks import (
+from claude_exam.api.llm.ask import ask_validated
+from claude_exam.api.llm.prompting import schema_skeleton
+from claude_exam.api.llm.service import InterrogationService
+from claude_exam.api.llm.types import CallMeta, ModelId
+from claude_exam.api.pipeline.entities import derive_entities
+from claude_exam.api.pipeline.errors import MissingInput, NotProcessable
+from claude_exam.api.pipeline.exam_terms import lost_numbers
+from claude_exam.api.pipeline.leaks import (
     answer_only,
     answer_only_entities,
     leak,
     leak_errors,
     names_entity,
-    normalize,
 )
-from claude_exam.api.question_view import KeyFreeQuestion, as_view, key_free, the_ask
+from claude_exam.api.pipeline.question_view import (
+    KeyFreeQuestion,
+    as_view,
+    key_free,
+    the_ask,
+)
+from claude_exam.api.pipeline.records import upsert_record
+from claude_exam.api.pipeline.step_key import key_or_none, step_key
+from claude_exam.api.pipeline.text import content_words, normalize
 from claude_exam.api.scenario_catalog import text_hash
 from claude_exam.api.schemas import (
     DecompositionRecord,
-    IcaMeta,
-    IcaModelId,
     QuestionDecomposition,
     SemanticPart,
 )
-from claude_exam.api.step_key import key_or_none, step_key
 
 logger = logging.getLogger(__name__)
 
@@ -344,7 +347,7 @@ def decomposition_errors(doc: dict, parsed: dict) -> list[str]:
 def messages(q: KeyFreeQuestion) -> tuple[str, str]:
     """The (system, user) messages that decompose the question; 422 without answers."""
     if not q.answers:
-        raise HTTPException(status_code=422, detail="question has no answers to decompose")
+        raise NotProcessable("question has no answers to decompose")
     return _build_system_message(), _build_user_message(q)
 
 
@@ -354,17 +357,17 @@ def input_key(doc: dict) -> str | None:
 
 
 async def decompose_item(
-    ica: IcaClient,
+    llm: InterrogationService,
     doc: dict,
-    model_id: IcaModelId,
+    model_id: ModelId,
     max_tokens: int | None = None,
-) -> tuple[QuestionDecomposition, IcaMeta]:
+) -> tuple[QuestionDecomposition, CallMeta]:
     """Decompose one examination document (needs `prompt.question` and `prompt.answers`;
     the key is never read). 422 for a question without answers, 502 when the last reply
     still fails `decomposition_errors`."""
     system, user = messages(key_free(doc))
     parsed, meta = await ask_validated(
-        ica,
+        llm,
         model_id,
         user,
         system=system,
@@ -382,6 +385,16 @@ def matches(record: dict | None, doc: dict) -> bool:
     """Whether a stored decomposition was written for the question's text as it is (an
     edited question has none until it is decomposed again)."""
     return record is not None and record.get("text_hash") == text_hash(doc)
+
+
+async def current_record(store: AsyncCollection, doc: dict) -> dict:
+    """The question's decomposition record, written for its text as it is (`matches`):
+    what the steps built on the decomposition (icons, flow, resolution) start from.
+    `MissingInput` (404) when there is none."""
+    record = await store.find_one({"question_id": str(doc["_id"])})
+    if not matches(record, doc):
+        raise MissingInput("question has no current decomposition")
+    return record
 
 
 def scenario_view(
@@ -470,15 +483,11 @@ def parts_from(decomposition: QuestionDecomposition, question: KeyFreeQuestion) 
     return parts
 
 
-def _content_words(text: str) -> set[str]:
-    return {w for w in re.findall(r"[a-z0-9_'-]+", normalize(text)) if len(w) >= 4}
-
-
 def _repeats(text: str, earlier: str) -> bool:
     """Whether `text` says again what an earlier part said (the model often states the
     same fact as a current state and as a symptom): at least three of the content words
     of the shorter one, and three quarters of them, are in the other."""
-    a, b = _content_words(text), _content_words(earlier)
+    a, b = content_words(text), content_words(earlier)
     shared = len(a & b)
     return shared >= 3 and shared >= 0.75 * min(len(a), len(b))
 
@@ -498,50 +507,44 @@ async def store_decomposition(
     store: AsyncCollection,
     doc: dict,
     decomposition: QuestionDecomposition,
-    meta: IcaMeta,
+    meta: CallMeta,
 ) -> DecompositionRecord:
     """Upsert the decomposition of one question with its parts and entities (built
     from it in code); the icons, flow and resolution of an earlier decomposition go
     with it (they reference its ids)."""
     q = key_free(doc)
-    now = datetime.now(timezone.utc)
-    stored = await store.find_one_and_update(
-        {"question_id": str(doc["_id"])},
+    stored = await upsert_record(
+        store,
+        str(doc["_id"]),
         {
-            "$set": {
-                "text_hash": text_hash(doc),
-                "semantic": decomposition.model_dump(),
-                "semantic_ica": meta.model_dump(),
-                "parts": [p.model_dump() for p in parts_from(decomposition, q)],
-                "entities": derive_entities(decomposition, q).model_dump(),
-                "icons": None,
-                "icons_ica": None,
-                "icons_input_key": None,
-                "input_key": input_key(doc),
-                "flow": None,
-                "flow_ica": None,
-                "flow_input_key": None,
-                "resolution": None,
-                "resolution_ica": None,
-                "resolution_input_key": None,
-                "updated_at": now,
-            },
-            "$setOnInsert": {"created_at": now},
+            "text_hash": text_hash(doc),
+            "semantic": decomposition.model_dump(),
+            "semantic_ica": meta.model_dump(),
+            "parts": [p.model_dump() for p in parts_from(decomposition, q)],
+            "entities": derive_entities(decomposition, q).model_dump(),
+            "icons": None,
+            "icons_ica": None,
+            "icons_input_key": None,
+            "input_key": input_key(doc),
+            "flow": None,
+            "flow_ica": None,
+            "flow_input_key": None,
+            "resolution": None,
+            "resolution_ica": None,
+            "resolution_input_key": None,
         },
-        upsert=True,
-        return_document=ReturnDocument.AFTER,
     )
     return DecompositionRecord(**stored)
 
 
 async def decompose_and_store(
-    ica: IcaClient,
+    llm: InterrogationService,
     store: AsyncCollection,
     doc: dict,
-    model_id: IcaModelId,
+    model_id: ModelId,
     max_tokens: int | None = None,
 ) -> DecompositionRecord:
-    decomposition, meta = await decompose_item(ica, doc, model_id, max_tokens)
+    decomposition, meta = await decompose_item(llm, doc, model_id, max_tokens)
     return await store_decomposition(store, doc, decomposition, meta)
 
 

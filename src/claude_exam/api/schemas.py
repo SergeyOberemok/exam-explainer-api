@@ -10,6 +10,8 @@ from pydantic import (
     model_validator,
 )
 
+from claude_exam.api.llm.types import CallMeta
+
 logger = logging.getLogger(__name__)
 
 
@@ -299,10 +301,6 @@ class IcaAgentList(BaseModel):
     items: list[dict[str, Any]]
 
 
-# Models available via /chat-models/chat/completions.
-IcaModelId = Literal["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]
-
-
 PartRole = Literal[
     "context", "current_state", "problem", "consequence", "goal", "constraint", "ask"
 ]
@@ -316,16 +314,6 @@ class SemanticPart(BaseModel):
     role: PartRole
     text: str
     entity_ids: list[str] = []
-
-
-class IcaMeta(BaseModel):
-    """ICA call metadata, kept out of the item's top-level keys."""
-
-    model_id: IcaModelId
-    finish_reason: str | None
-    total_tokens: int
-    # Replies asked for (the first one plus repairs, `ica_json.ask_validated`).
-    attempts: int = 1
 
 
 ObjectiveLevel = Literal["remember", "understand", "apply", "analyze"]
@@ -357,7 +345,7 @@ class QuestionObjectives(BaseModel):
     distractors: list[Distractor | None]
     # `step_key.py`: what the record was tagged from (None on older records).
     input_key: str | None = None
-    ica: IcaMeta
+    ica: CallMeta
     created_at: datetime
     updated_at: datetime
 
@@ -385,9 +373,9 @@ class QuestionStory(BaseModel):
     # `step_key.py`: what a model-written record was written from (None for a seed).
     input_key: str | None = None
     # None for a seed record.
-    ica: IcaMeta | None = None
+    ica: CallMeta | None = None
     # The beat step's call and input key (None for a seed beat and before it ran).
-    beat_ica: IcaMeta | None = None
+    beat_ica: CallMeta | None = None
     beat_input_key: str | None = None
     created_at: datetime
     updated_at: datetime
@@ -449,7 +437,8 @@ class SimplificationJob(BaseModel):
 
     id: str
     source: str
-    model_id: IcaModelId
+    # A plain string: a job of another provider's model still reads.
+    model_id: str
     # Defaults cover jobs recorded before these fields existed.
     # A `JobMode` (older jobs also name modes that no longer exist).
     mode: str = "simplify"
@@ -713,7 +702,7 @@ class DecompositionRecord(BaseModel):
     question_id: str
     text_hash: str
     semantic: QuestionDecomposition
-    semantic_ica: IcaMeta
+    semantic_ica: CallMeta
     # Built from `semantic` in code when it is written (`decompose.parts_from`,
     # `entities.derive_entities`); the icons are the `icon` fields inside `entities`.
     parts: list[SemanticPart] = []
@@ -721,15 +710,15 @@ class DecompositionRecord(BaseModel):
     # The icon picks by id (None before the icon step ran, or on a record written
     # before they were stored this way); `entities` carries the same keys.
     icons: QuestionIcons | None = None
-    icons_ica: IcaMeta | None = None
+    icons_ica: CallMeta | None = None
     icons_input_key: str | None = None
     # `step_key.py` input keys of the decomposition, the flow and the resolution.
     input_key: str | None = None
     flow: DecisionFlow | None = None
-    flow_ica: IcaMeta | None = None
+    flow_ica: CallMeta | None = None
     flow_input_key: str | None = None
     resolution: Resolution | None = None
-    resolution_ica: IcaMeta | None = None
+    resolution_ica: CallMeta | None = None
     resolution_input_key: str | None = None
     created_at: datetime
     updated_at: datetime

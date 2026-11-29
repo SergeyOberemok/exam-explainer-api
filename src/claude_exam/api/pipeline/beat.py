@@ -1,4 +1,4 @@
-"""The beat of a question (an ICA call, key-free): the one story line shown BEFORE it.
+"""The beat of a question (a model call, key-free): the one story line shown BEFORE it.
 
 The story step (`story.py`) places a question in its chapter and stage and writes the
 lines shown after the answer; it reads the key, which those lines need. The beat is read
@@ -18,28 +18,29 @@ seed record keeps its hand-written beat (current as it is).
 """
 
 import logging
-from datetime import datetime, timezone
 
-from fastapi import HTTPException
-from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
 
-from claude_exam.api.exam_terms import widened
 from claude_exam.api.game.domain import story_of, usable_story
-from claude_exam.api.ica import IcaClient
-from claude_exam.api.ica_json import ask_validated
-from claude_exam.api.leaks import answer_only, leak_errors, terms_key
-from claude_exam.api.question_view import KeyFreeQuestion, key_free
-from claude_exam.api.scenario_catalog import BY_KEY, COMPANY, COMPANY_INTRO, STAGES
-from claude_exam.api.schemas import IcaMeta, IcaModelId, QuestionDecomposition, QuestionStory
-from claude_exam.api.step_key import key_or_none, step_key
-from claude_exam.api.story import (
+from claude_exam.api.llm.ask import ask_validated
+from claude_exam.api.llm.service import InterrogationService
+from claude_exam.api.llm.types import CallMeta, ModelId
+from claude_exam.api.pipeline.errors import MissingInput, NotProcessable
+from claude_exam.api.pipeline.exam_terms import widened
+from claude_exam.api.pipeline.leaks import answer_only, leak_errors, terms_key
+from claude_exam.api.pipeline.question_view import KeyFreeQuestion, key_free
+from claude_exam.api.pipeline.records import set_if_unchanged
+from claude_exam.api.pipeline.step_key import key_or_none, step_key
+from claude_exam.api.pipeline.story import (
     MAX_LINE_CHARS,
     MAX_LINE_WORDS,
     PROMPT_LINE_WORDS,
     people_line,
     person_rule,
 )
+from claude_exam.api.pipeline.text import squash
+from claude_exam.api.scenario_catalog import BY_KEY, COMPANY, COMPANY_INTRO, STAGES
+from claude_exam.api.schemas import QuestionDecomposition, QuestionStory
 
 logger = logging.getLogger(__name__)
 
@@ -108,10 +109,10 @@ def messages(q: KeyFreeQuestion, place: dict) -> tuple[str, str]:
     read, never an earlier beat. 422 without answers or without a stage (no usable
     story record)."""
     if not q.answers:
-        raise HTTPException(status_code=422, detail="question has no answers")
+        raise NotProcessable("question has no answers")
     stage = next((s for s in STAGES if s.key == place.get("stage")), None)
     if stage is None:
-        raise HTTPException(status_code=422, detail="question has no story stage")
+        raise NotProcessable("question has no story stage")
     scenario = BY_KEY.get(place.get("scenario") or "")
     system = (
         _SYSTEM_MESSAGE.replace("{{COMPANY_INTRO}}", COMPANY_INTRO)
@@ -151,7 +152,7 @@ def beat_errors(
 ) -> list[str]:
     """What makes a reply unusable (empty when it passes)."""
     text = parsed.get("beat")
-    text = " ".join(text.split()) if isinstance(text, str) else ""
+    text = squash(text) if isinstance(text, str) else ""
     if not text:
         return ['"beat" must be one sentence']
     errors = []
@@ -172,18 +173,18 @@ def beat_errors(
 
 
 async def beat_item(
-    ica: IcaClient,
+    llm: InterrogationService,
     doc: dict,
     place: dict,
-    model_id: IcaModelId,
+    model_id: ModelId,
     max_tokens: int | None = None,
     decomposition: QuestionDecomposition | None = None,
-) -> tuple[str, IcaMeta]:
+) -> tuple[str, CallMeta]:
     """The beat of one question (502 when the last reply still fails `beat_errors`)."""
     q = key_free(doc)
     system, user = messages(q, place)
     parsed, meta = await ask_validated(
-        ica,
+        llm,
         model_id,
         user,
         system=system,
@@ -193,14 +194,14 @@ async def beat_item(
         max_tokens=max_tokens,
         label=doc.get("_id"),
     )
-    return " ".join(parsed["beat"].split()), meta
+    return squash(parsed["beat"]), meta
 
 
 async def beat_and_store(
-    ica: IcaClient,
+    llm: InterrogationService,
     story: AsyncCollection,
     doc: dict,
-    model_id: IcaModelId,
+    model_id: ModelId,
     max_tokens: int | None = None,
     decomposition: QuestionDecomposition | None = None,
 ) -> QuestionStory:
@@ -208,24 +209,18 @@ async def beat_and_store(
     record (the stage comes from it); 409 when the record changed meanwhile."""
     record = await story.find_one({"question_id": str(doc["_id"])})
     if usable_story(doc, record) is None:
-        raise HTTPException(status_code=404, detail="question has no current story record")
+        raise MissingInput("question has no current story record")
     beat, meta = await beat_item(
-        ica, doc, story_of(doc, record), model_id, max_tokens, decomposition
+        llm, doc, story_of(doc, record), model_id, max_tokens, decomposition
     )
-    stored = await story.find_one_and_update(
-        {"question_id": record["question_id"], "updated_at": record["updated_at"]},
+    stored = await set_if_unchanged(
+        story,
+        record,
         {
-            "$set": {
-                "beat": beat,
-                "beat_ica": meta.model_dump(),
-                "beat_input_key": input_key(doc, record, decomposition),
-                "updated_at": datetime.now(timezone.utc),
-            }
+            "beat": beat,
+            "beat_ica": meta.model_dump(),
+            "beat_input_key": input_key(doc, record, decomposition),
         },
-        return_document=ReturnDocument.AFTER,
+        conflict="story changed while the beat was written; retry",
     )
-    if stored is None:
-        raise HTTPException(
-            status_code=409, detail="story changed while the beat was written; retry"
-        )
     return QuestionStory(**stored)

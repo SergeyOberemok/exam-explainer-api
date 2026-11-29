@@ -13,39 +13,42 @@ from fastapi import (
 )
 from pydantic import ValidationError
 
-from claude_exam.api.batch import (
+from claude_exam.api.dependencies import (
+    AsyncCollectionDep,
+    AsyncDecompositionCollectionDep,
+    AsyncGameQuestionCollectionDep,
+    AsyncJobsCollectionDep,
+    AsyncMongoClientDep,
+    AsyncObjectivesCollectionDep,
+    AsyncStoryCollectionDep,
+    ExaminationDocDep,
+    ExclusiveRunDep,
+    LlmDep,
+    PipelineConcurrencyDep,
+    QuestionObjectIdDep,
+    SimplificationLockDep,
+)
+from claude_exam.api.game.domain import story_of
+from claude_exam.api.ingest import plan_import
+from claude_exam.api.llm.types import ModelId
+from claude_exam.api.normalization import normalize_result
+from claude_exam.api.pipeline import hold
+from claude_exam.api.pipeline.batch import (
     Stores,
     is_current,
     missing_stages,
     new_job,
     run_simplification_job,
 )
-from claude_exam.api.dependencies import (
-    AsyncCollectionDep,
-    AsyncDecompositionCollectionDep,
-    AsyncGameQuestionCollectionDep,
-    ExaminationDocDep,
-    AsyncJobsCollectionDep,
-    AsyncMongoClientDep,
-    AsyncObjectivesCollectionDep,
-    AsyncStoryCollectionDep,
-    IcaClientDep,
-    PipelineConcurrencyDep,
-    QuestionObjectIdDep,
-    SimplificationLockDep,
-)
-from claude_exam.api.decompose import decompose_and_store, read_decomposition
-from claude_exam.api.flow import flow_and_store, resolve_and_store
-from claude_exam.api import hold
-from claude_exam.api.game.domain import story_of
-from claude_exam.api.icons import assign_and_store
-from claude_exam.api.ingest import plan_import
-from claude_exam.api.normalization import normalize_result
-from claude_exam.api.objectives import tag_and_store
+from claude_exam.api.pipeline.beat import beat_and_store
+from claude_exam.api.pipeline.decompose import decompose_and_store, read_decomposition
+from claude_exam.api.pipeline.flow import flow_and_store, resolve_and_store
+from claude_exam.api.pipeline.icons import assign_and_store
+from claude_exam.api.pipeline.objectives import tag_and_store
+from claude_exam.api.pipeline.story import story_and_store
 from claude_exam.api.schemas import (
     DecompositionRecord,
     EntitiesBackfill,
-    IcaModelId,
     ImportResult,
     JobMode,
     QuestionObjectives,
@@ -53,8 +56,6 @@ from claude_exam.api.schemas import (
     SimplificationJob,
 )
 from claude_exam.api.security import require_api_key
-from claude_exam.api.beat import beat_and_store
-from claude_exam.api.story import story_and_store
 
 # Study/admin routes: they need the API key when one is configured.
 router = APIRouter(
@@ -62,7 +63,7 @@ router = APIRouter(
 )
 
 ModelIdQuery = Annotated[
-    IcaModelId, Query(description="ICA model the job or call uses")
+    ModelId, Query(description="Model the job or call uses")
 ]
 MaxTokensQuery = Annotated[
     int | None, Query(ge=1, description="Token limit for the reply")
@@ -76,19 +77,19 @@ class _JobStarter:
         self,
         jobs: AsyncJobsCollectionDep,
         mongo: AsyncMongoClientDep,
-        ica: IcaClientDep,
+        llm: LlmDep,
         lock: SimplificationLockDep,
         concurrency: PipelineConcurrencyDep,
         background_tasks: BackgroundTasks,
     ) -> None:
-        self.jobs, self.mongo, self.ica, self.lock = jobs, mongo, ica, lock
+        self.jobs, self.mongo, self.llm, self.lock = jobs, mongo, llm, lock
         self.concurrency, self.background_tasks = concurrency, background_tasks
 
     async def start(
         self,
         source: str,
         question_ids: list[ObjectId],
-        model_id: IcaModelId,
+        model_id: ModelId,
         mode: JobMode,
         only_missing: bool = False,
     ) -> str | None:
@@ -101,7 +102,7 @@ class _JobStarter:
         self.background_tasks.add_task(
             run_simplification_job,
             self.mongo,
-            self.ica,
+            self.llm,
             self.lock,
             job.inserted_id,
             question_ids,
@@ -114,16 +115,6 @@ class _JobStarter:
 
 
 JobStarterDep = Annotated[_JobStarter, Depends(_JobStarter)]
-
-
-def _refuse_while_a_job_runs(lock) -> None:
-    """The single-question routes share the job lock so they never add ICA load on top
-    of a running job: while one runs they answer 409 instead of waiting."""
-    if lock.locked():
-        raise HTTPException(
-            status_code=409,
-            detail="a simplification job is running; retry when it has finished",
-        )
 
 
 @router.post("/import")
@@ -253,25 +244,19 @@ async def backfill_pipeline(
 
 @router.post("/{question_id}/icons")
 async def pick_question_icons(
-    question_id: QuestionObjectIdDep,
-    collection: AsyncCollectionDep,
+    doc: ExaminationDocDep,
     decomposition: AsyncDecompositionCollectionDep,
-    ica: IcaClientDep,
-    lock: SimplificationLockDep,
+    llm: LlmDep,
+    _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     max_tokens: MaxTokensQuery = None,
 ) -> DecompositionRecord:
     """
-    (Re)pick the icons of one decomposed question through ICA: one key from the icon
+    (Re)pick the icons of one decomposed question through the model: one key from the icon
     catalog for each of its entities, for the question and for each answer. Only the
     icon fields change. 404 without a decomposition; answers 409 while a job runs.
     """
-    doc = await collection.find_one({"_id": question_id})
-    if doc is None:
-        raise HTTPException(status_code=404, detail="question not found")
-    _refuse_while_a_job_runs(lock)
-    async with lock:
-        return await assign_and_store(ica, decomposition, doc, model_id, max_tokens)
+    return await assign_and_store(llm, decomposition, doc, model_id, max_tokens)
 
 
 @router.post("/icons/backfill", status_code=202)
@@ -332,34 +317,30 @@ async def get_question_decomposition(
 async def decompose_question(
     doc: ExaminationDocDep,
     decomposition: AsyncDecompositionCollectionDep,
-    ica: IcaClientDep,
-    lock: SimplificationLockDep,
+    llm: LlmDep,
+    _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     max_tokens: MaxTokensQuery = None,
 ) -> DecompositionRecord:
     """(Re)write the decomposition of one question (key-free, `decompose.py`), with its
     parts and entities. Its old icons, flow and resolution are cleared: run the pipeline
     backfill (or `/icons`, `/flow`, `/resolve`) after it. 409 while a job runs."""
-    _refuse_while_a_job_runs(lock)
-    async with lock:
-        return await decompose_and_store(ica, decomposition, doc, model_id, max_tokens)
+    return await decompose_and_store(llm, decomposition, doc, model_id, max_tokens)
 
 
 @router.post("/{question_id}/flow")
 async def draw_question_flow(
     doc: ExaminationDocDep,
     decomposition: AsyncDecompositionCollectionDep,
-    ica: IcaClientDep,
-    lock: SimplificationLockDep,
+    llm: LlmDep,
+    _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     max_tokens: MaxTokensQuery = None,
 ) -> DecompositionRecord:
     """(Re)write the pre-answer flow of a decomposed question (key-free, `flow.py`);
     its resolution is cleared. 404 without a current decomposition, 409 while a job
     runs."""
-    _refuse_while_a_job_runs(lock)
-    async with lock:
-        return await flow_and_store(ica, decomposition, doc, model_id, max_tokens)
+    return await flow_and_store(llm, decomposition, doc, model_id, max_tokens)
 
 
 @router.post("/{question_id}/resolve")
@@ -367,8 +348,8 @@ async def resolve_question(
     doc: ExaminationDocDep,
     decomposition: AsyncDecompositionCollectionDep,
     story: AsyncStoryCollectionDep,
-    ica: IcaClientDep,
-    lock: SimplificationLockDep,
+    llm: LlmDep,
+    _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     max_tokens: MaxTokensQuery = None,
 ) -> DecompositionRecord:
@@ -376,36 +357,28 @@ async def resolve_question(
     `flow.py`), its consequences set in the question's place in the story. 404 without
     a flow, 409 while a job runs. The game document (`compose`) is outdated until the
     next full or compose job."""
-    _refuse_while_a_job_runs(lock)
     place = story_of(doc, await story.find_one({"question_id": str(doc["_id"])}))
-    async with lock:
-        return await resolve_and_store(
-            ica, decomposition, doc, model_id, max_tokens, place=place
-        )
+    return await resolve_and_store(
+        llm, decomposition, doc, model_id, max_tokens, place=place
+    )
 
 
 @router.post("/{question_id}/objectives")
 async def tag_question_objectives(
-    question_id: QuestionObjectIdDep,
-    collection: AsyncCollectionDep,
+    doc: ExaminationDocDep,
     objectives: AsyncObjectivesCollectionDep,
-    ica: IcaClientDep,
-    lock: SimplificationLockDep,
+    llm: LlmDep,
+    _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     max_tokens: MaxTokensQuery = None,
 ) -> QuestionObjectives:
     """
-    (Re)tag one question through ICA with its learning objectives, level, difficulty
+    (Re)tag one question through the model with its learning objectives, level, difficulty
     and what each wrong answer reveals, replacing its `question_objectives` record.
     422 when the catalog has no objectives for the question's section. Answers 409
     while a job runs, like the entity route.
     """
-    doc = await collection.find_one({"_id": question_id})
-    if doc is None:
-        raise HTTPException(status_code=404, detail="question not found")
-    _refuse_while_a_job_runs(lock)
-    async with lock:
-        return await tag_and_store(ica, objectives, doc, model_id, max_tokens)
+    return await tag_and_store(llm, objectives, doc, model_id, max_tokens)
 
 
 @router.post("/objectives/backfill", status_code=202)
@@ -452,16 +425,15 @@ async def backfill_objectives(
 
 @router.post("/{question_id}/story")
 async def write_question_story(
-    question_id: QuestionObjectIdDep,
-    collection: AsyncCollectionDep,
+    doc: ExaminationDocDep,
     story: AsyncStoryCollectionDep,
-    ica: IcaClientDep,
-    lock: SimplificationLockDep,
+    llm: LlmDep,
+    _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     max_tokens: MaxTokensQuery = None,
 ) -> QuestionStory:
     """
-    (Re)write the story of one question through ICA: the stage of its chapter and the
+    (Re)write the story of one question through the model: the stage of its chapter and the
     lines shown after it (and the chapter itself for a question without a
     scenario paragraph), replacing its `question_story` record (also a hand-written
     seed record; load the seed again to restore that). It clears the beat, written for
@@ -470,39 +442,28 @@ async def write_question_story(
     paragraph is not in the scenario catalog. Answers 409 while a job runs, like the
     entity route.
     """
-    doc = await collection.find_one({"_id": question_id})
-    if doc is None:
-        raise HTTPException(status_code=404, detail="question not found")
-    _refuse_while_a_job_runs(lock)
-    async with lock:
-        return await story_and_store(ica, story, doc, model_id, max_tokens)
+    return await story_and_store(llm, story, doc, model_id, max_tokens)
 
 
 @router.post("/{question_id}/beat")
 async def write_question_beat(
-    question_id: QuestionObjectIdDep,
-    collection: AsyncCollectionDep,
+    doc: ExaminationDocDep,
     story: AsyncStoryCollectionDep,
     decomposition: AsyncDecompositionCollectionDep,
-    ica: IcaClientDep,
-    lock: SimplificationLockDep,
+    llm: LlmDep,
+    _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     max_tokens: MaxTokensQuery = None,
 ) -> QuestionStory:
     """
-    (Re)write the beat of one question through ICA, key-free: the line shown before it,
+    (Re)write the beat of one question through the model, key-free: the line shown before it,
     stored on its `question_story` record (a seed's hand-written beat too). 404 without
     a current story record (the stage comes from it); 409 while a job runs.
     """
-    doc = await collection.find_one({"_id": question_id})
-    if doc is None:
-        raise HTTPException(status_code=404, detail="question not found")
-    _refuse_while_a_job_runs(lock)
-    async with lock:
-        record = await decomposition.find_one({"question_id": str(question_id)})
-        return await beat_and_store(
-            ica, story, doc, model_id, max_tokens, read_decomposition(record, doc)
-        )
+    record = await decomposition.find_one({"question_id": str(doc["_id"])})
+    return await beat_and_store(
+        llm, story, doc, model_id, max_tokens, read_decomposition(record, doc)
+    )
 
 
 @router.post("/story/backfill", status_code=202)

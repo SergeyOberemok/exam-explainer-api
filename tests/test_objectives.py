@@ -4,9 +4,9 @@ import copy
 
 import pytest
 from bson import ObjectId
-from fastapi import HTTPException
 from test_entities import FakeIca, reply
 
+from claude_exam.api.errors import ApiError
 from claude_exam.api.objective_catalog import (
     BY_KEY,
     OBJECTIVES,
@@ -14,7 +14,7 @@ from claude_exam.api.objective_catalog import (
     known,
     normalize_section,
 )
-from claude_exam.api.objectives import (
+from claude_exam.api.pipeline.objectives import (
     _build_system_message,
     _build_user_message,
     parse_objectives,
@@ -109,7 +109,7 @@ def test_parse_reads_distractors_keyed_by_answer_letter():
     # A null entry for the correct answer is the same as none.
     assert parse(distractors={"A": first, "B": None, "C": last}) == parse()
     for broken in ({"A": first}, {"A": first, "B": first, "C": last}, {"A": first, "C": last, "D": last}):
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(ApiError) as exc:
             parse(distractors=broken)
         assert exc.value.status_code == 502
 
@@ -137,7 +137,7 @@ def test_main_objective_may_belong_to_another_section():
     ],
 )
 def test_parse_rejects_what_would_mislabel_the_question(changes):
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(ApiError) as exc:
         parse(**changes)
     assert exc.value.status_code == 502
 
@@ -169,7 +169,7 @@ async def test_tag_question_returns_fields_and_meta():
 
 
 async def test_tag_question_rejects_a_truncated_reply():
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(ApiError) as exc:
         await tag_question(FakeIca(reply(GOOD, finish_reason="length")), DOC, "claude-haiku-5-5")
     assert exc.value.status_code == 502
 
@@ -184,6 +184,6 @@ async def test_tag_question_rejects_a_truncated_reply():
 )
 async def test_untaggable_question_is_refused_without_calling_the_model(doc):
     ica = FakeIca(reply(GOOD))
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(ApiError) as exc:
         await tag_question(ica, doc, "claude-haiku-5-5")
     assert exc.value.status_code == 422 and ica.calls == []

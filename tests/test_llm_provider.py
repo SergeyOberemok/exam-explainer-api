@@ -1,0 +1,78 @@
+"""The pipeline works with any `InterrogationService`, not only ICA's: a provider that has
+only `complete` and its own stop reasons drives a whole job."""
+
+import pytest
+from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, in_chapter, run_job
+
+from claude_exam.api.llm.errors import LlmBadReply
+from claude_exam.api.llm.service import InterrogationService
+from claude_exam.api.llm.types import ChatReply, ChatRequest
+from claude_exam.api.pipeline import batch
+
+pytestmark = pytest.mark.anyio
+
+
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+
+@pytest.fixture(autouse=True)
+def no_backoff(monkeypatch):
+    monkeypatch.setattr(batch, "BACKOFF_SECONDS", 0)
+
+
+class OtherProvider:
+    """Not ICA: no `chat_model`, no OpenAI reply shape, an Anthropic-style stop reason.
+    The replies come from the scripted ICA fake's content only."""
+
+    def __init__(self, finish_reason: str = "end_turn", stopped_early: bool = False):
+        self.script = ScriptedIca()
+        self.requests: list[ChatRequest] = []
+        self.finish_reason, self.stopped_early = finish_reason, stopped_early
+
+    async def complete(self, request: ChatRequest) -> ChatReply:
+        self.requests.append(request)
+        raw = await self.script.chat_model(
+            request.model, request.user, system=request.system, max_tokens=request.max_tokens
+        )
+        return ChatReply(
+            text=raw["choices"][0]["message"]["content"],
+            model_id=request.model,
+            finish_reason=self.finish_reason,
+            stopped_early=self.stopped_early,
+            total_tokens=7,
+        )
+
+    async def aclose(self) -> None:
+        pass
+
+
+async def test_another_provider_drives_a_full_job_to_a_game_document():
+    q = in_chapter(section=TAGGABLE)
+    mongo, llm = FakeMongo([q]), OtherProvider()
+    assert isinstance(llm, InterrogationService)
+    job = await run_job(mongo, llm, [q["_id"]], "full")
+    assert (job.status, job.succeeded, job.failed) == ("completed", 1, 0)
+    assert llm.script.calls == ["objectives", "story", "decompose", "beat", "icons", "flow", "resolve"]
+    # The schema is passed as a type; how to honour it is the provider's business.
+    assert any(r.schema is not None for r in llm.requests)
+    db = mongo.get_default_database()
+    game = await db["game_question"].find_one({"question_id": str(q["_id"])})
+    assert game is not None and game["public"]["tools"]
+    record = await db["question_objectives"].find_one({"question_id": str(q["_id"])})
+    assert record["ica"] == {
+        "model_id": record["ica"]["model_id"],
+        "finish_reason": "end_turn",
+        "total_tokens": 7,
+        "attempts": 1,
+    }
+
+
+async def test_a_reply_the_provider_marks_unfinished_is_a_bad_reply():
+    from claude_exam.api.llm.ask import ask_json
+
+    llm = OtherProvider(finish_reason="max_tokens", stopped_early=True)
+    with pytest.raises(LlmBadReply) as exc:
+        await ask_json(llm, "claude-haiku-5-5", "x", system="learning objective", what="objectives")
+    assert exc.value.status_code == 502 and "max_tokens" in exc.value.detail

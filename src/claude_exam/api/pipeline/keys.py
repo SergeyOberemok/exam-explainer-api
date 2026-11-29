@@ -13,9 +13,17 @@ from typing import Literal, NamedTuple
 
 from pydantic import ValidationError
 
-from claude_exam.api import beat, compose, decompose, flow, icons, objectives, story
 from claude_exam.api.game.domain import story_of
-from claude_exam.api.question_view import key_free
+from claude_exam.api.pipeline import (
+    beat,
+    compose,
+    decompose,
+    flow,
+    icons,
+    objectives,
+    story,
+)
+from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.schemas import DecisionFlow, JobStage
 
 State = Literal["current", "outdated", "missing"]

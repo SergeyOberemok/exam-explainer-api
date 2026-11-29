@@ -25,8 +25,8 @@ from claude_exam.api.objective_catalog import (
     for_section,
     normalize_section,
 )
-from claude_exam.api import pipeline_keys
-from claude_exam.api.pipeline_keys import Records
+from claude_exam.api.pipeline import keys as pipeline_keys
+from claude_exam.api.pipeline.keys import Records
 
 
 def database_url(args: list[str]) -> str:

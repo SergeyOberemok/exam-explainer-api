@@ -1,5 +1,5 @@
 """The story around a question: where it sits in its chapter and what the game says
-before and after it (an ICA call of its own, or the hand-written seed).
+before and after it (a model call of its own, or the hand-written seed).
 
 The chapter comes from the question's text (`scenario_catalog.scenario_of`); for a
 question without a scenario paragraph the model picks one of the chapters. This step
@@ -16,16 +16,21 @@ list changes.
 """
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime
 
-from fastapi import HTTPException
 from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
 
 from claude_exam.api.game.domain import answers_of, correct_indices
-from claude_exam.api.ica import IcaClient
-from claude_exam.api.ica_json import ask_json
-from claude_exam.api.leaks import MIN_ANSWER_CHARS
+from claude_exam.api.llm.ask import ask_json
+from claude_exam.api.llm.errors import ReplyRejected
+from claude_exam.api.llm.service import InterrogationService
+from claude_exam.api.llm.types import CallMeta, ModelId
+from claude_exam.api.pipeline.errors import NotProcessable
+from claude_exam.api.pipeline.leaks import MIN_ANSWER_CHARS
+from claude_exam.api.pipeline.records import upsert_fields, utc_now
+from claude_exam.api.pipeline.step_key import key_or_none, step_key
+from claude_exam.api.pipeline.text import squash
 from claude_exam.api.scenario_catalog import (
     COMPANY,
     COMPANY_INTRO,
@@ -40,8 +45,7 @@ from claude_exam.api.scenario_catalog import (
     text_hash,
     unknown_paragraph,
 )
-from claude_exam.api.schemas import IcaMeta, IcaModelId, QuestionStory
-from claude_exam.api.step_key import key_or_none, step_key
+from claude_exam.api.schemas import QuestionStory
 
 logger = logging.getLogger(__name__)
 
@@ -190,10 +194,6 @@ def _build_user_message(doc: dict, correct: list[int]) -> str:
     )
 
 
-def _squash(text: str) -> str:
-    return " ".join(text.split()).lower()
-
-
 def parse_story(
     parsed: dict,
     answers: list,
@@ -212,8 +212,8 @@ def parse_story(
     that repeats any answer.
     """
 
-    def bad(msg: str) -> HTTPException:
-        return HTTPException(status_code=502, detail=f"Story output rejected: {msg}")
+    def bad(msg: str) -> ReplyRejected:
+        return ReplyRejected(f"Story output rejected: {msg}")
 
     stage = known_stage(parsed.get("stage"))
     if stage is None:
@@ -228,16 +228,16 @@ def parse_story(
     names = ("beat", "win", "fail") if with_beat else ("win", "fail")
     for name in names:
         text = parsed.get(name)
-        text = " ".join(text.split()) if isinstance(text, str) else ""
+        text = squash(text) if isinstance(text, str) else ""
         if not text:
             raise bad(f"'{name}' must be a sentence")
         if len(text.split()) > max_words or len(text) > MAX_LINE_CHARS:
             raise bad(f"'{name}' is longer than {max_words} words")
         fields[name] = text
 
-    squashed = [_squash(a) if isinstance(a, str) else "" for a in answers]
+    squashed = [squash(a).lower() if isinstance(a, str) else "" for a in answers]
     for name in names:
-        line = _squash(fields[name])
+        line = squash(fields[name]).lower()
         for i, answer in enumerate(squashed):
             # The beat is read before answering, so no answer may be in it; the lines
             # after it only must not spell out the correct one.
@@ -249,7 +249,7 @@ def parse_story(
 
 
 def record_fields(doc: dict, fields: dict, origin: str, order: int) -> dict:
-    """What a `question_story` record holds besides its dates and ICA metadata. The
+    """What a `question_story` record holds besides its dates and call metadata. The
     chapter is the one the question's text names, else the one in `fields`."""
     fields = dict(fields)
     picked = fields.pop("scenario", None)
@@ -273,12 +273,9 @@ def messages(doc: dict) -> tuple[str, str]:
     correct = correct_indices(doc)
     # Not retried by a job (unlike 502): asking again cannot help.
     if not answers_of(doc) or not correct:
-        raise HTTPException(status_code=422, detail="question has no answers or no answer key")
+        raise NotProcessable("question has no answers or no answer key")
     if unknown_paragraph(doc):
-        raise HTTPException(
-            status_code=422,
-            detail="the question's scenario is not in scenario_catalog.py",
-        )
+        raise NotProcessable("the question's scenario is not in scenario_catalog.py")
     return _build_system_message(doc), _build_user_message(doc, correct)
 
 
@@ -289,12 +286,12 @@ def input_key(doc: dict) -> str | None:
 
 
 async def write_story(
-    ica: IcaClient, doc: dict, model_id: IcaModelId, max_tokens: int | None = None
-) -> tuple[dict, IcaMeta]:
-    """Ask the ICA chat model for the story fields of one `examination` question."""
+    llm: InterrogationService, doc: dict, model_id: ModelId, max_tokens: int | None = None
+) -> tuple[dict, CallMeta]:
+    """Ask the model for the story fields of one `examination` question."""
     system, user = messages(doc)
     parsed, meta = await ask_json(
-        ica, model_id, user, system=system, what="the story", max_tokens=max_tokens
+        llm, model_id, user, system=system, what="the story", max_tokens=max_tokens
     )
     fields = parse_story(
         parsed,
@@ -305,19 +302,16 @@ async def write_story(
     return fields, meta
 
 
-def upsert_update(fields: dict, ica: IcaMeta | None, now: datetime) -> dict:
+def upsert_update(fields: dict, meta: CallMeta | None, now: datetime) -> dict:
     """The update that stores a record's fields, for the model and the seed alike."""
-    return {
-        "$set": {**fields, "ica": ica.model_dump() if ica else None, "updated_at": now},
-        "$setOnInsert": {"created_at": now},
-    }
+    return upsert_fields({**fields, "ica": meta.model_dump() if meta else None}, now)
 
 
 async def story_and_store(
-    ica: IcaClient,
+    llm: InterrogationService,
     story: AsyncCollection,
     doc: dict,
-    model_id: IcaModelId,
+    model_id: ModelId,
     max_tokens: int | None = None,
     difficulty: int = 0,
 ) -> QuestionStory:
@@ -325,7 +319,7 @@ async def story_and_store(
     record of the same question (a seed record too: load the seed again to restore it).
     `difficulty` (1-3, 0 when unknown) places it among the model-written records of its
     stage. Errors propagate and leave the earlier record as it was."""
-    fields, meta = await write_story(ica, doc, model_id, max_tokens)
+    fields, meta = await write_story(llm, doc, model_id, max_tokens)
     stored = await story.find_one_and_update(
         {"question_id": str(doc["_id"])},
         upsert_update(
@@ -338,7 +332,7 @@ async def story_and_store(
                 "beat_input_key": None,
             },
             meta,
-            datetime.now(timezone.utc),
+            utc_now(),
         ),
         upsert=True,
         return_document=ReturnDocument.AFTER,

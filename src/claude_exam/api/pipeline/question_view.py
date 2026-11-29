@@ -9,6 +9,7 @@ them: only objectives, the story and the resolution read the examination record 
 import re
 from dataclasses import dataclass
 
+from claude_exam.api.pipeline.text import squash
 from claude_exam.api.scenario_catalog import scenario_of, split_scenario
 from claude_exam.html_clean import clean_plain, clean_question
 
@@ -54,6 +55,6 @@ def as_view(question: "KeyFreeQuestion | dict") -> KeyFreeQuestion:
 def the_ask(question: "KeyFreeQuestion | dict") -> str:
     """The question's own ask: the last sentence of the stem that ends with "?" ("" when
     it has none)."""
-    sentences = _SENTENCE_END.split(" ".join(as_view(question).stem.split()))
+    sentences = _SENTENCE_END.split(squash(as_view(question).stem))
     asks = [s for s in sentences if s.endswith("?")]
     return asks[-1] if asks else ""

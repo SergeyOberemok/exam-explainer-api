@@ -18,9 +18,13 @@ from pymongo import MongoClient
 
 from claude_exam.api.config import get_settings
 from claude_exam.api.game.domain import answers_of, correct_indices
-from claude_exam.api.ica import IcaClient
-from claude_exam.api.json_reply import extract_json
-from claude_exam.api.objective_catalog import KEY_PATTERN, for_section, normalize_section
+from claude_exam.api.llm.ask import ask_json
+from claude_exam.api.llm.providers import build_llm
+from claude_exam.api.objective_catalog import (
+    KEY_PATTERN,
+    for_section,
+    normalize_section,
+)
 
 SYSTEM = """\
 You design the learning objectives of one section of a certification exam about Claude \
@@ -76,14 +80,17 @@ async def main() -> int:
             f"CORRECT: {right}\nWHY: {prompt.get('explanation') or ''}"
         )
 
-    ica = IcaClient(settings.ica_url, settings.ica_api_key)
+    llm = build_llm(settings)
     try:
-        data = await ica.chat_model(
-            option("--model", "claude-sonnet-5-5"), "\n\n".join(parts), system=SYSTEM
+        reply, _meta = await ask_json(
+            llm,
+            option("--model", "claude-sonnet-5-5"),
+            "\n\n".join(parts),
+            system=SYSTEM,
+            what="the objective proposal",
         )
     finally:
-        await ica.aclose()
-    reply = extract_json(((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "")
+        await llm.aclose()
 
     print(f"# {section}: {len(docs)} questions, {len(existing)} objectives today\n")
     for item in reply.get("objectives") or []:

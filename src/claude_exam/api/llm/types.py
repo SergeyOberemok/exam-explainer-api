@@ -1,0 +1,51 @@
+"""What goes into a model call and what comes back, whatever the provider."""
+
+from dataclasses import dataclass
+from typing import Literal
+
+from pydantic import BaseModel
+
+# Models a pipeline job or call may use (validated on the routes, listed by
+# `GET /evaluate/options`). Stored records keep the id as a plain string.
+ModelId = Literal["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]
+
+
+@dataclass(frozen=True)
+class ChatRequest:
+    """One system message and one user message, answered with one reply.
+
+    `json_reply` asks for a bare JSON object (no fence, no prose around it); `schema` asks
+    for a reply of that model's shape, as far as the provider supports it. Either way the
+    prompt must still describe the object, and the caller still validates it."""
+
+    model: str
+    system: str
+    user: str
+    max_tokens: int | None = None
+    json_reply: bool = True
+    schema: type[BaseModel] | None = None
+
+
+@dataclass(frozen=True)
+class ChatReply:
+    """The reply's text, normalized across providers."""
+
+    text: str
+    model_id: str
+    # The provider's own stop reason, kept for the record.
+    finish_reason: str | None
+    # True when the model did not finish its reply (token limit, filter, ...).
+    stopped_early: bool
+    total_tokens: int = 0
+
+
+class CallMeta(BaseModel):
+    """Metadata of the model call(s) behind a stored result. Stored under the record's
+    `ica`, `semantic_ica`, `icons_ica`, `flow_ica`, `resolution_ica` or `beat_ica`
+    field (names kept from before the provider was abstracted)."""
+
+    model_id: str
+    finish_reason: str | None
+    total_tokens: int
+    # Replies asked for (the first one plus repairs, `ask.ask_validated`).
+    attempts: int = 1

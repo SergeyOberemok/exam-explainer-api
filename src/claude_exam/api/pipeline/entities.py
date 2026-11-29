@@ -1,4 +1,4 @@
-"""The visual entities of a question: who and what a diagram draws (no ICA call).
+"""The visual entities of a question: who and what a diagram draws (no model call).
 
 They are taken from the question's decomposition (`decompose.py`), which was written
 without the answer key, so they may be shown before the player answers: its drawable
@@ -13,9 +13,8 @@ replaces them; `icons.py` adds a picture to each.
 import logging
 import re
 
-from fastapi import HTTPException
-
-from claude_exam.api.question_view import KeyFreeQuestion
+from claude_exam.api.llm.errors import ReplyRejected
+from claude_exam.api.pipeline.question_view import KeyFreeQuestion
 from claude_exam.api.schemas import (
     AnswerEntities,
     PromptEntities,
@@ -92,8 +91,8 @@ def parse_entities(
     names the mechanism, not always the entity words). Generic names are still dropped.
     """
 
-    def bad(msg: str) -> HTTPException:
-        return HTTPException(status_code=502, detail=f"Entity output rejected: {msg}")
+    def bad(msg: str) -> ReplyRejected:
+        return ReplyRejected(f"Entity output rejected: {msg}")
 
     raw_entities = parsed.get("entities")
     if not isinstance(raw_entities, list):

@@ -1,4 +1,4 @@
-"""Icon picking for a question (an ICA call, after its decomposition).
+"""Icon picking for a question (a model call, after its decomposition).
 
 The model chooses, from the closed list in `icon_catalog.py`, one icon key for every
 entity of the decomposition (concepts included), one for every action (the events of
@@ -13,15 +13,9 @@ decomposition clears them.
 
 import logging
 import re
-from datetime import datetime, timezone
 
-from fastapi import HTTPException
-from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
 
-from claude_exam.api.decompose import matches, read_decomposition, scenario_view
-from claude_exam.api.ica import IcaClient
-from claude_exam.api.ica_json import ask_json
 from claude_exam.api.icon_catalog import (
     ACTION_FALLBACK,
     ICONS,
@@ -29,19 +23,27 @@ from claude_exam.api.icon_catalog import (
     TYPE_FALLBACK,
     known,
 )
-from claude_exam.api.question_view import KeyFreeQuestion, key_free
+from claude_exam.api.llm.ask import ask_json
+from claude_exam.api.llm.errors import ReplyRejected
+from claude_exam.api.llm.service import InterrogationService
+from claude_exam.api.llm.types import CallMeta, ModelId
+from claude_exam.api.pipeline.decompose import (
+    current_record,
+    read_decomposition,
+    scenario_view,
+)
+from claude_exam.api.pipeline.question_view import KeyFreeQuestion, key_free
+from claude_exam.api.pipeline.records import set_if_unchanged
+from claude_exam.api.pipeline.step_key import step_key
 from claude_exam.api.schemas import (
     AnswerEntities,
     DecompEvent,
     DecompositionRecord,
-    IcaMeta,
-    IcaModelId,
     PromptEntities,
     QuestionDecomposition,
     QuestionIcons,
     VisualEntity,
 )
-from claude_exam.api.step_key import step_key
 
 logger = logging.getLogger(__name__)
 
@@ -219,8 +221,8 @@ def parse_picks(
     (`_answer_only_icon`), is replaced the same way.
     """
 
-    def bad(msg: str) -> HTTPException:
-        return HTTPException(status_code=502, detail=f"Icon output rejected: {msg}")
+    def bad(msg: str) -> ReplyRejected:
+        return ReplyRejected(f"Icon output rejected: {msg}")
 
     by_id = parsed.get("entities")
     if not isinstance(by_id, dict):
@@ -295,18 +297,18 @@ def parse_picks(
 
 
 async def pick_icons(
-    ica: IcaClient,
+    llm: InterrogationService,
     q: KeyFreeQuestion,
     entities: PromptEntities,
-    model_id: IcaModelId,
+    model_id: ModelId,
     max_tokens: int | None = None,
     decomposition: QuestionDecomposition | None = None,
-) -> tuple[PromptEntities, QuestionIcons, IcaMeta]:
-    """Ask the ICA chat model for the icons of one question, its entities and actions;
+) -> tuple[PromptEntities, QuestionIcons, CallMeta]:
+    """Ask the model for the icons of one question, its entities and actions;
     returns the entities with `icon` fields set and the picks by id."""
     system, user = messages(q, entities, decomposition)
     parsed, meta = await ask_json(
-        ica, model_id, user, system=system, what="icons", max_tokens=max_tokens
+        llm, model_id, user, system=system, what="icons", max_tokens=max_tokens
     )
     with_icons, picked = parse_picks(parsed, entities, len(q.answers), q, decomposition)
     return with_icons, picked, meta
@@ -336,41 +338,32 @@ def stored_entities(record: dict | None) -> PromptEntities:
 
 
 async def assign_and_store(
-    ica: IcaClient,
+    llm: InterrogationService,
     store: AsyncCollection,
     doc: dict,
-    model_id: IcaModelId,
+    model_id: ModelId,
     max_tokens: int | None = None,
 ) -> DecompositionRecord:
     """Pick icons for the entities of a decomposed question and store them on its
     `question_decomposition` record (`icons`, the `icon` fields inside `entities`, and
     `icons_ica`). 404 without a decomposition; errors propagate."""
-    existing = await store.find_one({"question_id": str(doc["_id"])})
     # A record written for an earlier text of the question names other entities.
-    if not matches(existing, doc):
-        raise HTTPException(status_code=404, detail="question has no current decomposition")
+    existing = await current_record(store, doc)
     q = key_free(doc)
     entities = stored_entities(existing)
     decomposition = read_decomposition(existing, doc)
-    with_icons, picked, meta = await pick_icons(ica, q, entities, model_id, max_tokens, decomposition)
+    with_icons, picked, meta = await pick_icons(llm, q, entities, model_id, max_tokens, decomposition)
     # Conditional: the icons belong to the entities that were sent, so they must not
     # land on a record rewritten meanwhile (a new decomposition has new entities).
-    stored = await store.find_one_and_update(
-        {"question_id": existing["question_id"], "updated_at": existing["updated_at"]},
+    stored = await set_if_unchanged(
+        store,
+        existing,
         {
-            "$set": {
-                "entities": with_icons.model_dump(),
-                "icons": picked.model_dump(),
-                "icons_ica": meta.model_dump(),
-                "icons_input_key": input_key(q, entities, decomposition),
-                "updated_at": datetime.now(timezone.utc),
-            }
+            "entities": with_icons.model_dump(),
+            "icons": picked.model_dump(),
+            "icons_ica": meta.model_dump(),
+            "icons_input_key": input_key(q, entities, decomposition),
         },
-        return_document=ReturnDocument.AFTER,
+        conflict="decomposition changed while icons were picked; retry",
     )
-    if stored is None:
-        raise HTTPException(
-            status_code=409,
-            detail="decomposition changed while icons were picked; retry",
-        )
     return DecompositionRecord(**stored)

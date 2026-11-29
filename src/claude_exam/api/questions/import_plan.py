@@ -1,8 +1,8 @@
 """What an import of a practice-exam file would do, before anything is stored.
 
 `plan_import` sorts the file's questions into new ones and duplicates and says what the
-pipeline will not be able to do for the new ones without a change to a catalog. The
-import route stores the new ones; with `dry_run` it only returns the report, which is
+pipeline will not be able to do for the new ones without a change to a catalog. `QuestionService`
+stores the new ones; with `dry_run` it only returns the report, which is
 the check to run before every upload.
 """
 
@@ -12,6 +12,7 @@ from claude_exam.api.game.domain import is_playable
 from claude_exam.api.objective_catalog import for_section, normalize_section
 from claude_exam.api.scenario_catalog import scenario_of, unknown_paragraph
 from claude_exam.api.schemas import ImportCount
+from claude_exam.api.text import squash, truncate
 
 # How much of an unknown scenario paragraph the report shows.
 PARAGRAPH_PREVIEW_CHARS = 160
@@ -45,10 +46,7 @@ def plan_import(documents: list[dict], stored_hashes: set[str]) -> tuple[list[di
         if scenario is not None:
             chapters[scenario.key] += 1
         elif paragraph:
-            preview = " ".join(paragraph.split())
-            if len(preview) > PARAGRAPH_PREVIEW_CHARS:
-                preview = preview[:PARAGRAPH_PREVIEW_CHARS].rstrip() + "..."
-            paragraphs[preview] += 1
+            paragraphs[truncate(squash(paragraph), PARAGRAPH_PREVIEW_CHARS)] += 1
         else:
             without_scenario += 1
         if not for_section(doc.get("section") or ""):

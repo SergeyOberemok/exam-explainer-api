@@ -1,7 +1,6 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -13,6 +12,7 @@ from claude_exam.api.indexes import ensure_indexes
 from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.providers.ica.service import IcaInterrogationService
 from claude_exam.api.pipeline.batch import STALE_JOB_SECONDS
+from claude_exam.api.pipeline.jobs import JobRepository
 from claude_exam.api.routers.evaluate import router as evaluate_router
 from claude_exam.api.routers.examination import router as examination_router
 from claude_exam.api.routers.game_v2 import router as game_v2_router
@@ -35,16 +35,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.async_mongo_client = mongo
     db = mongo.get_default_database()
     await ensure_indexes(db)
-    # Background jobs die with their process. Fail only jobs whose heartbeat has
-    # gone quiet, so a worker starting up doesn't kill jobs live in another one.
-    now = datetime.now(timezone.utc)
-    await db["simplification_jobs"].update_many(
-        {
-            "status": {"$in": ["queued", "running"]},
-            "heartbeat_at": {"$lt": now - timedelta(seconds=STALE_JOB_SECONDS)},
-        },
-        {"$set": {"status": "failed", "finished_at": now}},
-    )
+    # Background jobs die with their process: fail those whose heartbeat went quiet.
+    await JobRepository.from_db(db).fail_stale(STALE_JOB_SECONDS)
     # Serializes simplification jobs within this process (limits ICA 429s).
     app.state.simplification_lock = asyncio.Semaphore(1)
     app.state.pipeline_concurrency = settings.pipeline_concurrency

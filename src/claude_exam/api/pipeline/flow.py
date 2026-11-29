@@ -45,6 +45,7 @@ from claude_exam.api.pipeline.question_view import KeyFreeQuestion, key_free, th
 from claude_exam.api.pipeline.records import DecompositionRepository
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
 from claude_exam.api.pipeline.story import people
+from claude_exam.api.questions.normalization import clean_plain
 from claude_exam.api.scenario_catalog import BY_KEY, COMPANY, COMPANY_INTRO, STAGES
 from claude_exam.api.schemas import (
     DecisionFlow,
@@ -52,7 +53,6 @@ from claude_exam.api.schemas import (
     QuestionDecomposition,
     Resolution,
 )
-from claude_exam.html_clean import clean_plain
 
 logger = logging.getLogger(__name__)
 

@@ -1,6 +1,7 @@
 """The whole ingest: a repeatable import, the "full" job with resume, the chapter the
 model picks for a question without a scenario paragraph."""
 
+import fakes
 import pytest
 from test_jobs import (
     TAGGABLE,
@@ -21,12 +22,12 @@ from test_jobs import (
 
 from claude_exam.api.errors import ApiError
 from claude_exam.api.game.domain import story_of
-from claude_exam.api.ingest import plan_import
-from claude_exam.api.normalization import normalize_result
 from claude_exam.api.pipeline import batch
 from claude_exam.api.pipeline.objectives import difficulty_of
 from claude_exam.api.pipeline.story import ICA_ORDER
 from claude_exam.api.pipeline.story import _build_system_message as story_system
+from claude_exam.api.questions.import_plan import plan_import
+from claude_exam.api.questions.normalization import normalize_result
 from claude_exam.api.scenario_catalog import BY_KEY
 
 pytestmark = pytest.mark.anyio
@@ -114,16 +115,10 @@ async def test_a_failed_step_does_not_stop_the_steps_that_do_not_need_it():
 async def test_questions_are_processed_side_by_side_and_all_counted():
     questions = [ready() for _ in range(7)]
     mongo, ica = FakeMongo(questions), ScriptedIca()
-    jobs = mongo.get_default_database()["simplification_jobs"]
-    job = await jobs.insert_one(batch.new_job("t", "claude-haiku-5-5", 7, "full"))
-    import asyncio
-
-    await batch.run_simplification_job(
-        mongo, ica, asyncio.Semaphore(1), job.inserted_id, [q["_id"] for q in questions],
-        "claude-haiku-5-5", "full", False, 3,
+    job = await fakes.run_job(
+        mongo.get_default_database(), ica, [q["_id"] for q in questions], concurrency=3
     )
-    doc = await jobs.find_one({"_id": job.inserted_id})
-    assert (doc["status"], doc["processed"], doc["succeeded"]) == ("completed", 7, 7)
+    assert (job.status, job.processed, job.succeeded) == ("completed", 7, 7)
     assert sorted(ica.calls) == sorted(FULL * 7)
 
 

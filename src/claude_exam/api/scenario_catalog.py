@@ -26,6 +26,8 @@ import hashlib
 import re
 from typing import NamedTuple
 
+from claude_exam.api.text import squash
+
 
 class ScenarioDef(NamedTuple):
     key: str
@@ -136,7 +138,9 @@ _SPLIT = re.compile(r"^\s*SCENARIO:\s*(.*?)\s*QUESTION:\s*(.*?)\s*$", re.DOTALL)
 
 
 def _squash(text: str) -> str:
-    return " ".join(text.split()).lower()
+    """What a marker is looked for in, and what `text_hash` hashes: keep it as it is
+    (every stored hash depends on it)."""
+    return squash(text).lower()
 
 
 def split_scenario(question: object) -> tuple[str, str]:

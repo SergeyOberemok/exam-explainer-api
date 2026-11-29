@@ -8,11 +8,13 @@ from dataclasses import dataclass
 
 from bson import ObjectId
 
-from claude_exam.api.ingest import plan_import
-from claude_exam.api.normalization import normalize_result
+from claude_exam.api.ids import object_id
 from claude_exam.api.pipeline import hold
 from claude_exam.api.questions.errors import DuplicateQuestion, QuestionNotFound
+from claude_exam.api.questions.import_plan import plan_import
+from claude_exam.api.questions.normalization import normalize_result
 from claude_exam.api.questions.repository import QuestionRepository
+from claude_exam.api.questions.search import build_filter, to_hit
 from claude_exam.api.schemas import (
     Question,
     QuestionCreate,
@@ -20,7 +22,6 @@ from claude_exam.api.schemas import (
     QuestionSummary,
     SearchResponse,
 )
-from claude_exam.api.search import build_filter, to_hit
 
 
 @dataclass
@@ -74,9 +75,7 @@ class QuestionService:
 
     async def get_document(self, question_id: str | ObjectId) -> dict:
         """The stored document; `QuestionNotFound` for an unknown or malformed id."""
-        if not ObjectId.is_valid(question_id):
-            raise QuestionNotFound()
-        doc = await self.questions.get(ObjectId(question_id))
+        doc = await self.questions.get(object_id(question_id, QuestionNotFound))
         if doc is None:
             raise QuestionNotFound()
         return doc

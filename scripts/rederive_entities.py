@@ -18,27 +18,19 @@ Usage: uv run python scripts/rederive_entities.py [DATABASE_URL] [--dry-run]
 Without DATABASE_URL the one from the environment or `.env` is used.
 """
 
-import os
+import asyncio
 import sys
 
-from bson import ObjectId
-from pymongo import MongoClient
+from pymongo import AsyncMongoClient
 
+from claude_exam.api.config import database_url
 from claude_exam.api.icon_catalog import KIND_FALLBACK, known
+from claude_exam.api.ids import object_id_or_none
 from claude_exam.api.pipeline.decompose import read_decomposition
 from claude_exam.api.pipeline.entities import derive_entities
 from claude_exam.api.pipeline.question_view import key_free
+from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.schemas import VisualEntity
-
-
-def database_url(args: list[str]) -> str:
-    if args:
-        return args[0]
-    if os.environ.get("DATABASE_URL"):
-        return os.environ["DATABASE_URL"]
-    from claude_exam.api.config import get_settings
-
-    return get_settings().database_url
 
 
 def rederived(record: dict, doc: dict) -> dict | None:
@@ -72,15 +64,11 @@ def rederived(record: dict, doc: dict) -> dict | None:
     return new.model_dump()
 
 
-def main() -> int:
-    argv = sys.argv[1:]
-    dry_run = "--dry-run" in argv
-    args = [a for a in argv if not a.startswith("--")]
-    db = MongoClient(database_url(args)).get_default_database()
-
+async def rederive(stores: Stores, dry_run: bool) -> int:
     changed = same = skipped = lost = 0
-    for record in db["question_decomposition"].find():
-        doc = db["examination"].find_one({"_id": ObjectId(record["question_id"])})
+    async for record in stores.decomposition.find():
+        question_id = object_id_or_none(record.get("question_id"))
+        doc = await stores.examination.get(question_id) if question_id else None
         entities = rederived(record, doc) if doc else None
         if entities is None:
             skipped += 1
@@ -91,11 +79,7 @@ def main() -> int:
         changed += 1
         if dry_run:
             continue
-        done = db["question_decomposition"].update_one(
-            {"_id": record["_id"], "updated_at": record.get("updated_at")},
-            {"$set": {"entities": entities}},
-        )
-        lost += 1 - done.modified_count
+        lost += not await stores.decomposition.set_entities(record, entities)
     print(
         f"{'would change' if dry_run else 'changed'} {changed}, unchanged {same}, "
         f"skipped (no current decomposition) {skipped}" + (f", lost to a concurrent write {lost}" if lost else "")
@@ -103,5 +87,15 @@ def main() -> int:
     return 1 if lost else 0
 
 
+async def main() -> int:
+    argv = sys.argv[1:]
+    args = [a for a in argv if not a.startswith("--")]
+    mongo: AsyncMongoClient = AsyncMongoClient(database_url(args[0] if args else None))
+    try:
+        return await rederive(Stores.from_db(mongo.get_default_database()), "--dry-run" in argv)
+    finally:
+        await mongo.close()
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(asyncio.run(main()))

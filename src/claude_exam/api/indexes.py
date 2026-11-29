@@ -12,9 +12,15 @@ import logging
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import DuplicateKeyError, OperationFailure
 
+from claude_exam.api import collections
 from claude_exam.api.game.domain import ROUND_TTL_SECONDS
+from claude_exam.api.questions.repository import QuestionRepository
+from claude_exam.api.questions.search import (
+    TEXT_INDEX_KEYS,
+    TEXT_INDEX_NAME,
+    TEXT_INDEX_WEIGHTS,
+)
 from claude_exam.api.scenario_catalog import text_hash
-from claude_exam.api.search import TEXT_INDEX_KEYS, TEXT_INDEX_NAME, TEXT_INDEX_WEIGHTS
 
 logger = logging.getLogger(__name__)
 
@@ -23,12 +29,11 @@ async def ensure_text_hashes(db: AsyncDatabase) -> int:
     """Give every stored question its `text_hash` (questions imported before the import
     stored one have none), so an import can tell what the bank already holds. Returns
     how many were filled in."""
+    questions = QuestionRepository(db[collections.EXAMINATION])
     filled = 0
-    async for doc in db["examination"].find({"text_hash": None}, {"prompt": 1}):
+    async for doc in questions.without_text_hash():
         try:
-            await db["examination"].update_one(
-                {"_id": doc["_id"]}, {"$set": {"text_hash": text_hash(doc)}}
-            )
+            await questions.set_text_hash(doc["_id"], text_hash(doc))
         except DuplicateKeyError:
             # The bank already holds this question under another id: leave this copy
             # without a hash (the unique sparse index ignores it) and say so, instead
@@ -46,33 +51,33 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
     specs = [
         # One stored question per text: the import's duplicate check, made race-safe.
         # Not created while the bank holds the same question twice (logged below).
-        ("examination", "text_hash", {"unique": True, "sparse": True}),
+        (collections.EXAMINATION, "text_hash", {"unique": True, "sparse": True}),
         # One objectives record per question; makes the tagging upsert race-safe.
-        ("question_objectives", "question_id", {"unique": True}),
+        (collections.OBJECTIVES, "question_id", {"unique": True}),
         # A round filtered by objective looks questions up by key.
-        ("question_objectives", "objectives", {}),
+        (collections.OBJECTIVES, "objectives", {}),
         # One story record per question; makes the story upsert race-safe.
-        ("question_story", "question_id", {"unique": True}),
+        (collections.STORY, "question_id", {"unique": True}),
         # A story round reads a chapter's stage in order.
-        ("question_story", [("scenario", 1), ("stage", 1), ("order", 1)], {}),
+        (collections.STORY, [("scenario", 1), ("stage", 1), ("order", 1)], {}),
         # One decomposition record per question; makes its upsert race-safe.
-        ("question_decomposition", "question_id", {"unique": True}),
+        (collections.DECOMPOSITION, "question_id", {"unique": True}),
         # Game endpoints filter by these fields; avoids collection scans.
-        ("examination", [("section", 1), ("assessment_type", 1)], {}),
+        (collections.EXAMINATION, [("section", 1), ("assessment_type", 1)], {}),
         # Weighted text index behind /search (a collection allows only one).
         (
-            "examination",
+            collections.EXAMINATION,
             TEXT_INDEX_KEYS,
             {"name": TEXT_INDEX_NAME, "weights": TEXT_INDEX_WEIGHTS, "default_language": "english"},
         ),
         # One game document per question (`compose.py`); makes its upsert race-safe.
-        ("game_question", "question_id", {"unique": True}),
+        (collections.GAME_QUESTION, "question_id", {"unique": True}),
         # /v2/game rounds filter served documents by these, and read a story in order.
-        ("game_question", [("held", 1), ("section", 1), ("assessment_type", 1)], {}),
-        ("game_question", [("held", 1), ("scenario", 1), ("stage", 1), ("order", 1)], {}),
-        ("game_question", "objectives", {}),
+        (collections.GAME_QUESTION, [("held", 1), ("section", 1), ("assessment_type", 1)], {}),
+        (collections.GAME_QUESTION, [("held", 1), ("scenario", 1), ("stage", 1), ("order", 1)], {}),
+        (collections.GAME_QUESTION, "objectives", {}),
         # Rounds are only needed while a game is played; Mongo drops them after a day.
-        ("game_rounds", "created_at", {"expireAfterSeconds": ROUND_TTL_SECONDS}),
+        (collections.ROUNDS, "created_at", {"expireAfterSeconds": ROUND_TTL_SECONDS}),
     ]
     for collection, keys, options in specs:
         try:

@@ -23,7 +23,8 @@ from test_jobs import (
 
 from claude_exam.api.errors import ApiError
 from claude_exam.api.pipeline import batch, compose, flow
-from claude_exam.api.pipeline.batch import Stores
+from claude_exam.api.pipeline.stages import is_current
+from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.schemas import GameCard, GameCardKey, QuestionDecomposition
 
 pytestmark = pytest.mark.anyio
@@ -149,20 +150,20 @@ async def test_an_edited_question_loses_its_game_document():
 async def test_the_document_is_current_while_composing_again_gives_the_same():
     q, mongo, docs = await composed()
     stores = stores_of(mongo)
-    assert await batch.is_current("compose", stores, q)
+    assert await is_current("compose", stores, q)
     db = mongo.get_default_database()
 
     # What the game does not show (the decomposition's own context text) changes nothing.
     db["question_decomposition"].docs[0]["semantic"]["context"]["description"] = "Another reading."
-    assert await batch.is_current("compose", stores, q)
+    assert await is_current("compose", stores, q)
 
     # A new beat shows: the document is outdated, and a compose job writes it again.
     db["question_story"].docs[0]["beat"] = "A new line before the question."
-    assert not await batch.is_current("compose", stores, q)
+    assert not await is_current("compose", stores, q)
     job = await run_job(mongo, ScriptedIca(), [q["_id"]], "compose", only_missing=True)
     assert job.succeeded == 1
     assert db["game_question"].docs[0]["public"]["beat"] == "A new line before the question."
-    assert await batch.is_current("compose", stores, q)
+    assert await is_current("compose", stores, q)
     again = await run_job(mongo, ScriptedIca(), [q["_id"]], "compose", only_missing=True)
     assert again.skipped == 1
 

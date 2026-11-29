@@ -18,17 +18,14 @@ Two kinds of write (`RecordRepository`):
 """
 
 from collections.abc import AsyncIterator
-from datetime import datetime, timezone
+from datetime import datetime
 
 from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
 
+from claude_exam.api.clock import utc_now
 from claude_exam.api.pipeline.errors import MissingInput, RecordChanged
 from claude_exam.api.scenario_catalog import text_hash
-
-
-def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def upsert_fields(fields: dict, now: datetime) -> dict:
@@ -51,6 +48,11 @@ class RecordRepository:
 
     async def get(self, question_id: str) -> dict | None:
         return await self.collection.find_one({"question_id": question_id})
+
+    async def find(self, query: dict | None = None) -> AsyncIterator[dict]:
+        """The records matching `query` (all by default)."""
+        async for record in self.collection.find(query or {}):
+            yield record
 
     async def question_ids(self, query: dict | None = None) -> AsyncIterator[str]:
         """The question ids of the records matching `query` (all by default); a record
@@ -105,6 +107,17 @@ class DecompositionRepository(RecordRepository):
         if not matches(record, doc):
             raise MissingInput("question has no current decomposition")
         return record
+
+    async def set_entities(self, record: dict, entities: dict) -> bool:
+        """Replace the record's visual entities (`scripts/rederive_entities.py`),
+        unless the record was rewritten since it was read; returns whether it was
+        written. `updated_at` is left as it is: the entities have no input key and the
+        steps built on the decomposition stay current."""
+        stored = await self.collection.find_one_and_update(
+            {"question_id": record["question_id"], "updated_at": record.get("updated_at")},
+            {"$set": {"entities": entities}},
+        )
+        return stored is not None
 
 
 class GameQuestionRepository(RecordRepository):

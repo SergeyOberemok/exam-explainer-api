@@ -7,10 +7,10 @@ Questions come from `examination` (id in `_id`); the pipeline's records name the
 
 import logging
 
-from bson import ObjectId
 from pydantic import ValidationError
 
 from claude_exam.api.icon_catalog import known as known_icon
+from claude_exam.api.ids import object_id_or_none
 from claude_exam.api.objective_catalog import known as known_objective
 from claude_exam.api.pipeline import decompose, hold
 from claude_exam.api.scenario_catalog import (
@@ -234,7 +234,7 @@ def to_review(doc: dict) -> GameReview:
 def ids_filter(question_ids) -> dict:
     """`{"$in": [...]}` on examination `_id` for question ids given as strings (invalid
     ones left out)."""
-    return {"$in": [ObjectId(i) for i in question_ids if ObjectId.is_valid(i)]}
+    return {"$in": [i for i in map(object_id_or_none, question_ids) if i is not None]}
 
 
 def dedupe(docs: list[dict], key: str) -> list[dict]:

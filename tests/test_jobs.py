@@ -13,6 +13,7 @@ import re
 import secrets
 from types import SimpleNamespace
 
+import fakes
 import pytest
 from bson import ObjectId
 from fakes import MISSING, OverIca, get_path, matches, set_path
@@ -24,7 +25,6 @@ from claude_exam.api.dependencies import (
     get_async_decomposition_collection,
     get_async_game_question_collection,
     get_async_jobs_collection,
-    get_async_mongo_client,
     get_async_objectives_collection,
     get_async_story_collection,
     get_llm,
@@ -34,13 +34,11 @@ from claude_exam.api.errors import ApiError
 from claude_exam.api.llm.errors import LlmRateLimited
 from claude_exam.api.main import app
 from claude_exam.api.pipeline import batch
-from claude_exam.api.pipeline.batch import new_job, run_simplification_job
 from claude_exam.api.pipeline.story import ICA_ORDER as STORY_ORDER
 from claude_exam.api.scenario_catalog import text_hash
 from claude_exam.api.schemas import (
     DecompositionRecord,
     PromptEntities,
-    SimplificationJob,
 )
 
 pytestmark = pytest.mark.anyio
@@ -395,13 +393,7 @@ def question(**kw):
 
 
 async def run_job(mongo, ica, ids, mode, only_missing=False):
-    jobs = mongo.get_default_database()["simplification_jobs"]
-    job = await jobs.insert_one(new_job("t", MODEL, len(ids), mode, only_missing))
-    await run_simplification_job(
-        mongo, ica, asyncio.Semaphore(1), job.inserted_id, ids, MODEL, mode, only_missing
-    )
-    doc = await jobs.find_one({"_id": job.inserted_id})
-    return SimplificationJob(**{**doc, "id": str(doc.pop("_id"))})
+    return await fakes.run_job(mongo.get_default_database(), ica, ids, mode, only_missing, model=MODEL)
 
 
 async def decomposed(mongo, doc):
@@ -692,7 +684,6 @@ def client_for(mongo, ica, lock=None):
     app.dependency_overrides[get_async_decomposition_collection] = lambda: db["question_decomposition"]
     app.dependency_overrides[get_async_game_question_collection] = lambda: db["game_question"]
     app.dependency_overrides[get_async_jobs_collection] = lambda: db["simplification_jobs"]
-    app.dependency_overrides[get_async_mongo_client] = lambda: mongo
     app.dependency_overrides[get_llm] = lambda: ica
     app.dependency_overrides[get_simplification_lock] = lambda: lock
     return TestClient(app)  # background tasks run before the call returns
@@ -857,14 +848,9 @@ async def test_pipeline_against_mongodb():
             decompose=[reply(decomposition_with_plan_mode())],
             icons=[ApiError("x")],
         )
-        jobs = db["simplification_jobs"]
-
         async def job(mode, only_missing=False):
-            j = await jobs.insert_one(new_job("t", MODEL, 1, mode, only_missing))
-            await run_simplification_job(
-                mongo, ica, asyncio.Semaphore(1), j.inserted_id, [q["_id"]], MODEL, mode, only_missing
-            )
-            return await jobs.find_one({"_id": j.inserted_id})
+            done = await fakes.run_job(db, ica, [q["_id"]], mode, only_missing, model=MODEL)
+            return done.model_dump()
 
         assert (await job("decompose"))["icons_failed"] == 1
         before = await db["question_decomposition"].find_one({"question_id": str(q["_id"])})

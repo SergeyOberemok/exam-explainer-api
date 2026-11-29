@@ -43,12 +43,13 @@ from claude_exam.api.pipeline.flow import (
     with_question_label,
 )
 from claude_exam.api.pipeline.question_view import key_free
-from claude_exam.api.pipeline.records import DecompositionRepository
-from claude_exam.api.pipeline.text import normalize
+from claude_exam.api.pipeline.stages import is_current
+from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.schemas import (
     DecisionFlow,
     QuestionDecomposition,
 )
+from claude_exam.api.text import normalize
 
 pytestmark = pytest.mark.anyio
 MODEL = "claude-haiku-5-5"
@@ -567,14 +568,14 @@ async def test_resolve_is_outdated_with_its_flow_and_an_old_record_shape_still_r
     store = mongo.get_default_database()["question_decomposition"]
     record = store.docs[0]
     assert record["parts"] and record["input_key"]
-    stores = batch.Stores(None, None, None, DecompositionRepository(store))
-    assert await batch.is_current("resolve", stores, q)
+    stores = Stores.from_db(mongo.get_default_database())
+    assert await is_current("resolve", stores, q)
     # A changed flow prompt outdates the flow, and so the resolution that continues it.
     from claude_exam.api.pipeline import flow
 
     monkeypatch.setattr(flow, "_FLOW_SYSTEM", flow._FLOW_SYSTEM + "\nNew rule.")
-    assert not await batch.is_current("flow", stores, q)
-    assert not await batch.is_current("resolve", stores, q)
+    assert not await is_current("flow", stores, q)
+    assert not await is_current("resolve", stores, q)
 
     # A flow of an older shape (edges once said from/to) reads as none, not as a 500.
     record["flow"] = {"edges": [{"from": "n1", "to": "n2"}]}

@@ -20,6 +20,7 @@ from bson import ObjectId
 from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.errors import BulkWriteError, DuplicateKeyError
 
+from claude_exam.api.ids import object_id_or_none
 from claude_exam.api.pipeline import hold
 from claude_exam.api.questions.errors import DuplicateQuestion
 
@@ -36,9 +37,10 @@ class QuestionRepository:
         return await self.examination.find_one({"_id": object_id})
 
     async def exists(self, question_id: str) -> bool:
-        if not ObjectId.is_valid(question_id):
+        object_id = object_id_or_none(question_id)
+        if object_id is None:
             return False
-        found = await self.examination.find_one({"_id": ObjectId(question_id)}, {"_id": 1})
+        found = await self.examination.find_one({"_id": object_id}, {"_id": 1})
         return found is not None
 
     async def page(self, query: dict, offset: int, limit: int) -> tuple[list[dict], int]:
@@ -82,6 +84,15 @@ class QuestionRepository:
             if any(e.get("code") == _DUPLICATE_KEY for e in exc.details.get("writeErrors", [])):
                 raise DuplicateQuestion() from exc
             raise
+
+    async def without_text_hash(self) -> AsyncIterator[dict]:
+        """The questions stored before the import kept a `text_hash` (their `prompt` only)."""
+        async for doc in self.examination.find({"text_hash": None}, {"prompt": 1}):
+            yield doc
+
+    async def set_text_hash(self, object_id: ObjectId, value: str) -> None:
+        """`DuplicateKeyError` when another stored question has the same hash."""
+        await self.examination.update_one({"_id": object_id}, {"$set": {"text_hash": value}})
 
     async def set_hold(self, object_id: ObjectId, held: bool) -> None:
         """Hold a question for manual processing, or release it (`pipeline/hold.py`)."""

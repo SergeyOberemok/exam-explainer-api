@@ -1,63 +1,29 @@
-import json
 from typing import Annotated
 
-from bson import ObjectId
-from bson.errors import InvalidId
-from fastapi import (
-    APIRouter,
-    BackgroundTasks,
-    Depends,
-    HTTPException,
-    Query,
-    UploadFile,
-)
+from fastapi import APIRouter, Depends, Query, UploadFile
 
 from claude_exam.api.dependencies import (
-    AsyncJobsCollectionDep,
-    AsyncMongoClientDep,
-    DecompositionRepoDep,
     ExaminationDocDep,
     ExclusiveRunDep,
-    LlmDep,
-    ObjectivesRepoDep,
-    PipelineConcurrencyDep,
+    IngestServiceDep,
+    PipelineServiceDep,
     QuestionObjectIdDep,
     QuestionRecordsDep,
-    QuestionRepositoryDep,
-    QuestionServiceDep,
-    SimplificationLockDep,
-    StoresDep,
-    StoryRepoDep,
 )
-from claude_exam.api.game.domain import story_of
 from claude_exam.api.llm.types import ModelId
-from claude_exam.api.normalization import normalize_result
-from claude_exam.api.pipeline import hold
-from claude_exam.api.pipeline.batch import (
-    Stores,
-    is_current,
-    missing_stages,
-    new_job,
-    run_simplification_job,
-)
-from claude_exam.api.pipeline.beat import beat_and_store
-from claude_exam.api.pipeline.decompose import decompose_and_store, read_decomposition
-from claude_exam.api.pipeline.flow import flow_and_store, resolve_and_store
-from claude_exam.api.pipeline.icons import assign_and_store
-from claude_exam.api.pipeline.objectives import tag_and_store
-from claude_exam.api.pipeline.story import story_and_store
 from claude_exam.api.schemas import (
     DecompositionRecord,
     EntitiesBackfill,
     ImportResult,
-    JobMode,
     QuestionObjectives,
     QuestionStory,
     SimplificationJob,
 )
 from claude_exam.api.security import require_api_key
 
-# Study/admin routes: they need the API key when one is configured.
+# Study/admin routes: they need the API key when one is configured. Each route is one
+# call of a service: `IngestService` (the upload), `PipelineService` (jobs, backfills,
+# single steps), `QuestionRecords` (reading what the pipeline stored).
 router = APIRouter(
     prefix="/examination", tags=["examination"], dependencies=[Depends(require_api_key)]
 )
@@ -68,60 +34,16 @@ ModelIdQuery = Annotated[
 MaxTokensQuery = Annotated[
     int | None, Query(ge=1, description="Token limit for the reply")
 ]
-
-
-class _JobStarter:
-    """What every route that starts a background job needs, as one dependency."""
-
-    def __init__(
-        self,
-        jobs: AsyncJobsCollectionDep,
-        mongo: AsyncMongoClientDep,
-        llm: LlmDep,
-        lock: SimplificationLockDep,
-        concurrency: PipelineConcurrencyDep,
-        background_tasks: BackgroundTasks,
-    ) -> None:
-        self.jobs, self.mongo, self.llm, self.lock = jobs, mongo, llm, lock
-        self.concurrency, self.background_tasks = concurrency, background_tasks
-
-    async def start(
-        self,
-        source: str,
-        question_ids: list[ObjectId],
-        model_id: ModelId,
-        mode: JobMode,
-        only_missing: bool = False,
-    ) -> str | None:
-        """Queue a job for `question_ids` and return its id; None when there are none."""
-        if not question_ids:
-            return None
-        job = await self.jobs.insert_one(
-            new_job(source, model_id, len(question_ids), mode, only_missing)
-        )
-        self.background_tasks.add_task(
-            run_simplification_job,
-            self.mongo,
-            self.llm,
-            self.lock,
-            job.inserted_id,
-            question_ids,
-            model_id,
-            mode,
-            only_missing,
-            self.concurrency,
-        )
-        return str(job.inserted_id)
-
-
-JobStarterDep = Annotated[_JobStarter, Depends(_JobStarter)]
+IncludeManualQuery = Annotated[
+    bool,
+    Query(description="Also questions held for manual processing (imported with manual=true)"),
+]
 
 
 @router.post("/import")
 async def import_practice_exam(
     file: UploadFile,
-    questions: QuestionServiceDep,
-    starter: JobStarterDep,
+    ingest: IngestServiceDep,
     simplify: Annotated[
         bool, Query(description="Start the background pipeline job after import")
     ] = True,
@@ -155,41 +77,19 @@ async def import_practice_exam(
     held (`pipeline_mode: "manual"`, see `hold.py`) and processed one by one from the
     evaluation page; a question is released into the game once its steps are done.
     """
-    try:
-        data = json.loads(await file.read())
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise HTTPException(status_code=400, detail=f"invalid JSON: {exc}") from exc
-
-    if not isinstance(data, dict):
-        raise HTTPException(status_code=400, detail="expected a top-level JSON object")
-
-    results = data.get("results")
-    if not isinstance(results, list):
-        raise HTTPException(status_code=400, detail="expected a top-level 'results' array")
-    if not all(isinstance(item, dict) for item in results):
-        raise HTTPException(status_code=400, detail="each item in 'results' must be an object")
-
-    source = file.filename or "unknown"
-    documents = [normalize_result(item, source) for item in results]
-    if dry_run:
-        report = await questions.plan(documents)
-        return ImportResult(source=source, inserted=0, dry_run=True, **report)
-
-    inserted_ids, report = await questions.import_documents(documents, manual)
-
-    job_id: str | None = None
-    if simplify and not manual:
-        job_id = await starter.start(source, inserted_ids, model_id, "full")
-
-    return ImportResult(
-        source=source, inserted=len(inserted_ids), job_id=job_id, manual=manual, **report
+    return await ingest.import_file(
+        await file.read(),
+        file.filename or "unknown",
+        model_id=model_id,
+        simplify=simplify,
+        manual=manual,
+        dry_run=dry_run,
     )
 
 
 @router.post("/pipeline/backfill", status_code=202)
 async def backfill_pipeline(
-    stores: StoresDep,
-    starter: JobStarterDep,
+    pipeline: PipelineServiceDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     only_missing: Annotated[
         bool,
@@ -204,10 +104,7 @@ async def backfill_pipeline(
     limit: Annotated[
         int | None, Query(ge=1, description="Process at most this many questions")
     ] = None,
-    include_manual: Annotated[
-        bool,
-        Query(description="Also questions held for manual processing (imported with manual=true)"),
-    ] = False,
+    include_manual: IncludeManualQuery = False,
 ) -> EntitiesBackfill:
     """
     Start a background job that runs the whole pipeline (job mode "full") for stored
@@ -216,23 +113,21 @@ async def backfill_pipeline(
     applied; `only_missing=false` redoes everything. Track it via
     `GET /examination/jobs/{job_id}`.
     """
-    question_ids: list[ObjectId] = []
-    query = hold.with_hold({"source": source} if source else {}, include_manual)
-    async for doc in stores.examination.find(query):
-        if only_missing and not await missing_stages("full", stores, doc):
-            continue
-        question_ids.append(doc["_id"])
-        if limit is not None and len(question_ids) >= limit:
-            break
-    job_id = await starter.start("pipeline-backfill", question_ids, model_id, "full", only_missing)
-    return EntitiesBackfill(job_id=job_id, total=len(question_ids))
+    return await pipeline.backfill(
+        "full",
+        model_id,
+        label="pipeline-backfill",
+        only_missing=only_missing,
+        include_manual=include_manual,
+        query={"source": source} if source else None,
+        limit=limit,
+    )
 
 
 @router.post("/{question_id}/icons")
 async def pick_question_icons(
     doc: ExaminationDocDep,
-    decomposition: DecompositionRepoDep,
-    llm: LlmDep,
+    pipeline: PipelineServiceDep,
     _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     max_tokens: MaxTokensQuery = None,
@@ -242,41 +137,31 @@ async def pick_question_icons(
     catalog for each of its entities, for the question and for each answer. Only the
     icon fields change. 404 without a decomposition; answers 409 while a job runs.
     """
-    return await assign_and_store(llm, decomposition, doc, model_id, max_tokens)
+    return await pipeline.run_step("icons", doc, model_id, max_tokens)
 
 
 @router.post("/icons/backfill", status_code=202)
 async def backfill_icons(
-    questions: QuestionRepositoryDep,
-    decomposition: DecompositionRepoDep,
-    starter: JobStarterDep,
+    pipeline: PipelineServiceDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     only_missing: Annotated[
         bool, Query(description="Skip questions whose icons are current")
     ] = True,
-    include_manual: Annotated[
-        bool,
-        Query(description="Also questions held for manual processing (imported with manual=true)"),
-    ] = False,
+    include_manual: IncludeManualQuery = False,
 ) -> EntitiesBackfill:
     """
     Start a background job that picks icons for decomposed questions (by default only
     those without current icons: none yet, or picked from another catalog, prompt or
     set of entities); track it via `GET /examination/jobs/{job_id}`.
     """
-    stores = Stores(questions, None, None, decomposition)
-    question_ids: list[ObjectId] = []
-    async for question_id in decomposition.question_ids():
-        if not ObjectId.is_valid(question_id or ""):
-            continue
-        doc = await questions.get(ObjectId(question_id))
-        if doc is None or (hold.is_held(doc) and not include_manual):
-            continue
-        if only_missing and await is_current("icons", stores, doc):
-            continue
-        question_ids.append(doc["_id"])
-    job_id = await starter.start("icons-backfill", question_ids, model_id, "icons", only_missing)
-    return EntitiesBackfill(job_id=job_id, total=len(question_ids))
+    return await pipeline.backfill(
+        "icons",
+        model_id,
+        label="icons-backfill",
+        only_missing=only_missing,
+        include_manual=include_manual,
+        decomposed_only=True,
+    )
 
 
 @router.get("/{question_id}/decomposition")
@@ -292,8 +177,7 @@ async def get_question_decomposition(
 @router.post("/{question_id}/decompose")
 async def decompose_question(
     doc: ExaminationDocDep,
-    decomposition: DecompositionRepoDep,
-    llm: LlmDep,
+    pipeline: PipelineServiceDep,
     _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     max_tokens: MaxTokensQuery = None,
@@ -301,14 +185,13 @@ async def decompose_question(
     """(Re)write the decomposition of one question (key-free, `decompose.py`), with its
     parts and entities. Its old icons, flow and resolution are cleared: run the pipeline
     backfill (or `/icons`, `/flow`, `/resolve`) after it. 409 while a job runs."""
-    return await decompose_and_store(llm, decomposition, doc, model_id, max_tokens)
+    return await pipeline.run_step("decompose", doc, model_id, max_tokens)
 
 
 @router.post("/{question_id}/flow")
 async def draw_question_flow(
     doc: ExaminationDocDep,
-    decomposition: DecompositionRepoDep,
-    llm: LlmDep,
+    pipeline: PipelineServiceDep,
     _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     max_tokens: MaxTokensQuery = None,
@@ -316,15 +199,13 @@ async def draw_question_flow(
     """(Re)write the pre-answer flow of a decomposed question (key-free, `flow.py`);
     its resolution is cleared. 404 without a current decomposition, 409 while a job
     runs."""
-    return await flow_and_store(llm, decomposition, doc, model_id, max_tokens)
+    return await pipeline.run_step("flow", doc, model_id, max_tokens)
 
 
 @router.post("/{question_id}/resolve")
 async def resolve_question(
     doc: ExaminationDocDep,
-    decomposition: DecompositionRepoDep,
-    story: StoryRepoDep,
-    llm: LlmDep,
+    pipeline: PipelineServiceDep,
     _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     max_tokens: MaxTokensQuery = None,
@@ -333,17 +214,13 @@ async def resolve_question(
     `flow.py`), its consequences set in the question's place in the story. 404 without
     a flow, 409 while a job runs. The game document (`compose`) is outdated until the
     next full or compose job."""
-    place = story_of(doc, await story.get(str(doc["_id"])))
-    return await resolve_and_store(
-        llm, decomposition, doc, model_id, max_tokens, place=place
-    )
+    return await pipeline.run_step("resolve", doc, model_id, max_tokens)
 
 
 @router.post("/{question_id}/objectives")
 async def tag_question_objectives(
     doc: ExaminationDocDep,
-    objectives: ObjectivesRepoDep,
-    llm: LlmDep,
+    pipeline: PipelineServiceDep,
     _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     max_tokens: MaxTokensQuery = None,
@@ -354,14 +231,12 @@ async def tag_question_objectives(
     422 when the catalog has no objectives for the question's section. Answers 409
     while a job runs, like the entity route.
     """
-    return await tag_and_store(llm, objectives, doc, model_id, max_tokens)
+    return await pipeline.run_step("objectives", doc, model_id, max_tokens)
 
 
 @router.post("/objectives/backfill", status_code=202)
 async def backfill_objectives(
-    questions: QuestionRepositoryDep,
-    objectives: ObjectivesRepoDep,
-    starter: JobStarterDep,
+    pipeline: PipelineServiceDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     only_missing: Annotated[
         bool,
@@ -373,10 +248,7 @@ async def backfill_objectives(
     limit: Annotated[
         int | None, Query(ge=1, description="Tag at most this many questions")
     ] = None,
-    include_manual: Annotated[
-        bool,
-        Query(description="Also questions held for manual processing (imported with manual=true)"),
-    ] = False,
+    include_manual: IncludeManualQuery = False,
 ) -> EntitiesBackfill:
     """
     Start a background job that tags questions with learning objectives (by default
@@ -384,26 +256,21 @@ async def backfill_objectives(
     last changed, so running it again after editing the catalog redoes everything);
     track it via `GET /examination/jobs/{job_id}`.
     """
-    question_ids: list[ObjectId] = []
-    stores = Stores(questions, objectives, None)
-    query = hold.with_hold({"section": section} if section else {}, include_manual)
-    async for doc in questions.find(query):
-        if only_missing and await is_current("objectives", stores, doc):
-            continue
-        question_ids.append(doc["_id"])
-        if limit is not None and len(question_ids) >= limit:
-            break
-    job_id = await starter.start(
-        "objectives-backfill", question_ids, model_id, "objectives", only_missing
+    return await pipeline.backfill(
+        "objectives",
+        model_id,
+        label="objectives-backfill",
+        only_missing=only_missing,
+        include_manual=include_manual,
+        query={"section": section} if section else None,
+        limit=limit,
     )
-    return EntitiesBackfill(job_id=job_id, total=len(question_ids))
 
 
 @router.post("/{question_id}/story")
 async def write_question_story(
     doc: ExaminationDocDep,
-    story: StoryRepoDep,
-    llm: LlmDep,
+    pipeline: PipelineServiceDep,
     _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     max_tokens: MaxTokensQuery = None,
@@ -418,15 +285,13 @@ async def write_question_story(
     paragraph is not in the scenario catalog. Answers 409 while a job runs, like the
     entity route.
     """
-    return await story_and_store(llm, story, doc, model_id, max_tokens)
+    return await pipeline.run_step("story", doc, model_id, max_tokens)
 
 
 @router.post("/{question_id}/beat")
 async def write_question_beat(
     doc: ExaminationDocDep,
-    story: StoryRepoDep,
-    decomposition: DecompositionRepoDep,
-    llm: LlmDep,
+    pipeline: PipelineServiceDep,
     _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     max_tokens: MaxTokensQuery = None,
@@ -436,17 +301,12 @@ async def write_question_beat(
     stored on its `question_story` record (a seed's hand-written beat too). 404 without
     a current story record (the stage comes from it); 409 while a job runs.
     """
-    record = await decomposition.get(str(doc["_id"]))
-    return await beat_and_store(
-        llm, story, doc, model_id, max_tokens, read_decomposition(record, doc)
-    )
+    return await pipeline.run_step("beat", doc, model_id, max_tokens)
 
 
 @router.post("/story/backfill", status_code=202)
 async def backfill_story(
-    questions: QuestionRepositoryDep,
-    story: StoryRepoDep,
-    starter: JobStarterDep,
+    pipeline: PipelineServiceDep,
     model_id: ModelIdQuery = "claude-haiku-5-5",
     only_missing: Annotated[
         bool,
@@ -458,10 +318,7 @@ async def backfill_story(
     limit: Annotated[
         int | None, Query(ge=1, description="Write at most this many stories")
     ] = None,
-    include_manual: Annotated[
-        bool,
-        Query(description="Also questions held for manual processing (imported with manual=true)"),
-    ] = False,
+    include_manual: IncludeManualQuery = False,
 ) -> EntitiesBackfill:
     """
     Start a background job that writes the story of questions (by default only those
@@ -469,29 +326,17 @@ async def backfill_story(
     a new import is the usual reason to run it); track it via
     `GET /examination/jobs/{job_id}`.
     """
-    question_ids: list[ObjectId] = []
-    stores = Stores(questions, None, story)
-    async for doc in questions.find(hold.with_hold({}, include_manual)):
-        if only_missing and not await missing_stages("story", stores, doc):
-            continue
-        question_ids.append(doc["_id"])
-        if limit is not None and len(question_ids) >= limit:
-            break
-    job_id = await starter.start("story-backfill", question_ids, model_id, "story", only_missing)
-    return EntitiesBackfill(job_id=job_id, total=len(question_ids))
+    return await pipeline.backfill(
+        "story",
+        model_id,
+        label="story-backfill",
+        only_missing=only_missing,
+        include_manual=include_manual,
+        limit=limit,
+    )
 
 
 @router.get("/jobs/{job_id}")
-async def get_simplification_job(
-    job_id: str, jobs: AsyncJobsCollectionDep
-) -> SimplificationJob:
-    try:
-        object_id = ObjectId(job_id)
-    except InvalidId as exc:
-        raise HTTPException(status_code=404, detail="job not found") from exc
-
-    doc = await jobs.find_one({"_id": object_id})
-    if doc is None:
-        raise HTTPException(status_code=404, detail="job not found")
-    doc["id"] = str(doc.pop("_id"))
-    return SimplificationJob(**doc)
+async def get_simplification_job(job_id: str, pipeline: PipelineServiceDep) -> SimplificationJob:
+    """A job's progress (404 `job_not_found`)."""
+    return await pipeline.get_job(job_id)

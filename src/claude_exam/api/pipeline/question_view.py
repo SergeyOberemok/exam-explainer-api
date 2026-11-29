@@ -9,9 +9,9 @@ them: only objectives, the story and the resolution read the examination record 
 import re
 from dataclasses import dataclass
 
-from claude_exam.api.pipeline.text import squash
+from claude_exam.api.questions.normalization import clean_plain, clean_question
 from claude_exam.api.scenario_catalog import scenario_of, split_scenario
-from claude_exam.html_clean import clean_plain, clean_question
+from claude_exam.api.text import squash
 
 _SENTENCE_END = re.compile(r"(?<=[.?!])\s+(?=[A-Z\"'`(])")
 

@@ -55,3 +55,17 @@ class LlmNotFound(LlmError):
     status_code = 404
     code = "llm_not_found"
     detail = "not found at the model provider"
+
+
+class ProviderNotIca(ApiError):
+    """An ICA-only route (`/ica`: assistants and agents) while another provider is set."""
+
+    status_code = 503
+    code = "provider_not_ica"
+    detail = "the model provider is not ICA"
+
+
+class NoAssistant(ApiError):
+    status_code = 400
+    code = "no_assistant"
+    detail = "no assistant given and ICA_ASSISTANT is not set"

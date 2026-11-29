@@ -1,7 +1,19 @@
+"""How the API cleans question text: `normalize_result` for what is stored (HTML stripped
+on import, `text_hash` set), and `clean_question` / `clean_plain` (from the offline
+extractor's `html_clean`) for what the pipeline and the evaluation page read. The rest of
+the API imports them from here, so the cleaning has one entry point.
+
+Changing what these return changes the messages every step sends, so it outdates every
+stored step (input keys), and `normalize_result` feeds `text_hash`: keep them as they are.
+"""
+
 import html
 import re
 
 from claude_exam.api.scenario_catalog import text_hash
+from claude_exam.html_clean import clean_plain, clean_question
+
+__all__ = ["clean_plain", "clean_question", "normalize_result", "strip_html"]
 
 _HTML_TAG_NAMES = (
     "a|b|i|u|p|br|hr|code|pre|strong|em|img|"

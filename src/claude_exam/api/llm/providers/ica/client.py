@@ -15,6 +15,7 @@ from claude_exam.api.llm.errors import (
     LlmTimeout,
     LlmUnavailable,
 )
+from claude_exam.api.llm.types import ChatReply
 
 # The ICA gateway rejects non-browser user agents with HTTP 403.
 USER_AGENT = (
@@ -30,6 +31,20 @@ UUID_RE = re.compile(
     r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
     re.IGNORECASE,
 )
+
+
+def reply_of(data: dict[str, Any], model_id: str) -> ChatReply:
+    """An OpenAI-shaped ICA reply (`choices[0].message.content`, `finish_reason`,
+    `usage`) as a `ChatReply`."""
+    choice = (data.get("choices") or [{}])[0]
+    finish_reason = choice.get("finish_reason")
+    return ChatReply(
+        text=(choice.get("message") or {}).get("content") or "",
+        model_id=model_id,
+        finish_reason=finish_reason,
+        stopped_early=bool(finish_reason) and finish_reason != "stop",
+        total_tokens=(data.get("usage") or {}).get("total_tokens", 0),
+    )
 
 
 # Models that support extended thinking and need the token reserve.
@@ -123,6 +138,14 @@ class IcaClient:
         if max_tokens is not None:
             payload["max_tokens"] = max_tokens + THINKING_RESERVE
         return await self._request("POST", "/assistants/chat/completions", json=payload)
+
+    async def ask_assistant(
+        self, name_or_id: str, prompt: str, max_tokens: int | None = None
+    ) -> ChatReply:
+        """Ask an assistant (by name or id) one prompt; the reply's `model_id` is the
+        assistant's id."""
+        assistant_id = await self.resolve_assistant_id(name_or_id)
+        return reply_of(await self.chat(assistant_id, prompt, max_tokens), assistant_id)
 
     async def agent_chat(
         self, agent_id: str, prompt: str, max_tokens: int | None = None

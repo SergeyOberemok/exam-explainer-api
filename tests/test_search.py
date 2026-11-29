@@ -7,7 +7,7 @@ from claude_exam.api.dependencies import (
     get_async_game_question_collection,
 )
 from claude_exam.api.main import app
-from claude_exam.api.search import build_filter, plain_terms, to_hit
+from claude_exam.api.questions.search import build_filter, plain_terms, to_hit
 
 
 def doc(**kw):

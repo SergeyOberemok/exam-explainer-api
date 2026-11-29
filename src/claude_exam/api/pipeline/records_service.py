@@ -17,14 +17,14 @@ from claude_exam.api.schemas import DecompositionRecord
 
 
 class QuestionRecords:
-    """The record repositories of one database; one left None reads as no record."""
+    """The record repositories of one database (`Stores.records`)."""
 
     def __init__(
         self,
-        objectives: ObjectivesRepository | None = None,
-        story: StoryRepository | None = None,
-        decomposition: DecompositionRepository | None = None,
-        game_question: GameQuestionRepository | None = None,
+        objectives: ObjectivesRepository,
+        story: StoryRepository,
+        decomposition: DecompositionRepository,
+        game_question: GameQuestionRepository,
     ) -> None:
         self.objectives = objectives
         self.story = story
@@ -34,20 +34,17 @@ class QuestionRecords:
     async def load(self, question_id: str) -> Records:
         """The question's stored records (None where it has none)."""
 
-        async def get(repository) -> dict | None:
-            return await repository.get(question_id) if repository is not None else None
-
         return Records(
-            objectives=await get(self.objectives),
-            story=await get(self.story),
-            decomposition=await get(self.decomposition),
-            game_question=await get(self.game_question),
+            objectives=await self.objectives.get(question_id),
+            story=await self.story.get(question_id),
+            decomposition=await self.decomposition.get(question_id),
+            game_question=await self.game_question.get(question_id),
         )
 
     async def decomposition_record(self, question_id: str) -> DecompositionRecord:
         """The stored decomposition, flow and resolution; `MissingInput` (404) when there
         is none, or only one of an older shape (outdated anyway)."""
-        record = await self.decomposition.get(question_id) if self.decomposition else None
+        record = await self.decomposition.get(question_id)
         if record is None:
             raise MissingInput("question has no decomposition")
         try:

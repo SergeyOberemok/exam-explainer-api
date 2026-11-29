@@ -435,7 +435,7 @@ class EntitiesBackfill(BaseModel):
     total: int
 
 
-# Job modes (`batch.STAGES` lists the steps of each):
+# Job modes (`stages.STAGES` lists the steps of each):
 # "full": everything the game needs for a question, in the order objectives -> story ->
 # decompose (with its parts and entities) -> beat -> icons -> flow -> resolve -> compose
 # (the `game_question` document the game serves, `compose.py`). This is what an import
@@ -951,3 +951,25 @@ class GameCardAnswerResult(BaseModel):
     rule: str = ""
     answer_requirements: list[str] = []
     resolution_flow: GameFlow = Field(default_factory=lambda: GameFlow())
+
+
+class HeldQuestion(BaseModel):
+    """A question held for manual processing (`pipeline/hold.py`), as the evaluation
+    page lists it: the start of its text and the steps it still needs."""
+
+    id: str
+    source: str
+    section: str
+    question: str
+    missing: list[str]
+
+
+class HeldQuestionList(BaseModel):
+    items: list[HeldQuestion]
+    total: int
+
+
+class HoldState(BaseModel):
+    id: str
+    held: bool
+    missing: list[str]

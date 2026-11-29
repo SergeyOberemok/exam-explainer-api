@@ -11,23 +11,23 @@ Without DATABASE_URL the one from the environment or `.env` is used. Exits with
 status 1 when an item is invalid or matches no question; nothing is written then.
 """
 
+import asyncio
 import json
-import os
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
-from pymongo import MongoClient
+from pymongo import AsyncMongoClient
 
+from claude_exam.api.config import database_url
 from claude_exam.api.errors import ApiError
 from claude_exam.api.game.domain import answers_of
 from claude_exam.api.pipeline.decompose import read_decomposition
 from claude_exam.api.pipeline.leaks import answer_only, leak
+from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.pipeline.story import (
     SEED_LINE_WORDS,
     parse_story,
     record_fields,
-    upsert_update,
 )
 from claude_exam.api.scenario_catalog import scenario_of, text_hash
 
@@ -82,40 +82,37 @@ def seed_updates(
     return updates, problems
 
 
-def database_url(args: list[str]) -> str:
-    if args:
-        return args[0]
-    if os.environ.get("DATABASE_URL"):
-        return os.environ["DATABASE_URL"]
-    from claude_exam.api.config import get_settings
-
-    return get_settings().database_url
-
-
-def main() -> int:
-    argv = sys.argv[1:]
-    db = MongoClient(database_url([a for a in argv if not a.startswith("--")])).get_default_database()
-    items = json.loads(SEED.read_text(encoding="utf-8"))["items"]
-    docs = list(db["examination"].find())
-    decompositions = {d["question_id"]: d for d in db["question_decomposition"].find()}
+async def load(stores: Stores, items: list[dict], dry_run: bool) -> int:
+    """Check the seed against the stored questions and, unless `dry_run`, write it
+    (`StoryRepository.upsert`, as the story step writes its records)."""
+    docs = [doc async for doc in stores.examination.find({})]
+    decompositions = {d["question_id"]: d async for d in stores.decomposition.find()}
     updates, problems = seed_updates(items, docs, decompositions)
     for problem in problems:
         print(f"  ! {problem}")
     if problems:
         print(f"{len(problems)} problem(s); nothing written")
         return 1
-    if "--dry-run" not in argv:
-        now = datetime.now(timezone.utc)
+    if not dry_run:
         for question_id, fields in updates:
-            db["question_story"].update_one(
-                {"question_id": question_id}, upsert_update(fields, None, now), upsert=True
-            )
+            await stores.story.upsert(question_id, {**fields, "ica": None})
     print(
         f"{len(updates)} of {len(docs)} questions have a seed record"
-        + (" (dry run, nothing written)" if "--dry-run" in argv else "")
+        + (" (dry run, nothing written)" if dry_run else "")
     )
     return 0
 
 
+async def main() -> int:
+    argv = sys.argv[1:]
+    args = [a for a in argv if not a.startswith("--")]
+    mongo: AsyncMongoClient = AsyncMongoClient(database_url(args[0] if args else None))
+    try:
+        items = json.loads(SEED.read_text(encoding="utf-8"))["items"]
+        return await load(Stores.from_db(mongo.get_default_database()), items, "--dry-run" in argv)
+    finally:
+        await mongo.close()
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(asyncio.run(main()))

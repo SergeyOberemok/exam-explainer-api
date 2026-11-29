@@ -35,6 +35,7 @@ import json
 
 from pydantic import ValidationError
 
+from claude_exam.api.clock import utc_now
 from claude_exam.api.game.domain import (
     MAX_ANSWERS,
     answers_of,
@@ -67,7 +68,7 @@ from claude_exam.api.pipeline.errors import NotProcessable
 from claude_exam.api.pipeline.icons import listed_actions
 from claude_exam.api.pipeline.leaks import answer_only_entities
 from claude_exam.api.pipeline.question_view import key_free, the_ask
-from claude_exam.api.pipeline.records import GameQuestionRepository, utc_now
+from claude_exam.api.pipeline.records import GameQuestionRepository
 from claude_exam.api.pipeline.step_key import step_key
 from claude_exam.api.scenario_catalog import text_hash
 from claude_exam.api.schemas import (
@@ -323,11 +324,3 @@ async def compose_and_store(
     await store.replace(question_id, fields)
     return fields
 
-
-async def set_held(
-    store: GameQuestionRepository | None, question_id: str, held: bool
-) -> None:
-    """Mirror a question's hold (`hold.py`) on its game document, so a held question is
-    not served."""
-    if store is not None:
-        await store.set_held(question_id, held)

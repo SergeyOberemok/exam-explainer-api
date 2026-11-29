@@ -3,10 +3,10 @@
 
 A step's result is current when the key stored with it equals the key of the messages
 the step would send today, built from the question and the upstream results as they
-are stored now: the same inputs the job's step reads (`batch._step`). So a changed
+are stored now: the same inputs the job's step reads (`batch.run_step`). So a changed
 prompt, catalog, chapter, story or upstream result makes it outdated, and nothing has
 to be bumped by hand. Pure: it works on records already read, so the job
-(`batch.is_current`), the backfill routes and the reports share it.
+(`stages.is_current`), the backfills (`PipelineService.backfill`) and the reports share it.
 """
 
 from typing import Literal, NamedTuple

@@ -1,7 +1,7 @@
 """The ICA implementation of `InterrogationService`.
 
 What is ICA-specific about a pipeline call lives here:
-- the OpenAI-shaped reply (`choices[0].message.content`, `finish_reason`, `usage`);
+- the OpenAI-shaped reply (`client.reply_of`: `choices[0].message.content`, `finish_reason`, `usage`);
 - structured outputs: a `schema` is sent as a strict `json_schema` response format. ICA
   accepts it but honours it only as best effort (`scripts/probe_ica_schema.py`: one probe
   was followed by every model, a nested one was ignored by Sonnet, and Haiku once left out
@@ -15,7 +15,7 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel
 
-from claude_exam.api.llm.providers.ica.client import IcaClient
+from claude_exam.api.llm.providers.ica.client import IcaClient, reply_of
 from claude_exam.api.llm.types import ChatReply, ChatRequest
 
 logger = logging.getLogger(__name__)
@@ -94,18 +94,6 @@ def _format_refused(exc: Exception) -> bool:
     )
 
 
-def _reply(data: dict[str, Any], model_id: str) -> ChatReply:
-    choice = (data.get("choices") or [{}])[0]
-    finish_reason = choice.get("finish_reason")
-    return ChatReply(
-        text=(choice.get("message") or {}).get("content") or "",
-        model_id=model_id,
-        finish_reason=finish_reason,
-        stopped_early=bool(finish_reason) and finish_reason != "stop",
-        total_tokens=(data.get("usage") or {}).get("total_tokens", 0),
-    )
-
-
 class IcaInterrogationService:
     """`InterrogationService` over the ICA chat-models endpoint."""
 
@@ -145,7 +133,7 @@ class IcaInterrogationService:
                 max_tokens=request.max_tokens,
                 json_object=request.json_reply,
             )
-        return _reply(data, request.model)
+        return reply_of(data, request.model)
 
 
 def ica_service(base_url: str, api_key: str) -> IcaInterrogationService:

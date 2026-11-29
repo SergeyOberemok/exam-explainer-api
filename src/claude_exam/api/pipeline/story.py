@@ -16,7 +16,6 @@ list changes.
 """
 
 import logging
-from datetime import datetime
 
 from claude_exam.api.game.domain import answers_of, correct_indices
 from claude_exam.api.llm.ask import ask_json
@@ -25,9 +24,8 @@ from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
 from claude_exam.api.pipeline.errors import NotProcessable
 from claude_exam.api.pipeline.leaks import MIN_ANSWER_CHARS
-from claude_exam.api.pipeline.records import StoryRepository, upsert_fields
+from claude_exam.api.pipeline.records import StoryRepository
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
-from claude_exam.api.pipeline.text import squash
 from claude_exam.api.scenario_catalog import (
     COMPANY,
     COMPANY_INTRO,
@@ -43,6 +41,7 @@ from claude_exam.api.scenario_catalog import (
     unknown_paragraph,
 )
 from claude_exam.api.schemas import QuestionStory
+from claude_exam.api.text import squash
 
 logger = logging.getLogger(__name__)
 
@@ -297,11 +296,6 @@ async def write_story(
         pick_chapter=needs_chapter_pick(doc),
     )
     return fields, meta
-
-
-def upsert_update(fields: dict, meta: CallMeta | None, now: datetime) -> dict:
-    """The update that stores a record's fields, for the model and the seed alike."""
-    return upsert_fields({**fields, "ica": meta.model_dump() if meta else None}, now)
 
 
 async def story_and_store(

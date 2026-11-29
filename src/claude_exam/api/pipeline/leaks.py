@@ -19,8 +19,8 @@ import re
 from dataclasses import dataclass
 
 from claude_exam.api.pipeline.question_view import KeyFreeQuestion, as_view
-from claude_exam.api.pipeline.text import normalize
 from claude_exam.api.schemas import QuestionDecomposition
+from claude_exam.api.text import normalize
 
 # An answer shorter than this is a word or two ("Opus", "Use hooks"): finding it in a
 # text says nothing.

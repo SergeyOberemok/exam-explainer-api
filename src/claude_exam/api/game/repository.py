@@ -18,12 +18,12 @@ A `game_rounds` document:
 inside field paths.
 """
 
-from datetime import datetime, timezone
 
 from bson import ObjectId
 from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
 
+from claude_exam.api.clock import utc_now
 from claude_exam.api.game.domain import FIFTY_FIFTY_CHARGES, MAX_ROUND_QUESTIONS
 
 
@@ -39,7 +39,7 @@ class RoundRepository:
         ids = list(entries)
         result = await self.rounds.insert_one(
             {
-                "created_at": datetime.now(timezone.utc),
+                "created_at": utc_now(),
                 "filters": filters,
                 "questions": entries,
                 "question_ids": ids,

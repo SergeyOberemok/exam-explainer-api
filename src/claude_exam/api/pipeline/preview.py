@@ -28,6 +28,7 @@ from claude_exam.api.pipeline.errors import NeedsStep, NoDryRun, NotProcessable
 from claude_exam.api.pipeline.flow import flow_item, leak_warning, mermaid, resolve_item
 from claude_exam.api.pipeline.icons import pick_icons, stored_entities
 from claude_exam.api.pipeline.question_view import key_free
+from claude_exam.api.questions.normalization import clean_plain, clean_question
 from claude_exam.api.scenario_catalog import (
     scenario_of,
     split_scenario,
@@ -41,7 +42,7 @@ from claude_exam.api.schemas import (
     Resolution,
     SemanticPart,
 )
-from claude_exam.html_clean import clean_plain, clean_question
+from claude_exam.api.text import squash
 
 DRY_STAGES = ("decompose", "beat", "icons", "flow", "resolve", "compose")
 
@@ -240,9 +241,9 @@ def original_view(doc: dict, story_record: dict | None, objectives_record: dict 
         "assessment_type": doc.get("assessment_type", ""),
         "source": doc.get("source", ""),
         "chapter": chapter.title if chapter else "",
-        "scenario": " ".join(clean_question(split_scenario(prompt.get("question"))[0]).split()),
-        "stem": " ".join(clean_question(stem_of(doc)).split()),
-        "question": " ".join(clean_question(prompt.get("question", "")).split()),
+        "scenario": squash(clean_question(split_scenario(prompt.get("question"))[0])),
+        "stem": squash(clean_question(stem_of(doc))),
+        "question": squash(clean_question(prompt.get("question", ""))),
         "answers": [
             {
                 "index": i,

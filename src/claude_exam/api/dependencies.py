@@ -4,11 +4,12 @@ from dataclasses import dataclass
 from typing import Annotated
 
 from bson import ObjectId
-from bson.errors import InvalidId
-from fastapi import Depends, HTTPException, Query, Request
-from pymongo import AsyncMongoClient
+from fastapi import BackgroundTasks, Depends, Query, Request
 from pymongo.asynchronous.collection import AsyncCollection
 
+from claude_exam.api import collections
+from claude_exam.api.collections import database
+from claude_exam.api.config import Settings, get_settings
 from claude_exam.api.game.card_repository import CardRepository
 from claude_exam.api.game.card_search import CardSearch
 from claude_exam.api.game.card_service import CardService
@@ -17,9 +18,14 @@ from claude_exam.api.game.errors import (
     RoundNotFound,
 )
 from claude_exam.api.game.repository import RoundRepository
+from claude_exam.api.ids import object_id
+from claude_exam.api.llm.errors import ProviderNotIca
 from claude_exam.api.llm.providers.ica.client import IcaClient
 from claude_exam.api.llm.service import InterrogationService
-from claude_exam.api.pipeline.batch import Stores
+from claude_exam.api.pipeline.errors import JobRunning
+from claude_exam.api.pipeline.evaluation_service import EvaluationService
+from claude_exam.api.pipeline.hold_service import HoldService
+from claude_exam.api.pipeline.jobs import JobRepository
 from claude_exam.api.pipeline.records import (
     DecompositionRepository,
     GameQuestionRepository,
@@ -27,8 +33,13 @@ from claude_exam.api.pipeline.records import (
     StoryRepository,
 )
 from claude_exam.api.pipeline.records_service import QuestionRecords
+from claude_exam.api.pipeline.service import PipelineService
+from claude_exam.api.pipeline.stores import Stores
+from claude_exam.api.questions.ingest_service import IngestService
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.questions.service import QuestionFilters, QuestionService
+
+SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
 def get_llm(request: Request) -> InterrogationService:
@@ -44,7 +55,7 @@ def get_ica_client(request: Request) -> IcaClient:
     503 when the configured provider is not ICA."""
     client = getattr(request.app.state, "ica_client", None)
     if client is None:
-        raise HTTPException(status_code=503, detail="the model provider is not ICA")
+        raise ProviderNotIca()
     return client
 
 
@@ -53,8 +64,7 @@ IcaClientDep = Annotated[IcaClient, Depends(get_ica_client)]
 
 def get_async_collection(request: Request) -> AsyncCollection:
     """The `examination` collection (the question bank)."""
-    client: AsyncMongoClient = request.app.state.async_mongo_client
-    return client.get_default_database()["examination"]
+    return database(request)[collections.EXAMINATION]
 
 
 AsyncCollectionDep = Annotated[AsyncCollection, Depends(get_async_collection)]
@@ -62,8 +72,7 @@ AsyncCollectionDep = Annotated[AsyncCollection, Depends(get_async_collection)]
 
 def get_async_objectives_collection(request: Request) -> AsyncCollection:
     """Learning-objective tags, one record per examination question."""
-    client: AsyncMongoClient = request.app.state.async_mongo_client
-    return client.get_default_database()["question_objectives"]
+    return database(request)[collections.OBJECTIVES]
 
 
 AsyncObjectivesCollectionDep = Annotated[
@@ -73,8 +82,7 @@ AsyncObjectivesCollectionDep = Annotated[
 
 def get_async_story_collection(request: Request) -> AsyncCollection:
     """Story records (chapter stage and story lines), one per examination question."""
-    client: AsyncMongoClient = request.app.state.async_mongo_client
-    return client.get_default_database()["question_story"]
+    return database(request)[collections.STORY]
 
 
 AsyncStoryCollectionDep = Annotated[AsyncCollection, Depends(get_async_story_collection)]
@@ -82,8 +90,7 @@ AsyncStoryCollectionDep = Annotated[AsyncCollection, Depends(get_async_story_col
 
 def get_async_decomposition_collection(request: Request) -> AsyncCollection:
     """Question decompositions, flows and resolutions, one record per question."""
-    client: AsyncMongoClient = request.app.state.async_mongo_client
-    return client.get_default_database()["question_decomposition"]
+    return database(request)[collections.DECOMPOSITION]
 
 
 AsyncDecompositionCollectionDep = Annotated[
@@ -93,8 +100,7 @@ AsyncDecompositionCollectionDep = Annotated[
 
 def get_async_game_question_collection(request: Request) -> AsyncCollection:
     """The composed game documents (`compose.py`), one per question the game serves."""
-    client: AsyncMongoClient = request.app.state.async_mongo_client
-    return client.get_default_database()["game_question"]
+    return database(request)[collections.GAME_QUESTION]
 
 
 AsyncGameQuestionCollectionDep = Annotated[
@@ -104,20 +110,12 @@ AsyncGameQuestionCollectionDep = Annotated[
 
 def get_async_rounds_collection(request: Request) -> AsyncCollection:
     """Game rounds: which questions a round holds and what has been answered."""
-    client: AsyncMongoClient = request.app.state.async_mongo_client
-    return client.get_default_database()["game_rounds"]
+    return database(request)[collections.ROUNDS]
 
 
 AsyncRoundsCollectionDep = Annotated[
     AsyncCollection, Depends(get_async_rounds_collection)
 ]
-
-
-def get_async_mongo_client(request: Request) -> AsyncMongoClient:
-    return request.app.state.async_mongo_client
-
-
-AsyncMongoClientDep = Annotated[AsyncMongoClient, Depends(get_async_mongo_client)]
 
 
 def get_simplification_lock(request: Request) -> asyncio.Semaphore:
@@ -131,10 +129,7 @@ def refuse_while_a_job_runs(lock: asyncio.Semaphore) -> None:
     """A route that asks the model on its own shares the job lock, so it never adds model
     load on top of a running job: while one runs it answers 409 instead of waiting."""
     if lock.locked():
-        raise HTTPException(
-            status_code=409,
-            detail="a simplification job is running; retry when it has finished",
-        )
+        raise JobRunning()
 
 
 async def hold_job_lock(lock: SimplificationLockDep) -> AsyncIterator[None]:
@@ -158,8 +153,7 @@ PipelineConcurrencyDep = Annotated[int, Depends(get_pipeline_concurrency)]
 
 
 def get_async_jobs_collection(request: Request) -> AsyncCollection:
-    client: AsyncMongoClient = request.app.state.async_mongo_client
-    return client.get_default_database()["simplification_jobs"]
+    return database(request)[collections.JOBS]
 
 
 AsyncJobsCollectionDep = Annotated[
@@ -169,10 +163,7 @@ AsyncJobsCollectionDep = Annotated[
 
 def get_question_object_id(question_id: str) -> ObjectId:
     """Path `question_id` as an ObjectId; a malformed id is a 404, not a 422."""
-    try:
-        return ObjectId(question_id)
-    except InvalidId as exc:
-        raise QuestionNotFound() from exc
+    return object_id(question_id, QuestionNotFound)
 
 
 QuestionObjectIdDep = Annotated[ObjectId, Depends(get_question_object_id)]
@@ -253,49 +244,103 @@ def get_stores(
 StoresDep = Annotated[Stores, Depends(get_stores)]
 
 
-def get_question_records(
-    objectives: ObjectivesRepoDep,
-    story: StoryRepoDep,
-    decomposition: DecompositionRepoDep,
-    game_question: GameQuestionRepoDep,
-) -> QuestionRecords:
+def get_question_records(stores: StoresDep) -> QuestionRecords:
     """Reads what the pipeline stored for a question (`pipeline/records_service.py`)."""
-    return QuestionRecords(objectives, story, decomposition, game_question)
+    return stores.records
 
 
 QuestionRecordsDep = Annotated[QuestionRecords, Depends(get_question_records)]
 
 
+def get_job_repository(collection: AsyncJobsCollectionDep) -> JobRepository:
+    return JobRepository(collection)
+
+
+JobRepoDep = Annotated[JobRepository, Depends(get_job_repository)]
+
+
+def get_pipeline_service(
+    stores: StoresDep,
+    jobs: JobRepoDep,
+    llm: LlmDep,
+    lock: SimplificationLockDep,
+    concurrency: PipelineConcurrencyDep,
+    background_tasks: BackgroundTasks,
+) -> PipelineService:
+    """Jobs, backfills and single steps (`pipeline/service.py`)."""
+    return PipelineService(stores, jobs, llm, lock, concurrency, background_tasks)
+
+
+PipelineServiceDep = Annotated[PipelineService, Depends(get_pipeline_service)]
+
+
+def get_ingest_service(
+    questions: QuestionServiceDep, pipeline: PipelineServiceDep
+) -> IngestService:
+    """An upload: store the questions, then start their job (`questions/ingest_service.py`)."""
+    return IngestService(questions, pipeline)
+
+
+IngestServiceDep = Annotated[IngestService, Depends(get_ingest_service)]
+
+
+def get_hold_service(stores: StoresDep) -> HoldService:
+    """Holding and releasing questions (`pipeline/hold_service.py`)."""
+    return HoldService(stores)
+
+
+HoldServiceDep = Annotated[HoldService, Depends(get_hold_service)]
+
+
+def get_evaluation_service(
+    records: QuestionRecordsDep,
+    pipeline: PipelineServiceDep,
+    holds: HoldServiceDep,
+    llm: LlmDep,
+) -> EvaluationService:
+    """The prompt evaluation page (`pipeline/evaluation_service.py`)."""
+    return EvaluationService(records, pipeline, holds, llm)
+
+
+EvaluationServiceDep = Annotated[EvaluationService, Depends(get_evaluation_service)]
+
+
 def get_round_object_id(round_id: str) -> ObjectId:
     """Path `round_id` as an ObjectId; a malformed id is a 404, like an expired round."""
-    try:
-        return ObjectId(round_id)
-    except InvalidId as exc:
-        raise RoundNotFound() from exc
+    return object_id(round_id, RoundNotFound)
 
 
 RoundObjectIdDep = Annotated[ObjectId, Depends(get_round_object_id)]
 
 
+def get_card_repository(cards: AsyncGameQuestionCollectionDep) -> CardRepository:
+    """`game_question` as the game reads it: served documents, never the key."""
+    return CardRepository(cards)
+
+
+CardRepositoryDep = Annotated[CardRepository, Depends(get_card_repository)]
+
+
+def get_round_repository(rounds: AsyncRoundsCollectionDep) -> RoundRepository:
+    return RoundRepository(rounds)
+
+
+RoundRepositoryDep = Annotated[RoundRepository, Depends(get_round_repository)]
+
+
 def get_card_service(
-    cards: AsyncGameQuestionCollectionDep,
-    examination: AsyncCollectionDep,
-    rounds: AsyncRoundsCollectionDep,
+    cards: CardRepositoryDep, rounds: RoundRepositoryDep, questions: QuestionRepositoryDep
 ) -> CardService:
     """The `/v2/game` service, over the composed `game_question` documents."""
-    return CardService(
-        CardRepository(cards), RoundRepository(rounds), QuestionRepository(examination)
-    )
+    return CardService(cards, rounds, questions)
 
 
 CardServiceDep = Annotated[CardService, Depends(get_card_service)]
 
 
-def get_card_search(
-    cards: AsyncGameQuestionCollectionDep, examination: AsyncCollectionDep
-) -> CardSearch:
+def get_card_search(cards: CardRepositoryDep, questions: QuestionRepositoryDep) -> CardSearch:
     """The `/v2` game search (`game/card_search.py`)."""
-    return CardSearch(CardRepository(cards), QuestionRepository(examination))
+    return CardSearch(cards, questions)
 
 
 CardSearchDep = Annotated[CardSearch, Depends(get_card_search)]

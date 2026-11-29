@@ -6,6 +6,7 @@ import re
 
 from claude_exam.api.game.domain import answers_of, correct_indices
 from claude_exam.api.schemas import SearchHit
+from claude_exam.api.text import squash
 
 # Ranking is done by MongoDB: a weighted text index (`TEXT_INDEX_*`, created in the
 # app lifespan) scored with `$meta: "textScore"`.
@@ -31,7 +32,7 @@ _OPERATORS = re.compile(r'["\\“”„]|(?<!\S)[-‐-―−]+')
 
 def plain_terms(text: str) -> str:
     """The words of `text` with the `$text` operators (phrases, negation) removed."""
-    return " ".join(_OPERATORS.sub(" ", text).split())
+    return squash(_OPERATORS.sub(" ", text))
 
 
 def build_filter(query: str, section: str = "", assessment_type: str = "") -> dict:

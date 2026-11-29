@@ -22,7 +22,7 @@ Usage:
       [--force] [--dry-run] [--show] [--mermaid] [--out FILE]
 
   --stages    comma-separated steps, run in the given order (default: those of --mode)
-  --mode      a job mode (`batch.STAGES`), default "full"
+  --mode      a job mode (`stages.STAGES`), default "full"
   --force     a real run redoes every chosen step, current or not
   --show      print the question, its beat, decomposition, parts (with their roles),
               entities with their icons, the resolution and the game card
@@ -41,20 +41,22 @@ import logging
 import sys
 from typing import get_args
 
-from bson import ObjectId
-from bson.errors import InvalidId
 from pymongo import AsyncMongoClient
 
 from claude_exam.api.config import get_settings
 from claude_exam.api.game.domain import answers_of, correct_indices
+from claude_exam.api.ids import object_id_or_none
 from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import ModelId
-from claude_exam.api.pipeline import batch
 from claude_exam.api.pipeline.flow import mermaid
+from claude_exam.api.pipeline.jobs import JobRepository
 from claude_exam.api.pipeline.preview import Result, run_dry
-from claude_exam.api.schemas import JobMode, JobStage, SimplificationJob
-from claude_exam.html_clean import clean_plain, clean_question
+from claude_exam.api.pipeline.service import PipelineService
+from claude_exam.api.pipeline.stages import STAGES
+from claude_exam.api.pipeline.stores import Stores
+from claude_exam.api.questions.normalization import clean_plain, clean_question
+from claude_exam.api.schemas import JobMode, JobStage
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -62,7 +64,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("question_id")
     parser.add_argument("database_url", nargs="?")
     parser.add_argument("--stages", default="")
-    parser.add_argument("--mode", default="full", choices=list(batch.STAGES))
+    parser.add_argument("--mode", default="full", choices=list(STAGES))
     parser.add_argument("--model", default="claude-haiku-5-5", choices=list(get_args(ModelId)))
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
@@ -71,13 +73,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--out")
     args = parser.parse_args(argv)
     known = set(get_args(JobStage))
-    args.stage_list = tuple(s.strip() for s in args.stages.split(",") if s.strip()) or batch.STAGES[args.mode]
+    args.stage_list = tuple(s.strip() for s in args.stages.split(",") if s.strip()) or STAGES[args.mode]
     unknown = [s for s in args.stage_list if s not in known]
     if unknown:
         parser.error(f"unknown stage(s): {', '.join(unknown)}; known: {', '.join(sorted(known))}")
-    try:
-        args.object_id = ObjectId(args.question_id)
-    except InvalidId:
+    args.object_id = object_id_or_none(args.question_id)
+    if args.object_id is None:
         parser.error(f"not a question id: {args.question_id!r}")
     return args
 
@@ -86,7 +87,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 
 async def dry_run(args, llm: InterrogationService, db, doc: dict) -> Result:
-    records = await batch.Stores.from_db(db).records.load(str(doc["_id"]))
+    records = await Stores.from_db(db).records.load(str(doc["_id"]))
     story = records.story
     result = Result.from_records(doc, records.decomposition)
     async for step in run_dry(
@@ -98,28 +99,16 @@ async def dry_run(args, llm: InterrogationService, db, doc: dict) -> Result:
     return result
 
 
-async def real_run(args, llm: InterrogationService, mongo: AsyncMongoClient, db, doc: dict) -> Result:
-    jobs = db["simplification_jobs"]
+async def real_run(args, llm: InterrogationService, db, doc: dict) -> Result:
     mode: JobMode = args.mode
-    inserted = await jobs.insert_one(
-        batch.new_job("run_pipeline.py", args.model, 1, mode, only_missing=not args.force)
+    stores = Stores.from_db(db)
+    pipeline = PipelineService(stores, JobRepository.from_db(db), llm, asyncio.Semaphore(1))
+    print(f"  job ({'all chosen steps' if args.force else 'only what is missing'})")
+    job = await pipeline.run_job_now(
+        "run_pipeline.py", [doc["_id"]], args.model, mode, not args.force, args.stage_list
     )
-    print(f"  job {inserted.inserted_id} ({'all chosen steps' if args.force else 'only what is missing'})")
-    await batch.run_simplification_job(
-        mongo,
-        llm,
-        asyncio.Semaphore(1),
-        inserted.inserted_id,
-        [doc["_id"]],
-        args.model,
-        mode,
-        only_missing=not args.force,
-        concurrency=1,
-        stages=args.stage_list,
-    )
-    raw = await jobs.find_one({"_id": inserted.inserted_id})
-    job = SimplificationJob(**{**raw, "id": str(raw.pop("_id"))})
-    records = await batch.Stores.from_db(db).records.load(str(doc["_id"]))
+    print(f"  job {job.id}: {job.status}")
+    records = await stores.records.load(str(doc["_id"]))
     result = Result.from_records(doc, records.decomposition, records.game_question)
     result.beat = (records.story or {}).get("beat") or ""
     failed = {e.stage: e for e in job.errors}
@@ -239,7 +228,7 @@ async def main(argv: list[str]) -> int:
     llm = build_llm(settings)
     try:
         db = mongo.get_default_database()
-        doc = await batch.Stores.from_db(db).examination.get(args.object_id)
+        doc = await Stores.from_db(db).examination.get(args.object_id)
         if doc is None:
             print(f"no question {args.question_id}")
             return 2
@@ -248,7 +237,7 @@ async def main(argv: list[str]) -> int:
         if args.dry_run:
             result = await dry_run(args, llm, db, doc)
         else:
-            result = await real_run(args, llm, mongo, db, doc)
+            result = await real_run(args, llm, db, doc)
 
         if args.show:
             show(doc, result)

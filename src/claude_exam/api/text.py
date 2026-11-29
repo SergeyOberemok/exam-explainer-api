@@ -1,4 +1,6 @@
-"""Text forms the steps compare and store."""
+"""Text forms the API compares, stores and shows: whitespace squashed, the normalized
+form the pipeline's checks compare, and previews cut to a length. Catalogs, the question
+bank and the pipeline share it, so it lives above all of them."""
 
 import re
 
@@ -8,6 +10,13 @@ _QUOTES = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "`": ""
 def squash(text: str) -> str:
     """`text` with every run of whitespace made one space, trimmed."""
     return " ".join(text.split())
+
+
+def truncate(text: str, limit: int, ellipsis: str = "...") -> str:
+    """`text` cut to `limit` characters (then without trailing space, plus `ellipsis`)."""
+    if len(text) <= limit:
+        return text
+    return text[:limit].rstrip() + ellipsis
 
 
 def normalize(text: str) -> str:

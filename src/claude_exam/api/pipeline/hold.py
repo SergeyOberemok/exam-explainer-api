@@ -4,7 +4,7 @@ An import with `manual=true` stores its questions with `pipeline_mode: "manual"`
 no job: the questions are processed one by one from the evaluation page. While held, a
 question is not playable (`game.domain.is_playable`; its game document is `held`) and the backfills
 leave it alone unless asked (`include_manual`). It is released (the field removed) as soon
-as a real run leaves none of its steps missing (`batch.release_if_ready`), or by
+as a real run leaves none of its steps missing (`HoldService.release_if_ready`, `hold_service.py`), or by
 hand (`POST /evaluate/questions/{id}/release`).
 """
 

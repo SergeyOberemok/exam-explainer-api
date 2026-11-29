@@ -1,0 +1,58 @@
+"""The steps each job mode runs, and which of them a question still needs.
+
+A step is done when its stored result is current (`keys.is_current`: written from the
+messages the step would send today). The job (`batch`), the backfills (`service.py`) and
+the hold (`hold_service.py`) all decide from here.
+"""
+
+from claude_exam.api.pipeline import keys as pipeline_keys
+from claude_exam.api.pipeline.keys import Records
+from claude_exam.api.pipeline.stores import Stores
+from claude_exam.api.schemas import JobMode, JobStage
+
+# The steps each job mode runs for a question, in order. In "full" the objectives come
+# first because the story step orders a question by its difficulty. The decomposition
+# (with its parts and entities, built in code) comes before what is built on it: the
+# icons of its entities, the pre-answer flow and the resolution that continues it. The
+# beat (key-free, the line before the question) needs the story's stage and comes after
+# the decomposition, whose answer-only entities its leak check uses. The resolution sets
+# its per-answer consequences in the story, so it comes after the story. The last step
+# composes the game document (`compose.py`) from all of them.
+STAGES: dict[JobMode, tuple[JobStage, ...]] = {
+    "full": (
+        "objectives",
+        "story",
+        "decompose",
+        "beat",
+        "icons",
+        "flow",
+        "resolve",
+        "compose",
+    ),
+    "compose": ("compose",),
+    "decompose": ("decompose", "icons", "flow", "resolve"),
+    "icons": ("icons",),
+    "flow": ("flow", "resolve"),
+    "resolve": ("resolve",),
+    "objectives": ("objectives",),
+    "story": ("story", "beat"),
+    "beat": ("beat",),
+}
+
+
+async def load_records(stores: Stores, doc: dict) -> Records:
+    """The question's stored records, as `pipeline_keys` reads them."""
+    return await stores.records.load(str(doc["_id"]))
+
+
+async def is_current(stage: JobStage, stores: Stores, doc: dict) -> bool:
+    """Whether the question already has what `stage` would store, written from today's
+    inputs (`pipeline_keys.is_current`; a seed story record counts as current). A job
+    with `only_missing` skips such a step, which is what makes running it again cheap."""
+    return pipeline_keys.is_current(stage, doc, await load_records(stores, doc))
+
+
+async def missing_stages(mode: JobMode, stores: Stores, doc: dict) -> list[JobStage]:
+    """The steps of `mode` a question still needs (its records are read once)."""
+    records = await load_records(stores, doc)
+    return [s for s in STAGES[mode] if not pipeline_keys.is_current(s, doc, records)]

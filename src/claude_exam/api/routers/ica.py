@@ -1,7 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
-from claude_exam.api.config import get_settings
-from claude_exam.api.dependencies import IcaClientDep
+from claude_exam.api.dependencies import IcaClientDep, SettingsDep
+from claude_exam.api.llm.errors import NoAssistant
 from claude_exam.api.schemas import (
     IcaAgentList,
     IcaAssistant,
@@ -10,7 +10,8 @@ from claude_exam.api.schemas import (
 )
 from claude_exam.api.security import require_api_key
 
-# Study/admin routes: they need the API key when one is configured.
+# Study/admin routes: they need the API key when one is configured. They use the raw
+# ICA client (assistants and agents exist only there; 503 `provider_not_ica` otherwise).
 router = APIRouter(
     prefix="/ica", tags=["ica"], dependencies=[Depends(require_api_key)]
 )
@@ -32,19 +33,16 @@ async def list_agents(ica: IcaClientDep) -> IcaAgentList:
 
 
 @router.post("/chat")
-async def chat(body: IcaChatRequest, ica: IcaClientDep) -> IcaChatResponse:
-    assistant = body.assistant or get_settings().ica_assistant
+async def chat(body: IcaChatRequest, ica: IcaClientDep, settings: SettingsDep) -> IcaChatResponse:
+    """One prompt to an ICA assistant (`body.assistant`, else `ICA_ASSISTANT`; 400
+    `no_assistant` without either)."""
+    assistant = body.assistant or settings.ica_assistant
     if not assistant:
-        raise HTTPException(
-            status_code=400,
-            detail="no assistant given and ICA_ASSISTANT is not set",
-        )
-    assistant_id = await ica.resolve_assistant_id(assistant)
-    data = await ica.chat(assistant_id, body.prompt, body.max_tokens)
-    choice = (data.get("choices") or [{}])[0]
+        raise NoAssistant()
+    reply = await ica.ask_assistant(assistant, body.prompt, body.max_tokens)
     return IcaChatResponse(
-        reply=(choice.get("message") or {}).get("content") or "",
-        finish_reason=choice.get("finish_reason"),
-        total_tokens=(data.get("usage") or {}).get("total_tokens", 0),
-        assistant_id=assistant_id,
+        reply=reply.text,
+        finish_reason=reply.finish_reason,
+        total_tokens=reply.total_tokens,
+        assistant_id=reply.model_id,
     )

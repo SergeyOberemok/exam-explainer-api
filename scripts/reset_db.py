@@ -18,24 +18,15 @@ Usage: uv run python scripts/reset_db.py [DATABASE_URL] [--yes] [--force] [--unh
 Without DATABASE_URL the one from the environment or `.env` is used.
 """
 
-import os
 import sys
 
 from pymongo import MongoClient
 
+from claude_exam.api import collections
+from claude_exam.api.config import database_url
 from claude_exam.api.pipeline import hold
 
-KEPT = "examination"
-
-
-def database_url(args: list[str]) -> str:
-    if args:
-        return args[0]
-    if os.environ.get("DATABASE_URL"):
-        return os.environ["DATABASE_URL"]
-    from claude_exam.api.config import get_settings
-
-    return get_settings().database_url
+KEPT = collections.EXAMINATION
 
 
 def parse(argv: list[str]) -> tuple[list[str], set[str]]:
@@ -58,7 +49,7 @@ def parse(argv: list[str]) -> tuple[list[str], set[str]]:
 def main() -> int:
     argv = sys.argv[1:]
     args, keep = parse(argv)
-    db = MongoClient(database_url(args)).get_default_database()
+    db = MongoClient(database_url(args[0] if args else None)).get_default_database()
     kept = {KEPT, *keep}
 
     names = sorted(n for n in db.list_collection_names() if not n.startswith("system.") and n not in kept)
@@ -73,8 +64,8 @@ def main() -> int:
     elif held:
         print(f"  {held} questions stay held for manual processing (--unhold releases them)")
 
-    if "simplification_jobs" in names and "--force" not in argv:
-        running = db["simplification_jobs"].count_documents({"status": "running"})
+    if collections.JOBS in names and "--force" not in argv:
+        running = db[collections.JOBS].count_documents({"status": "running"})
         if running:
             print(f"\n{running} job(s) marked running: stop them first, or pass --force")
             return 1

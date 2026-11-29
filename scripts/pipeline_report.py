@@ -23,31 +23,21 @@ Usage: uv run python scripts/pipeline_report.py [DATABASE_URL] [--source FILE] [
 Without DATABASE_URL the one from the environment or `.env` is used.
 """
 
-import os
 import sys
 from collections import Counter
 
 from pymongo import MongoClient
 
+from claude_exam.api.config import database_url
 from claude_exam.api.game.domain import is_playable
 from claude_exam.api.objective_catalog import for_section, normalize_section
 from claude_exam.api.pipeline import compose, decompose, hold
 from claude_exam.api.pipeline import keys as pipeline_keys
-from claude_exam.api.pipeline.batch import STAGES
 from claude_exam.api.pipeline.flow import leak_warning
 from claude_exam.api.pipeline.keys import Records
+from claude_exam.api.pipeline.stages import STAGES
 from claude_exam.api.scenario_catalog import unknown_paragraph
 from claude_exam.api.schemas import DecisionFlow
-
-
-def database_url(args: list[str]) -> str:
-    if args:
-        return args[0]
-    if os.environ.get("DATABASE_URL"):
-        return os.environ["DATABASE_URL"]
-    from claude_exam.api.config import get_settings
-
-    return get_settings().database_url
 
 
 def stage_states(
@@ -76,7 +66,7 @@ def main() -> int:
     source = argv[argv.index("--source") + 1] if "--source" in argv else None
     skip = {argv.index("--source") + 1} if "--source" in argv else set()
     args = [a for i, a in enumerate(argv) if not a.startswith("--") and i not in skip]
-    db = MongoClient(database_url(args)).get_default_database()
+    db = MongoClient(database_url(args[0] if args else None)).get_default_database()
 
     docs = list(db["examination"].find({"source": source} if source else {}))
     tags = {r["question_id"]: r for r in db["question_objectives"].find()}

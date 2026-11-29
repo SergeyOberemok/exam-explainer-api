@@ -16,7 +16,8 @@ from test_jobs import (
 )
 
 from claude_exam.api.pipeline import batch, decompose, objectives, story
-from claude_exam.api.pipeline.batch import STAGES, Stores
+from claude_exam.api.pipeline.stages import STAGES, is_current
+from claude_exam.api.pipeline.stores import Stores
 
 pytestmark = pytest.mark.anyio
 ALL = list(STAGES["full"])
@@ -38,7 +39,7 @@ def stores_of(mongo) -> Stores:
 
 async def outdated(mongo, doc) -> list[str]:
     stores = stores_of(mongo)
-    return [s for s in ALL if not await batch.is_current(s, stores, doc)]
+    return [s for s in ALL if not await is_current(s, stores, doc)]
 
 
 async def done():

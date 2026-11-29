@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from typing import Literal
 
@@ -27,3 +28,14 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def database_url(override: str | None = None) -> str:
+    """The database a script works on: `override` (its DATABASE_URL argument), else the
+    `DATABASE_URL` environment variable, else the one in `.env`. The environment is read
+    first so a script that only needs the database does not need the ICA settings."""
+    if override:
+        return override
+    if os.environ.get("DATABASE_URL"):
+        return os.environ["DATABASE_URL"]
+    return get_settings().database_url

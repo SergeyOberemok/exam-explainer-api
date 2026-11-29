@@ -9,7 +9,7 @@ import json
 
 import pytest
 from bson import ObjectId
-from fakes import FakeCollection, FakeRounds
+from fakes import FakeCollection, FakeRounds, run_job
 from fastapi.testclient import TestClient
 from test_jobs import (
     MODEL,
@@ -28,7 +28,6 @@ from claude_exam.api.dependencies import (
 )
 from claude_exam.api.main import app
 from claude_exam.api.pipeline import batch
-from claude_exam.api.pipeline.batch import new_job, run_simplification_job
 
 FOUR = ["acceptEdits mode", "plan mode", "auto mode", "bypass mode"]
 
@@ -48,15 +47,9 @@ def _bank():
     ]
     mongo = FakeMongo(questions)
     ica = ScriptedIca(objectives=[reply(tagged)])
-    jobs = mongo.get_default_database()["simplification_jobs"]
-
-    async def run():
-        job = await jobs.insert_one(new_job("t", MODEL, len(questions), "full"))
-        await run_simplification_job(
-            mongo, ica, asyncio.Semaphore(1), job.inserted_id, [q["_id"] for q in questions], MODEL, "full"
-        )
-
-    asyncio.run(run())
+    asyncio.run(
+        run_job(mongo.get_default_database(), ica, [q["_id"] for q in questions], model=MODEL)
+    )
     db = mongo.get_default_database()
     # The last one is held afterwards by hand (`POST /evaluate/questions/{id}/hold`
     # mirrors the hold on its game document): composed, but not served.

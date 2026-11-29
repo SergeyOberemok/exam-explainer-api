@@ -1,6 +1,6 @@
 """The question pipeline: from an imported question to its game document.
 
-The steps run in the order of `batch.STAGES["full"]`:
+The steps run in the order of `stages.STAGES["full"]`:
 objectives → story → decompose → beat → icons → flow → resolve → compose.
 
 Every step that asks a model follows one convention instead of a base class, because

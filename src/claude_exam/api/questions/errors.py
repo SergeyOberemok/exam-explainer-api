@@ -12,3 +12,9 @@ class DuplicateQuestion(ApiError):
     status_code, code, detail = 409, "question_duplicate", (
         "the bank already holds a question with this text and these answers"
     )
+
+
+class InvalidImport(ApiError):
+    """An uploaded practice-exam file that is not what an import reads."""
+
+    status_code, code, detail = 400, "invalid_import", "invalid practice-exam file"

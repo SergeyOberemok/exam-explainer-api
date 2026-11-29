@@ -1,0 +1,24 @@
+"""The MongoDB collections the API uses, by name: the one list of them. Each is touched
+only by its repository (`questions/repository.py`, `pipeline/records.py`,
+`pipeline/jobs.py`, `game/*repository.py`); `indexes.py` creates their indexes."""
+
+from fastapi import Request
+from pymongo.asynchronous.database import AsyncDatabase
+
+# The question bank (`QuestionRepository`).
+EXAMINATION = "examination"
+# The records the pipeline derives, one per question (`pipeline/records.py`).
+OBJECTIVES = "question_objectives"
+STORY = "question_story"
+DECOMPOSITION = "question_decomposition"
+# The composed game documents (`compose.py`; the game reads them through `CardRepository`).
+GAME_QUESTION = "game_question"
+# Game rounds (`RoundRepository`, expire after a day).
+ROUNDS = "game_rounds"
+# Pipeline jobs (`JobRepository`).
+JOBS = "simplification_jobs"
+
+
+def database(request: Request) -> AsyncDatabase:
+    """The app's database (`main.lifespan` opens the one client)."""
+    return request.app.state.async_mongo_client.get_default_database()

@@ -48,13 +48,13 @@ from claude_exam.api.pipeline.question_view import (
 )
 from claude_exam.api.pipeline.records import DecompositionRepository, matches
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
-from claude_exam.api.pipeline.text import content_words, normalize
 from claude_exam.api.scenario_catalog import text_hash
 from claude_exam.api.schemas import (
     DecompositionRecord,
     QuestionDecomposition,
     SemanticPart,
 )
+from claude_exam.api.text import content_words, normalize
 
 logger = logging.getLogger(__name__)
 

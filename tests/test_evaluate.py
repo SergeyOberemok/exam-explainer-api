@@ -168,7 +168,7 @@ def test_a_persisted_run_is_refused_while_a_job_runs():
     response = client.post(
         f"/evaluate/questions/{q['_id']}/run", json={"stages": ["decompose"], "persist": True}
     )
-    assert response.status_code == 409
+    assert (response.status_code, response.json()["code"]) == (409, "job_running")
     # A dry run does not take the lock.
     assert client.post(f"/evaluate/questions/{q['_id']}/run", json={"stages": ["decompose"]}).status_code == 200
 

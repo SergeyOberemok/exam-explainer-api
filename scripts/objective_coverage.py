@@ -12,12 +12,12 @@ Usage: uv run python scripts/objective_coverage.py [DATABASE_URL] [--min N] [--c
 Without DATABASE_URL the one from the environment or `.env` is used.
 """
 
-import os
 import sys
 from collections import Counter
 
 from pymongo import MongoClient
 
+from claude_exam.api.config import database_url
 from claude_exam.api.game.domain import is_playable
 from claude_exam.api.objective_catalog import (
     BY_KEY,
@@ -29,22 +29,12 @@ from claude_exam.api.pipeline import keys as pipeline_keys
 from claude_exam.api.pipeline.keys import Records
 
 
-def database_url(args: list[str]) -> str:
-    if args:
-        return args[0]
-    if os.environ.get("DATABASE_URL"):
-        return os.environ["DATABASE_URL"]
-    from claude_exam.api.config import get_settings
-
-    return get_settings().database_url
-
-
 def main() -> int:
     argv = sys.argv[1:]
     minimum = int(argv[argv.index("--min") + 1]) if "--min" in argv else 2
     skip = {argv.index("--min") + 1} if "--min" in argv else set()
     args = [a for i, a in enumerate(argv) if not a.startswith("--") and i not in skip]
-    db = MongoClient(database_url(args)).get_default_database()
+    db = MongoClient(database_url(args[0] if args else None)).get_default_database()
 
     questions = {str(d["_id"]): d for d in db["examination"].find() if is_playable(d)}
     tags = {t["question_id"]: t for t in db["question_objectives"].find()}

@@ -36,9 +36,9 @@ from claude_exam.api.pipeline.story import (
     people_line,
     person_rule,
 )
-from claude_exam.api.pipeline.text import squash
 from claude_exam.api.scenario_catalog import BY_KEY, COMPANY, COMPANY_INTRO, STAGES
 from claude_exam.api.schemas import QuestionDecomposition, QuestionStory
+from claude_exam.api.text import squash
 
 logger = logging.getLogger(__name__)
 

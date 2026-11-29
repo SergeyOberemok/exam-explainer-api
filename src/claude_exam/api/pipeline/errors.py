@@ -42,3 +42,19 @@ class NoDryRun(ApiError):
     status_code = 400
     code = "no_dry_run"
     detail = "no dry run for this step: its stored record is used"
+
+
+class JobRunning(ApiError):
+    """A route that asks the model on its own shares the job lock: while a job runs it
+    answers this instead of waiting."""
+
+    status_code = 409
+    code = "job_running"
+    detail = "a simplification job is running; retry when it has finished"
+
+
+class JobNotFound(ApiError):
+    status_code = 404
+    code = "job_not_found"
+    detail = "job not found"
+

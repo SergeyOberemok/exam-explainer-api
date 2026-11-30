@@ -13,6 +13,9 @@ objective is rejected, and the question stays untagged until it is tagged again
 """
 
 import logging
+from typing import Literal
+
+from pydantic import BaseModel, create_model
 
 from claude_exam.api.game.domain import answers_of, correct_indices, letter_to_index
 from claude_exam.api.llm.ask import ask_json
@@ -238,6 +241,28 @@ def parse_objectives(parsed: dict, section: str, n_answers: int, correct: list[i
         "difficulty": difficulty_of(level, len(tempting)),
         "distractors": distractors,
     }
+
+
+def reply_schema(doc: dict) -> type[BaseModel]:
+    """The shape of the model's reply for `doc`, as a Pydantic model for the provider's
+    structured output (`ChatRequest.schema`). It is built per question because the
+    distractors are keyed by the WRONG answers' letters. The enums are what
+    `parse_objectives` accepts (every catalog key, so no stricter than the gate); the
+    parser stays the gate, since a provider may follow the schema only as best effort."""
+    keys = Literal[tuple(o.key for o in OBJECTIVES)]
+    correct = correct_indices(doc)
+    wrong = [chr(65 + i) for i in range(len(answers_of(doc))) if i not in correct]
+    distractor = create_model(
+        "Distractor", misconception=(str, ...), confused_with=(keys | None, ...)
+    )
+    return create_model(
+        "ObjectivesReply",
+        primary=(keys, ...),
+        secondary=(list[keys], ...),
+        level=(Literal[LEVELS], ...),
+        tempting=(list[Literal[tuple(wrong)]], ...),
+        distractors=(create_model("Distractors", **{w: (distractor, ...) for w in wrong}), ...),
+    )
 
 
 def messages(doc: dict) -> tuple[str, str]:

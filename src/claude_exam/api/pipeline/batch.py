@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import time
 
 from bson import ObjectId
 
@@ -8,6 +9,7 @@ from claude_exam.api.errors import ApiError
 from claude_exam.api.game.domain import difficulty_of, story_of
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import ModelId
+from claude_exam.api.logging_config import bind, clip
 from claude_exam.api.pipeline.beat import beat_and_store
 from claude_exam.api.pipeline.compose import compose_and_store
 from claude_exam.api.pipeline.decompose import decompose_and_store, read_decomposition
@@ -61,12 +63,24 @@ async def _with_retry(operation, jobs: JobRepository, job_id: ObjectId) -> None:
     while True:
         await jobs.heartbeat(job_id)
         try:
-            await operation()
+            with bind(attempt=attempt + 1):
+                await operation()
             return
         except ApiError as exc:
-            if not exc.retryable or attempt >= RETRIES_BY_STATUS.get(exc.status_code, 0):
+            limit = RETRIES_BY_STATUS.get(exc.status_code, 0)
+            if not exc.retryable or attempt >= limit:
                 raise
-            await asyncio.sleep(BACKOFF_SECONDS * 2**attempt)
+            delay = BACKOFF_SECONDS * 2**attempt
+            logger.warning(
+                "retrying after %s (%s, status %s) in %.0fs: try %d of %d failed",
+                exc.code,
+                clip(str(exc.detail), 200),
+                exc.status_code,
+                delay,
+                attempt + 1,
+                limit + 1,
+            )
+            await asyncio.sleep(delay)
             attempt += 1
 
 
@@ -146,7 +160,23 @@ async def _process(
     blocked: set[JobStage] = set()
     errors: list[dict] = []
 
-    def failed(stage: JobStage, status_code: int, detail: str, reply: str | None = None) -> None:
+    def failed(
+        stage: JobStage,
+        status_code: int,
+        detail: str,
+        reply: str | None = None,
+        code: str | None = None,
+        retryable: bool | None = None,
+    ) -> None:
+        logger.warning(
+            "step %s failed: %s status=%s retryable=%s reply_chars=%d: %s",
+            stage,
+            code or "-",
+            status_code,
+            retryable,
+            len(reply or ""),
+            clip(detail, 500),
+        )
         blocked.add(stage)
         error = {
             "question_id": question_id,
@@ -165,23 +195,42 @@ async def _process(
             raise MissingInput("question not found")
         for stage in stages:
             if _NEEDS.get(stage) in blocked:
+                logger.warning(
+                    "step %s not tried: %s did not finish", stage, _NEEDS[stage]
+                )
                 blocked.add(stage)
                 continue
             try:
-                if only_missing and await is_current(stage, stores, doc):
-                    skipped += 1
-                    continue
-                await _with_retry(
-                    lambda stage=stage: run_step(stage, llm, stores, doc, model_id), jobs, job_id
-                )
+                with bind(stage=stage):
+                    if only_missing and await is_current(stage, stores, doc):
+                        logger.debug("step %s skipped: already current", stage)
+                        skipped += 1
+                        continue
+                    started = time.monotonic()
+                    await _with_retry(
+                        lambda stage=stage: run_step(stage, llm, stores, doc, model_id),
+                        jobs,
+                        job_id,
+                    )
+                    logger.info("step %s stored in %.1fs", stage, time.monotonic() - started)
                 stored += 1
             except ApiError as exc:
-                failed(stage, exc.status_code, str(exc.detail), exc.reply)
+                with bind(stage=stage):
+                    failed(
+                        stage,
+                        exc.status_code,
+                        str(exc.detail),
+                        exc.reply,
+                        exc.code,
+                        exc.retryable,
+                    )
         await release_if_ready(stores, doc)
     except ApiError as exc:
-        failed(stage, exc.status_code, str(exc.detail), exc.reply)
+        with bind(stage=stage):
+            failed(stage, exc.status_code, str(exc.detail), exc.reply, exc.code, exc.retryable)
     except Exception as exc:  # keep the batch going on any per-question failure
-        logger.exception("%s failed for %s", stage, question_id)
+        with bind(stage=stage):
+            logger.exception("step %s crashed", stage)
         failed(stage, 500, f"{type(exc).__name__}: {exc}")
 
     update: dict = {"$inc": {"processed": 1}, "$set": {"heartbeat_at": utc_now()}}
@@ -236,24 +285,39 @@ async def run_simplification_job(
     `scripts/run_pipeline.py` and the evaluation page run chosen steps for one question.
     """
     status = "completed"
+    job_started = time.monotonic()
     try:
+        with bind(job_id=job_id):
+            logger.info(
+                "job queued: mode=%s questions=%d model=%s only_missing=%s concurrency=%d stages=%s",
+                mode,
+                len(question_ids),
+                model_id,
+                only_missing,
+                concurrency,
+                ",".join(stages or STAGES[mode]),
+            )
         async with lock:
+            with bind(job_id=job_id):
+                logger.info("job running")
             await jobs.mark_running(job_id)
             slots = asyncio.Semaphore(max(1, concurrency))
 
             async def one(object_id: ObjectId) -> bool:
                 async with slots:
-                    return await _process(
-                        object_id,
-                        llm,
-                        stores,
-                        jobs,
-                        job_id,
-                        model_id,
-                        mode,
-                        only_missing,
-                        stages,
-                    )
+                    # Each question runs in its own task, so its context is its own.
+                    with bind(job_id=job_id, question_id=object_id, stage=None):
+                        return await _process(
+                            object_id,
+                            llm,
+                            stores,
+                            jobs,
+                            job_id,
+                            model_id,
+                            mode,
+                            only_missing,
+                            stages,
+                        )
 
             results = await asyncio.gather(*(one(i) for i in question_ids))
         # Every question failing (bad key, provider down) is a failed job, not a completed one.
@@ -263,6 +327,13 @@ async def run_simplification_job(
         logger.exception("simplification job %s crashed", job_id)
         status = "failed"
 
+    logger.info(
+        "job %s finished: status=%s questions=%d in %.1fs",
+        job_id,
+        status,
+        len(question_ids),
+        time.monotonic() - job_started,
+    )
     try:
         await jobs.finish(job_id, status)
     except Exception:

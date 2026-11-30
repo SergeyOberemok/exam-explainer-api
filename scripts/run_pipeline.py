@@ -37,7 +37,6 @@ and the step fails (run it again). Do not run it while `fastapi dev` reloads.
 import argparse
 import asyncio
 import json
-import logging
 import sys
 from typing import get_args
 
@@ -49,6 +48,7 @@ from claude_exam.api.ids import object_id_or_none
 from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import ModelId
+from claude_exam.api.logging_config import configure_logging
 from claude_exam.api.pipeline.flow import mermaid
 from claude_exam.api.pipeline.jobs import JobRepository
 from claude_exam.api.pipeline.preview import Result, run_dry
@@ -220,10 +220,10 @@ def show(doc: dict, result: Result) -> None:
 
 async def main(argv: list[str]) -> int:
     args = parse_args(argv)
-    logging.basicConfig(level=logging.WARNING, format="      %(name)s: %(message)s")
-    # The repair notes of the steps ("... needs repair: ...") are what to read first.
-    logging.getLogger("claude_exam").setLevel(logging.INFO)
     settings = get_settings()
+    # Same setup as the API (`LOG_LEVEL`, `LOG_FORMAT`); the gate rejections and repair
+    # notes of the steps are what to read first.
+    configure_logging(settings.log_level, settings.log_format)
     mongo = AsyncMongoClient(args.database_url or settings.database_url)
     llm = build_llm(settings)
     try:

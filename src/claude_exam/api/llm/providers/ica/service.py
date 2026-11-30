@@ -123,9 +123,11 @@ class IcaInterrogationService:
                 if not _format_refused(exc):
                     raise
                 logger.warning(
-                    "%s refused the %s json_schema reply; using json_object",
+                    "%s refused the %s json_schema reply; using json_object from now on "
+                    "for this model and schema: %s",
                     request.model,
                     request.schema.__name__,
+                    str(getattr(exc, "detail", exc))[:300],
                 )
                 self._no_schema.add((request.model, request.schema.__name__))
         if data is None:

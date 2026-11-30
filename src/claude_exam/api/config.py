@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     # Questions a pipeline job sends to ICA at the same time. Lower it when ICA
     # answers with rate limits; 1 processes one question after the other.
     pipeline_concurrency: int = 3
+    # Logging of the `claude_exam` loggers (`logging_config.configure_logging`): stdout,
+    # text lines or JSON lines.
+    log_level: str = "INFO"
+    log_format: Literal["text", "json"] = "text"
 
 
 @lru_cache

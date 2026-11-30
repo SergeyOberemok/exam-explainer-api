@@ -11,6 +11,7 @@ from claude_exam.api.errors import install_error_handlers
 from claude_exam.api.indexes import ensure_indexes
 from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.providers.ica.service import IcaInterrogationService
+from claude_exam.api.logging_config import configure_logging
 from claude_exam.api.pipeline.batch import STALE_JOB_SECONDS
 from claude_exam.api.pipeline.jobs import JobRepository
 from claude_exam.api.routers.evaluate import router as evaluate_router
@@ -30,6 +31,7 @@ API_V2_PREFIX = "/v2"
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = get_settings()
+    configure_logging(settings.log_level, settings.log_format)
     app.state.api_key = settings.api_key
     mongo: AsyncMongoClient = AsyncMongoClient(settings.database_url)
     app.state.async_mongo_client = mongo

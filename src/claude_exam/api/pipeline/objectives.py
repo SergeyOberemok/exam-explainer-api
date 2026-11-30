@@ -18,7 +18,7 @@ from typing import Literal
 from pydantic import BaseModel, create_model
 
 from claude_exam.api.game.domain import answers_of, correct_indices, letter_to_index
-from claude_exam.api.llm.ask import ask_json
+from claude_exam.api.llm.ask import ask_json, parse_keeping_reply
 from claude_exam.api.llm.errors import ReplyRejected
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
@@ -294,7 +294,16 @@ async def tag_question(
         llm, model_id, user, system=system, what="objectives", max_tokens=max_tokens
     )
     section = doc.get("section") or ""
-    return parse_objectives(parsed, section, len(answers_of(doc)), correct_indices(doc)), meta
+    return (
+        parse_keeping_reply(
+            parsed,
+            lambda: parse_objectives(
+                parsed, section, len(answers_of(doc)), correct_indices(doc)
+            ),
+            "objectives",
+        ),
+        meta,
+    )
 
 
 async def tag_and_store(

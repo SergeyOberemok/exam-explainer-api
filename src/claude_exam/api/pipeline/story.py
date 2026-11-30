@@ -21,7 +21,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from claude_exam.api.game.domain import answers_of, correct_indices
-from claude_exam.api.llm.ask import ask_json
+from claude_exam.api.llm.ask import ask_json, parse_keeping_reply
 from claude_exam.api.llm.errors import ReplyRejected
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
@@ -313,11 +313,15 @@ async def write_story(
         max_tokens=max_tokens,
         schema=StoryPickReply if needs_chapter_pick(doc) else StoryReply,
     )
-    fields = parse_story(
+    fields = parse_keeping_reply(
         parsed,
-        answers_of(doc),
-        correct=correct_indices(doc),
-        pick_chapter=needs_chapter_pick(doc),
+        lambda: parse_story(
+            parsed,
+            answers_of(doc),
+            correct=correct_indices(doc),
+            pick_chapter=needs_chapter_pick(doc),
+        ),
+        "the story",
     )
     return fields, meta
 

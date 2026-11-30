@@ -4,7 +4,9 @@ The pipeline does not use it directly: it goes through `IcaInterrogationService`
 (`service.py`). The `/ica` routes use it for what only ICA has (assistants, agents).
 """
 
+import logging
 import re
+import time
 from typing import Any
 
 import httpx
@@ -17,6 +19,8 @@ from claude_exam.api.llm.errors import (
     LlmUnavailable,
 )
 from claude_exam.api.llm.types import ChatReply
+
+logger = logging.getLogger(__name__)
 
 # The ICA gateway rejects non-browser user agents with HTTP 403.
 USER_AGENT = (
@@ -75,14 +79,35 @@ class IcaClient:
     async def _request(
         self, method: str, path: str, json: dict[str, Any] | None = None
     ) -> dict[str, Any]:
+        started = time.monotonic()
         try:
             response = await self._http.request(method, path, json=json)
         except httpx.TimeoutException as exc:
+            logger.warning(
+                "ICA %s %s timed out after %.1fs", method, path, time.monotonic() - started
+            )
             raise LlmTimeout("ICA request timed out") from exc
         except httpx.HTTPError as exc:
+            logger.warning(
+                "ICA %s %s failed after %.1fs: %s: %s",
+                method,
+                path,
+                time.monotonic() - started,
+                type(exc).__name__,
+                exc,
+            )
             raise LlmUnavailable(f"ICA request failed: {exc}") from exc
 
+        elapsed = time.monotonic() - started
         if response.is_error:
+            logger.warning(
+                "ICA %s %s -> %d in %.1fs: %s",
+                method,
+                path,
+                response.status_code,
+                elapsed,
+                response.text[:500],
+            )
             detail = f"ICA returned {response.status_code}: {response.text[:500]}"
             # ICA reports upstream model rate limits as HTTP 400 with a litellm RateLimitError body.
             if response.status_code == 429 or "RateLimitError" in response.text:
@@ -90,6 +115,7 @@ class IcaClient:
             if response.status_code in REFUSED_STATUSES:
                 raise LlmRejected(detail)
             raise LlmUnavailable(detail)
+        logger.debug("ICA %s %s -> %d in %.1fs", method, path, response.status_code, elapsed)
         return response.json()
 
     async def list_assistants(self) -> list[dict[str, Any]]:
@@ -196,4 +222,21 @@ class IcaClient:
             # Only sonnet/opus use extended thinking and need the token reserve.
             reserve = THINKING_RESERVE if model_id in _THINKING_MODELS else 0
             payload["max_tokens"] = max_tokens + reserve
-        return await self._request("POST", "/chat-models/chat/completions", json=payload)
+        sent_format = (payload.get("response_format") or {}).get("type", "text")
+        started = time.monotonic()
+        data = await self._request("POST", "/chat-models/chat/completions", json=payload)
+        usage = data.get("usage") or {}
+        logger.info(
+            "ICA call model=%s format=%s schema=%s max_tokens=%s finish_reason=%s "
+            "tokens(prompt/completion/total)=%s/%s/%s in %.1fs",
+            model_id,
+            sent_format,
+            ((payload.get("response_format") or {}).get("json_schema") or {}).get("name", "-"),
+            payload.get("max_tokens"),
+            ((data.get("choices") or [{}])[0]).get("finish_reason"),
+            usage.get("prompt_tokens"),
+            usage.get("completion_tokens"),
+            usage.get("total_tokens"),
+            time.monotonic() - started,
+        )
+        return data

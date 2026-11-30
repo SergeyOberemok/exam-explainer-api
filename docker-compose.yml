@@ -10,4 +10,11 @@ services:
       # Lets DATABASE_URL use host.docker.internal for a MongoDB on the host (Linux too).
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
+    # json-file keeps everything by default; cap it. A recreated container (`up --build`)
+    # starts with empty logs: the job document (`errors[]`) is what survives a redeploy.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
     stop_grace_period: 30s

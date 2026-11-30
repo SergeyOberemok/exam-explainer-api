@@ -21,7 +21,7 @@ from claude_exam.api.icon_catalog import (
     TYPE_FALLBACK,
     known,
 )
-from claude_exam.api.llm.ask import ask_json
+from claude_exam.api.llm.ask import ask_json, parse_keeping_reply
 from claude_exam.api.llm.errors import ReplyRejected
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
@@ -307,7 +307,11 @@ async def pick_icons(
     parsed, meta = await ask_json(
         llm, model_id, user, system=system, what="icons", max_tokens=max_tokens
     )
-    with_icons, picked = parse_picks(parsed, entities, len(q.answers), q, decomposition)
+    with_icons, picked = parse_keeping_reply(
+        parsed,
+        lambda: parse_picks(parsed, entities, len(q.answers), q, decomposition),
+        "icons",
+    )
     return with_icons, picked, meta
 
 

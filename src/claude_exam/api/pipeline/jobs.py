@@ -16,6 +16,7 @@ A job document (`SimplificationJob` reads it):
     }
 """
 
+import logging
 from datetime import timedelta
 
 from bson import ObjectId
@@ -27,6 +28,8 @@ from claude_exam.api.ids import object_id
 from claude_exam.api.llm.types import ModelId
 from claude_exam.api.pipeline.errors import JobNotFound
 from claude_exam.api.schemas import JobMode, SimplificationJob
+
+logger = logging.getLogger(__name__)
 
 
 def new_job(
@@ -117,10 +120,17 @@ class JobRepository:
         die with their process, and only a quiet one is dead (a worker starting up must
         not kill jobs live in another one)."""
         now = utc_now()
-        await self.jobs.update_many(
+        result = await self.jobs.update_many(
             {
                 "status": {"$in": ["queued", "running"]},
                 "heartbeat_at": {"$lt": now - timedelta(seconds=older_than_seconds)},
             },
             {"$set": {"status": "failed", "finished_at": now}},
         )
+        if getattr(result, "modified_count", 0):
+            logger.warning(
+                "failed %d stale job(s) whose heartbeat was quiet for %.0fs: the process "
+                "running them died (restart or dev reload?)",
+                result.modified_count,
+                older_than_seconds,
+            )

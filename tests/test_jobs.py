@@ -8,6 +8,7 @@ The last test runs the same pipeline against a real MongoDB (opt-in, like
 import asyncio
 import copy
 import json
+import logging
 import os
 import re
 import secrets
@@ -922,3 +923,82 @@ async def test_beat_and_story_send_their_reply_schema_and_keep_their_input_keys(
     assert names == {"StoryReply", "StoryPickReply", "BeatReply"}
     assert set(story.StoryReply.model_json_schema()["properties"]) == {"stage", "win", "fail"}
     assert "scenario" in story.StoryPickReply.model_json_schema()["properties"]
+
+
+# --- logging ----------------------------------------------------------------------
+
+
+def _records(caplog, text):
+    return [r for r in caplog.records if text in r.getMessage()]
+
+
+async def test_a_failed_step_is_logged_with_its_job_question_stage_and_code(caplog):
+    from claude_exam.api import logging_config
+
+    caplog.set_level("INFO", logger="claude_exam")
+    caplog.handler.addFilter(logging_config.ContextFilter())  # what configure_logging adds
+    q = question(section=TAGGABLE)
+    ica = ScriptedIca(objectives=[ApiError("bad key")])
+    job = await run_job(FakeMongo([q]), ica, [q["_id"]], "objectives")
+    (failure,) = _records(caplog, "step objectives failed")
+    assert failure.job_id == job.id
+    assert failure.question_id == str(q["_id"])
+    assert failure.stage == "objectives"
+    assert "bad key" in failure.getMessage()
+    assert "bad_request" in failure.getMessage()
+    assert _records(caplog, f"job {job.id} finished: status=failed")
+
+
+async def test_a_retry_is_logged_with_its_attempt_and_delay(caplog):
+    caplog.set_level("INFO", logger="claude_exam")
+    q = question(section=TAGGABLE)
+    ica = ScriptedIca(objectives=[LlmRateLimited("slow down")])
+    await run_job(FakeMongo([q]), ica, [q["_id"]], "objectives")
+    (retry,) = _records(caplog, "retrying after")
+    assert "try 1 of 4" in retry.getMessage()
+    assert "status 429" in retry.getMessage()
+    assert _records(caplog, "step objectives stored")
+
+
+async def test_a_cut_off_reply_is_logged_with_its_finish_reason_and_limit(caplog):
+    caplog.set_level("INFO", logger="claude_exam")
+    q = question(section=TAGGABLE)
+    cut = {"choices": [{"message": {"content": '{"a"'}, "finish_reason": "length"}], "usage": {}}
+    await run_job(FakeMongo([q]), ScriptedIca(objectives=[cut]), [q["_id"]], "objectives")
+    (line,) = _records(caplog, "reply stopped early")
+    assert "finish_reason='length'" in line.getMessage()
+    assert "max_tokens=16000" in line.getMessage()
+
+
+async def test_a_reply_a_parser_rejects_is_kept_on_the_jobs_error(caplog):
+    q = question(section=TAGGABLE)
+    bad = reply({**objectives_reply(), "primary": "no-such-objective"})
+    job = await run_job(FakeMongo([q]), ScriptedIca(objectives=[bad, bad, bad, bad]), [q["_id"]], "objectives")
+    assert job.failed == 1
+    assert "no-such-objective" in job.errors[0].reply
+    assert _records(caplog, "rejected by its parser")
+
+
+def test_logging_config_binds_fields_and_formats_json():
+    import io
+    import sys
+
+    from claude_exam.api import logging_config as lc
+
+    buffer = io.StringIO()
+    real = sys.stdout
+    sys.stdout = buffer
+    try:
+        lc.configure_logging("INFO", "json")
+        with lc.bind(job_id="j1", question_id="q1", stage="story"):
+            logging.getLogger("claude_exam.test").info("hello")
+        logging.getLogger("claude_exam.test").info("outside")
+    finally:
+        sys.stdout = real
+        logger = logging.getLogger("claude_exam")
+        logger.handlers.clear()
+        logger.propagate = True
+    first, second = (json.loads(line) for line in buffer.getvalue().splitlines())
+    assert (first["job_id"], first["question_id"], first["stage"]) == ("j1", "q1", "story")
+    assert "job_id" not in second
+    assert lc.clip("x" * 600, 10).startswith("xxxxxxxxxx...")

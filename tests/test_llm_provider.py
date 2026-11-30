@@ -129,3 +129,38 @@ async def test_ask_json_keeps_the_reply_text_on_a_failure():
         with pytest.raises(error) as exc:
             await ask_json(llm, "m", "u", system="s", what="x")
         assert exc.value.reply == llm.reply.text
+
+
+async def test_the_ica_client_logs_each_call_without_its_key(caplog):
+    import httpx
+
+    from claude_exam.api.llm.providers.ica.client import IcaClient
+
+    secret = "sentinel-ica-key-123"
+    caplog.set_level("DEBUG", logger="claude_exam")
+
+    def answer(request):
+        if "boom" in request.content.decode():
+            return httpx.Response(400, text="x" * 2000)
+        body = {
+            "choices": [{"message": {"content": "{}"}, "finish_reason": "length"}],
+            "usage": {"prompt_tokens": 11, "completion_tokens": 22, "total_tokens": 33},
+        }
+        return httpx.Response(200, json=body)
+
+    client = IcaClient("http://ica", secret)
+    client._http = httpx.AsyncClient(
+        base_url="http://ica",
+        headers={"Authorization": f"Bearer {secret}"},
+        transport=httpx.MockTransport(answer),
+    )
+    await client.chat_model("claude-haiku-5-5", "hi", max_tokens=100, json_object=True)
+    (call,) = [r.getMessage() for r in caplog.records if r.getMessage().startswith("ICA call")]
+    assert "model=claude-haiku-5-5" in call and "format=json_object" in call
+    assert "finish_reason=length" in call and "tokens(prompt/completion/total)=11/22/33" in call
+
+    with pytest.raises(Exception):
+        await client.chat_model("claude-haiku-5-5", "boom")
+    (refused,) = [r.getMessage() for r in caplog.records if "-> 400" in r.getMessage()]
+    assert len(refused) < 700  # the body is cut to 500 characters
+    assert all(secret not in r.getMessage() for r in caplog.records)

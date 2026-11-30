@@ -22,10 +22,12 @@ from collections.abc import Callable
 
 from pydantic import BaseModel
 
+from claude_exam.api.errors import ApiError
 from claude_exam.api.llm.errors import LlmBadReply, LlmCutOff, ReplyRejected
 from claude_exam.api.llm.json_reply import extract_json
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ChatRequest
+from claude_exam.api.logging_config import clip
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +55,7 @@ async def ask_json(
     Raises `LlmBadReply` (502, which a job retries) when the model stopped early or the
     reply holds no JSON object.
     """
+    logger.debug("%s: system=%d chars, user=%d chars\n%s", what, len(system), len(user), user)
     reply = await llm.complete(
         ChatRequest(
             model=model_id,
@@ -68,17 +71,48 @@ async def ask_json(
             f"model stopped with finish_reason={reply.finish_reason!r} — cannot parse {what}"
         )
         cut.reply = reply.text
+        logger.warning(
+            "%s: reply stopped early (finish_reason=%r, max_tokens=%d, reply_chars=%d, "
+            "tokens=%s)%s",
+            what,
+            reply.finish_reason,
+            max_tokens or DEFAULT_MAX_TOKENS,
+            len(reply.text),
+            reply.total_tokens,
+            " - token limit, not retried" if isinstance(cut, LlmCutOff) else "",
+        )
+        logger.debug("%s: cut-off reply: %s", what, clip(reply.text, 2000))
         raise cut
     try:
         parsed = extract_json(reply.text)
     except LlmBadReply as exc:
         exc.reply = reply.text
+        logger.warning(
+            "%s: reply holds no JSON object (reply_chars=%d, finish_reason=%r): %s",
+            what,
+            len(reply.text),
+            reply.finish_reason,
+            clip(reply.text, 200),
+        )
         raise
     return parsed, CallMeta(
         model_id=reply.model_id,
         finish_reason=reply.finish_reason,
         total_tokens=reply.total_tokens,
     )
+
+
+def parse_keeping_reply[T](parsed: dict, parse: Callable[[], T], what: str) -> T:
+    """Run `parse()` (a step's parser of an `ask_json` reply). A parser that rejects the
+    reply raises without the reply; it is attached here so a failed job's error shows
+    what the model sent (`ApiError.reply`), and the rejection is logged."""
+    try:
+        return parse()
+    except ApiError as exc:
+        if exc.reply is None:
+            exc.reply = json.dumps(parsed, ensure_ascii=False, indent=1)
+        logger.warning("%s: reply rejected by its parser: %s", what, clip(str(exc.detail), 500))
+        raise
 
 
 def repair_note(previous: dict, errors: list[str]) -> str:
@@ -141,7 +175,17 @@ async def ask_validated(
             meta.total_tokens = tokens
             meta.attempts = attempt
             return parsed, meta
-        logger.info("%s of %s needs repair: %s", what, label, "; ".join(errors))
+        logger.info(
+            "%s of %s rejected by its gate on reply %d of %d: %s",
+            what,
+            label,
+            attempt,
+            max_attempts,
+            "; ".join(errors),
+        )
+    logger.warning(
+        "%s of %s still rejected after %d replies: %s", what, label, max_attempts, "; ".join(errors)
+    )
     rejected = ReplyRejected(f"Exam Explainer output rejected: {'; '.join(errors)}")
     rejected.reply = json.dumps(parsed, ensure_ascii=False, indent=1)
     raise rejected

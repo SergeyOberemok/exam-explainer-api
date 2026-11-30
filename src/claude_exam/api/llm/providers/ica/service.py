@@ -99,8 +99,9 @@ class IcaInterrogationService:
 
     def __init__(self, client: IcaChat) -> None:
         self.client = client
-        # Models whose gateway refused a `json_schema` response format.
-        self._no_schema: set[str] = set()
+        # (model, schema name) pairs whose gateway refused a `json_schema` response
+        # format: a refusal of one step's schema does not turn it off for the others.
+        self._no_schema: set[tuple[str, str]] = set()
 
     async def aclose(self) -> None:
         aclose = getattr(self.client, "aclose", None)
@@ -109,7 +110,7 @@ class IcaInterrogationService:
 
     async def complete(self, request: ChatRequest) -> ChatReply:
         data = None
-        if request.schema is not None and request.model not in self._no_schema:
+        if request.schema is not None and (request.model, request.schema.__name__) not in self._no_schema:
             try:
                 data = await self.client.chat_model(
                     request.model,
@@ -121,8 +122,12 @@ class IcaInterrogationService:
             except Exception as exc:
                 if not _format_refused(exc):
                     raise
-                logger.warning("%s refused a json_schema reply; using json_object", request.model)
-                self._no_schema.add(request.model)
+                logger.warning(
+                    "%s refused the %s json_schema reply; using json_object",
+                    request.model,
+                    request.schema.__name__,
+                )
+                self._no_schema.add((request.model, request.schema.__name__))
         if data is None:
             # `json_object` keeps fences and prose out of the reply; `extract_json` still
             # copes with them, for a gateway or model that ignores the flag.

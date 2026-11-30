@@ -2,7 +2,9 @@
 
 They are `ApiError`s, so a route renders them as `{"detail", "code"}` with their status,
 and a job retries them by status code (`pipeline.batch.RETRIES_BY_STATUS`: 429, 502 and
-504 are retried; anything else is not)."""
+504 are retried; anything else is not) unless the error sets `retryable = False`, which
+keeps its status but is not tried again (a request the provider refused, a reply that
+was cut off)."""
 
 from claude_exam.api.errors import ApiError
 
@@ -27,6 +29,14 @@ class LlmUnavailable(LlmError):
     detail = "the model provider failed"
 
 
+class LlmRejected(LlmUnavailable):
+    """The provider refused the request itself (bad request, bad key, unknown route):
+    the same call fails the same way, so a job does not retry it. Same status and code as
+    `LlmUnavailable`, so clients see no change."""
+
+    retryable = False
+
+
 class LlmRateLimited(LlmError):
     status_code = 429
     code = "llm_rate_limited"
@@ -39,6 +49,8 @@ class LlmBadReply(LlmError):
     status_code = 502
     code = "llm_bad_reply"
     detail = "the model reply could not be used"
+    # Usually a reply cut off at `max_tokens`: asking again with the same limit repeats it.
+    retryable = False
 
 
 class ReplyRejected(LlmError):

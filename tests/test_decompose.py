@@ -343,6 +343,24 @@ async def test_ask_json_sends_the_schema_and_falls_back_when_it_is_refused():
     assert parsed["question_summary"]
 
 
+async def test_a_refused_schema_is_remembered_per_step_not_per_model():
+    from claude_exam.api.pipeline.beat import BeatReply
+
+    class Refusing(ScriptedIca):
+        async def chat_model(self, *args, response_format=None, **kwargs):
+            if response_format and response_format["json_schema"]["name"] == "BeatReply":
+                self.formats.append("refused")
+                raise LlmUnavailable("ICA returned 400: unsupported response_format")
+            return await super().chat_model(*args, response_format=response_format, **kwargs)
+
+    ica = Refusing()
+    await ask_json(ica, MODEL, "x", system="the line shown just BEFORE", what="b", schema=BeatReply)
+    await ask_json(
+        ica, MODEL, "x", system="question decomposition engine", what="d", schema=QuestionDecomposition
+    )
+    assert ica.formats == ["refused", "json_object", "json_schema"]
+
+
 # --- semantic parts and derived entities ------------------------------------------------
 
 

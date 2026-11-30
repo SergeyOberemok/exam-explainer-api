@@ -29,7 +29,8 @@ from claude_exam.api.schemas import JobMode, JobStage
 logger = logging.getLogger(__name__)
 
 # Transient model failures worth retrying: rate limit, bad gateway / unparsable
-# model output, timeout. Value = max retries.
+# model output, timeout. Value = max retries. An error with `retryable = False` is
+# not retried whatever its status.
 RETRIES_BY_STATUS = {429: 3, 502: 2, 504: 2}
 BACKOFF_SECONDS = 5.0
 # A running job refreshes `heartbeat_at` before every model attempt. Must exceed
@@ -61,7 +62,7 @@ async def _with_retry(operation, jobs: JobRepository, job_id: ObjectId) -> None:
             await operation()
             return
         except ApiError as exc:
-            if attempt >= RETRIES_BY_STATUS.get(exc.status_code, 0):
+            if not exc.retryable or attempt >= RETRIES_BY_STATUS.get(exc.status_code, 0):
                 raise
             await asyncio.sleep(BACKOFF_SECONDS * 2**attempt)
             attempt += 1

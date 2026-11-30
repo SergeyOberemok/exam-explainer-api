@@ -76,3 +76,25 @@ async def test_a_reply_the_provider_marks_unfinished_is_a_bad_reply():
     with pytest.raises(LlmBadReply) as exc:
         await ask_json(llm, "claude-haiku-5-5", "x", system="learning objective", what="objectives")
     assert exc.value.status_code == 502 and "max_tokens" in exc.value.detail
+
+
+@pytest.mark.parametrize(
+    "status, body, error",
+    [(401, "no", "LlmRejected"), (400, "bad", "LlmRejected"), (400, "RateLimitError", "LlmRateLimited"),
+     (429, "", "LlmRateLimited"), (500, "", "LlmUnavailable"), (503, "", "LlmUnavailable")],
+)
+async def test_the_ica_client_marks_refused_requests_not_retryable(status, body, error):
+    import httpx
+
+    from claude_exam.api.llm import errors
+    from claude_exam.api.llm.providers.ica.client import IcaClient
+
+    client = IcaClient.__new__(IcaClient)
+    client._http = httpx.AsyncClient(
+        base_url="http://ica", transport=httpx.MockTransport(lambda r: httpx.Response(status, text=body))
+    )
+    with pytest.raises(errors.LlmError) as exc:
+        await client._request("GET", "/x")
+    assert type(exc.value) is getattr(errors, error)
+    assert exc.value.retryable == (error != "LlmRejected")
+    assert exc.value.status_code == (429 if error == "LlmRateLimited" else 502)

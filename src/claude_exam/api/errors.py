@@ -18,6 +18,9 @@ class ApiError(Exception):
     status_code: int = 400
     code: str = "bad_request"
     detail: str = "bad request"
+    # A job retries an error only when its status is in `batch.RETRIES_BY_STATUS` and this
+    # is true: a failure that will fail the same way again opts out, keeping its status.
+    retryable: bool = True
 
     def __init__(self, detail: str | None = None) -> None:
         if detail is not None:

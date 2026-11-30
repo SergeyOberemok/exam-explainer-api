@@ -19,6 +19,8 @@ seed record keeps its hand-written beat (current as it is).
 
 import logging
 
+from pydantic import BaseModel
+
 from claude_exam.api.game.domain import story_of, usable_story
 from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.service import InterrogationService
@@ -187,12 +189,20 @@ async def beat_item(
         user,
         system=system,
         what="beat",
+        schema=BeatReply,
         validate=lambda parsed: beat_errors(q, parsed, decomposition),
         max_attempts=MAX_ATTEMPTS,
         max_tokens=max_tokens,
         label=doc.get("_id"),
     )
     return squash(parsed["beat"]), meta
+
+
+class BeatReply(BaseModel):
+    """The reply shape of the beat step, sent as the reply schema only (`beat_errors` is
+    the gate; the schema is not in the input key)."""
+
+    beat: str
 
 
 async def beat_and_store(

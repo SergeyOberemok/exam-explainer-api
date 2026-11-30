@@ -16,6 +16,9 @@ list changes.
 """
 
 import logging
+from typing import Literal
+
+from pydantic import BaseModel
 
 from claude_exam.api.game.domain import answers_of, correct_indices
 from claude_exam.api.llm.ask import ask_json
@@ -275,6 +278,21 @@ def messages(doc: dict) -> tuple[str, str]:
     return _build_system_message(doc), _build_user_message(doc, correct)
 
 
+class StoryReply(BaseModel):
+    """The reply shape of the story step, sent as the reply schema only: the prompt text
+    describes the same object, `parse_story` is the gate, and neither is in the input key."""
+
+    stage: Literal[tuple(s.key for s in STAGES)]
+    win: str
+    fail: str
+
+
+class StoryPickReply(StoryReply):
+    """The same, for a question with no scenario paragraph: the model picks the chapter."""
+
+    scenario: Literal[tuple(s.key for s in SCENARIOS)]
+
+
 def input_key(doc: dict) -> str | None:
     """The input key of a model-written story of `doc` (`step_key.py`); None when it
     cannot have one. Seed records have none: they are current as they are."""
@@ -287,7 +305,13 @@ async def write_story(
     """Ask the model for the story fields of one `examination` question."""
     system, user = messages(doc)
     parsed, meta = await ask_json(
-        llm, model_id, user, system=system, what="the story", max_tokens=max_tokens
+        llm,
+        model_id,
+        user,
+        system=system,
+        what="the story",
+        max_tokens=max_tokens,
+        schema=StoryPickReply if needs_chapter_pick(doc) else StoryReply,
     )
     fields = parse_story(
         parsed,

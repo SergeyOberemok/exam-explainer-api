@@ -13,6 +13,7 @@ from claude_exam.api.llm.errors import (
     LlmNotFound,
     LlmRateLimited,
     LlmTimeout,
+    LlmRejected,
     LlmUnavailable,
 )
 from claude_exam.api.llm.types import ChatReply
@@ -25,6 +26,8 @@ USER_AGENT = (
 )
 # Claude's extended thinking consumes max_tokens before the visible answer.
 THINKING_RESERVE = 5000
+# Statuses of a request the gateway refused for what it is; asking again changes nothing.
+REFUSED_STATUSES = frozenset({400, 401, 403, 404, 405, 413, 422})
 TIMEOUT_SECONDS = 300
 
 UUID_RE = re.compile(
@@ -84,6 +87,8 @@ class IcaClient:
             # ICA reports upstream model rate limits as HTTP 400 with a litellm RateLimitError body.
             if response.status_code == 429 or "RateLimitError" in response.text:
                 raise LlmRateLimited(detail)
+            if response.status_code in REFUSED_STATUSES:
+                raise LlmRejected(detail)
             raise LlmUnavailable(detail)
         return response.json()
 

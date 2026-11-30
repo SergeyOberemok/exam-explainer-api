@@ -487,6 +487,18 @@ async def test_a_step_retries_transient_errors():
     assert job.succeeded == 1
 
 
+async def test_a_step_does_not_retry_a_request_the_provider_refused():
+    from claude_exam.api.llm.errors import LlmBadReply, LlmRejected
+
+    for error in (LlmRejected("ICA returned 401: bad key"), LlmBadReply("cut off")):
+        q = question(section=TAGGABLE)
+        mongo = FakeMongo([q])
+        ica = ScriptedIca(objectives=[error])
+        job = await run_job(mongo, ica, [q["_id"]], "objectives")
+        assert ica.calls == ["objectives"]
+        assert (job.failed, job.errors[0].status_code) == (1, 502)
+
+
 async def test_a_job_skips_what_another_job_did_meanwhile():
     """only_missing is checked when the job reaches a question, not when it was queued."""
     q = question(section=TAGGABLE)
@@ -867,3 +879,23 @@ async def test_pipeline_against_mongodb():
     finally:
         await mongo.drop_database(name)
         await mongo.close()
+
+
+async def test_beat_and_story_send_their_reply_schema_and_keep_their_input_keys():
+    from claude_exam.api.pipeline import beat, story
+
+    q = question(section=TAGGABLE)
+    mongo, ica = FakeMongo([q]), ScriptedIca()
+    await run_job(mongo, ica, [q["_id"]], "story")
+    assert ica.formats.count("json_schema") >= 2  # the story and the beat
+    # The schema is flat (no $defs) and not part of the input key: the key is the hash of
+    # the messages alone, so a record written before the schema existed stays current.
+    from claude_exam.api.llm.providers.ica.service import strict_schema
+    from claude_exam.api.pipeline.step_key import step_key
+
+    assert "$defs" not in strict_schema(story.StoryReply)
+    assert story.input_key(q) == step_key(story.CODE_VERSION, *story.messages(q))
+    names = {m.__name__ for m in (story.StoryReply, story.StoryPickReply, beat.BeatReply)}
+    assert names == {"StoryReply", "StoryPickReply", "BeatReply"}
+    assert set(story.StoryReply.model_json_schema()["properties"]) == {"stage", "win", "fail"}
+    assert "scenario" in story.StoryPickReply.model_json_schema()["properties"]

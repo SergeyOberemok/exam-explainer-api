@@ -101,6 +101,24 @@ curl -X POST "http://127.0.0.1:8000/examination/pipeline/backfill?only_missing=t
 
 To remove the questions too, drop the database in `mongosh` (`use <db>; db.dropDatabase()`) and import the exam file again.
 
+## Docker
+
+Only the FastAPI service runs in the container; MongoDB is external.
+
+```
+cp .env.docker.example .env.docker   # fill in DATABASE_URL, ICA_API_KEY, ICA_URL
+docker compose up --build            # host port 8000
+API_PORT=9001 docker compose up      # choose the external port
+```
+
+Without compose: `docker build -t claude-exam-api .` then
+`docker run -p 9001:8000 --env-file .env.docker claude-exam-api`.
+
+- The container always listens on 8000; only the host side of the mapping changes. Settings come from the environment, not from a `.env` file inside the image.
+- `DATABASE_URL` must include the database name. `localhost` means the container itself: use `host.docker.internal` for a MongoDB on the host (it must accept connections beyond 127.0.0.1) or a remote/Atlas URI.
+- Run a single worker: rate limits, the job lock and background jobs live in process memory. Stopping the container kills a running pipeline job; the next start marks it failed, and `POST /examination/pipeline/backfill?only_missing=true` resumes it.
+- Behind Docker port forwarding clients may share one rate-limit bucket (they can appear as the gateway IP); a reverse proxy that sets `X-Forwarded-For` fixes that (`--proxy-headers` is on).
+
 ## Tests
 
 ```bash

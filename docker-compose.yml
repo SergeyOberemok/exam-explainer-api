@@ -1,0 +1,13 @@
+services:
+  api:
+    build: .
+    image: claude-exam-api
+    # External (host) port: API_PORT, default 8000. The container always listens on 8000.
+    ports:
+      - "${API_PORT:-8000}:8000"
+    env_file: .env.docker
+    extra_hosts:
+      # Lets DATABASE_URL use host.docker.internal for a MongoDB on the host (Linux too).
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    stop_grace_period: 30s

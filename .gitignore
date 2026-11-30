@@ -5,3 +5,4 @@ ica-claude.sh
 public/*
 docs/*
 .venv
+.env.docker

@@ -7,8 +7,9 @@ from claude_exam.api.llm.errors import LlmBadReply
 def extract_json(raw: str) -> dict:
     """
     Parse a model reply as a JSON object.
-    Strips an accidental markdown fence, then falls back to the span from the
-    first "{" to the last "}" if prose surrounds the object.
+    Strips an accidental markdown fence, then falls back to the first JSON object in
+    the text (a model sometimes follows its object with a second one or with prose),
+    and last to the span from the first "{" to the last "}".
     Raises `LlmBadReply` (502) if no JSON object can be parsed.
     """
     text = raw.strip()
@@ -22,7 +23,10 @@ def extract_json(raw: str) -> dict:
         try:
             if start == -1 or end <= start:
                 raise exc
-            parsed = json.loads(text[start : end + 1])
+            try:
+                parsed, _ = json.JSONDecoder().raw_decode(text[start:])
+            except json.JSONDecodeError:
+                parsed = json.loads(text[start : end + 1])
         except json.JSONDecodeError:
             raise LlmBadReply(
                 f"model returned non-JSON output: {exc}. Raw: {raw[:300]}"

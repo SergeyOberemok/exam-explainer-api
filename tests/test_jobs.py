@@ -488,15 +488,38 @@ async def test_a_step_retries_transient_errors():
 
 
 async def test_a_step_does_not_retry_a_request_the_provider_refused():
-    from claude_exam.api.llm.errors import LlmBadReply, LlmRejected
+    from claude_exam.api.llm.errors import LlmCutOff, LlmRejected
 
-    for error in (LlmRejected("ICA returned 401: bad key"), LlmBadReply("cut off")):
+    for error in (LlmRejected("ICA returned 401: bad key"), LlmCutOff("cut off")):
         q = question(section=TAGGABLE)
         mongo = FakeMongo([q])
         ica = ScriptedIca(objectives=[error])
         job = await run_job(mongo, ica, [q["_id"]], "objectives")
         assert ica.calls == ["objectives"]
         assert (job.failed, job.errors[0].status_code) == (1, 502)
+
+
+async def test_a_failed_reply_is_kept_on_the_jobs_error():
+    from claude_exam.api.llm.errors import LlmCutOff
+    from claude_exam.api.pipeline.batch import MAX_REPLY_CHARS
+
+    cut = LlmCutOff("cut off")
+    cut.reply = "x" * (MAX_REPLY_CHARS + 50)
+    q = question(section=TAGGABLE)
+    job = await run_job(FakeMongo([q]), ScriptedIca(objectives=[cut]), [q["_id"]], "objectives")
+    assert job.errors[0].reply == "x" * MAX_REPLY_CHARS
+    assert job.errors[0].detail == "cut off"
+
+
+async def test_a_step_retries_a_reply_with_no_usable_json():
+    from claude_exam.api.llm.errors import LlmBadReply
+
+    q = question(section=TAGGABLE)
+    mongo = FakeMongo([q])
+    ica = ScriptedIca(objectives=[LlmBadReply("model returned non-JSON output")])
+    job = await run_job(mongo, ica, [q["_id"]], "objectives")
+    assert ica.calls == ["objectives", "objectives"]
+    assert job.succeeded == 1
 
 
 async def test_a_job_skips_what_another_job_did_meanwhile():

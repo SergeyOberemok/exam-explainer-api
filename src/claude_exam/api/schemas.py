@@ -476,6 +476,9 @@ class SimplificationError(BaseModel):
     stage: str = "simplify"
     status_code: int
     detail: str
+    # What the model answered, when the failure is about its reply (cut at
+    # `batch.MAX_REPLY_CHARS`); absent for other failures and for older jobs.
+    reply: str | None = None
 
 
 class SimplificationJob(BaseModel):

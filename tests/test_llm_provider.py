@@ -98,3 +98,34 @@ async def test_the_ica_client_marks_refused_requests_not_retryable(status, body,
     assert type(exc.value) is getattr(errors, error)
     assert exc.value.retryable == (error != "LlmRejected")
     assert exc.value.status_code == (429 if error == "LlmRateLimited" else 502)
+
+
+def test_extract_json_takes_the_first_object_when_more_follows():
+    from claude_exam.api.llm.json_reply import extract_json
+
+    assert extract_json('{"a": 1}\n{"a": 2}') == {"a": 1}
+    assert extract_json('{"a": 1}\nHope this helps.') == {"a": 1}
+    assert extract_json('Here: {"a": {"b": 1}} done {x}') == {"a": {"b": 1}}
+
+
+async def test_ask_json_keeps_the_reply_text_on_a_failure():
+    from claude_exam.api.llm.ask import ask_json
+    from claude_exam.api.llm.errors import LlmBadReply, LlmCutOff
+    from claude_exam.api.llm.types import ChatReply
+
+    class Say:
+        def __init__(self, text, finish="stop"):
+            self.reply = ChatReply(
+                text=text, model_id="m", finish_reason=finish, stopped_early=finish != "stop"
+            )
+
+        async def complete(self, request):
+            return self.reply
+
+    for llm, error in (
+        (Say("not json at all"), LlmBadReply),
+        (Say('{"cut": "of', "length"), LlmCutOff),
+    ):
+        with pytest.raises(error) as exc:
+            await ask_json(llm, "m", "u", system="s", what="x")
+        assert exc.value.reply == llm.reply.text

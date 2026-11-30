@@ -33,6 +33,8 @@ logger = logging.getLogger(__name__)
 # not retried whatever its status.
 RETRIES_BY_STATUS = {429: 3, 502: 2, 504: 2}
 BACKOFF_SECONDS = 5.0
+# How much of a failed reply is kept on the job's error (a job document holds many).
+MAX_REPLY_CHARS = 8000
 # A running job refreshes `heartbeat_at` before every model attempt. Must exceed
 # the model call timeout plus the longest backoff sleep.
 STALE_JOB_SECONDS = 15 * 60
@@ -144,16 +146,17 @@ async def _process(
     blocked: set[JobStage] = set()
     errors: list[dict] = []
 
-    def failed(stage: JobStage, status_code: int, detail: str) -> None:
+    def failed(stage: JobStage, status_code: int, detail: str, reply: str | None = None) -> None:
         blocked.add(stage)
-        errors.append(
-            {
-                "question_id": question_id,
-                "stage": stage,
-                "status_code": status_code,
-                "detail": detail,
-            }
-        )
+        error = {
+            "question_id": question_id,
+            "stage": stage,
+            "status_code": status_code,
+            "detail": detail,
+        }
+        if reply:
+            error["reply"] = reply[:MAX_REPLY_CHARS]
+        errors.append(error)
 
     stage: JobStage = stages[0]
     try:
@@ -173,10 +176,10 @@ async def _process(
                 )
                 stored += 1
             except ApiError as exc:
-                failed(stage, exc.status_code, str(exc.detail))
+                failed(stage, exc.status_code, str(exc.detail), exc.reply)
         await release_if_ready(stores, doc)
     except ApiError as exc:
-        failed(stage, exc.status_code, str(exc.detail))
+        failed(stage, exc.status_code, str(exc.detail), exc.reply)
     except Exception as exc:  # keep the batch going on any per-question failure
         logger.exception("%s failed for %s", stage, question_id)
         failed(stage, 500, f"{type(exc).__name__}: {exc}")

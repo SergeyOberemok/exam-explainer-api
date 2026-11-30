@@ -22,12 +22,17 @@ from collections.abc import Callable
 
 from pydantic import BaseModel
 
-from claude_exam.api.llm.errors import LlmBadReply, ReplyRejected
+from claude_exam.api.llm.errors import LlmBadReply, LlmCutOff, ReplyRejected
 from claude_exam.api.llm.json_reply import extract_json
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ChatRequest
 
 logger = logging.getLogger(__name__)
+
+# The token limit of a call that names none. Without one the gateway applies its own,
+# small default, which cut off large decompositions (finish_reason "length", and once
+# "tool_calls"). It is a ceiling, not a cost, and not part of an input key.
+DEFAULT_MAX_TOKENS = 16000
 
 
 async def ask_json(
@@ -50,14 +55,26 @@ async def ask_json(
     """
     reply = await llm.complete(
         ChatRequest(
-            model=model_id, system=system, user=user, max_tokens=max_tokens, schema=schema
+            model=model_id,
+            system=system,
+            user=user,
+            max_tokens=max_tokens or DEFAULT_MAX_TOKENS,
+            schema=schema,
         )
     )
     if reply.stopped_early:
-        raise LlmBadReply(
+        # Only a token-limit stop repeats; any other early stop is worth another try.
+        cut = (LlmCutOff if reply.finish_reason == "length" else LlmBadReply)(
             f"model stopped with finish_reason={reply.finish_reason!r} — cannot parse {what}"
         )
-    return extract_json(reply.text), CallMeta(
+        cut.reply = reply.text
+        raise cut
+    try:
+        parsed = extract_json(reply.text)
+    except LlmBadReply as exc:
+        exc.reply = reply.text
+        raise
+    return parsed, CallMeta(
         model_id=reply.model_id,
         finish_reason=reply.finish_reason,
         total_tokens=reply.total_tokens,
@@ -125,4 +142,6 @@ async def ask_validated(
             meta.attempts = attempt
             return parsed, meta
         logger.info("%s of %s needs repair: %s", what, label, "; ".join(errors))
-    raise ReplyRejected(f"Exam Explainer output rejected: {'; '.join(errors)}")
+    rejected = ReplyRejected(f"Exam Explainer output rejected: {'; '.join(errors)}")
+    rejected.reply = json.dumps(parsed, ensure_ascii=False, indent=1)
+    raise rejected

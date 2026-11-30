@@ -21,6 +21,10 @@ class ApiError(Exception):
     # A job retries an error only when its status is in `batch.RETRIES_BY_STATUS` and this
     # is true: a failure that will fail the same way again opts out, keeping its status.
     retryable: bool = True
+    # What the model answered when this error is about a reply (a cut-off or unparsable
+    # one, or the last one a gate refused). A job keeps it with the error so a failure can
+    # be read afterwards (`batch.MAX_REPLY_CHARS`).
+    reply: str | None = None
 
     def __init__(self, detail: str | None = None) -> None:
         if detail is not None:

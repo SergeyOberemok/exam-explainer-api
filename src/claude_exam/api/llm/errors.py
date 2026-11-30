@@ -4,7 +4,7 @@ They are `ApiError`s, so a route renders them as `{"detail", "code"}` with their
 and a job retries them by status code (`pipeline.batch.RETRIES_BY_STATUS`: 429, 502 and
 504 are retried; anything else is not) unless the error sets `retryable = False`, which
 keeps its status but is not tried again (a request the provider refused, a reply that
-was cut off)."""
+was cut off at the token limit)."""
 
 from claude_exam.api.errors import ApiError
 
@@ -44,12 +44,19 @@ class LlmRateLimited(LlmError):
 
 
 class LlmBadReply(LlmError):
-    """The model stopped before finishing, or its reply holds no JSON object."""
+    """The model stopped before finishing, or its reply holds no JSON object. A reply
+    with no usable JSON may come out right the next time, so a job retries it."""
 
     status_code = 502
     code = "llm_bad_reply"
     detail = "the model reply could not be used"
-    # Usually a reply cut off at `max_tokens`: asking again with the same limit repeats it.
+
+
+class LlmCutOff(LlmBadReply):
+    """The reply was cut off at the token limit (`finish_reason` "length"): asking again
+    with the same limit repeats it, so a job does not retry. Same status and code as
+    `LlmBadReply`."""
+
     retryable = False
 
 

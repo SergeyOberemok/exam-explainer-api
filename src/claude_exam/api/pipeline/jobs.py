@@ -11,7 +11,7 @@ A job document (`SimplificationJob` reads it):
       "status": "queued" | "running" | "completed" | "failed",
       "total", "processed", "succeeded", "failed", "icons_failed", "skipped": int,
       "stages_failed": {stage: int},
-      "errors": [{"question_id", "stage", "status_code", "detail"}],
+      "errors": [{"question_id", "stage", "status_code", "detail", "reply"?}],
       "created_at", "heartbeat_at": datetime, "started_at", "finished_at": datetime | None,
     }
 """

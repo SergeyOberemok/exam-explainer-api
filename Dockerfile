@@ -1,5 +1,16 @@
 # syntax=docker/dockerfile:1
 # FastAPI service only; MongoDB is external (DATABASE_URL).
+
+# The evaluation page (Svelte + Tailwind) is built here; node is not in the final image.
+# vite.config.js writes the build to ../src/claude_exam/api/static/evaluate.
+FROM node:22-slim AS web
+WORKDIR /web/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend ./
+RUN npm run build
+
+
 FROM ghcr.io/astral-sh/uv:python3.13-trixie-slim AS builder
 
 ENV UV_COMPILE_BYTECODE=1 \
@@ -18,6 +29,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # Then the project itself, installed non-editable into the venv.
 COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
+COPY --from=web /web/src/claude_exam/api/static/evaluate ./src/claude_exam/api/static/evaluate
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-editable
 

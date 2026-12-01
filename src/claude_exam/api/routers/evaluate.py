@@ -4,7 +4,8 @@ pipeline steps on it, a dry run by default (nothing written) or, with `persist`,
 (an import with `manual=true`, see `hold.py`) and releases or holds one by hand
 (`pipeline/hold_service.py`).
 
-The page itself is static (`api/static/evaluate/index.html`, served at `/evaluate/ui/`).
+The page itself is the build of `frontend/` (Svelte + Tailwind, `npm run build` writes it to
+`api/static/evaluate/`, not tracked), served at `/evaluate/ui/`.
 """
 
 from collections.abc import AsyncIterable

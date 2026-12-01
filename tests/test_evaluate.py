@@ -2,6 +2,7 @@
 JSON Lines stream (which must write nothing)."""
 
 import json
+from pathlib import Path
 
 import pytest
 from bson import ObjectId
@@ -11,6 +12,9 @@ from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, client_for, in_chapter, 
 from claude_exam.api.llm.errors import LlmBadReply
 from claude_exam.api.pipeline import batch
 from claude_exam.api.scenario_catalog import text_hash
+
+
+STATIC = Path(__file__).parent.parent / "src" / "claude_exam" / "api" / "static" / "evaluate"
 
 
 @pytest.fixture(autouse=True)
@@ -27,10 +31,16 @@ def written(mongo):
     return {name: len(coll.docs) for name, coll in db.items() if name != "examination"}
 
 
-def test_the_page_and_its_options_are_served():
-    client = client_for(FakeMongo(), ScriptedIca())
-    page = client.get("/evaluate/ui/")
+@pytest.mark.skipif(
+    not (STATIC / "index.html").exists(), reason="frontend not built (cd frontend && npm run build)"
+)
+def test_the_page_is_served():
+    page = client_for(FakeMongo(), ScriptedIca()).get("/evaluate/ui/")
     assert page.status_code == 200 and "Prompt evaluation" in page.text
+
+
+def test_the_options_are_served():
+    client = client_for(FakeMongo(), ScriptedIca())
     options = client.get("/evaluate/options").json()
     assert options["dry_stages"][0] == "decompose" and "objectives" in options["stages"]
     assert options["default_model"] in options["models"]
@@ -118,7 +128,8 @@ def test_the_run_needs_the_api_key_when_one_is_set():
     app.state.api_key = "secret"
     assert client.get(f"/evaluate/questions/{q['_id']}").status_code == 401
     assert client.get(f"/evaluate/questions/{q['_id']}", headers={"X-API-Key": "secret"}).status_code == 200
-    assert client.get("/evaluate/ui/").status_code == 200
+    # The page itself is open (404 when the frontend is not built, never 401).
+    assert client.get("/evaluate/ui/").status_code != 401
 
 
 def test_a_persisted_run_writes_the_records_and_streams_what_is_stored():

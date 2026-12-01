@@ -57,6 +57,8 @@ Errors are `{"detail": "...", "code": "..."}`. Game responses are flat and null-
 
 With the API running, open <http://127.0.0.1:8000/evaluate/ui/> to try a prompt or gate change on one question. Find a question by id or by its text, pick the steps to run, and see each result (steps, parts, entities, icons, decomposition, beat, flow, resolution, game card, raw JSON). Runs are dry by default: nothing is written to the database unless "save to database" is ticked. If `API_KEY` is set, enter it in the page's key field.
 
+The page is a Svelte 5 + Tailwind v4 app in `frontend/`, built into `src/claude_exam/api/static/evaluate/` (not tracked). Build it once before serving it locally: `cd frontend && npm install && npm run build`. For live editing run `npm run dev` there (Vite proxies the API on `http://127.0.0.1:8000`, or set `API_URL`). The Docker image builds it in a Node stage.
+
 ## Adding questions
 
 Upload a practice-exam JSON file to `POST /examination/import` (use `?dry_run=true` first to see the report: new, duplicates, unplayable, unknown scenarios/sections). The import starts a `full` job: `objectives → story → decompose → beat → icons → flow → resolve → compose`. Re-uploading the same file is safe (duplicates are skipped).

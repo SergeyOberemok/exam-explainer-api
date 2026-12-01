@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+/* The theme is set by `data-theme` on <html> (main.js/state picks it from the system, the
+   header toggle changes it), so `dark:` and the CSS variables below follow the same switch. */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
+:root {
+  --c-bg: #f6f7f9; --c-panel: #ffffff; --c-ink: #1d2430; --c-muted: #667085; --c-line: #e3e6eb;
+  --c-accent: #3b5bdb; --c-accent-ink: #ffffff; --c-ok: #2b8a3e; --c-bad: #c92a2a; --c-warn: #b26b00;
+  --c-chip: #eef1f6; --c-code: #f3f4f7;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --c-bg: #12151b; --c-panel: #1a1e26; --c-ink: #e5e8ee; --c-muted: #98a1b3; --c-line: #2b313d;
+  --c-accent: #748ffc; --c-accent-ink: #0f1320; --c-ok: #69db7c; --c-bad: #ff8787; --c-warn: #ffc078;
+  --c-chip: #252a35; --c-code: #151922;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--c-bg);
+  --color-panel: var(--c-panel);
+  --color-ink: var(--c-ink);
+  --color-muted: var(--c-muted);
+  --color-line: var(--c-line);
+  --color-accent: var(--c-accent);
+  --color-accent-ink: var(--c-accent-ink);
+  --color-ok: var(--c-ok);
+  --color-bad: var(--c-bad);
+  --color-warn: var(--c-warn);
+  --color-chip: var(--c-chip);
+  --color-code: var(--c-code);
+}
+
+@layer base {
+  body {
+    @apply bg-bg text-ink text-sm leading-snug;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  h3 { @apply mt-3 mb-1 text-[13px] font-semibold; }
+  button:not(:disabled), summary { cursor: pointer; }
+  :focus-visible { @apply outline-2 outline-offset-1 outline-accent; }
+}
+
+@layer components {
+  .card { @apply rounded-lg border border-line bg-panel p-3; }
+  .card-title { @apply mb-2 text-[13px] font-semibold tracking-wide text-muted uppercase; }
+  .field { @apply rounded-md border border-line bg-panel px-2 py-1.5; }
+  .btn { @apply rounded-md bg-accent px-3.5 py-1.5 font-semibold text-accent-ink disabled:cursor-progress disabled:opacity-50; }
+  .btn-ghost { @apply rounded-md bg-chip px-2 py-0.5 text-xs text-ink disabled:cursor-progress disabled:opacity-50; }
+  .chip { @apply mx-0.5 my-px inline-block rounded-full bg-chip px-2 py-px text-xs; }
+  .chip-ok { @apply text-ok; }
+  .chip-bad { @apply text-bad; }
+  .chip-warn { @apply text-warn; }
+  .row { @apply flex flex-wrap items-center gap-2; }
+  .muted { @apply text-muted; }
+  .empty { @apply text-muted italic; }
+  .error { @apply whitespace-pre-wrap text-bad; }
+  .kv { @apply grid grid-cols-[max-content_1fr] gap-x-2.5 gap-y-0.5; }
+  .kv > :nth-child(odd) { @apply text-muted; }
+  .tbl { @apply w-full border-collapse text-[13px]; }
+  .tbl th { @apply border-b border-line px-1.5 py-1 text-left align-top font-semibold text-muted; }
+  .tbl td { @apply border-b border-line px-1.5 py-1 text-left align-top; }
+  .pick { @apply my-1 cursor-pointer rounded-md border border-line px-2 py-1.5 hover:border-accent; }
+  .pick-current { @apply border-accent; }
+  pre.json {
+    @apply mt-1.5 max-h-[420px] overflow-auto rounded-md border border-line bg-code p-2 text-xs leading-snug;
+    font-family: ui-monospace, Consolas, monospace;
+  }
+}

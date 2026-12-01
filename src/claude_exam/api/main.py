@@ -66,5 +66,9 @@ app.include_router(evaluate_router)
 app.include_router(ica_router)
 app.include_router(questions_router)
 
-# The prompt evaluation page: one static file over the /evaluate routes.
-app.frontend("/evaluate/ui", directory=Path(__file__).parent / "static" / "evaluate")
+# The prompt evaluation page over the /evaluate routes: the build of `frontend/` (not tracked;
+# `npm run build`). The directory is created when missing so the API starts, and the page
+# answers 404 instead of failing, on a checkout without a build.
+EVALUATE_UI = Path(__file__).parent / "static" / "evaluate"
+EVALUATE_UI.mkdir(parents=True, exist_ok=True)
+app.frontend("/evaluate/ui", directory=EVALUATE_UI)

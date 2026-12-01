@@ -6,3 +6,6 @@ public/*
 docs/*
 .venv
 .env.docker
+
+frontend/node_modules/
+src/claude_exam/api/static/evaluate/

@@ -64,7 +64,7 @@ logger = logging.getLogger(__name__)
 # decomposition is stored, so no key of their own covers how they are built. Bumping it
 # asks the model for every decomposition again. The flow and resolution's code versions
 # live in `flow.py`.
-CODE_VERSION = "2"
+CODE_VERSION = "3"
 MAX_ATTEMPTS = 3
 # A question is a short scenario; more means the model is listing nouns.
 MAX_ENTITIES = 12
@@ -113,6 +113,29 @@ causes the question STATES (explicit). When finding the cause is part of what th
 question asks, the answer options compete over it: leave root_causes empty and \
 record the open cause in ambiguities_and_unknowns. Never use what you know about \
 these products to fill in a cause, a check or a condition the question leaves open.
+   Say each fact ONCE; the app shows these fields one after another as the learner's \
+briefing, so a repeat reads as noise. Once never means leaving a fact out: every bad \
+behavior or unknown the question states is still recorded (as a symptom), and every \
+field is present:
+   - context.description is the background in one sentence: who works with what, in \
+which setting. It does not restate the request, the problem, the unknowns or the tools \
+that current_state or the symptoms already give.
+   - Group related facts into one: the tools and integrations an agent has are one \
+current_state ("Agent has file, search and shell tools plus a ticketing MCP server"); \
+several unknowns or failures the question lists together are one symptom ("Owners, \
+schemas and retention rules of the tables are unknown"). Usually two or three \
+current_state facts and one or two symptoms are enough; the request that starts the \
+scenario is a current_state.
+   - A fact goes into exactly one of current_state, problem.symptoms and conditions. \
+Something nobody knows yet is a symptom (or a condition, when it limits what can be \
+done), not also a current_state.
+   - desired_state: first the outcome the scenario wants ("Comprehensive test coverage \
+of the billing module"), not the choice the reader must make. Only when the question's \
+last sentence uses a vague word for what is chosen ("Which approach fits best?") and \
+an earlier sentence names it ("choose a task decomposition strategy"), add one more \
+fact naming that choice in the question's words, without describing what a good \
+choice would be. A last sentence that already says it ("What is the most effective way \
+to fix this?") needs none.
 7. Conditions: rules, criteria, constraints and uncertainty that change what happens. \
 Never invent a threshold, number, owner or rule.
 8. answer_options: one per answer, same order (A is index 0): the mechanism it \
@@ -450,14 +473,28 @@ def parts_from(decomposition: QuestionDecomposition, question: KeyFreeQuestion) 
     kept: list[tuple[str, str]] = []
     for role, text in found:
         text = text.strip()
-        if text and not leak(text, terms) and not any(_repeats(text, t) for _, t in kept):
+        # A goal names what the earlier parts are about, so only a near-copy drops it;
+        # one that restates the ask ("Choose the best way to fix this") says nothing.
+        if (
+            text
+            and not leak(text, terms)
+            and not _repeats(text, [t for _, t in kept], spread=role != "goal")
+            and not _repeats(text, [ask], spread=False)
+        ):
             kept.append((role, text))
-    chosen = kept[: MAX_PARTS - 1]
-    # The ask often points back at the goal ("Which design achieves this?"): when the cut
-    # took every goal, the last part before them makes room for the first one.
-    goal = next((p for p in kept if p[0] == "goal"), None)
-    if goal and goal not in chosen and len(chosen) > 1:
-        chosen[-1] = goal
+    # When there are too many parts the cut is from the end, but the first problem (what
+    # the question turns on) and the first goal (what the ask often points back at:
+    # "Which design achieves this?") keep their place: they take the place of the last
+    # other parts before them, and the order stays that of `found`.
+    room = MAX_PARTS - 1
+    must = [p for p in (next((p for p in kept if p[0] == r), None) for r in ("problem", "goal")) if p]
+    chosen = list(must)
+    for p in kept:
+        if len(chosen) >= room:
+            break
+        if p not in chosen:
+            chosen.append(p)
+    chosen.sort(key=kept.index)
     parts = [
         SemanticPart(role=role, text=text, entity_ids=_mentioned(text, view.entities))
         for role, text in chosen
@@ -466,13 +503,29 @@ def parts_from(decomposition: QuestionDecomposition, question: KeyFreeQuestion) 
     return parts
 
 
-def _repeats(text: str, earlier: str) -> bool:
-    """Whether `text` says again what an earlier part said (the model often states the
-    same fact as a current state and as a symptom): at least three of the content words
-    of the shorter one, and three quarters of them, are in the other."""
-    a, b = content_words(text), content_words(earlier)
-    shared = len(a & b)
-    return shared >= 3 and shared >= 0.75 * min(len(a), len(b))
+def _words(text: str) -> set[str]:
+    """The content words of `text`, a plural counted as its singular ("servers")."""
+    return {w[:-1] if len(w) > 4 and w.endswith("s") and not w.endswith("ss") else w for w in content_words(text)}
+
+
+def _repeats(text: str, earlier: list[str], spread: bool = True) -> bool:
+    """Whether `text` says again what the earlier parts said (the model often states
+    the same fact as context, a current state and a symptom): against one earlier part,
+    at least three of the content words of the shorter one, and three quarters of
+    them, are in the other; against all of them together (a fact spread over the
+    context and a current state), three quarters of its own words, at least three, were
+    already shown (only with `spread`)."""
+    a = _words(text)
+    for one in earlier:
+        b = _words(one)
+        shared = len(a & b)
+        if shared >= 3 and shared >= 0.75 * min(len(a), len(b)):
+            return True
+    if not spread:
+        return False
+    shown = set().union(*(_words(t) for t in earlier)) if earlier else set()
+    shared = len(a & shown)
+    return shared >= 3 and shared >= 0.75 * len(a)
 
 
 def has_flow(record: dict | None) -> bool:

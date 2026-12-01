@@ -10,6 +10,8 @@ import pytest
 from test_jobs import (
     TAGGABLE,
     FakeMongo,
+    _edge,
+    _node,
     ScriptedIca,
     decomposition_reply,
     decomposition_with_plan_mode,
@@ -187,6 +189,34 @@ def test_the_resolution_gives_each_option_a_consequence_and_an_impact():
     assert any("consequence" in e for e in _resolution_errors(o0={"consequence": " "}))
     long_line = " ".join(["word"] * (flow.MAX_CONSEQUENCE_WORDS + 1))
     assert any("at most" in e for e in _resolution_errors(o1={"consequence": long_line}))
+
+
+def test_supported_requirements_come_from_the_list_and_the_correct_option_has_them_all():
+    assert any("word for word" in e for e in _resolution_errors(o0={"supported_requirements": ["Something else"]}))
+    assert any("supports every" in e for e in _resolution_errors(o1={"supported_requirements": []}))
+    # A wrong option may support a listed requirement.
+    assert _resolution_errors(o0={"supported_requirements": ["No edit before review"]}) == []
+
+
+def test_an_iterative_resolution_may_loop_back_through_a_labelled_decision():
+    q = in_chapter(section=TAGGABLE)
+    parsed = resolution_reply()
+    parsed["flow"]["nodes"][-1:] = [
+        _node("n5", "process", "Edit the planned part", added=True),
+        _node("n6", "decision", "Unplanned parts remain?", added=True),
+        _node("n7", "end", "Reviewed changes", added=True),
+    ]
+    parsed["flow"]["edges"][-1:] = [
+        _edge("n4", "n5", added=True),
+        _edge("n5", "n6", added=True),
+        _edge("n6", "n4", type="yes", label="plan the next part", added=True),
+        _edge("n6", "n7", type="no", label="all parts done", added=True),
+    ]
+    d = QuestionDecomposition.model_validate(decomposition_reply())
+    assert flow.resolution_errors(q, d, parsed) == []
+    # A loop with no way out is still refused.
+    parsed["flow"]["edges"].pop()
+    assert any("no path to an end node" in e or "decision" in e for e in flow.resolution_errors(q, d, parsed))
 
 
 def test_the_resolution_is_set_in_the_question_s_place_in_the_story():

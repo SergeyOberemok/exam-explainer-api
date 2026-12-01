@@ -411,10 +411,29 @@ def test_parts_drop_a_repeated_fact_and_keep_the_goal_the_ask_refers_to():
     texts = [p.text for p in parts]
     assert "Developers contest findings as false positives." not in texts
     assert len(parts) == MAX_PARTS
-    # Context, three current states and a symptom fill the five places; the goal takes
-    # the symptom's, so the ask still has something to refer to.
-    assert [p.role for p in parts][-2:] == ["goal", "ask"]
-    assert "Reviews come too late." not in texts
+    # Context, three current states, a symptom and a goal are six for five places: the
+    # symptom (what the question turns on) and the goal (what the ask refers to) keep
+    # theirs, and the last current state gives way.
+    assert [p.role for p in parts][-3:] == ["problem", "goal", "ask"]
+    assert "Reviews come too late." in texts
+    assert "Findings are posted as definitive." not in texts
+
+
+def test_parts_drop_a_fact_spread_over_earlier_parts_but_keep_a_goal_naming_them():
+    q = question()
+    d = decomposition_reply()
+    d["context"]["current_state"] = [
+        _fact("Developers contest the posted findings."),
+        _fact("Reviews are slow for large modules."),
+    ]
+    d["problem"]["symptoms"] = [
+        # Each half was shown in another part, in other words (and a plural): dropped.
+        _fact("Contested findings on large module reviews."),
+    ]
+    d["context"]["desired_state"] = [_fact("Developers trust findings on large modules.")]
+    texts = [p.text for p in parts_from(QuestionDecomposition.model_validate(d), key_free(q))]
+    assert "Contested findings on large module reviews." not in texts
+    assert "Developers trust findings on large modules." in texts
 
 
 def test_derived_entities_keep_refs_drop_concepts_and_follow_the_answer_options():

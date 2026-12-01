@@ -150,7 +150,8 @@ node where the learner had to choose (the nodes that led to it are named).
 WRITE
 1. answer_requirements: what any correct answer must achieve, as short phrases taken \
 from the goals and the explanation (2 to 5). Each is a need of the situation, not a \
-rule written to rule out one option, and it describes a mechanism as the explanation \
+rule written to rule out one option (never "X only after Y" or "no Z before W" about \
+how another approach may be used), and it describes a mechanism as the explanation \
 does (a prompt instruction or a few-shot example guides the model; it is not \
 "deterministic").
 2. flow: the flow the learner saw, continued. Keep its nodes and edges with the same \
@@ -164,9 +165,23 @@ still has "added": true), and the old path that no longer happens (for example a
 finding posted anyway, then contested) is left out - never draw the problem and its \
 fix as two branches of the same decision. Keep the start and the nodes the learner \
 chose after.
+   When the correct mechanism is iterative (it investigates, observes and plans the \
+next step from what it found, repeats until done, runs a loop), draw the loop as a real \
+edge: after the step that acts, a decision such as "Gaps or new findings remain?" \
+whose "yes" branch goes BACK to the step that investigates or plans (an edge to an \
+earlier node) and whose "no" branch leads to the end node. Label both branches; give \
+no number or threshold the question does not. Do not describe a loop only in a label \
+or in the reason. When the mechanism is not iterative, draw no loop.
 3. options: one per answer, same order (A is index 0): verdict ("correct" for the \
-correct answer only), the requirements it supports (from answer_requirements), its \
-gaps (why it falls short; [] for the correct one), one sentence of reason, and:
+correct answer only), the requirements it supports (copied word for word from \
+answer_requirements; the correct answer supports all of them), its gaps (why it falls \
+short; [] for the correct one), one sentence of reason, and:
+   - supported requirements: judge every option against the SAME requirements, by \
+the mechanism the option actually proposes, not by the words it uses. An option \
+supports a requirement only when its own mechanism achieves it; one whose mechanism \
+goes against a requirement (for example it splits the work before investigating, \
+while the requirement is to discover the work first) does not support it, even if \
+the option sounds close. When unsure, leave it out and say why in gaps.
    - consequence: ONE line of the game's story (at most {{CONSEQUENCE_WORDS}} words, \
 present tense, no letter or option number) telling what happens in the STORY below \
 when the team does what this option proposes: the correct one solves the problem, a \
@@ -456,6 +471,22 @@ def resolution_errors(
             )
     if not resolution.answer_requirements:
         errors.append("answer_requirements must list what a correct answer has to achieve")
+    requirements = set(resolution.answer_requirements)
+    for o in resolution.options:
+        letter = chr(65 + o.index)
+        unknown = [r for r in o.supported_requirements if r not in requirements]
+        if unknown:
+            errors.append(
+                f"option {letter}: supported_requirements must be copied word for word "
+                f"from answer_requirements; not found: {'; '.join(unknown)}"
+            )
+        if o.verdict == "correct":
+            missing = [r for r in resolution.answer_requirements if r not in o.supported_requirements]
+            if missing:
+                errors.append(
+                    f"option {letter} is correct, so it supports every answer requirement; "
+                    f"missing: {'; '.join(missing)}"
+                )
     if not resolution.rule.strip():
         errors.append("rule must be one line a learner can take to similar questions")
     return errors
@@ -608,7 +639,7 @@ def with_question_label(flow: DecisionFlow, doc: dict) -> DecisionFlow:
 # Bump when the gates, `prune_after_question` or `with_question_label` change what is
 # stored from the same reply (the prompts are in the input keys, `step_key.py`).
 FLOW_CODE_VERSION = "2"
-RESOLVE_CODE_VERSION = "3"
+RESOLVE_CODE_VERSION = "4"
 # A consequence is one line of the story, like the story's own lines (`story.py`).
 MAX_CONSEQUENCE_WORDS = 25
 

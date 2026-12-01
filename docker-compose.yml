@@ -2,6 +2,9 @@ services:
   api:
     build: .
     image: claude-exam-api
+    # A fixed name (instead of exam-explainer-api-api-1): `docker logs exam-explainer-api`.
+    # One container only, which the app needs anyway (job lock and rate limits are in process).
+    container_name: exam-explainer-api
     # External (host) port: API_PORT, default 8000. The container always listens on 8000.
     ports:
       - "${API_PORT:-8000}:8000"

@@ -36,6 +36,8 @@ The API is then at <http://127.0.0.1:8000>; interactive docs at `/docs`.
 | `ICA_ASSISTANT` | no | ICA assistant to use |
 | `API_KEY` | no | When set, the study routes (`/questions`, `/examination`, `/ica`, `/v1/search/questions`) require an `X-API-Key` header. The game routes stay open. |
 | `PIPELINE_CONCURRENCY` | no | Questions sent to ICA at once (default 3); lower it on rate limits |
+| `LOG_LEVEL` | no | `INFO` (default), or `DEBUG` to also log full prompts and cut-off replies |
+| `LOG_FORMAT` | no | `text` (default) or `json` (one JSON object per line) |
 
 Indexes are created at startup. An index whose options changed is logged, not fatal, and must be dropped by hand.
 
@@ -114,10 +116,54 @@ API_PORT=9001 docker compose up      # choose the external port
 Without compose: `docker build -t claude-exam-api .` then
 `docker run -p 9001:8000 --env-file .env.docker claude-exam-api`.
 
+- The container is named `exam-explainer-api` (`container_name` in `docker-compose.yml`), so `docker logs exam-explainer-api` works; compose commands still use the service name `api`. A fixed name allows one container per host: to run a second copy (another port), change the name or remove the line.
 - The container always listens on 8000; only the host side of the mapping changes. Settings come from the environment, not from a `.env` file inside the image.
 - `DATABASE_URL` must include the database name. `localhost` means the container itself: use `host.docker.internal` for a MongoDB on the host (it must accept connections beyond 127.0.0.1) or a remote/Atlas URI.
 - Run a single worker: rate limits, the job lock and background jobs live in process memory. Stopping the container kills a running pipeline job; the next start marks it failed, and `POST /examination/pipeline/backfill?only_missing=true` resumes it.
 - Behind Docker port forwarding clients may share one rate-limit bucket (they can appear as the gateway IP); a reverse proxy that sets `X-Forwarded-For` fixes that (`--proxy-headers` is on).
+
+### Setting up the Docker host
+
+On the machine that runs the container (Docker Engine and the Compose plugin installed):
+
+```
+git clone <repo> && cd exam-explainer-api
+cp .env.docker.example .env.docker   # DATABASE_URL, ICA_API_KEY, ICA_URL; optionally API_KEY, LOG_LEVEL, LOG_FORMAT
+docker compose up --build -d         # -d: run in the background; restarts unless stopped
+docker compose ps                    # check it is up
+curl http://localhost:8000/docs      # or the API_PORT you chose
+```
+
+To update: `git pull && docker compose up --build -d`. Recreating the container empties its logs (see below).
+
+### Reading the logs
+
+The app writes its logs to stdout only (no log file, no log endpoint: logs contain question text). Every line carries `job_id`, `question_id`, `stage` and `attempt` (the try number):
+
+```
+2026-11-30 10:12:03 WARNING claude_exam.api.pipeline.batch [job_id=… question_id=… stage=decompose attempt=1] step decompose failed: …
+```
+
+On the Docker host:
+
+```bash
+docker compose logs api --since 30m                      # recent lines
+docker compose logs api --since 30m | grep job_id=<id>   # one job (with LOG_FORMAT=json grep '"job_id": "<id>"')
+docker compose logs -f api                               # follow
+docker logs exam-explainer-api --since 30m               # same, by container name
+```
+
+From another machine over SSH (once, then use `--context remote` on any docker command; needs the Docker CLI locally and SSH key access to the host):
+
+```bash
+docker context create remote --docker host=ssh://USER@HOST
+docker --context remote ps                               # the container is named exam-explainer-api
+docker --context remote logs exam-explainer-api --since 30m 2>&1 | grep <job_id>
+```
+
+Or without a context: `ssh USER@HOST "cd /path/to/exam-explainer-api && docker compose logs api --since 30m"`.
+
+Logs are rotated by `docker-compose.yml` (`json-file`, 10 MB x 5 files). Recreating the container (`up --build`) drops them; what survives a redeploy is the job record: `GET /examination/jobs/{job_id}` (`errors[]`, with the stage, status and the model's reply). For a prompt-level look set `LOG_LEVEL=DEBUG` in `.env.docker` and run `docker compose up -d` again.
 
 ## Tests
 

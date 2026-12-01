@@ -711,3 +711,13 @@ def test_a_resolution_keeps_the_start_and_where_the_learner_chose():
     flow.nodes = [n for n in flow.nodes if n.id != "n2"]
     flow.edges = [e for e in flow.edges if "n2" not in (e.source, e.target)]
     assert any("n2" in e and "chose after" in e for e in replaced_errors(_branching_flow(), flow))
+
+
+def test_an_unknown_flow_icon_is_blanked_instead_of_refusing_the_reply():
+    from claude_exam.api.pipeline.flow import blank_unknown_icons
+
+    flow = {"nodes": [{"id": "n1", "icon": "architecture_diagram"}, {"id": "n2", "icon": "tool"}, {"id": "n3", "icon": ""}]}
+    assert [n["icon"] for n in blank_unknown_icons(flow)["nodes"]] == ["", "tool", ""]
+    resolution = {"flow": {"nodes": [{"id": "n1", "icon": "made-up"}]}}
+    assert blank_unknown_icons(resolution)["flow"]["nodes"][0]["icon"] == ""
+    assert blank_unknown_icons({"nodes": "oops"}) == {"nodes": "oops"}

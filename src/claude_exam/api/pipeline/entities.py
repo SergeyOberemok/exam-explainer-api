@@ -4,17 +4,17 @@ They are taken from the question's decomposition (`decompose.py`), which was wri
 without the answer key, so they may be shown before the player answers: its drawable
 entities become the catalog, the question names all of them and each answer lists the
 entities its answer option relies on first. `parse_entities` then grounds them in the
-original wording, adds the stable actors, drops generic names and applies the limits.
+original wording (or its checked evidence), drops generic names and applies the limits.
 Each entity keeps its decomposition id as `ref` (what a part's and a flow node's
 `entity_ids` match). They are stored with the decomposition, so writing a new one
 replaces them; `icons.py` adds a picture to each.
 """
 
 import logging
-import re
 
 from claude_exam.api.llm.errors import ReplyRejected
 from claude_exam.api.pipeline.question_view import KeyFreeQuestion
+from claude_exam.api.text import normalize
 from claude_exam.api.schemas import (
     AnswerEntities,
     PromptEntities,
@@ -54,11 +54,6 @@ _GENERIC_ALIASES = frozenset(
 _GENERIC_NAMES = frozenset(
     {"tool", "tools", "tool set", "toolset", "data", "system", "information", "thing", "things"}
 )
-# Stable-name actors added deterministically wherever the text names them.
-_STABLE_ACTORS = (
-    ("Subagent", re.compile(r"\bsub-?agents?\b", re.I)),
-    ("Main Agent", re.compile(r"\bmain agent\b", re.I)),
-)
 
 
 def _mentions(entity: VisualEntity, text: str) -> bool:
@@ -72,6 +67,7 @@ def parse_entities(
     n_answers: int,
     texts: tuple[str, list[str]] | None = None,
     trusted: list[list[str]] | None = None,
+    trusted_question: list[str] | None = None,
 ) -> PromptEntities:
     """
     Validate the model's reply and build the stored structure. The reply uses a
@@ -89,6 +85,9 @@ def parse_entities(
     `trusted` = per answer, entity ids kept without the text check: the answer option's
     own entities from the decomposition, which was written from that very text (it
     names the mechanism, not always the entity words). Generic names are still dropped.
+
+    `trusted_question` = entity ids the question names in other words: kept in the
+    question's scene without the text check (see `derive_entities`).
     """
 
     def bad(msg: str) -> ReplyRejected:
@@ -162,28 +161,11 @@ def parse_entities(
             out.append(entities[i].model_copy())
         return out
 
-    def with_stable_actors(found: list[VisualEntity], text: str | None) -> list[VisualEntity]:
-        """Put Subagent / Main Agent first wherever the text names them but the model
-        left them out (the catalog entity is reused, else one is created)."""
-        if text is None:
-            return found
-        have = {e.name.lower() for e in found}
-        added = []
-        for name, pattern in _STABLE_ACTORS:
-            if name.lower() in have or not pattern.search(text):
-                continue
-            known = next((e for e in entities.values() if e.name.lower() == name.lower()), None)
-            added.append((known or VisualEntity(name=name, kind="actor", aliases=[])).model_copy())
-            logger.info("added missing stable entity %r", name)
-        return added + found
-
-    question_refs = with_stable_actors(
-        refs(
-            parsed.get("question_entities"),
-            "'question_entities'",
-            texts[0] if texts else None,
-        ),
+    question_refs = refs(
+        parsed.get("question_entities"),
+        "'question_entities'",
         texts[0] if texts else None,
+        frozenset(trusted_question or ()),
     )
     raw_answers = parsed.get("answers_entities")
     if not isinstance(raw_answers, list) or len(raw_answers) != n_answers:
@@ -194,7 +176,7 @@ def parse_entities(
         text = texts[1][i] if texts and i < len(texts[1]) else None
         trust = frozenset(trusted[i]) if trusted and i < len(trusted) else frozenset()
         found = refs(r, f"'answers_entities[{i}]'", text, trust)
-        answers.append(AnswerEntities(entities=with_stable_actors(found, text)[:MAX_PER_ANSWER]))
+        answers.append(AnswerEntities(entities=found[:MAX_PER_ANSWER]))
     return PromptEntities(question=question_refs, answers=answers)
 
 
@@ -227,5 +209,19 @@ def derive_entities(decomposition: QuestionDecomposition, question: KeyFreeQuest
     # rest of the scene follows and has to occur in the answer's text.
     own = [list(dict.fromkeys(i for i in options.get(n, []) if i in all_ids)) for n in range(count)]
     answers = [list(dict.fromkeys([*own[n], *ids])) for n in range(count)]
+    # An entity the decomposition calls by its own name ("Prose Summaries" for "returns
+    # a prose summary") is still in the scene when its explicit evidence, a quote the
+    # decomposition gate checked word for word, occurs in the question's text.
+    text = normalize(question.question)
+    grounded = [
+        e.id
+        for e in decomposition.entities
+        if e.id in ids
+        and e.source_status == "explicit"
+        and len(normalize(e.evidence or "")) >= 4
+        and normalize(e.evidence) in text
+    ]
     reply = {"entities": catalog, "question_entities": ids, "answers_entities": answers}
-    return parse_entities(reply, count, _source_texts(question), trusted=own)
+    return parse_entities(
+        reply, count, _source_texts(question), trusted=own, trusted_question=grounded
+    )

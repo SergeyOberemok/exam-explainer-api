@@ -500,6 +500,21 @@ def leak_warning(doc: dict, flow: DecisionFlow) -> str:
     )
 
 
+def blank_unknown_icons(parsed: dict) -> dict:
+    """A reply (a flow, or a resolution holding one under "flow") whose node icons that
+    are not ICON KEYS are set to "": an icon is optional ("" when none fits), so a
+    made-up key (such as a view name) is no reason to ask again, and three such replies
+    would fail the step. A reply of the wrong shape is returned as it is."""
+    graph = parsed.get("flow") if isinstance(parsed.get("flow"), dict) else parsed
+    nodes = graph.get("nodes") if isinstance(graph, dict) else None
+    if isinstance(nodes, list):
+        for node in nodes:
+            if isinstance(node, dict) and isinstance(node.get("icon"), str) and node["icon"] and node["icon"] not in ICON_KEYS:
+                logger.info("dropped unknown flow icon %r of node %s", node["icon"], node.get("id"))
+                node["icon"] = ""
+    return parsed
+
+
 def prune_after_question(parsed: dict) -> dict:
     """A pre-answer reply without what comes after the question node: its outgoing
     edges, and the nodes only they lead to. The model tends to draw the ways out of the
@@ -638,8 +653,8 @@ def with_question_label(flow: DecisionFlow, doc: dict) -> DecisionFlow:
 
 # Bump when the gates, `prune_after_question` or `with_question_label` change what is
 # stored from the same reply (the prompts are in the input keys, `step_key.py`).
-FLOW_CODE_VERSION = "2"
-RESOLVE_CODE_VERSION = "4"
+FLOW_CODE_VERSION = "3"
+RESOLVE_CODE_VERSION = "5"
 # A consequence is one line of the story, like the story's own lines (`story.py`).
 MAX_CONSEQUENCE_WORDS = 25
 
@@ -735,7 +750,7 @@ async def flow_item(
         max_tokens=max_tokens,
         schema=DecisionFlow,
         label=doc.get("_id"),
-        transform=prune_after_question,
+        transform=lambda parsed: prune_after_question(blank_unknown_icons(parsed)),
     )
     flow = with_question_label(DecisionFlow.model_validate(parsed), doc)
     warning = leak_warning(doc, flow)
@@ -768,7 +783,7 @@ async def resolve_item(
         max_tokens=max_tokens,
         schema=Resolution,
         label=doc.get("_id"),
-        transform=prune_replaced,
+        transform=lambda parsed: prune_replaced(blank_unknown_icons(parsed)),
     )
     return Resolution.model_validate(parsed), meta
 

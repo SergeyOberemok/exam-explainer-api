@@ -264,35 +264,33 @@ def test_parse_drops_generic_entities():
     assert result.answers[0].entities == []
 
 
-def test_parse_adds_subagent_missing_from_a_place_that_names_it():
+def test_parse_adds_no_entity_of_its_own():
+    # The decomposition resolves who takes part: "the main agent" and "the subagent"
+    # in the text add no ref-less "Main Agent" / "Subagent" next to its entities.
     data = {
         "entities": [
-            {"id": "e1", "name": "Subagent", "kind": "actor", "aliases": ["test-gap-analyzer"]},
-            {"id": "e2", "name": "Hook", "kind": "object"},
+            {"id": "e1", "name": "Developer Agent", "kind": "actor", "aliases": ["main agent"], "ref": "e1"},
+            {"id": "e2", "name": "Subagents", "kind": "actor", "ref": "e2"},
         ],
         "question_entities": ["e1"],
         "answers_entities": [["e2"], []],
     }
-    texts = (
-        "A test-gap-analyzer subagent reviews PRs.",
-        ["Add a hook for the subagent", "Nothing here"],
-    )
+    texts = ("The main agent collects logs.", ["Spawn Subagents for each file", "Ask the subagent"])
     result = parse_entities(data, 2, texts)
-    assert names(result.question) == ["Subagent"]
-    assert names(result.answers[0].entities) == ["Subagent", "Hook"]
-    assert result.answers[0].entities[0].aliases == ["test-gap-analyzer"]  # catalog entity reused
-    assert result.answers[1].entities == []
+    every = [*result.question, *(e for a in result.answers for e in a.entities)]
+    assert [(e.name, e.ref) for e in every] == [("Developer Agent", "e1"), ("Subagents", "e2")]
 
 
-def test_parse_creates_main_agent_when_catalog_lacks_it():
+def test_parse_keeps_a_trusted_question_entity_the_text_names_in_other_words():
     data = {
-        "entities": [{"id": "e1", "name": "Hook", "kind": "object"}],
-        "question_entities": [],
-        "answers_entities": [[], ["e1"]],
+        "entities": [{"id": "e1", "name": "Prose Summaries", "kind": "object", "ref": "e1"}],
+        "question_entities": ["e1"],
+        "answers_entities": [[], []],
     }
-    texts = ("The main agent collects logs.", ["", "a hook"])
-    result = parse_entities(data, 2, texts)
-    assert [(e.name, e.kind) for e in result.question] == [("Main Agent", "actor")]
+    texts = ("Each subagent returns a prose summary.", ["", ""])
+    assert parse_entities(data, 2, texts).question == []
+    kept = parse_entities(data, 2, texts, trusted_question=["e1"])
+    assert names(kept.question) == ["Prose Summaries"]
 
 
 def test_parse_without_texts_skips_grounding():
@@ -325,6 +323,17 @@ def test_derived_entities_keep_their_ids_and_follow_the_answer_options():
     assert [(e.name, e.ref) for e in result.answers[1].entities] == [("plan mode", "e3")]
     # Grounded in the original question's words: "Which mode?" names neither.
     assert result.question == []
+
+
+def test_derived_scene_keeps_an_explicit_entity_whose_evidence_the_question_quotes():
+    d = _decomposition(e1=("Mode Picker", "system"), e2=("acceptEdits mode", "object"), e3=("plan mode", "object"))
+    # "Which mode?" does not name "Mode Picker", but its checked evidence is in the text.
+    assert all(e.ref != "e1" for e in derive_entities(d, VIEW).question)
+    d.entities[0].source_status, d.entities[0].evidence = "explicit", "Which mode"
+    assert [e.ref for e in derive_entities(d, VIEW).question] == ["e1"]
+    # An inferred entity, or evidence the question does not hold, is not enough.
+    d.entities[0].evidence = "Which tool"
+    assert all(e.ref != "e1" for e in derive_entities(d, VIEW).question)
 
 
 def test_derived_entities_need_no_game_text_and_read_no_key():

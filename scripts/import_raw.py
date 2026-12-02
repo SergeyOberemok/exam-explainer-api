@@ -1,7 +1,7 @@
 """Regenerate EXISTING Obsidian question notes from raw DB JSON (new ones: new_from_raw.py).
 
 Usage: python -I scripts/import_raw.py [vault_dir] [--dry-run] [--force]
-(vault_dir defaults to ../claude-exam-questions)
+(vault_dir defaults to VAULT_PATH, else ../claude-exam-questions)
 
 - Matches each raw record to an existing note by id (frontmatter) or normalised stem text.
 - Carries over tags, rating, References links and title from the old note.

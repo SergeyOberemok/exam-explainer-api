@@ -1,7 +1,7 @@
 """Create the study vault, or add the skeleton files it lacks. Never overwrites a file.
 
 Usage: python -I scripts/init_vault.py [vault_dir] [--dry-run]
-(vault_dir defaults to ../claude-exam-questions)
+(vault_dir defaults to VAULT_PATH, else ../claude-exam-questions)
 
 Copies scripts/vault_skeleton/ (the question template, the vault's CLAUDE.md schema and
 the Questions base) into the vault, and creates Questions/, raw/ and Wiki/Synthesis/.
@@ -23,7 +23,7 @@ def main():
     if len(args) > 1:
         sys.exit(__doc__)
     dry = "--dry-run" in flags
-    vault = os.path.abspath(args[0] if args else qlib.DEFAULT_VAULT)
+    vault = os.path.abspath(args[0] if args else qlib.default_vault())
     created = kept = 0
     for folder in FOLDERS:
         path = os.path.join(vault, folder)

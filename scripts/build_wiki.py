@@ -1,7 +1,7 @@
 """Build the wiki pages of the vault from raw/*.json and raw/_catalog.json.
 
 Usage: python -I scripts/build_wiki.py [vault_dir] [--dry-run]
-(vault_dir defaults to ../claude-exam-questions)
+(vault_dir defaults to VAULT_PATH, else ../claude-exam-questions)
 
 Writes, under the vault:
 - Wiki/Story/<Company>.md        the company, the stages and the chapters in play order

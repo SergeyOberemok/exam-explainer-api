@@ -33,10 +33,38 @@ MAP = {
 
 TEMPLATE_REL = os.path.join("Templates", "Question_Template.md")
 
-# The vault is the sibling folder that export_raw.py writes raw/ into.
-DEFAULT_VAULT = os.path.normpath(
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "claude-exam-questions")
-)
+REPO_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+ENV_FILE = os.path.join(REPO_ROOT, ".env")
+# Where the vault is when VAULT_PATH is not set: the sibling folder of the repository.
+DEFAULT_VAULT = os.path.normpath(os.path.join(REPO_ROOT, "..", "claude-exam-questions"))
+
+
+def _env_file_value(name):
+    """`name` as set in the repository's .env ("" without one). Reads no other value."""
+    try:
+        with open(ENV_FILE, encoding="utf-8-sig") as fh:
+            lines = fh.read().splitlines()
+    except FileNotFoundError:
+        return ""
+    value = ""
+    for line in lines:
+        m = re.match(rf"\s*(?:export\s+)?{name}\s*=\s*(.*)", line)
+        if not m:
+            continue
+        raw = m.group(1).strip()
+        quoted = re.match(r"""(["'])(.*?)\1""", raw)
+        value = quoted.group(2) if quoted else re.split(r"(?:^|\s)#", raw)[0].strip()
+    return value
+
+
+def default_vault():
+    """The vault the scripts work on without an argument: the VAULT_PATH environment
+    variable, else VAULT_PATH in .env, else DEFAULT_VAULT. A relative path is taken
+    from the repository folder; an empty value counts as unset."""
+    value = os.environ.get("VAULT_PATH", "").strip() or _env_file_value("VAULT_PATH")
+    if not value:
+        return DEFAULT_VAULT
+    return os.path.normpath(os.path.join(REPO_ROOT, os.path.expanduser(value)))
 
 
 CATALOG_FILE = "_catalog.json"  # raw/ files starting with "_" are not questions
@@ -115,8 +143,8 @@ def replace_generated(old, body):
 
 
 def resolve_vault(arg=None):
-    """Return the vault directory (argument, else DEFAULT_VAULT); exit if it is not a vault."""
-    vault = arg or DEFAULT_VAULT
+    """Return the vault directory (argument, else default_vault()); exit if it is not a vault."""
+    vault = arg or default_vault()
     if not os.path.isdir(os.path.join(vault, "Questions")):
         raise SystemExit(f"not a vault (no Questions/ folder): {vault}")
     return vault

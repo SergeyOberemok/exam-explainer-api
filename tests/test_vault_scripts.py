@@ -100,6 +100,36 @@ def write_raw(vault, *records):
         (vault / "raw" / f"{d['id']}.json").write_text(json.dumps(d), encoding="utf-8")
 
 
+def test_vault_path_comes_from_the_environment_then_env_file(tmp_path, monkeypatch):
+    q = qlib()
+    monkeypatch.delenv("VAULT_PATH", raising=False)
+    q.ENV_FILE = str(tmp_path / ".env")
+    assert q.default_vault() == q.DEFAULT_VAULT  # no .env
+
+    env = tmp_path / ".env"
+    env.write_text("DATABASE_URL=x\nVAULT_PATH=\n", encoding="utf-8-sig")
+    assert q.default_vault() == q.DEFAULT_VAULT  # empty counts as unset
+
+    spaced = tmp_path / "my vault #1"
+    env.write_text(f'VAULT_PATH="{spaced}"  # mine\n', encoding="utf-8")
+    assert q.default_vault() == str(spaced)
+
+    env.write_text("# VAULT_PATH=no\nVAULT_PATH=../elsewhere # note\n", encoding="utf-8")
+    assert q.default_vault() == str(Path(q.REPO_ROOT).parent / "elsewhere")
+
+    monkeypatch.setenv("VAULT_PATH", str(tmp_path / "from-env"))
+    assert q.default_vault() == str(tmp_path / "from-env")
+
+
+def test_scripts_use_vault_path_without_an_argument(tmp_path, monkeypatch):
+    v = tmp_path / "vault"
+    monkeypatch.setenv("VAULT_PATH", str(v))
+    assert run("init_vault.py").returncode == 0  # -I keeps ordinary environment variables
+    write_raw(v, record())
+    created = run("new_from_raw.py")
+    assert created.returncode == 0 and "created=1" in created.stdout, created.stdout + created.stderr
+
+
 @pytest.mark.parametrize("minimal", [False, True])
 def test_template_renders_without_leftover_placeholders(minimal):
     q = qlib()

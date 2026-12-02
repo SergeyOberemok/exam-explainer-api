@@ -3,7 +3,7 @@
 Usage:
   python -I scripts/new_from_raw.py [vault_dir] [--dry-run] [--only <id>] [--title <id>=<Name>]...
 
-vault_dir defaults to ../claude-exam-questions (qlib.DEFAULT_VAULT).
+vault_dir defaults to VAULT_PATH, else ../claude-exam-questions (qlib.default_vault).
 
 - Reads <vault>/raw/*.json (written by export_raw.py; `_*.json` such as the catalog are not
   questions), skips every record whose id is already in a note's frontmatter.

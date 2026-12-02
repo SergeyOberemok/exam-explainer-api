@@ -1,7 +1,7 @@
 """Add missing `category` and `status` to hand-written notes (those without raw `id`).
 
 Usage: python -I scripts/backfill_props.py [vault] [--dry-run]
-(vault defaults to ../claude-exam-questions)
+(vault defaults to VAULT_PATH, else ../claude-exam-questions)
 
 - category = the note's folder name under Questions/.
 - status   = "reviewed" if the note has a rating, otherwise "new".

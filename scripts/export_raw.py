@@ -1,6 +1,7 @@
 """Export the question bank from MongoDB to one JSON file per question.
 
-The files land in the study vault's `raw/` folder (`../claude-exam-questions/raw/`),
+The files land in the study vault's `raw/` folder (`VAULT_PATH`, else
+`../claude-exam-questions`),
 from where they are turned into Obsidian cards. Each file carries the question with its
 answer key and what the pipeline derived: learning objectives (with the misconception
 behind each wrong answer), the place in the game's story (with its win / fail lines) and
@@ -12,7 +13,7 @@ so a second run writes nothing.
 
 Usage: uv run python scripts/export_raw.py [DATABASE_URL] [--out DIR] [--section TEXT]
                                            [--source NAME] [--include-held] [--limit N] [--clean]
-  --out DIR        target folder (default: ../claude-exam-questions/raw)
+  --out DIR        target folder (default: <vault>/raw; see qlib.default_vault)
   --section TEXT   only questions whose section contains TEXT
   --source NAME    only questions imported from NAME
   --include-held   also export questions held for manual processing
@@ -23,6 +24,7 @@ Without DATABASE_URL the one from the environment or `.env` is used.
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -44,10 +46,11 @@ from claude_exam.api.scenario_catalog import (
 )
 from claude_exam.api.schemas import GameFlow
 from claude_exam.html_clean import clean_plain
-from claude_exam.paths import REPO_ROOT
 from claude_exam.section_map import folder_for_section
 
-DEFAULT_OUT = REPO_ROOT.parent / "claude-exam-questions" / "raw"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import qlib  # noqa: E402
+
 # The catalogs, next to the questions; names starting with "_" are not questions.
 CATALOG_FILE = "_catalog.json"
 
@@ -288,7 +291,7 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("database_url", nargs="?")
-    parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
+    parser.add_argument("--out", type=Path)
     parser.add_argument("--section", default="")
     parser.add_argument("--source", default="")
     parser.add_argument("--include-held", action="store_true")
@@ -298,13 +301,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.clean and (args.section or args.source or args.limit):
         parser.error("--clean cannot be combined with --section, --source or --limit")
 
+    out = args.out or Path(qlib.default_vault()) / "raw"
     db = MongoClient(database_url(args.database_url)).get_default_database()
     counts = export(
-        db, args.out, section=args.section, source=args.source,
+        db, out, section=args.section, source=args.source,
         include_held=args.include_held, limit=args.limit, clean=args.clean,
     )
     print(
-        f"{counts['exported']} questions exported to {args.out}: "
+        f"{counts['exported']} questions exported to {out}: "
         f"{counts['written']} written, {counts['exported'] - counts['written']} unchanged, "
         f"{counts['removed']} removed"
     )

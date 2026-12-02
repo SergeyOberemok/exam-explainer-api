@@ -1,7 +1,7 @@
 """Merge synonym tags in Questions/ frontmatter.
 
 Usage: python -I scripts/normalize_tags.py [vault] [--dry-run]
-(vault defaults to ../claude-exam-questions)
+(vault defaults to VAULT_PATH, else ../claude-exam-questions)
 The synonym map lives in qlib.MAP (shared with new_from_raw.py).
 """
 import collections

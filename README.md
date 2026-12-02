@@ -36,6 +36,7 @@ The API is then at <http://127.0.0.1:8000>; interactive docs at `/docs`.
 | `ICA_ASSISTANT` | no | ICA assistant to use |
 | `API_KEY` | no | When set, the study routes (`/questions`, `/examination`, `/ica`, `/v1/search/questions`) require an `X-API-Key` header. The game routes stay open. |
 | `PIPELINE_CONCURRENCY` | no | Questions sent to ICA at once (default 3); lower it on rate limits |
+| `VAULT_PATH` | no | Folder of the generated [Obsidian study vault](#obsidian-study-vault-generated-from-the-database) (default `../claude-exam-questions`); read by the vault scripts, not the API |
 | `LOG_LEVEL` | no | `INFO` (default), or `DEBUG` to also log full prompts and cut-off replies |
 | `LOG_FORMAT` | no | `text` (default) or `json` (one JSON object per line) |
 
@@ -179,7 +180,7 @@ uv run --with pytest pytest
 
 ## Obsidian study vault (generated from the database)
 
-The database can be turned into an Obsidian vault that works as a wiki about the questions, their learning objectives, the misconceptions behind wrong answers and the game story. It follows the pattern in [docs/llm-wiki.md](docs/llm-wiki.md). The vault is a folder of its own, by default the sibling `../claude-exam-questions`.
+The database can be turned into an Obsidian vault that works as a wiki about the questions, their learning objectives, the misconceptions behind wrong answers and the game story. It follows the pattern in [docs/llm-wiki.md](docs/llm-wiki.md). The vault is a folder of its own: `VAULT_PATH` when set, else the sibling `../claude-exam-questions`.
 
 | Layer | Contents | Written by |
 | --- | --- | --- |
@@ -199,18 +200,21 @@ python -I scripts/new_from_raw.py       # 3. one note per new question under Que
 python -I scripts/build_wiki.py         # 4. chapter, objective, story, misconception and index pages
 ```
 
-Then in Obsidian choose **Open folder as vault** and pick `claude-exam-questions`. Start at `index.md`; `Wiki/Questions.base` has table views over the questions (needs the Bases core plugin).
+Then in Obsidian choose **Open folder as vault** and pick the vault folder (`claude-exam-questions` by default). Start at `index.md`; `Wiki/Questions.base` has table views over the questions (needs the Bases core plugin).
 
 Only questions the pipeline has processed have objectives, a story and a play-through; run the ingest or a backfill first (see [Adding questions](#adding-questions)). Questions held for manual processing are not exported unless you pass `--include-held` to `export_raw.py`.
 
-To use another folder, give it to every script:
+### Choose another folder
+
+Set `VAULT_PATH`, in `.env` or in the environment, and run the same commands:
 
 ```bash
-python -I scripts/init_vault.py D:/vaults/exam
-uv run python scripts/export_raw.py --out D:/vaults/exam/raw
-python -I scripts/new_from_raw.py D:/vaults/exam
-python -I scripts/build_wiki.py D:/vaults/exam
+VAULT_PATH=D:/vaults/exam
 ```
+
+- An environment variable wins over `.env`. For one PowerShell session: `$env:VAULT_PATH = "D:/vaults/exam"`.
+- A relative path is taken from this repository's folder. An empty value means the default.
+- A folder given to a script wins over both: `python -I scripts/build_wiki.py D:/vaults/exam` (`export_raw.py` takes `--out D:/vaults/exam/raw`).
 
 ### Let Claude write the synthesis
 

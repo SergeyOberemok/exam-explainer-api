@@ -2,9 +2,9 @@
 
 Pipeline: `init_vault.py` (once) → `export_raw.py` (MongoDB → `raw/*.json`) → `new_from_raw.py` → `build_wiki.py` → Claude's ingest pass (the vault's `CLAUDE.md`)
 
-The vault is the sibling folder `../claude-exam-questions`. Its layout and the LLM-wiki workflows (ingest, query, lint) are described in the vault's own `CLAUDE.md`, which comes from `vault_skeleton/CLAUDE.md`.
+The vault is the folder named by `VAULT_PATH` (environment variable, else the repository's `.env`; a relative path is taken from the repository folder), else the sibling `../claude-exam-questions`. Its layout and the LLM-wiki workflows (ingest, query, lint) are described in the vault's own `CLAUDE.md`, which comes from `vault_skeleton/CLAUDE.md`.
 
-Every script below takes an optional `[vault]` argument to use another folder; it must contain `Questions/`.
+Every script below takes an optional `[vault]` argument that wins over `VAULT_PATH` (`export_raw.py`: `--out <vault>/raw`). Except for `init_vault.py`, the vault must contain `Questions/`.
 They reject unknown flags, so a typo such as `--dryrun` never turns into a real run.
 
 The vault scripts are Python 3 standard library only. Run them with `python -I` (or `uv run python -I`). Only `export_raw.py` needs the app's environment (`uv run`).
@@ -22,7 +22,7 @@ The versioned source of the template is `vault_skeleton/Templates/Question_Templ
 ```
 uv run python scripts/export_raw.py [DATABASE_URL] [--out DIR] [--section T] [--source S] [--include-held] [--limit N] [--clean]
 ```
-Writes one `<question_id>.json` per question into `../claude-exam-questions/raw/`. Each file holds:
+Writes one `<question_id>.json` per question into `<vault>/raw/`. Each file holds:
 - the question, its key and feedback;
 - objectives with misconceptions;
 - the story with its beat and win/fail lines;

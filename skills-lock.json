@@ -6,6 +6,13 @@
       "source": "fastapi/fastapi",
       "sourceType": "github"
     },
+    "json-canvas": {
+      "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
+      "computedHash": "5d0499ad8ce7f68bcd501bea93a80c3a0406722f182a5b50cd9d1ec3c34c4ea5",
+      "skillPath": "plugins/obsidian/skills/json-canvas/SKILL.md",
+      "source": "obsidianmd/obsidian-skills",
+      "sourceType": "github"
+    },
     "obsidian-bases": {
       "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
       "computedHash": "69a3105a2237f0d09a74ee197a64be3c3a07e401e4dcd7fd9ad499c574b58cf6",

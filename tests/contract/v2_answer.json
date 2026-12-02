@@ -13,7 +13,19 @@
     "gaps": [],
     "supported_requirements": [
       "No edit before review"
-    ]
+    ],
+    "beats": [
+      {
+        "kind": "action",
+        "text": "The team tries it."
+      },
+      {
+        "kind": "signal",
+        "text": "The review log shows the result."
+      }
+    ],
+    "finding": "Reviews need to come before edits.",
+    "next_move": "Look at when the review happens."
   },
   "outcomes": [
     {
@@ -26,7 +38,19 @@
       "gaps": [
         "Edits before review"
       ],
-      "supported_requirements": []
+      "supported_requirements": [],
+      "beats": [
+        {
+          "kind": "action",
+          "text": "The team tries it."
+        },
+        {
+          "kind": "signal",
+          "text": "The review log shows the result."
+        }
+      ],
+      "finding": "Reviews need to come before edits.",
+      "next_move": "Look at when the review happens."
     },
     {
       "index": 1,
@@ -38,7 +62,19 @@
       "gaps": [],
       "supported_requirements": [
         "No edit before review"
-      ]
+      ],
+      "beats": [
+        {
+          "kind": "action",
+          "text": "The team tries it."
+        },
+        {
+          "kind": "signal",
+          "text": "The review log shows the result."
+        }
+      ],
+      "finding": "Reviews need to come before edits.",
+      "next_move": "Look at when the review happens."
     },
     {
       "index": 2,
@@ -50,7 +86,19 @@
       "gaps": [
         "Edits before review"
       ],
-      "supported_requirements": []
+      "supported_requirements": [],
+      "beats": [
+        {
+          "kind": "action",
+          "text": "The team tries it."
+        },
+        {
+          "kind": "signal",
+          "text": "The review log shows the result."
+        }
+      ],
+      "finding": "Reviews need to come before edits.",
+      "next_move": "Look at when the review happens."
     }
   ],
   "story_line": "The agent reaches the API.",

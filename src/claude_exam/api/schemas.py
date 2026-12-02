@@ -443,6 +443,7 @@ class EntitiesBackfill(BaseModel):
 # same job resumes a broken one.
 # "decompose": the decomposition and what is built on it (icons, flow, resolution).
 # "icons", "flow", "resolve": one step of those (the flow also redoes its resolution).
+# "playout": the play-out of the strategies, then the game document.
 # "compose": only the game document, from the stored records.
 # "objectives", "story": tag questions with learning objectives, or place them in their
 # chapter's stages; each writes its own collection and needs its catalog first.
@@ -455,6 +456,7 @@ JobMode = Literal[
     "decompose",
     "flow",
     "resolve",
+    "playout",
     "compose",
 ]
 # Which step a per-question job error comes from.
@@ -466,6 +468,7 @@ JobStage = Literal[
     "icons",
     "flow",
     "resolve",
+    "playout",
     "compose",
 ]
 
@@ -729,6 +732,30 @@ class Resolution(BaseModel):
     rule: str
 
 
+class PlayoutBeat(BaseModel):
+    """One step of a strategy being tried: what the team does ("action"), what changes
+    ("effect") or what shows up that the player can observe ("signal")."""
+
+    kind: Literal["action", "effect", "signal"]
+    text: str
+
+
+class OptionPlayout(BaseModel):
+    """What the player lives through when they try one answer (`pipeline/playout.py`):
+    the steps, what the attempt taught about the problem and what to look for next."""
+
+    index: int
+    beats: list[PlayoutBeat]
+    finding: str
+    next_move: str
+
+
+class Playout(BaseModel):
+    """The play-out of every answer of a question. Part of the answer key."""
+
+    options: list[OptionPlayout]
+
+
 class QuestionIcons(BaseModel):
     """The icon step's picks by decomposition id (`icons.py`): every entity of the
     decomposition (concepts included) and every scenario event (an action), plus the
@@ -769,10 +796,14 @@ class DecompositionRecord(BaseModel):
     resolution: Resolution | None = None
     resolution_ica: CallMeta | None = None
     resolution_input_key: str | None = None
+    # The strategies played out (`playout.py`), continuing the resolution.
+    playout: Playout | None = None
+    playout_ica: CallMeta | None = None
+    playout_input_key: str | None = None
     created_at: datetime
     updated_at: datetime
 
-    @field_validator("flow", "resolution", mode="wrap")
+    @field_validator("flow", "resolution", "playout", mode="wrap")
     @classmethod
     def _outdated_part_reads_as_none(cls, value, handler):
         # A flow or resolution of an older shape (edges once said from/to) is outdated
@@ -780,7 +811,7 @@ class DecompositionRecord(BaseModel):
         try:
             return handler(value)
         except ValidationError as exc:
-            logger.warning("ignoring a malformed stored flow or resolution: %s", exc)
+            logger.warning("ignoring a malformed stored flow, resolution or play-out: %s", exc)
             return None
 
 
@@ -900,6 +931,11 @@ class GameOutcome(BaseModel):
     gaps: list[str] = []
     # The `answer_requirements` this answer meets, by their text.
     supported_requirements: list[str] = []
+    # The strategy played out when the player tries this answer (`playout.py`): its
+    # steps, what the attempt taught and what to look for next. Empty before that step.
+    beats: list[PlayoutBeat] = []
+    finding: str = ""
+    next_move: str = ""
 
 
 class GameCardKey(BaseModel):

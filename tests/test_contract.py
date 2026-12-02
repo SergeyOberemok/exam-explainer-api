@@ -22,7 +22,7 @@ import pytest
 from bson import ObjectId
 from fakes import FakeCollection, FakeRounds
 from fastapi.testclient import TestClient
-from test_jobs import decomposition_reply, flow_reply, resolution_reply
+from test_jobs import decomposition_reply, flow_reply, playout_reply, resolution_reply
 
 from claude_exam.api.dependencies import (
     get_async_collection,
@@ -194,6 +194,7 @@ V2_DECOMPOSITION = {
     "icons_ica": {"model_id": "claude-haiku-5-5", "finish_reason": "stop", "total_tokens": 1, "attempts": 1},
     "flow": flow_reply(),
     "resolution": V2_RESOLUTION,
+    "playout": playout_reply(3),
 }
 
 

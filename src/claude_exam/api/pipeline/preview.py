@@ -27,6 +27,7 @@ from claude_exam.api.pipeline.entities import derive_entities
 from claude_exam.api.pipeline.errors import NeedsStep, NoDryRun, NotProcessable
 from claude_exam.api.pipeline.flow import flow_item, leak_warning, mermaid, resolve_item
 from claude_exam.api.pipeline.icons import pick_icons, stored_entities
+from claude_exam.api.pipeline.playout import playout_item, playout_warnings
 from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.questions.normalization import clean_plain, clean_question
 from claude_exam.api.scenario_catalog import (
@@ -37,6 +38,7 @@ from claude_exam.api.scenario_catalog import (
 )
 from claude_exam.api.schemas import (
     DecisionFlow,
+    Playout,
     PromptEntities,
     QuestionIcons,
     Resolution,
@@ -44,7 +46,7 @@ from claude_exam.api.schemas import (
 )
 from claude_exam.api.text import squash
 
-DRY_STAGES = ("decompose", "beat", "icons", "flow", "resolve", "compose")
+DRY_STAGES = ("decompose", "beat", "icons", "flow", "resolve", "playout", "compose")
 
 
 class Result:
@@ -58,6 +60,7 @@ class Result:
         self.icons: QuestionIcons | None = None
         self.flow: DecisionFlow | None = None
         self.resolution: Resolution | None = None
+        self.playout: Playout | None = None
         # The beat written by a dry run (None: the stored story's beat is used).
         self.beat: str | None = None
         # The game document (`compose.py`): composed by a dry run from the pieces above,
@@ -82,6 +85,7 @@ class Result:
             "icons_ica": {"dry": True} if drawn else None,
             "flow": self.flow.model_dump() if self.flow is not None else None,
             "resolution": self.resolution.model_dump() if self.resolution is not None else None,
+            "playout": self.playout.model_dump() if self.playout is not None else None,
         }
 
     @classmethod
@@ -109,6 +113,11 @@ class Result:
                 result.flow = DecisionFlow.model_validate(decomposition["flow"])
             if has_resolution(decomposition):
                 result.resolution = Resolution.model_validate(decomposition["resolution"])
+            if decomposition.get("playout"):
+                try:
+                    result.playout = Playout.model_validate(decomposition["playout"])
+                except ValueError:
+                    result.playout = None
         return result
 
     def as_json(self, doc: dict | None = None) -> dict:
@@ -122,6 +131,7 @@ class Result:
             "icons": dump(self.icons),
             "flow": dump(self.flow),
             "resolution": dump(self.resolution),
+            "playout": dump(self.playout),
             "beat": self.beat,
             "game": _plain(self.game),
             "game_missing": self.game_missing,
@@ -162,7 +172,7 @@ async def run_dry(
             result.parts = parts_from(result.decomposition, q)
             result.entities = derive_entities(result.decomposition, q)
             result.icons = None
-            result.flow = result.resolution = None
+            result.flow = result.resolution = result.playout = None
             return meta
         if stage == "beat":
             result.beat, meta = await beat_item(
@@ -179,7 +189,7 @@ async def run_dry(
         if stage == "flow":
             need(result.decomposition, "a decomposition")
             result.flow, meta = await flow_item(llm, doc, result.decomposition, model)
-            result.resolution = None
+            result.resolution = result.playout = None
             warning = leak_warning(doc, result.flow)
             if warning:
                 warnings.append(warning)
@@ -189,6 +199,14 @@ async def run_dry(
             result.resolution, meta = await resolve_item(
                 llm, doc, result.decomposition, result.flow, model, place=story
             )
+            result.playout = None
+            return meta
+        if stage == "playout":
+            need(result.resolution, "a resolution")
+            result.playout, meta = await playout_item(
+                llm, doc, result.decomposition, result.resolution, model, place=story
+            )
+            warnings.extend(playout_warnings(doc, result.playout))
             return meta
         if stage == "compose":
             # From the pieces of this run and the stored objectives and story (with the

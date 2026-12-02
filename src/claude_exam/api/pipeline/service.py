@@ -142,9 +142,12 @@ class PipelineService:
             async for doc in self.stores.examination.find(hold.with_hold(query, include_manual)):
                 yield doc
             return
+        # Here `query` can only be plain field equality (such as a `source`).
         async for question_id in self.stores.decomposition.question_ids():
             object_id = object_id_or_none(question_id)
             doc = await self.stores.examination.get(object_id) if object_id else None
-            if doc is None or (hold.is_held(doc) and not include_manual):
+            if doc is None or any(doc.get(k) != v for k, v in query.items()):
+                continue
+            if hold.is_held(doc) and not include_manual:
                 continue
             yield doc

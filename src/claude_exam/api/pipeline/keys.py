@@ -21,6 +21,7 @@ from claude_exam.api.pipeline import (
     flow,
     icons,
     objectives,
+    playout,
     story,
 )
 from claude_exam.api.pipeline.question_view import key_free
@@ -56,6 +57,7 @@ KEY_FIELD: dict[str, tuple[str, str]] = {
     "icons": ("decomposition", "icons_input_key"),
     "flow": ("decomposition", "flow_input_key"),
     "resolve": ("decomposition", "resolution_input_key"),
+    "playout": ("decomposition", "playout_input_key"),
     "compose": ("game_question", "input_key"),
 }
 
@@ -71,6 +73,7 @@ def _has_result(stage: JobStage, records: Records) -> bool:
             "icons": decomposition.get("icons_ica"),
             "flow": decomposition.get("flow"),
             "resolve": decomposition.get("resolution"),
+            "playout": decomposition.get("playout"),
             "compose": records.game_question,
         }[stage]
     )
@@ -107,10 +110,17 @@ def expected_key(stage: JobStage, doc: dict, records: Records) -> str | None:
         return icons.input_key(key_free(doc), icons.stored_entities(records.decomposition), found)
     if stage == "flow":
         return flow.flow_input_key(doc, found)
-    drawn = _flow(records)
-    if drawn is None or not is_current("flow", doc, records):
-        return None
-    return flow.resolve_input_key(doc, found, drawn, story_of(doc, records.story))
+    if stage == "resolve":
+        drawn = _flow(records)
+        if drawn is None or not is_current("flow", doc, records):
+            return None
+        return flow.resolve_input_key(doc, found, drawn, story_of(doc, records.story))
+    if stage == "playout":
+        resolution = playout.read_resolution(records.decomposition)
+        if resolution is None or not is_current("resolve", doc, records):
+            return None
+        return playout.playout_input_key(doc, found, resolution, story_of(doc, records.story))
+    raise ValueError(f"unknown stage {stage!r}")
 
 
 def is_current(stage: JobStage, doc: dict, records: Records) -> bool:

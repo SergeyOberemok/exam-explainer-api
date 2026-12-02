@@ -467,7 +467,7 @@ async def test_decompose_job_stores_flow_and_resolution_and_resumes():
 
     ica.calls.clear()
     again = await run_job(mongo, ica, [q["_id"]], "decompose", only_missing=True)
-    assert ica.calls == ["flow", "resolve"] and again.succeeded == 1
+    assert ica.calls == ["flow", "resolve", "playout"] and again.succeeded == 1
     record = await db["question_decomposition"].find_one({"question_id": str(q["_id"])})
     assert record["flow"]["nodes"][-1]["is_question"] is True
     assert [o["verdict"] for o in record["resolution"]["options"]] == [
@@ -509,7 +509,7 @@ async def test_a_new_decomposition_replaces_its_parts_and_clears_what_was_built_
     ica.calls.clear()
     await run_job(mongo, ica, [q["_id"]], "full", only_missing=True)
     # (The story step, which keeps failing for this question, is left out.)
-    assert [c for c in ica.calls if c != "story"] == ["decompose", "icons", "flow", "resolve"]
+    assert [c for c in ica.calls if c != "story"] == ["decompose", "icons", "flow", "resolve", "playout"]
     record = await db["question_decomposition"].find_one({"question_id": str(q["_id"])})
     assert record["parts"][0]["text"] == "Another reading."
 

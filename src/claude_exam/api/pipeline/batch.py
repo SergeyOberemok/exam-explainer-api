@@ -19,6 +19,7 @@ from claude_exam.api.pipeline.hold_service import HoldService
 from claude_exam.api.pipeline.icons import assign_and_store
 from claude_exam.api.pipeline.jobs import JobRepository
 from claude_exam.api.pipeline.objectives import tag_and_store
+from claude_exam.api.pipeline.playout import playout_and_store
 from claude_exam.api.pipeline.stages import (
     STAGES,
     is_current,
@@ -51,6 +52,7 @@ _NEEDS: dict[JobStage, JobStage] = {
     "icons": "decompose",
     "flow": "decompose",
     "resolve": "flow",
+    "playout": "resolve",
 }
 # A counter kept from before "full" existed: questions whose earlier steps were stored
 # but whose icon step failed.
@@ -131,6 +133,10 @@ async def run_step(
         return await flow_and_store(llm, stores.decomposition, doc, model_id, max_tokens)
     if stage == "resolve":
         return await resolve_and_store(
+            llm, stores.decomposition, doc, model_id, max_tokens, place=await _story(stores, doc)
+        )
+    if stage == "playout":
+        return await playout_and_store(
             llm, stores.decomposition, doc, model_id, max_tokens, place=await _story(stores, doc)
         )
     if stage == "compose":

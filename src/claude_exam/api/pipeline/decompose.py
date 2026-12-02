@@ -539,6 +539,11 @@ def has_resolution(record: dict | None) -> bool:
     return bool(record) and record.get("resolution") is not None
 
 
+# What a record holds of a play-out (`playout.py`) once the resolution it continues is
+# gone: written with every decomposition, flow and resolution.
+NO_PLAYOUT: dict = {"playout": None, "playout_ica": None, "playout_input_key": None}
+
+
 async def store_decomposition(
     store: DecompositionRepository,
     doc: dict,
@@ -546,7 +551,7 @@ async def store_decomposition(
     meta: CallMeta,
 ) -> DecompositionRecord:
     """Upsert the decomposition of one question with its parts and entities (built
-    from it in code); the icons, flow and resolution of an earlier decomposition go
+    from it in code); the icons, flow, resolution and play-out of an earlier decomposition go
     with it (they reference its ids)."""
     q = key_free(doc)
     stored = await store.upsert(
@@ -567,6 +572,7 @@ async def store_decomposition(
             "resolution": None,
             "resolution_ica": None,
             "resolution_input_key": None,
+            **NO_PLAYOUT,
         },
     )
     return DecompositionRecord(**stored)

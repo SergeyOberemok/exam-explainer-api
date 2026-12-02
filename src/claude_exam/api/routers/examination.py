@@ -217,6 +217,52 @@ async def resolve_question(
     return await pipeline.run_step("resolve", doc, model_id, max_tokens)
 
 
+@router.post("/{question_id}/playout")
+async def play_out_question(
+    doc: ExaminationDocDep,
+    pipeline: PipelineServiceDep,
+    _exclusive: ExclusiveRunDep,
+    model_id: ModelIdQuery = "claude-haiku-5-5",
+    max_tokens: MaxTokensQuery = None,
+) -> DecompositionRecord:
+    """(Re)write the play-out of the strategies of a resolved question (sees the key,
+    `playout.py`). 404 without a resolution, 409 while a job runs. The game document
+    (`compose`) is outdated until the next full, playout or compose job."""
+    return await pipeline.run_step("playout", doc, model_id, max_tokens)
+
+
+@router.post("/playout/backfill", status_code=202)
+async def backfill_playouts(
+    pipeline: PipelineServiceDep,
+    model_id: ModelIdQuery = "claude-haiku-5-5",
+    only_missing: Annotated[
+        bool, Query(description="Skip questions whose play-out and game document are current")
+    ] = True,
+    source: Annotated[
+        str | None, Query(max_length=300, description="Only questions imported from this file")
+    ] = None,
+    limit: Annotated[
+        int | None, Query(ge=1, description="Process at most this many questions")
+    ] = None,
+    include_manual: IncludeManualQuery = False,
+) -> EntitiesBackfill:
+    """
+    Start a background job (mode "playout") that plays out the strategies of decomposed
+    questions and composes their game documents; no upstream step is asked again. Track
+    it via `GET /examination/jobs/{job_id}`.
+    """
+    return await pipeline.backfill(
+        "playout",
+        model_id,
+        label="playout-backfill",
+        only_missing=only_missing,
+        include_manual=include_manual,
+        query={"source": source} if source else None,
+        limit=limit,
+        decomposed_only=True,
+    )
+
+
 @router.post("/{question_id}/objectives")
 async def tag_question_objectives(
     doc: ExaminationDocDep,

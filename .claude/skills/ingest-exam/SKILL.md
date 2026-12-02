@@ -9,7 +9,8 @@ One upload does everything for a new question: learning objectives, its place in
 game's story, its decomposition (with semantic parts and visual entities built from it),
 the story line shown before it (the beat, written without the key), icons, the flow
 shown before answering, the resolution shown after (with a story consequence and an
-impact per answer), and last the game document the game serves (`compose`: the
+impact per answer), the strategies played out (what the player lives through when
+trying each answer), and last the game document the game serves (`compose`: the
 question as briefing, ask, tools, map and outcomes, put together in code). Your job is
 to run it, read the report, and fix what the report names. Do not hand-write
 records for questions: if the pipeline cannot do something, the fix is a catalog or a
@@ -83,7 +84,7 @@ the job polling below; the report of step 6 counts the held questions.
 ### The job
 
 It returns `job_id`. Poll `GET /examination/jobs/<job_id>` until `status` is `completed`
-or `failed` (about 25 seconds per question with the default three at a time; seven
+or `failed` (about 25 seconds per question with the default three at a time; eight
 model calls each, more when a gate asks for a repair; the compose step makes none). In the job: `succeeded`, `failed`, `stages_failed` (failures per step) and
 `errors` (question, step, status, detail).
 
@@ -111,6 +112,16 @@ to one upload; `?limit=N` to a few questions for a trial. Questions held for man
 processing are skipped unless `?include_manual=true` (which also releases each one
 whose required steps the job completes).
 
+To add only the play-outs of the strategies to questions that are already resolved,
+without redoing anything upstream:
+
+```
+curl -s -X POST "http://127.0.0.1:8000/examination/playout/backfill?limit=5"
+```
+
+Read a few on `/evaluate/ui/` ("Strategies"), then run it without `limit`. It composes
+the game documents itself.
+
 ## 6. Report
 
 ```
@@ -124,6 +135,9 @@ Exit status 0 means done. Otherwise it names what is left:
   Usually the steps step 5 runs. "resolution with a consequence per answer" is a
   resolution written before the resolve step wrote consequences; step 5 writes it again.
 - **section without objectives / scenario no chapter claims**: steps 3 and 2.
+- **wrong strategies that may point at the correct answer** (for reading; does not fail
+  `--check`): redo one with `POST /examination/<id>/playout`, or tighten the prompt in
+  `playout.py`.
 - **pre-answer flows that may point at the correct answer**: the flow shown before
   answering shares clearly more words with the correct answer than with the others.
   Look at one with `uv run python scripts/run_pipeline.py <id> --stages flow --dry-run --mermaid`;

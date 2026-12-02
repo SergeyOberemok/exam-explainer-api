@@ -33,6 +33,7 @@ from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
 from claude_exam.api.pipeline.decompose import (
+    NO_PLAYOUT,
     has_flow,
     invented_numbers,
     read_decomposition,
@@ -216,8 +217,8 @@ def _rules() -> str:
     return f"{rules}\n\nICON KEYS (the only values icon may have):\n{catalog}"
 
 
-def _compact(model) -> str:
-    return json.dumps(model.model_dump(), ensure_ascii=False, separators=(",", ":"))
+def compact(model, **dump) -> str:
+    return json.dumps(model.model_dump(**dump), ensure_ascii=False, separators=(",", ":"))
 
 
 def _question_block(q: KeyFreeQuestion) -> str:
@@ -229,7 +230,7 @@ def _question_block(q: KeyFreeQuestion) -> str:
     return "\n\n".join(parts)
 
 
-def _key_block(doc: dict) -> str:
+def key_block(doc: dict) -> str:
     """The question with its answers, key, feedback and explanation: the resolution's."""
     _paragraph, _stem, answers = source_parts(doc)
     correct = set(correct_indices(doc))
@@ -385,7 +386,7 @@ def graph_errors(
     return errors
 
 
-def _parsed(model, parsed: dict) -> tuple[object | None, list[str]]:
+def parsed_model(model, parsed: dict) -> tuple[object | None, list[str]]:
     try:
         return model.model_validate(parsed), []
     except ValidationError as exc:
@@ -403,7 +404,7 @@ def flow_errors(doc: dict, decomposition: QuestionDecomposition, parsed: dict) -
     """The gate of a pre-answer flow. It is checked against the decomposition's
     `scenario_view` (what the model was given), and no label may name an entity only an
     answer option mentions."""
-    flow, errors = _parsed(DecisionFlow, parsed)
+    flow, errors = parsed_model(DecisionFlow, parsed)
     if errors:
         return errors
     view = scenario_view(decomposition, doc)
@@ -429,7 +430,7 @@ def resolution_errors(
 ) -> list[str]:
     """The gate of a resolution. With `before` (the pre-answer flow it continues) it
     also checks `replaced_errors`."""
-    resolution, errors = _parsed(Resolution, parsed)
+    resolution, errors = parsed_model(Resolution, parsed)
     if errors:
         return errors
     if before is not None:
@@ -659,7 +660,7 @@ RESOLVE_CODE_VERSION = "5"
 MAX_CONSEQUENCE_WORDS = 25
 
 
-def _story_block(place: dict | None) -> str:
+def story_block(place: dict | None) -> str:
     """Where the question sits in the game's story (what `game.domain.story_of`
     returned): the company, the chapter with its people and the stage, so a
     consequence reads as a moment of that story."""
@@ -680,7 +681,7 @@ def flow_messages(q: KeyFreeQuestion, decomposition: QuestionDecomposition) -> t
     """The (system, user) messages that draw the pre-answer flow of a question."""
     user = (
         f"{_question_block(q)}\n\n"
-        f"DECOMPOSITION:\n{_compact(scenario_view(decomposition, q))}"
+        f"DECOMPOSITION:\n{compact(scenario_view(decomposition, q))}"
     )
     return _system(_FLOW_SYSTEM, DecisionFlow), user
 
@@ -705,11 +706,11 @@ def resolve_messages(
     before.edges = [e for e in before.edges if e.target not in questions and e.source not in questions]
     chose_after = [e.source for e in flow.edges if e.target in questions]
     user = (
-        f"{_key_block(doc)}\n\n"
-        f"DECOMPOSITION:\n{_compact(decomposition)}\n\n"
-        f"FLOW BEFORE ANSWERING (without the question node):\n{_compact(before)}\n\n"
+        f"{key_block(doc)}\n\n"
+        f"DECOMPOSITION:\n{compact(decomposition)}\n\n"
+        f"FLOW BEFORE ANSWERING (without the question node):\n{compact(before)}\n\n"
         f"THE LEARNER CHOSE AN ANSWER AFTER: {', '.join(chose_after) or '(the start)'}\n\n"
-        f"{_story_block(place)}"
+        f"{story_block(place)}"
     )
     system = _system(_RESOLVE_SYSTEM, Resolution).replace(
         "{{CONSEQUENCE_WORDS}}", str(MAX_CONSEQUENCE_WORDS)
@@ -830,6 +831,7 @@ async def flow_and_store(
             "resolution": None,
             "resolution_ica": None,
             "resolution_input_key": None,
+            **NO_PLAYOUT,
         },
     )
 
@@ -859,6 +861,7 @@ async def resolve_and_store(
             "resolution": resolution.model_dump(),
             "resolution_ica": meta.model_dump(),
             "resolution_input_key": resolve_input_key(doc, decomposition, flow, place),
+            **NO_PLAYOUT,
         },
     )
 

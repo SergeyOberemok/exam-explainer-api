@@ -7,7 +7,7 @@ one question by hand.
   `POST /examination/pipeline/backfill` would (`batch.run_simplification_job`, same code
   path, visible under `GET /examination/jobs/{job_id}`), so it UPDATES the question's
   records in the database: its objectives, story, decomposition (with its parts,
-  entities and icons), flow, resolution and game document (compose), as far as the
+  entities and icons), flow, resolution, play-out and game document (compose), as far as the
   chosen steps go. Without `--force` a step whose result is current is skipped
   (`only_missing`).
 - `--dry-run`: calls the steps' compute functions only, feeding each step's result to the
@@ -25,7 +25,7 @@ Usage:
   --mode      a job mode (`stages.STAGES`), default "full"
   --force     a real run redoes every chosen step, current or not
   --show      print the question, its beat, decomposition, parts (with their roles),
-              entities with their icons, the resolution and the game card
+              entities with their icons, the resolution, the strategies and the game card
   --mermaid   print the flows as Mermaid `flowchart TD`, to paste into any Mermaid viewer
   --out FILE  write everything as JSON
 
@@ -198,6 +198,14 @@ def show(doc: dict, result: Result) -> None:
             print(f"  {chr(65 + o.index)} {o.verdict}: {o.reason}{gaps}")
             print(f"      {o.impact}: {o.consequence or '(no consequence)'}")
         print(f"  rule: {r.rule}")
+    if result.playout is not None:
+        print("\nSTRATEGIES (play-out)")
+        for o in result.playout.options:
+            print(f"  {chr(65 + o.index)}{' *' if o.index in correct else ''}")
+            for beat in o.beats:
+                print(f"      {beat.kind:<8}{beat.text}")
+            print(f"      {'finding':<8}{o.finding}")
+            print(f"      {'next':<8}{o.next_move}")
     if result.game:
         card = result.game["public"]
         print("\nGAME CARD (compose)")

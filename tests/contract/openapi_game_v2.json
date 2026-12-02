@@ -1339,9 +1339,22 @@
     "GameOutcome": {
       "description": "What one answer leads to. Part of the answer key.",
       "properties": {
+        "beats": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/PlayoutBeat"
+          },
+          "title": "Beats",
+          "type": "array"
+        },
         "consequence": {
           "default": "",
           "title": "Consequence",
+          "type": "string"
+        },
+        "finding": {
+          "default": "",
+          "title": "Finding",
           "type": "string"
         },
         "gaps": {
@@ -1368,6 +1381,11 @@
         "misconception": {
           "default": "",
           "title": "Misconception",
+          "type": "string"
+        },
+        "next_move": {
+          "default": "",
+          "title": "Next Move",
           "type": "string"
         },
         "reason": {
@@ -1644,6 +1662,30 @@
         }
       },
       "title": "HTTPValidationError",
+      "type": "object"
+    },
+    "PlayoutBeat": {
+      "description": "One step of a strategy being tried: what the team does (\"action\"), what changes\n(\"effect\") or what shows up that the player can observe (\"signal\").",
+      "properties": {
+        "kind": {
+          "enum": [
+            "action",
+            "effect",
+            "signal"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "text"
+      ],
+      "title": "PlayoutBeat",
       "type": "object"
     },
     "SearchRequest": {

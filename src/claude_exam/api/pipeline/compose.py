@@ -14,7 +14,8 @@ The document is shaped for how a player meets the question (`schemas.GameCard`):
    (`components`: concepts included, which tell the answers apart).
 3. `map`: the pre-answer flow, unchanged.
 4. After answering, `key.outcomes[answer]`: the answer's verdict, `impact` and
-   `consequence` (written by the resolve step), its misconception and its gaps.
+   `consequence` (written by the resolve step), its misconception and its gaps, and
+   the strategy played out (`beats`, `finding`, `next_move`, `playout.py`).
 
 `public` is everything sent before answering; `key` stays in the round entry. Nothing
 in `public` comes from the answer key: the parts, cast, tools and map are built from
@@ -22,7 +23,7 @@ the key-free steps, and `tests/test_compose.py` checks it with sentinel strings.
 
 A question is composed only when everything is there: a playable question, a current
 decomposition with icons, flow and a resolution with consequences, a usable story
-record and objectives. Otherwise the step answers 422 with what is missing, and an
+record and objectives (a play-out is used when there, not required). Otherwise the step answers 422 with what is missing, and an
 older document of the question is deleted (the game stops serving it).
 
 The input key is a hash of the composed document itself, so the stored one is current
@@ -79,6 +80,8 @@ from claude_exam.api.schemas import (
     GameCastMember,
     GameOutcome,
     GameTool,
+    OptionPlayout,
+    Playout,
     QuestionIcons,
     Resolution,
 )
@@ -119,6 +122,17 @@ def _resolution(doc: dict, record: dict) -> Resolution | None:
         return None
     resolution.options = options
     return resolution
+
+
+def _playouts(record: dict, count: int) -> dict[int, OptionPlayout]:
+    """The stored play-out by answer index, {} without one that fits the question. Not
+    required (`missing`): a question without it is served with its consequences only."""
+    try:
+        playout = Playout.model_validate(record["playout"])
+    except (ValidationError, KeyError, TypeError):
+        return {}
+    options = {o.index: o for o in playout.options}
+    return options if sorted(options) == list(range(count)) else {}
 
 
 def missing(
@@ -248,6 +262,7 @@ def compose(
     correct = correct_indices(doc)[0]
     misconceptions = misconceptions_of(objectives, count, correct)
     lines = outcomes_of(doc, story)
+    played = _playouts(decomposition, count)
     key = GameCardKey(
         correct=correct,
         review=to_review(doc),
@@ -261,6 +276,9 @@ def compose(
                 reason=o.reason,
                 gaps=list(o.gaps),
                 supported_requirements=list(o.supported_requirements),
+                beats=list(played[o.index].beats) if played else [],
+                finding=played[o.index].finding if played else "",
+                next_move=played[o.index].next_move if played else "",
             )
             for o in resolution.options
         ],

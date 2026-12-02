@@ -18,6 +18,7 @@ The scripts live in the API repository (`../exam-explainer-api/scripts/`, see it
 | `Wiki/Synthesis/*.md` | Analyses, comparisons, answers worth keeping, study guides. | Claude. |
 | `log.md` | Append-only timeline. | `build_wiki.py` and Claude. |
 | `Wiki/Questions.base` | Table views over the question notes. | By hand. |
+| `.rag/` | The search index: the question notes, `Wiki/**` and `index.md` in chunks, with local embeddings (Ollama, `qwen3-embedding`) in LanceDB. Derived; delete it to rebuild. | `python -m claude_exam.rag index` only. |
 
 Facts (what a question asks, which answer is right, which objective it trains) come from
 `raw/`. Never contradict them in synthesis. If something in `raw/` looks wrong, write
@@ -67,9 +68,23 @@ in the database, followed by a new export.
    independent review across chapters".
 5. Run `build_wiki.py` again (it lists Synthesis pages in `index.md`), then append an
    `ingest` entry to `log.md`: what was added, which pages were touched.
+6. Update the search index (from the API repo; it embeds only the chunks whose text
+   changed): `uv run --extra rag python -m claude_exam.rag index`.
 
 ### Query (the user asks something)
-1. Read `index.md` first, then the pages it points to, then the question notes.
+1. Find the material with the search index (from the API repo, `R="uv run --extra rag
+   python -m claude_exam.rag"`; each command updates the index first):
+   - `$R search "<question or topic>"`: hybrid keyword + meaning search, one hit per note
+     (`--kind question|objective|chapter|synthesis`, `--objective`, `--chapter`,
+     `--wrong-only`, `--chunks`, `--full`, `--json`);
+   - `$R similar "<note title, path or id>"`: the notes nearest to one;
+   - `$R groups`: clusters, for analysis across questions. `--level chunk
+     --section-kind misconception --min-notes 2` gives misconceptions that recur across
+     questions (each wrong answer's belief, embedded alone); `--kind question` groups
+     questions by topic across chapters (compare with their objectives); `--level chunk
+     --wrong-only` clusters whole wrong options, which finds near-duplicate questions;
+     `--stats` shows the similarity spread, to pick `--threshold`.
+   Then read the pages and notes it points to. `index.md` is still the map.
 2. Answer with links to the notes and pages used.
 3. If the answer is worth keeping (a comparison, an explanation that took work, a study
    plan), file it as `Wiki/Synthesis/<Title>.md`, run `build_wiki.py`, and log a `query`.
@@ -83,12 +98,15 @@ Report, then fix what is safe to fix:
 - notes still titled from a cut-off stem;
 - synthesis claims that newer questions contradict, or that cite notes that no longer exist;
 - frequent confusion pairs on [[Misconceptions]] with no synthesis page explaining the
-  difference.
+  difference;
+- question groups (`groups --kind question`) whose members train different objectives
+  (a tag may be wrong), misconception groups across questions with no synthesis page,
+  and near-duplicate questions (`groups --level chunk --wrong-only --threshold 0.78`).
 
 Log a `lint` entry with the findings.
 
 ## What not to do
-- Do not edit `raw/`, `Templates/` or the generated regions. They are overwritten.
+- Do not edit `raw/`, `Templates/`, `.rag/` or the generated regions. They are overwritten.
 - Do not change a question's Question, Answer, Explanation or play-through text in its
   note. `import_raw.py` re-renders them from `raw/`.
 - Do not invent ratings or notes for the user.

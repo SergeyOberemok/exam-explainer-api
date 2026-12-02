@@ -19,6 +19,12 @@ dependencies = [
 [project.scripts]
 claude-exam = "claude_exam:main"
 
+[project.optional-dependencies]
+rag = [
+    "lancedb>=0.42.1",
+    "numpy>=2.5.5",
+]
+
 [tool.fastapi]
 entrypoint = "claude_exam.api.main:app"
 

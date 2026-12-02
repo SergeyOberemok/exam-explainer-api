@@ -1,0 +1,79 @@
+---
+name: problem-linker
+description: Use when the user wants the study vault's questions grouped or linked by the problem they pose, wants to refresh or regroup the problem hubs or the Obsidian graph view, or after new questions were ingested into the vault (../claude-exam-questions). Clusters the question notes with the claude-exam-vault MCP server (groups, similar), names each recurring problem, curates Wiki/problems.json, and renders one hub page per problem under Wiki/Problems with build_wiki.py, so the questions cluster around their hub in the graph view. Never edits question notes, raw/ or generated regions.
+---
+
+# Problem linker
+
+The questions in the study vault (`../claude-exam-questions`, layout in its `CLAUDE.md`) are linked to
+their chapter and objectives through frontmatter. This skill adds the third axis: **the problem a
+question poses**, which cuts across chapters ("a subagent knows only what it is given" comes up in
+four chapters). Each problem is a hub page that links its questions, so in Obsidian's graph view the
+questions gather around coloured hubs.
+
+Who does what:
+- **Claude** decides the grouping and the names. It writes them to `Wiki/problems.json`.
+- **`build_wiki.py`** renders `Wiki/Problems/<Title>.md` from that file, between the generated markers. It also adds a `## Problems` section to `index.md`.
+- **`.obsidian/graph.json`** (from `scripts/vault_skeleton/`) colours the hubs and hides `index`, `log`, `Misconceptions` and `Problems across questions`, because those pages link to everything.
+
+## `Wiki/problems.json`
+
+```json
+{"method": "groups(kind=question, threshold=0.69) ...", "updated": "YYYY-MM-DD",
+ "problems": [{"title": "A subagent knows only what it is given",
+               "summary": "One line: what goes wrong, and the kind of fix.",
+               "questions": ["<raw id>", "..."],
+               "see": ["Subagents start with nothing"]}]}
+```
+
+- `questions` holds raw `id`s, taken from the note frontmatter or from the `get_note` / `search` results. File names are not used, so a renamed note stays in its problem.
+- `see` holds the names of related wiki pages, usually `Wiki/Synthesis/` pages. The hub names them in plain text, not as links.
+- **A hub links only its questions.** Its chapters, objectives and `see` pages are plain text. Chapters and objectives each link a quarter of the bank, so links from hubs to them would pull every question into one cluster in the graph.
+- A title must follow the vault's title rules:
+  - no `\ / : * ? " < > | [ ] # ^`, and it must not end in `.` or `.md`;
+  - it may not share a name with a question note or with a wiki page;
+  - it names **the problem, not the fix** ("Output that varies in shape or doesn't parse", not "Use few-shot examples"), because the fix is what the questions test.
+- A question usually belongs to one problem. It may belong to two only when it truly poses both.
+
+## Steps
+
+1. **Check the index.** Run `index_status`. If it is behind the vault, the server either syncs (the vault's own server) or reports `pending`. In the second case, run `uv run --extra rag python -m claude_exam.rag index` from this repo first.
+2. **Cluster the questions.**
+   - Run `groups(kind="question", stats_only=true)` and choose a threshold around the 90th percentile of the pairwise similarities. Write the threshold and the spread into `method`.
+   - Run `groups(kind="question", threshold=<t>)`.
+   - To cross-check, run `groups(level="chunk", section_kind="case", kind="question")`. It clusters the scenarios alone, without the answers.
+3. **Reconcile with the current `Wiki/problems.json`.** Read the file. If it is missing, start from `Wiki/Synthesis/Problems across questions.md`. Keep the titles stable:
+   - When a group mostly matches an existing problem, keep that problem's title and update its members.
+   - Place a new question by calling `similar(<its note>, kind="question")` and adding it to the problem its nearest neighbours belong to. If no problem fits, leave it ungrouped.
+   - When a group holds two problems, split it. Read the members with `get_note(ref, sections=["Question","Answer"])` to see where the line falls. The clustering mixes scenario and answers, so the same setting can pull unrelated problems together.
+   - When a group gathers questions that train different objectives, check that they really pose one problem. If they do, that is the point of a problem hub: the same problem shows up under several objectives.
+   - Drop a problem only when no question is left in it. Its page then shows up as STALE.
+4. **Write `Wiki/problems.json`**, with today's date in `updated`.
+5. **Render the hubs.** From this repo, run `python -I scripts/build_wiki.py --dry-run`, then `python -I scripts/build_wiki.py`.
+   - `ERROR` (an unknown id, a bad title, a title used twice) or a name clash means nothing was written. Fix the file and run it again.
+   - `STALE Wiki/Problems/<x>.md` means the mapping no longer names that page. Delete the page if the problem is gone. If it was renamed, move its `## Synthesis` text to the new page, then delete it.
+   - `UNGROUPED <note>` lists the questions that are in no problem. Fine for one-offs. Mention them in the overview.
+6. **Write the synthesis.** On each new or changed hub, write the `## Synthesis` section below the generated part. Write the decisive distinction across its members, and what makes the wrong answers tempting there. Base it on the members' Answer and "Why not the others" sections. Name objectives, chapters, synthesis pages and other hubs in plain text, without `[[ ]]`, so the hub keeps linking only its questions. Also update `Wiki/Synthesis/Problems across questions.md`, the overview of the hubs: how they were made, the hub links, what is not grouped, and the open issues.
+7. **Close the step.**
+   - Run `build_wiki.py` again; `index.md` lists the synthesis pages.
+   - Append `## [YYYY-MM-DD] lint | problem hubs` to `log.md`, with the threshold, the number of hubs, the questions covered and the splits made.
+   - Run `uv run --extra rag python -m claude_exam.rag index` so the hubs become searchable.
+
+## Graph view
+
+The vault's `.obsidian/graph.json` carries:
+- a search filter: `-path:/^(index|log|CLAUDE|Wiki\/Misconceptions|Wiki\/Synthesis\/Problems across questions)\.md$/ -path:Templates/`;
+- colour groups for `Wiki/Problems/`, `Wiki/Objectives/`, `Wiki/Chapters/`, `Wiki/Synthesis/`, `Wiki/Story/`, and one for each `Questions/<Category>/` folder.
+
+A new vault gets the file from `init_vault.py`. In an existing vault, merge `search` and `colorGroups` into it by hand, which keeps its forces and zoom. Obsidian rewrites the file while the graph tab is open, so close the tab first. A category folder added later needs its own colour group.
+
+Useful views to suggest to the user:
+- The global graph as is: problem hubs with their questions, linked to the objectives and chapters.
+- Filter `path:Wiki/Problems/ OR path:Questions/`: only the problems and their questions.
+- The local graph of a hub, depth 2: its questions and what else they share.
+
+## What not to do
+
+- Do not edit question notes. Their frontmatter and body are re-rendered from `raw/`.
+- Do not edit the generated region of a hub page. Change `problems.json` and run `build_wiki.py` again.
+- Do not invent problems that no clustering or reading supports. Do not force every question into a problem.

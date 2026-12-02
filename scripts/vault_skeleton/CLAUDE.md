@@ -13,8 +13,10 @@ The scripts live in the API repository (`../exam-explainer-api/scripts/`, see it
 | Layer | What | Who writes it |
 | --- | --- | --- |
 | `raw/*.json` | One file per question, exported from MongoDB (question, key, feedback, objectives, misconceptions, story, game play-through). `raw/_catalog.json`: company, stages, chapters, objectives. | `export_raw.py` only. **Never edit.** |
-| `Questions/<Category>/<Title>.md` | One note per question, rendered from `Templates/Question_Template.md`. | `new_from_raw.py` creates; `import_raw.py` re-renders. By hand: only `rating`, `status`, `tags`, the file name, the `Roadmap:` line, and a trailing `##### Notes` section. |
-| `Wiki/Story`, `Wiki/Chapters`, `Wiki/Objectives`, `Wiki/Misconceptions.md`, `index.md` | Entity and overview pages. | `build_wiki.py` writes **only between** `<!-- generated:start … -->` and `<!-- generated:end -->`. Claude writes the `## Synthesis` section below the generated part. |
+| `Questions/<Category>/<Title>.md` | One note per question, rendered from `Templates/Question_Template.md`. | `new_from_raw.py` creates; `import_raw.py` re-renders. By hand: only `rating`, `status`, `tags`, the file name, and a trailing `##### Notes` section. |
+| `Wiki/Story`, `Wiki/Chapters`, `Wiki/Objectives`, `Wiki/Problems`, `Wiki/Misconceptions.md`, `index.md` | Entity, problem-hub and overview pages. | `build_wiki.py` writes **only between** `<!-- generated:start … -->` and `<!-- generated:end -->`. Claude writes the `## Synthesis` section below the generated part. |
+| `Wiki/problems.json` | The problem hubs: each recurring problem's title, one-line summary, its questions (by `id`) and related `see` pages. `build_wiki.py` renders one `Wiki/Problems/<Title>.md` per problem. A hub links **only its questions** (chapters, objectives and related pages are plain text, also in its Synthesis), so in the graph view the questions cluster around it. | Claude, with the `problem-linker` skill (API repo). |
+| `.obsidian/graph.json` | Graph view: colour groups per page kind and question category; `index`, `log`, `Misconceptions` and `Problems across questions` filtered out (they link to everything). | `init_vault.py`; by hand after. |
 | `Wiki/Synthesis/*.md` | Analyses, comparisons, answers worth keeping, study guides. | Claude. |
 | `log.md` | Append-only timeline. | `build_wiki.py` and Claude. |
 | `Wiki/Questions.base` | Table views over the question notes. | By hand. |
@@ -67,6 +69,9 @@ in the database, followed by a new export.
    - contradictions with what the page already said.
 4. Add or update `Wiki/Synthesis/*` pages when a pattern spans pages, for example "self-review vs
    independent review across chapters".
+   Place the new questions in the problem hubs: follow the `problem-linker` skill
+   (cluster with `groups`/`similar`, update `Wiki/problems.json`, keep existing titles,
+   write each changed hub's `## Synthesis`).
 5. Run `build_wiki.py` again (it lists Synthesis pages in `index.md`), then append an
    `ingest` entry to `log.md`: what was added, which pages were touched.
 6. Update the search index (from the API repo; it embeds only the chunks whose text
@@ -109,7 +114,10 @@ Report, then fix what is safe to fix:
   difference;
 - question groups (`groups --kind question`) whose members train different objectives
   (a tag may be wrong), misconception groups across questions with no synthesis page,
-  and near-duplicate questions (`groups --level chunk --wrong-only --threshold 0.78`).
+  and near-duplicate questions (`groups --level chunk --wrong-only --threshold 0.78`);
+- problem hubs out of step with the clustering: `UNGROUPED` and `STALE` lines from
+  `build_wiki.py`, hubs whose members drifted apart, hubs without a `## Synthesis`
+  (fix with the `problem-linker` skill).
 
 Log a `lint` entry with the findings.
 

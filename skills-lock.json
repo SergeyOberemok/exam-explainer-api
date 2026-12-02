@@ -20,6 +20,13 @@
       "source": "obsidianmd/obsidian-skills",
       "sourceType": "github"
     },
+    "obsidian-cli": {
+      "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
+      "computedHash": "c50a6a32f35be2656fcae1b1ead19fd8ef228fcd89b852d4d8b9f9b93b975a1c",
+      "skillPath": "plugins/obsidian/skills/obsidian-cli/SKILL.md",
+      "source": "obsidianmd/obsidian-skills",
+      "sourceType": "github"
+    },
     "obsidian-markdown": {
       "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
       "computedHash": "c5c46fd4ab6321d2ccc3f680ee5372efd1d070749e6ddb8e571e0b0c2ac1ae16",

@@ -78,14 +78,14 @@ def main():
             plan.append((old, None, "SKIP (reviewed/has Notes; use --force)", None))
             continue
         title = os.path.splitext(os.path.basename(old))[0]
-        tags, rating, refs = parse_old(old_text)
+        tags, rating = parse_old(old_text)
         new = os.path.join(qdir, safe_filename(d["folder"]), os.path.basename(old))
         if os.path.normcase(os.path.normpath(old)) != os.path.normcase(os.path.normpath(new)) and (
                 os.path.exists(new) or new in targets):
             problems.append(f"TARGET EXISTS {os.path.relpath(new, vault)}")
             continue
         targets.add(new)
-        content = render_template(tpl, d, title, tags, rating, refs)
+        content = render_template(tpl, d, title, tags, rating)
         if edited:  # --force: keep review state and hand-written notes
             st = status_of(old_text)
             if st:

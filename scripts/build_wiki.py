@@ -9,6 +9,8 @@ Writes, under the vault:
 - Wiki/Objectives/<Title>.md     one per learning objective: its questions by difficulty, the
                                  misconceptions of their wrong answers, what is confused with it
 - Wiki/Misconceptions.md         every misconception by objective, the most frequent confusions
+- Wiki/Problems/<Title>.md       one hub per problem in Wiki/problems.json (curated by Claude with
+                                 the problem-linker skill): its questions, objectives and chapters
 - index.md                       the catalog of every page, one line each
 - log.md                         one line appended per run that changed something
 
@@ -16,7 +18,10 @@ Only the part between the generated markers (qlib.GENERATED_START / END) is rewr
 anything written around it (Claude's synthesis, your notes) is kept. A page is written only
 when it changes, so a second run writes nothing. Question notes are linked by file name, found
 by the `id` in their frontmatter (renaming a note is fine; run this again afterwards).
-Exits 1 without writing when a wiki page would share its name with a question note.
+Exits 1 without writing when a wiki page would share its name with a question note, or when
+Wiki/problems.json is malformed or names a question raw/ does not have. Prints STALE for a
+problem page the mapping no longer names (never deleted) and UNGROUPED for each question
+in no problem.
 """
 import collections
 import datetime
@@ -37,9 +42,12 @@ def _summary(d, limit=110):
 
 
 class Wiki:
-    def __init__(self, vault, catalog, records, notes):
+    def __init__(self, vault, catalog, records, notes, problems=()):
         self.vault, self.catalog, self.records = vault, catalog, records
         self.notes = notes  # id -> note name (file name without .md)
+        self.problem_defs = list(problems)  # qlib.load_problems
+        self.by_id = {d["id"]: d for d in records}
+        self.errors = []  # problems.json ids raw/ does not have
         self.stages = catalog["stages"]
         self.objectives = {o["key"]: o for o in catalog["objectives"]}
         self.pages = {}  # vault-relative path -> (frontmatter dict, title, generated body)
@@ -54,6 +62,11 @@ class Wiki:
     def obj_link(self, key):
         o = self.objectives.get(key)
         return qlib.link(o["title"]) if o else f"`{key}`"
+
+    def obj_title(self, key):
+        """An objective's title as plain text (no link)."""
+        o = self.objectives.get(key)
+        return o["title"] if o else f"`{key}`"
 
     @staticmethod
     def main_objective(d):
@@ -172,6 +185,46 @@ class Wiki:
         total = sum(len(v) for v in by_obj.values())
         self.add("Wiki/Misconceptions.md", {"type": "overview", "misconceptions": total}, "Misconceptions", lines)
 
+    def problems(self):
+        """One hub page per curated problem. It links only its questions (chapters, objectives and
+        related pages are named in plain text), so in the graph the questions cluster around their
+        hub instead of being pulled together through the chapter and objective pages."""
+        for p in self.problem_defs:
+            members = []
+            for i in p["questions"]:
+                if i in self.by_id:
+                    members.append(self.by_id[i])
+                else:
+                    self.errors.append(f"{qlib.PROBLEMS_REL} '{p['title']}': no raw question {i}")
+            lines = [p["summary"], ""] if p["summary"] else []
+            lines.append(f"## Questions ({len(members)})")
+            for d in members:
+                line, chapter = self.question_line(d), (d.get("scenario") or {}).get("title")
+                if chapter:
+                    head, sep, tail = line.partition(": ")
+                    line = f"{head} · {chapter}{sep}{tail}"
+                lines.append(line)
+            objs = collections.Counter(self.main_objective(d) for d in members if self.main_objective(d))
+            if objs:
+                lines += ["", "## Objectives involved"]
+                lines += [f"- {self.obj_title(k)}: {n}" for k, n in sorted(objs.items(), key=lambda x: (-x[1], x[0]))]
+            chapters = collections.Counter((d.get("scenario") or {}).get("title") for d in members)
+            chapters.pop(None, None)
+            if chapters:
+                lines += ["", "## Chapters"]
+                lines += [f"- {t}: {n}" for t, n in sorted(chapters.items(), key=lambda x: (-x[1], x[0]))]
+            if p["see"]:
+                lines += ["", "See also: " + ", ".join(p["see"])]
+            props = {"type": "problem", "questions": len(members)}
+            self.add(os.path.join(qlib.PROBLEMS_DIR, f"{p['title']}.md").replace(os.sep, "/"), props, p["title"], lines)
+
+    def ungrouped(self):
+        """The questions no problem lists (only meaningful once there are problems)."""
+        if not self.problem_defs:
+            return []
+        grouped = {i for p in self.problem_defs for i in p["questions"]}
+        return [d for d in self.records if d["id"] not in grouped]
+
     def index(self):
         c = self.catalog
         lines = ["The catalog of the wiki. Read this first, then open the pages it points to.", "",
@@ -184,6 +237,11 @@ class Wiki:
         for key, o in sorted(self.objectives.items(), key=lambda x: (x[1]["section"], x[1]["title"])):
             n = sum(1 for d in self.records if self.main_objective(d) == key)
             lines.append(f"- {qlib.link(o['title'])} ({o['section']}, {n} questions): {o['statement']}")
+        if self.problem_defs:
+            lines += ["", "## Problems", "Questions grouped by the problem they pose, across chapters:"]
+            for p in self.problem_defs:
+                n = sum(1 for i in p["questions"] if i in self.by_id)
+                lines.append(f"- [[{p['title']}]] ({n} questions)" + (f": {p['summary']}" if p["summary"] else ""))
         lines += ["", "## Overviews", "- [[Misconceptions]]: every misconception, the most frequent confusions",
                   "- [[Questions.base]]: all question notes as a table (by chapter, stage, difficulty, status)"]
         lines += ["", "## Synthesis (written by Claude)"]
@@ -211,6 +269,7 @@ class Wiki:
         self.chapters()
         self.objective_pages()
         self.misconceptions()
+        self.problems()
         self.index()
         return self.pages
 
@@ -250,14 +309,29 @@ def main():
             continue
         records.append(d)
     notes = {i: os.path.splitext(os.path.basename(p))[0] for i, p in qlib.existing_ids(vault).items()}
+    problems, problem_errors = qlib.load_problems(vault)
 
-    pages = Wiki(vault, catalog, records, notes).build()
+    wiki = Wiki(vault, catalog, records, notes, problems)
+    pages = wiki.build()
+    problem_errors += wiki.errors
+    if problem_errors:
+        print("\n".join(f"ERROR  {e}" for e in problem_errors))
+        sys.exit("aborted: fix Wiki/problems.json, nothing written")
     names = collections.Counter(os.path.splitext(os.path.basename(rel))[0].lower() for rel in pages)
-    clash = sorted({n for n in notes.values() if n.lower() in names} | {n for n, c in names.items() if c > 1})
+    synth_dir = os.path.join(vault, "Wiki", "Synthesis")
+    synthesis = [os.path.splitext(f)[0] for f in (os.listdir(synth_dir) if os.path.isdir(synth_dir) else []) if f.endswith(".md")]
+    clash = sorted({n for n in [*notes.values(), *synthesis] if n.lower() in names} | {n for n, c in names.items() if c > 1})
     if clash:
         print("Page names shared by a question note or by two pages (Obsidian links by name):")
         print("\n".join(f"  {n}" for n in clash))
         sys.exit("aborted: rename the note(s), nothing written")
+    folder = os.path.join(vault, qlib.PROBLEMS_DIR)
+    for f in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        rel = f"{qlib.PROBLEMS_DIR}/{f}".replace(os.sep, "/")
+        if f.endswith(".md") and rel not in pages:
+            print(f"STALE  {rel} (no longer in {qlib.PROBLEMS_REL}; delete it or add it back)")
+    for d in wiki.ungrouped():
+        print(f"UNGROUPED  {notes.get(d['id'], d['id'])}")
 
     changed = []
     for rel, (props, title, body) in sorted(pages.items()):

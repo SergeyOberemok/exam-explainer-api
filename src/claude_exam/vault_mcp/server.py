@@ -44,8 +44,9 @@ The study vault of a Claude certification exam question bank, and of the game bu
 Kinds of notes: `question` (one per exam question: scenario, question, answers, the key
 and explanation, why each wrong answer is wrong with its misconception, and the game
 play-through: briefing, map, strategies played out, resolution, win/fail lines),
-`objective` and `chapter` pages, `story`, `synthesis` (analyses written over the
-questions), `overview` and `index`.
+`objective` and `chapter` pages, `problem` (a hub for one problem that recurs across
+chapters, listing the questions that pose it), `story`, `synthesis` (analyses written
+over the questions), `overview` and `index`.
 
 Use `search` first (hybrid keyword + meaning, one hit per note), then `get_note` on a
 hit's `path` to read it (`sections` keeps only some headings, e.g. ["Play-through"]).
@@ -62,7 +63,7 @@ READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 Kind = Annotated[
     str | None,
     Field(
-        description="question, objective, chapter, story, synthesis, overview or index"
+        description="question, objective, chapter, problem, story, synthesis, overview or index"
     ),
 ]
 SectionKind = Annotated[

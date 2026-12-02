@@ -105,6 +105,3 @@ Chapter {{chapter_link}} · stage {{stage}} · objectives {{objectives_inline}}
 
 <!-- /story_lines -->
 ##### References
-<!-- roadmap -->
-{{roadmap_line}}
-<!-- /roadmap -->

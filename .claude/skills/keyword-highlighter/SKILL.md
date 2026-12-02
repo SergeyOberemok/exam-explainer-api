@@ -1,6 +1,6 @@
 ---
 name: keyword-highlighter
-description: Use whenever a Questions/**/*.md card is created or substantively edited, or when the user asks to highlight/re-highlight a card's correlating keywords. Wraps the decision-relevant phrase(s) in a card's Question in `==highlight==`, and the correlating phrase(s) in its Answer/Explanation that resolve them, so a reader can see at a glance which words in the answer answer which words in the question. Never rewords, reorders, adds, or removes any word — markup-only. Never touches frontmatter/tags, References, the Roadmap line, rating, Notes, code blocks, or existing `**bold**` text.
+description: Use whenever a Questions/**/*.md card is created or substantively edited, or when the user asks to highlight/re-highlight a card's correlating keywords. Wraps the decision-relevant phrase(s) in a card's Question in `==highlight==`, and the correlating phrase(s) in its Answer/Explanation that resolve them, so a reader can see at a glance which words in the answer answer which words in the question. Never rewords, reorders, adds, or removes any word — markup-only. Never touches frontmatter/tags, References, rating, Notes, code blocks, or existing `**bold**` text.
 ---
 
 # Keyword Highlighter
@@ -51,7 +51,7 @@ wrapped in `==...==` from a prior pass, leave it as-is rather than re-wrapping o
 double-wrapping. Never touch:
 
 - YAML frontmatter (`tags:`, `rating:`)
-- `##### References` and its trailing `Roadmap: [[...]]` line
+- `##### References`
 - an existing `##### Notes` section
 - any existing `**bold**` text
 - anything inside a fenced code block

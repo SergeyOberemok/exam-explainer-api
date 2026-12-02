@@ -1,0 +1,121 @@
+{
+  "collapse-filter": false,
+  "search": "-path:/^(index|log|CLAUDE|Wiki\\/Misconceptions|Wiki\\/Synthesis\\/Problems across questions)\\.md$/ -path:Templates/",
+  "showTags": false,
+  "showAttachments": false,
+  "hideUnresolved": true,
+  "showOrphans": true,
+  "collapse-color-groups": false,
+  "colorGroups": [
+    {
+      "query": "path:Wiki/Problems/",
+      "color": {
+        "a": 1,
+        "rgb": 15227148
+      }
+    },
+    {
+      "query": "path:Wiki/Objectives/",
+      "color": {
+        "a": 1,
+        "rgb": 7358696
+      }
+    },
+    {
+      "query": "path:Wiki/Chapters/",
+      "color": {
+        "a": 1,
+        "rgb": 829048
+      }
+    },
+    {
+      "query": "path:Wiki/Synthesis/",
+      "color": {
+        "a": 1,
+        "rgb": 16097024
+      }
+    },
+    {
+      "query": "path:Wiki/Story/",
+      "color": {
+        "a": 1,
+        "rgb": 8818326
+      }
+    },
+    {
+      "query": "path:\"Questions/Agents and Workflows/\"",
+      "color": {
+        "a": 1,
+        "rgb": 5090295
+      }
+    },
+    {
+      "query": "path:\"Questions/Applications & Integration & Orchestration/\"",
+      "color": {
+        "a": 1,
+        "rgb": 3725737
+      }
+    },
+    {
+      "query": "path:\"Questions/Claude/\"",
+      "color": {
+        "a": 1,
+        "rgb": 14317554
+      }
+    },
+    {
+      "query": "path:\"Questions/Context Management & Reliability/\"",
+      "color": {
+        "a": 1,
+        "rgb": 16755021
+      }
+    },
+    {
+      "query": "path:\"Questions/Eval Testing Debug/\"",
+      "color": {
+        "a": 1,
+        "rgb": 16746375
+      }
+    },
+    {
+      "query": "path:\"Questions/Model selection and Optimization/\"",
+      "color": {
+        "a": 1,
+        "rgb": 11133771
+      }
+    },
+    {
+      "query": "path:\"Questions/Prompt and Context Engineering/\"",
+      "color": {
+        "a": 1,
+        "rgb": 7639036
+      }
+    },
+    {
+      "query": "path:\"Questions/Security and Safety/\"",
+      "color": {
+        "a": 1,
+        "rgb": 16221100
+      }
+    },
+    {
+      "query": "path:\"Questions/Tools and MCPs/\"",
+      "color": {
+        "a": 1,
+        "rgb": 6740456
+      }
+    }
+  ],
+  "collapse-display": true,
+  "showArrow": false,
+  "textFadeMultiplier": 0,
+  "nodeSizeMultiplier": 1,
+  "lineSizeMultiplier": 1,
+  "collapse-forces": true,
+  "centerStrength": 0.5,
+  "repelStrength": 10,
+  "linkStrength": 1,
+  "linkDistance": 250,
+  "scale": 0.5,
+  "close": false
+}

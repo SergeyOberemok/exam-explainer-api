@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -135,7 +136,7 @@ def test_template_renders_without_leftover_placeholders(minimal):
     q = qlib()
     d = record(minimal=minimal)
     assert q.validate(d) is None
-    out = q.render_template(TEMPLATE.read_text(encoding="utf-8"), d, "Title", q.default_tags(d), None, [])
+    out = q.render_template(TEMPLATE.read_text(encoding="utf-8"), d, "Title", q.default_tags(d), None)
     assert "{{" not in out and "<!--" not in out
     if minimal:
         assert "## Play-through" not in out and "chapter: \"\"" in out
@@ -143,13 +144,15 @@ def test_template_renders_without_leftover_placeholders(minimal):
         assert 'chapter: "[[The Front Desk]]"' in out and '  - "[[Independent review]]"' in out
         assert "```mermaid\nflowchart TD" in out and "> [!failure]- a. Confidence gate (failure)" in out
         assert "confused with [[Human review]]" in out
+    assert "oadmap" not in out
 
 
-def test_parse_old_reads_only_the_roadmap_line():
+def test_parse_old_reads_tags_and_rating():
     q = qlib()
     text = ("---\ntags:\n  - x\nrating: 70\n---\n# T\nSee [[Elsewhere]]\n##### References\n"
-            "https://docs\nRoadmap: [[Step One]]\n\n##### Notes\n- **2026-12-01**: compare with [[Other card]]\n")
-    assert q.parse_old(text) == (["x"], 70, ["Step One"])
+            "https://docs\n\n##### Notes\n- **2026-12-01**: compare with [[Other card]]\n")
+    assert q.parse_old(text) == (["x"], 70)
+    assert q.parse_old("# no frontmatter\n") == ([], None)
 
 
 def test_replace_generated_keeps_text_around_the_region():
@@ -201,3 +204,85 @@ def test_build_wiki_refuses_a_note_named_like_a_page(vault):
     note.rename(note.with_name("Human review.md"))
     result = run("build_wiki.py", vault)
     assert result.returncode != 0 and "Human review" in result.stdout
+
+
+SECOND = "6b0da10b0812eafe54e025c1"
+
+
+def write_problems(vault, problems):
+    (vault / "Wiki" / "problems.json").write_text(json.dumps({"problems": problems}), encoding="utf-8")
+
+
+def note_of(vault, qid):
+    return next(p.stem for p in (vault / "Questions").rglob("*.md") if qid in p.read_text(encoding="utf-8"))
+
+
+def test_problem_hubs_link_their_questions_and_are_idempotent(vault):
+    write_raw(vault, record(), record(SECOND, minimal=True))
+    assert run("new_from_raw.py", vault).returncode == 0
+    write_problems(vault, [{"title": "Self-review misses its own mistakes", "summary": "A model judging itself.",
+                            "questions": [record()["id"]], "see": ["Independent review"]}])
+    first = run("build_wiki.py", vault)
+    assert first.returncode == 0, first.stdout + first.stderr
+    hub = (vault / "Wiki" / "Problems" / "Self-review misses its own mistakes.md").read_text(encoding="utf-8")
+    note, other = note_of(vault, record()["id"]), note_of(vault, SECOND)
+    assert 'type: "problem"' in hub and "questions: 1" in hub and "A model judging itself." in hub
+    assert f"- [[{note}]] · hard · The Front Desk: " in hub and f"[[{other}]]" not in hub
+    assert "## Objectives involved\n- Independent review: 1" in hub
+    assert "## Chapters\n- The Front Desk: 1" in hub and "See also: Independent review" in hub
+    assert "## Synthesis" in hub
+    generated = hub.split("<!-- generated:start", 1)[1].split("<!-- generated:end", 1)[0]
+    assert re.findall(r"\[\[([^\]]+)\]\]", generated) == [note]  # a hub links only its questions
+    index = (vault / "index.md").read_text(encoding="utf-8")
+    assert "- [[Self-review misses its own mistakes]] (1 questions): A model judging itself." in index
+    assert [ln for ln in first.stdout.splitlines() if ln.startswith("UNGROUPED")] == [f"UNGROUPED  {other}"]
+
+    assert "changed=0" in run("build_wiki.py", vault).stdout
+
+    write_problems(vault, [{"title": "Renamed problem", "questions": [record()["id"], SECOND]}])
+    third = run("build_wiki.py", vault)
+    assert third.returncode == 0, third.stdout + third.stderr
+    assert "STALE  Wiki/Problems/Self-review misses its own mistakes.md" in third.stdout
+    assert "UNGROUPED" not in third.stdout
+    assert (vault / "Wiki" / "Problems" / "Self-review misses its own mistakes.md").exists()  # never deleted
+
+
+def test_init_vault_sets_up_the_graph_view(vault):
+    graph = json.loads((vault / ".obsidian" / "graph.json").read_text(encoding="utf-8"))
+    queries = [g["query"] for g in graph["colorGroups"]]
+    assert queries[0] == "path:Wiki/Problems/" and 'path:"Questions/Agents and Workflows/"' in queries
+    assert "index|log|CLAUDE|Wiki\\/Misconceptions" in graph["search"]
+
+
+def test_no_problems_file_means_no_hubs(vault):
+    write_raw(vault, record())
+    assert run("new_from_raw.py", vault).returncode == 0
+    result = run("build_wiki.py", vault)
+    assert result.returncode == 0 and "UNGROUPED" not in result.stdout
+    assert not (vault / "Wiki" / "Problems").exists()
+    assert "## Problems" not in (vault / "index.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("problems, message", [
+    ([{"title": "Ghost", "questions": ["6b0da10b0812eafe54e025ff"]}], "no raw question 6b0da10b0812eafe54e025ff"),
+    ([{"title": "Bad: title?", "questions": ["6b0da10b0812eafe54e025c0"]}], "a title may not hold"),
+    ([{"title": "Twice", "questions": ["6b0da10b0812eafe54e025c0"]},
+      {"title": "twice", "questions": ["6b0da10b0812eafe54e025c0"]}], "title used twice"),
+    ([{"title": "Empty", "questions": []}], "non-empty list"),
+])
+def test_bad_problems_file_writes_nothing(vault, problems, message):
+    write_raw(vault, record())
+    assert run("new_from_raw.py", vault).returncode == 0
+    write_problems(vault, problems)
+    result = run("build_wiki.py", vault)
+    assert result.returncode != 0 and message in result.stdout, result.stdout + result.stderr
+    assert not (vault / "index.md").exists() and not (vault / "Wiki" / "Problems").exists()
+
+
+def test_problem_named_like_a_question_note_is_refused(vault):
+    write_raw(vault, record())
+    assert run("new_from_raw.py", vault).returncode == 0
+    note = note_of(vault, record()["id"])
+    write_problems(vault, [{"title": note, "questions": [record()["id"]]}])
+    result = run("build_wiki.py", vault)
+    assert result.returncode != 0 and note in result.stdout

@@ -1,6 +1,6 @@
 # Raw DB export → Obsidian wiki
 
-Pipeline: `init_vault.py` (once) → `export_raw.py` (MongoDB → `raw/*.json`) → `new_from_raw.py` → `build_wiki.py` → Claude's ingest pass (the vault's `CLAUDE.md`)
+Pipeline: `init_vault.py` (once) → `export_raw.py` (MongoDB → `raw/*.json`) → `new_from_raw.py` → `build_wiki.py` → Claude's ingest pass (the vault's `CLAUDE.md`, including the `problem-linker` skill for the problem hubs)
 
 The vault is the folder named by `VAULT_PATH` (environment variable, else the repository's `.env`; a relative path is taken from the repository folder), else the sibling `../claude-exam-questions`. Its layout and the LLM-wiki workflows (ingest, query, lint) are described in the vault's own `CLAUDE.md`, which comes from `vault_skeleton/CLAUDE.md`.
 
@@ -16,7 +16,7 @@ Layout comes from `Templates/Question_Template.md` in the vault:
 The versioned source of the template is `vault_skeleton/Templates/Question_Template.md`. Shared code is in `qlib.py`.
 
 ## Create the vault
-`python -I scripts/init_vault.py [vault] [--dry-run]` creates `Questions/`, `raw/` and `Wiki/Synthesis/`. It copies the files of `vault_skeleton/` that are missing: the template, `CLAUDE.md` and `Wiki/Questions.base`. It never overwrites, so a changed skeleton file has to be copied by hand.
+`python -I scripts/init_vault.py [vault] [--dry-run]` creates `Questions/`, `raw/` and `Wiki/Synthesis/`. It copies the files of `vault_skeleton/` that are missing: the template, `CLAUDE.md`, `Wiki/Questions.base` and `.obsidian/graph.json` (the graph view: colour groups for problem hubs, objectives, chapters, synthesis and each question category; `index`, `log`, `Misconceptions` and `Problems across questions` filtered out, since they link to everything). It never overwrites, so a changed skeleton file has to be copied by hand.
 
 ## Export from MongoDB
 ```
@@ -48,13 +48,24 @@ python -I scripts/new_from_raw.py D:\other\vault --dry-run   # another vault
 `python -I scripts/build_wiki.py [vault] [--dry-run]` writes:
 - `Wiki/Story/<Company>.md`;
 - `Wiki/Chapters/*.md`, `Wiki/Objectives/*.md` and `Wiki/Misconceptions.md`;
-- `index.md`.
+- `Wiki/Problems/<Title>.md`, one hub per problem in `Wiki/problems.json`: it links only its questions, and names the objectives and chapters they come from and the `see` pages in plain text, so the questions cluster around their hub in the graph;
+- `index.md`, with a `## Problems` section when there are any.
 
 It rewrites only the part between the `generated` markers, so Claude's `## Synthesis` sections and other text are kept. A page is written only when it changes, and a line goes to `log.md` only when something changed.
-It refuses to run when a page name equals a question note's name, because Obsidian links by name.
+It refuses to run when a page name equals a question note's name or a synthesis page's name, because Obsidian links by name.
+
+`Wiki/problems.json` is curated by Claude with the `problem-linker` skill (clustering through the `claude-exam-vault` MCP server):
+```json
+{"method": "...", "updated": "YYYY-MM-DD",
+ "problems": [{"title": "A subagent knows only what it is given", "summary": "one line",
+               "questions": ["<raw id>", "..."], "see": ["Subagents start with nothing"]}]}
+```
+- Questions are listed by raw `id`, so renaming a note keeps it in its problem.
+- Without the file there are no hubs. A malformed file or an id `raw/` lacks aborts before anything is written.
+- `STALE <page>` reports a hub page the file no longer names. It is never deleted. `UNGROUPED <note>` reports each question in no problem.
 
 ## Rebuild existing notes from raw
-`python -I scripts/import_raw.py [vault] [--dry-run] [--force]` re-renders notes that already exist. It keeps their tags, rating, `Roadmap:` link and title (file name).
+`python -I scripts/import_raw.py [vault] [--dry-run] [--force]` re-renders notes that already exist. It keeps their tags, rating and title (file name).
 - All records are matched and validated first. Any problem aborts before a file is written.
 - Notes with a `status` other than `new`, or with a `##### Notes` section, are skipped unless you pass `--force`. `--force` then keeps their status and Notes.
 - Otherwise it overwrites the note body, so use it after changing the template.

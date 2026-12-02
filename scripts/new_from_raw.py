@@ -44,6 +44,7 @@ def main():
     known = qlib.existing_ids(vault)
     taken = {os.path.splitext(os.path.basename(p))[0].lower() for p in glob.glob(os.path.join(vault, "**", "*.md"), recursive=True)}
     taken |= {n.lower() for n in qlib.wiki_page_names(qlib.load_catalog(vault))}
+    taken |= {p["title"].lower() for p in qlib.load_problems(vault)[0]}  # hub pages not built yet
 
     created = skipped = errors = 0
     paths = qlib.raw_paths(vault)
@@ -87,7 +88,7 @@ def main():
         folder = qlib.safe_filename(d["folder"])
         target = os.path.join(vault, "Questions", folder, title + ".md")
         try:
-            content = qlib.render_template(tpl, d, title, qlib.default_tags(d), None, [])
+            content = qlib.render_template(tpl, d, title, qlib.default_tags(d), None)
         except ValueError as e:
             print(f"ERROR  {name}: {e}")
             errors += 1

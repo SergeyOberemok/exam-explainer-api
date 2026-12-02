@@ -23,7 +23,7 @@ class HitOut(BaseModel):
     path: str = Field(description="Vault path; pass it to get_note.")
     title: str
     kind: str = Field(
-        description="question, objective, chapter, story, synthesis, overview, index or page."
+        description="question, objective, chapter, problem, story, synthesis, overview, index or page."
     )
     section: str
     chunk_id: str

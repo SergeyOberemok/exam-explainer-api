@@ -1,6 +1,6 @@
 ---
 name: promote-staged-cards
-description: Use when the user asks to add/promote pending questions from `.staging/*.pending.json` (produced by `claude_exam.extract`) into real vault cards under `Questions/`, or hands you a specific staged record to turn into a card. Drafts one Question_Template-shaped Markdown card per record — choosing its title, folder placement, and frontmatter tags by hand — then finishes by invoking the `roadmap-linker` and `keyword-highlighter` skills on each newly created card, so every new card gets a roadmap link/tag and correlating-keyword highlighting as part of the same pass rather than depending on being remembered later.
+description: Use when the user asks to add/promote pending questions from `.staging/*.pending.json` (produced by `claude_exam.extract`) into real vault cards under `Questions/`, or hands you a specific staged record to turn into a card. Drafts one Question_Template-shaped Markdown card per record — choosing its title, folder placement, and frontmatter tags by hand — then finishes by invoking the `keyword-highlighter` skill on each newly created card, so every new card gets correlating-keyword highlighting as part of the same pass rather than depending on being remembered later.
 ---
 
 # Promote Staged Cards
@@ -10,9 +10,9 @@ description: Use when the user asks to add/promote pending questions from `.stag
 questions not yet in the vault, already split into `question`/`answer`/`explanation`/
 `references`/`folder` fields by the extract pipeline (see `CLAUDE.md`). This skill is
 the missing last step: turning one pending record into a real card under
-`Questions/<folder>/`, in the vault's exact card format — and making sure the two
-retrofit skills (`roadmap-linker`, `keyword-highlighter`) run on it immediately, rather
-than depending on a later pass to notice it was skipped.
+`Questions/<folder>/`, in the vault's exact card format — and making sure the
+`keyword-highlighter` retrofit runs on it immediately, rather than depending on a later
+pass to notice it was skipped.
 
 ## When to run this
 
@@ -67,28 +67,24 @@ Two things need human judgment here, same as for any hand-authored card:
   where the topic overlaps (grep existing frontmatter for related terms) rather than
   inventing near-duplicates.
 
-If `record.references` is empty, leave the References section otherwise blank for now —
-Step 3 supplies the `Roadmap: [[...]]` line regardless.
+If `record.references` is empty, leave the References section blank.
 
-## Step 3 — close the loop: roadmap-linker + keyword-highlighter
+## Step 3 — close the loop: keyword-highlighter
 
-Do not stop after drafting. For every card just created, in order:
-
-1. Invoke the `roadmap-linker` skill on it — adds the `Roadmap: [[...]]` line to
-   References and, where warranted, a roadmap-derived tag.
-2. Invoke the `keyword-highlighter` skill on it — adds sparing `==highlight==` markup
-   correlating the Question's decisive fact to the resolving phrase in Answer/
-   Explanation.
+Do not stop after drafting. For every card just created, invoke the `keyword-highlighter`
+skill on it — adds sparing `==highlight==` markup correlating the Question's decisive
+fact to the resolving phrase in Answer/Explanation.
 
 Do this per card as you draft it, or as a batch afterward across every card drafted in
-this run — either way, no newly-promoted card should be left without both passes
-applied before you report the promotion as done.
+this run — either way, no newly-promoted card should be left without the pass applied
+before you report the promotion as done. (Grouping cards by the problem they pose is the
+study vault's `problem-linker` skill, run after an ingest; it does not touch cards.)
 
 ## Step 4 — report
 
 State which pending record(s) were promoted (`id` → new file path), which were skipped
 and why (e.g. looked like a near-duplicate of an existing card, or the folder didn't
-fit), and confirm both follow-up skills ran on each new file.
+fit), and confirm the follow-up skill ran on each new file.
 
 ## Constraints
 
@@ -96,5 +92,5 @@ fit), and confirm both follow-up skills ran on each new file.
   reformat into the card skeleton.
 - Don't invent a `folder` other than the record's own unless it's clearly wrong for the
   content.
-- Always follow through with `roadmap-linker` and `keyword-highlighter` on every card —
+- Always follow through with `keyword-highlighter` on every card —
   that hand-off is the reason this skill exists, not an optional extra.

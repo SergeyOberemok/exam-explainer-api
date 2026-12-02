@@ -132,6 +132,62 @@ def wiki_page_names(catalog):
     return [n for n in names if n]
 
 
+PROBLEMS_REL = os.path.join("Wiki", "problems.json")
+PROBLEMS_DIR = os.path.join("Wiki", "Problems")
+
+
+def load_problems(vault):
+    """The problem hubs Claude curated in Wiki/problems.json, as (problems, errors).
+
+    Each problem is {"title", "summary", "questions": [raw id, ...], "see": [page name, ...]}.
+    No file means no problems and no error; a file that does not have this shape gives
+    errors (strings) and no problems."""
+    path = os.path.join(vault, PROBLEMS_REL)
+    if not os.path.exists(path):
+        return [], []
+    try:
+        with open(path, encoding="utf-8-sig") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError) as e:
+        return [], [f"{PROBLEMS_REL}: {e}"]
+    items = data.get("problems") if isinstance(data, dict) else None
+    if not isinstance(items, list):
+        return [], [f"{PROBLEMS_REL}: expected an object with a 'problems' list"]
+    errors, seen, out = [], set(), []
+    for n, p in enumerate(items, 1):
+        where = f"{PROBLEMS_REL} problem {n}"
+        if not isinstance(p, dict):
+            errors.append(f"{where}: not an object")
+            continue
+        title = p.get("title")
+        if not isinstance(title, str) or not title.strip():
+            errors.append(f"{where}: no title")
+            continue
+        title = title.strip()
+        where = f"{PROBLEMS_REL} '{title}'"
+        if page_name(title) != title or title.lower().endswith(".md"):
+            errors.append(f"{where}: a title may not hold \\ / : * ? \" < > | [ ] # ^ or end in '.' or '.md'")
+        if title.lower() in seen:
+            errors.append(f"{where}: title used twice")
+        seen.add(title.lower())
+        qs = p.get("questions")
+        if not isinstance(qs, list) or not qs or not all(isinstance(q, str) and q for q in qs):
+            errors.append(f"{where}: 'questions' must be a non-empty list of question ids")
+            qs = []
+        elif len(set(qs)) != len(qs):
+            errors.append(f"{where}: a question is listed twice")
+        summary = p.get("summary") or ""
+        see = p.get("see") or []
+        if not isinstance(summary, str):
+            errors.append(f"{where}: 'summary' must be a string")
+            summary = ""
+        if not isinstance(see, list) or not all(isinstance(s, str) and s for s in see):
+            errors.append(f"{where}: 'see' must be a list of page names")
+            see = []
+        out.append({"title": title, "summary": summary.strip(), "questions": qs, "see": see})
+    return ([], errors) if errors else (out, [])
+
+
 def replace_generated(old, body):
     """`old` with the text between the generated markers set to `body`; the rest is kept.
     Without markers the region is added at the end."""
@@ -170,8 +226,8 @@ def slug(s):
 # ---------- reading existing notes ----------
 
 def parse_old(text):
-    """Return (tags, rating, roadmap_links) from an existing note."""
-    tags, rating, refs = [], None, []
+    """Return (tags, rating) from an existing note."""
+    tags, rating = [], None
     m = re.match(r"---\r?\n(.*?)\r?\n---", text, re.S)
     if m:
         fm = m.group(1)
@@ -181,16 +237,7 @@ def parse_old(text):
         rm = re.search(r"^rating:\s*(\d+)", fm, re.M)
         if rm:
             rating = int(rm.group(1))
-    # Only the References section's Roadmap line: links elsewhere (a Notes section, the
-    # play-through, frontmatter) are not roadmap references.
-    sec = re.search(r"^#{1,6} References[ \t]*\r?\n(.*?)(?=^#{1,6} |\Z)", text, re.M | re.S)
-    if sec:
-        for line in sec.group(1).splitlines():
-            if line.strip().startswith("Roadmap:"):
-                for r in re.findall(r"\[\[([^\]]+)\]\]", line):
-                    if r not in refs:
-                        refs.append(r)
-    return tags, rating, refs
+    return tags, rating
 
 
 def note_paths(vault):
@@ -326,7 +373,7 @@ def _outcome_body(o, misconception):
     return "\n".join(lines).strip("\n")
 
 
-def build_context(d, title, tags, rating, refs):
+def build_context(d, title, tags, rating):
     story = d.get("story") or {}
     scen = d.get("scenario") or {}
     obj = d.get("objectives") or {}
@@ -365,8 +412,6 @@ def build_context(d, title, tags, rating, refs):
         "answer": "\n".join(f"**{a['letter']}.** {_t(a['text'])}" for a in correct),
         "explanation": _t(d["explanation"]),
         "story_beat": _t(story.get("beat")),
-        "roadmap_line": ("Roadmap: " + ", ".join(f"[[{r}]]" for r in refs)) if refs else "",
-        "references": ", ".join(f"[[{r}]]" for r in refs),
     }
     blocks = {
         "scenario": [{}] if ctx["scenario_paragraph"] else [],
@@ -411,7 +456,6 @@ def build_context(d, title, tags, rating, refs):
         "resolution": [{"resolution_mermaid": game["resolution_mermaid"]}] if game.get("resolution_mermaid") else [],
         "requirements": [{"requirement": _t(r)} for r in game.get("answer_requirements") or []],
         "story_lines": [{}] if story.get("win") or story.get("fail") else [],
-        "roadmap": [{}] if refs else [],
     }
     return ctx, blocks
 
@@ -471,6 +515,6 @@ def load_template(vault):
         return fh.read().replace("\r\n", "\n")
 
 
-def render_template(tpl, d, title, tags, rating, refs):
-    ctx, blocks = build_context(d, title, tags, rating, refs)
+def render_template(tpl, d, title, tags, rating):
+    ctx, blocks = build_context(d, title, tags, rating)
     return "\n".join(_render(tpl.split("\n"), ctx, blocks)).rstrip("\n") + "\n"

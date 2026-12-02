@@ -3,8 +3,11 @@
 Usage: python -I scripts/init_vault.py [vault_dir] [--dry-run]
 (vault_dir defaults to VAULT_PATH, else ../claude-exam-questions)
 
-Copies scripts/vault_skeleton/ (the question template, the vault's CLAUDE.md schema and
-the Questions base) into the vault, and creates Questions/, raw/ and Wiki/Synthesis/.
+Copies scripts/vault_skeleton/ (the question template, the vault's CLAUDE.md schema, the
+Questions base and the graph view setup in .obsidian/graph.json: colour groups for the
+problem, objective, chapter and synthesis pages and the question categories, with index,
+log and Misconceptions filtered out) into the vault, and creates Questions/, raw/ and
+Wiki/Synthesis/.
 A changed skeleton file does not reach a vault that has it: copy it by hand.
 """
 import os

@@ -6,7 +6,7 @@
   similar <note id | path | title | chunk id> [filters]
   groups [--level note|chunk] [--wrong-only] [--threshold T] [--min-notes N] [--stats]
 
-Filters: --kind (question, objective, chapter, story, synthesis, overview, index),
+Filters: --kind (question, objective, chapter, problem, story, synthesis, overview, index),
 --chapter, --objective, --section-kind (case, answer, option, misconception,
 playthrough, resolution, notes, overview, section, synthesis), --wrong-only (wrong answer
 options). Every command takes --json. `search`, `similar` and `groups` bring the index up

@@ -17,6 +17,7 @@ _WIKILINK = re.compile(r"\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]")
 _WIKI_KINDS = {
     "Chapters": "chapter",
     "Objectives": "objective",
+    "Problems": "problem",
     "Story": "story",
     "Synthesis": "synthesis",
 }
@@ -26,7 +27,7 @@ _WIKI_KINDS = {
 class Note:
     path: str  # relative to the vault, with forward slashes
     note_id: str  # a question's `id` (stable across renames), else `path`
-    kind: str  # question, chapter, objective, story, synthesis, overview, index, page
+    kind: str  # question, chapter, objective, problem, story, synthesis, overview, index, page
     title: str
     body: str  # the text after the frontmatter
     chapter: str = ""

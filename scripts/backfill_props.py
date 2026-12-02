@@ -14,14 +14,14 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I removes it
-from qlib import resolve_vault  # noqa: E402
+from qlib import parse_flags, resolve_vault  # noqa: E402
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    args, flags = parse_flags(sys.argv[1:], {"--dry-run"})
     if len(args) > 1:
         sys.exit(__doc__)
-    vault, dry = resolve_vault(args[0] if args else None), "--dry-run" in sys.argv
+    vault, dry = resolve_vault(args[0] if args else None), "--dry-run" in flags
     changed = 0
     for f in glob.glob(os.path.join(vault, "Questions", "**", "*.md"), recursive=True):
         with open(f, encoding="utf8", newline="") as fh:

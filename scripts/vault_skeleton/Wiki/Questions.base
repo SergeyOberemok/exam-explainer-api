@@ -1,0 +1,67 @@
+filters:
+  and:
+    - file.inFolder("Questions")
+    - file.ext == "md"
+properties:
+  note.chapter:
+    displayName: Chapter
+  note.stage:
+    displayName: Stage
+  note.difficulty:
+    displayName: Difficulty
+  note.level:
+    displayName: Level
+  note.objectives:
+    displayName: Objectives
+  note.status:
+    displayName: Status
+  note.rating:
+    displayName: Rating
+views:
+  - type: table
+    name: By chapter
+    groupBy:
+      property: chapter
+      direction: ASC
+    sort:
+      - property: order
+        direction: ASC
+    order:
+      - file.name
+      - stage
+      - difficulty
+      - objectives
+      - status
+      - rating
+  - type: table
+    name: By stage
+    groupBy:
+      property: stage
+      direction: ASC
+    order:
+      - file.name
+      - chapter
+      - difficulty
+      - status
+  - type: table
+    name: Hardest first
+    sort:
+      - property: difficulty
+        direction: DESC
+    order:
+      - file.name
+      - difficulty
+      - level
+      - chapter
+      - objectives
+  - type: table
+    name: To review
+    filters:
+      or:
+        - 'status == "new"'
+        - 'rating < 60'
+    order:
+      - file.name
+      - status
+      - rating
+      - chapter

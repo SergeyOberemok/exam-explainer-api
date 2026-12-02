@@ -177,7 +177,62 @@ uv run --with pytest pytest
 - `tests/test_game_mongo.py` and the pipeline tests against a real MongoDB are opt-in: `TEST_MONGO_URL=mongodb://127.0.0.1:27017 uv run --with pytest pytest`.
 - After an intended contract change: `UPDATE_CONTRACT=1 uv run --with pytest pytest tests/test_contract.py`, then commit both this repo and `../exam-cards-game`.
 
-## The vault
+## Obsidian study vault (generated from the database)
+
+The database can be turned into an Obsidian vault that works as a wiki about the questions, their learning objectives, the misconceptions behind wrong answers and the game story. It follows the pattern in [docs/llm-wiki.md](docs/llm-wiki.md). The vault is a folder of its own, by default the sibling `../claude-exam-questions`.
+
+| Layer | Contents | Written by |
+| --- | --- | --- |
+| Raw sources | `raw/<question_id>.json`, `raw/_catalog.json` | `export_raw.py`. Never edit. |
+| Wiki: facts | `Questions/`, `Wiki/Story`, `Wiki/Chapters`, `Wiki/Objectives`, `Wiki/Misconceptions.md`, `index.md` | the scripts |
+| Wiki: synthesis | `## Synthesis` sections, `Wiki/Synthesis/` | Claude |
+| Schema | the vault's `CLAUDE.md` | copied from `scripts/vault_skeleton/`, then yours to edit |
+
+### Generate it
+
+Run these from this repository. `export_raw.py` reads MongoDB (read-only) using `DATABASE_URL` from the environment or `.env`, or the URL given as its first argument. The other scripts need only Python.
+
+```bash
+python -I scripts/init_vault.py         # 1. create the vault folder and its template (safe to repeat)
+uv run python scripts/export_raw.py     # 2. MongoDB -> raw/*.json
+python -I scripts/new_from_raw.py       # 3. one note per new question under Questions/
+python -I scripts/build_wiki.py         # 4. chapter, objective, story, misconception and index pages
+```
+
+Then in Obsidian choose **Open folder as vault** and pick `claude-exam-questions`. Start at `index.md`; `Wiki/Questions.base` has table views over the questions (needs the Bases core plugin).
+
+Only questions the pipeline has processed have objectives, a story and a play-through; run the ingest or a backfill first (see [Adding questions](#adding-questions)). Questions held for manual processing are not exported unless you pass `--include-held` to `export_raw.py`.
+
+To use another folder, give it to every script:
+
+```bash
+python -I scripts/init_vault.py D:/vaults/exam
+uv run python scripts/export_raw.py --out D:/vaults/exam/raw
+python -I scripts/new_from_raw.py D:/vaults/exam
+python -I scripts/build_wiki.py D:/vaults/exam
+```
+
+### Let Claude write the synthesis
+
+The scripts produce the facts only. Open Claude Code in the vault folder, where its `CLAUDE.md` describes the workflows, and ask:
+
+- **Ingest:** "ingest the new questions". Claude gives the new notes better titles, re-runs the scripts, updates the synthesis and appends to `log.md`.
+- **Query:** any question about the material. Claude starts from `index.md`, answers with links, and can file a good answer under `Wiki/Synthesis/`.
+- **Lint:** "health-check the wiki". Claude reports orphan pages, gaps and claims that no longer hold.
+
+### Update it after new questions
+
+Repeat steps 2-4, then ask Claude to ingest. All the scripts can be run again:
+
+- `export_raw.py` rewrites only changed files. `--clean` also deletes the files of questions no longer exported (not together with `--section`, `--source` or `--limit`).
+- `new_from_raw.py` creates notes only for new question ids and never overwrites one.
+- `build_wiki.py` rewrites only the text between the `generated` markers, so the synthesis stays.
+- Existing notes do not follow changed data by themselves: `python -I scripts/import_raw.py` re-renders them. It keeps titles, tags and ratings, and skips notes that are reviewed or have your Notes unless you pass `--force`, which keeps both.
+- `init_vault.py` never overwrites, so copy a changed template or `CLAUDE.md` into an existing vault by hand.
+
+`new_from_raw.py`, `build_wiki.py` and `import_raw.py` accept `--dry-run` to preview. All options are in [scripts/README_vault.md](scripts/README_vault.md).
+
+## The older in-repo vault
 
 - `Questions/<Topic>/<Title>.md`: Q&A cards (format in CLAUDE.md); `Templates/` holds the card template.
 - `public/roadmap.yaml` is the study roadmap. Regenerate the `roadmap/` notes with `uv run python -m claude_exam.roadmap_gen` (this wipes and rewrites `roadmap/`).

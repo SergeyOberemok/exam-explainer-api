@@ -39,6 +39,81 @@ DEFAULT_VAULT = os.path.normpath(
 )
 
 
+CATALOG_FILE = "_catalog.json"  # raw/ files starting with "_" are not questions
+
+GENERATED_START = "<!-- generated:start (build_wiki.py rewrites this part; write outside it) -->"
+GENERATED_END = "<!-- generated:end -->"
+
+
+def parse_flags(argv, allowed, valued=()):
+    """Split argv into (positionals, flags). Exits on an unknown flag, so a typo such as
+    --dryrun never turns a preview into a real run. `valued` flags take the next item."""
+    pos, flags = [], {}
+    it = iter(argv)
+    for a in it:
+        if a in valued:
+            v = next(it, None)
+            if v is None:
+                raise SystemExit(f"{a} expects a value")
+            flags.setdefault(a, []).append(v)
+        elif a in allowed:
+            flags[a] = True
+        elif a.startswith("--"):
+            raise SystemExit(f"unknown option {a} (allowed: {', '.join(sorted({*allowed, *valued}))})")
+        else:
+            pos.append(a)
+    return pos, flags
+
+
+def raw_paths(vault):
+    """The question files in raw/, without the catalog and other "_" files."""
+    return sorted(
+        p for p in glob.glob(os.path.join(vault, "raw", "*.json"))
+        if not os.path.basename(p).startswith("_")
+    )
+
+
+def load_catalog(vault):
+    path = os.path.join(vault, "raw", CATALOG_FILE)
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf8") as fh:
+        return json.load(fh)
+
+
+def page_name(title):
+    """The file name (and so the wikilink target) of a wiki page with this title."""
+    return safe_filename(title or "")
+
+
+def link(title):
+    name = page_name(title)
+    return f"[[{name}]]" if name else ""
+
+
+WIKI_FIXED_PAGES = ("index", "log", "Misconceptions", "CLAUDE")
+
+
+def wiki_page_names(catalog):
+    """Every page name build_wiki.py writes (company, chapters, objectives, fixed pages)."""
+    names = list(WIKI_FIXED_PAGES)
+    if catalog:
+        names.append(page_name(catalog.get("company")))
+        names += [page_name(s["title"]) for s in catalog.get("scenarios") or []]
+        names += [page_name(o["title"]) for o in catalog.get("objectives") or []]
+    return [n for n in names if n]
+
+
+def replace_generated(old, body):
+    """`old` with the text between the generated markers set to `body`; the rest is kept.
+    Without markers the region is added at the end."""
+    region = f"{GENERATED_START}\n{body.rstrip()}\n{GENERATED_END}"
+    start, end = old.find(GENERATED_START), old.find(GENERATED_END)
+    if start == -1 or end == -1 or end < start:
+        return (old.rstrip("\n") + "\n\n" if old.strip() else "") + region + "\n"
+    return old[:start] + region + old[end + len(GENERATED_END):]
+
+
 def resolve_vault(arg=None):
     """Return the vault directory (argument, else DEFAULT_VAULT); exit if it is not a vault."""
     vault = arg or DEFAULT_VAULT
@@ -78,10 +153,15 @@ def parse_old(text):
         rm = re.search(r"^rating:\s*(\d+)", fm, re.M)
         if rm:
             rating = int(rm.group(1))
-    ref_part = text.split("##### References", 1)[-1] if "##### References" in text else ""
-    for r in re.findall(r"\[\[([^\]]+)\]\]", ref_part):
-        if r not in refs:
-            refs.append(r)
+    # Only the References section's Roadmap line: links elsewhere (a Notes section, the
+    # play-through, frontmatter) are not roadmap references.
+    sec = re.search(r"^#{1,6} References[ \t]*\r?\n(.*?)(?=^#{1,6} |\Z)", text, re.M | re.S)
+    if sec:
+        for line in sec.group(1).splitlines():
+            if line.strip().startswith("Roadmap:"):
+                for r in re.findall(r"\[\[([^\]]+)\]\]", line):
+                    if r not in refs:
+                        refs.append(r)
     return tags, rating, refs
 
 
@@ -140,7 +220,7 @@ def safe_filename(name):
 def default_tags(d):
     scen = d.get("scenario") or {}
     dm = re.match(r"Domain (\d+)", d["section"])
-    tags = [slug(d["folder"]), scen.get("key", ""), f"domain-{dm.group(1)}" if dm else ""]
+    tags = [slug(d["folder"]), scen.get("key") or "", f"domain-{dm.group(1)}" if dm else ""]
     out = []
     for t in tags:
         t = MAP.get(t, t)
@@ -170,11 +250,14 @@ def validate(d):
             return f"'{k}' must be a string"
     scen = d.get("scenario") or {}
     story = d.get("story") or {}
-    for k in ("key", "title"):
-        if not isinstance(scen.get(k, ""), str):
+    for k in ("key", "title"):  # null when no chapter claims the scenario paragraph
+        if not isinstance(scen.get(k) or "", str):
             return f"scenario.{k} must be a string"
-    if not isinstance(story.get("stage", ""), str):
+    if not isinstance(story.get("stage") or "", str):
         return "story.stage must be a string"
+    for k in ("objectives", "game"):
+        if d.get(k) is not None and not isinstance(d[k], dict):
+            return f"'{k}' must be an object or null"
     ans = d["answers"]
     if not isinstance(ans, list) or not all(isinstance(a, dict) and a.get("letter") and a.get("text") for a in ans):
         return "answers need 'letter' and 'text'"
@@ -194,12 +277,37 @@ _PH = re.compile(r'("?)\{\{(\w+)\}\}("?)')
 _WHOLE = re.compile(r"\{\{(\w+)\}\}")
 
 
+IMPACT_CALLOUT = {"success": "success", "partial": "warning", "failure": "failure"}
+
+
+def _outcome_body(o, misconception):
+    """The lines of one strategy's callout (without the leading '> ')."""
+    lines = [f"- *{b['kind']}*: {_t(b['text'])}" for b in o.get("beats") or [] if _t(b.get("text"))]
+    for label, value in (
+        ("Consequence", o.get("consequence")),
+        ("Finding", o.get("finding")),
+        ("Next move", o.get("next_move")),
+        ("Why", o.get("reason")),
+        ("Misconception", misconception),
+    ):
+        if _t(value):
+            lines += ["", f"**{label}:** {_t(value)}"]
+    gaps = [_t(g) for g in o.get("gaps") or [] if _t(g)]
+    if gaps:
+        lines += ["", "**Gaps:**"] + [f"- {g}" for g in gaps]
+    return "\n".join(lines).strip("\n")
+
+
 def build_context(d, title, tags, rating, refs):
     story = d.get("story") or {}
     scen = d.get("scenario") or {}
+    obj = d.get("objectives") or {}
+    game = d.get("game") or {}
     dm = re.match(r"Domain (\d+)", d["section"])
     answers = d["answers"]
     correct = [a for a in answers if a.get("correct")]
+    misconceptions = {x["answer"]: x for x in obj.get("distractors") or [] if _t(x.get("misconception"))}
+    objective_titles = [k["title"] for k in obj.get("keys") or [] if k.get("title")]
     ctx = {
         "id": d["id"],
         "title": title,
@@ -208,9 +316,19 @@ def build_context(d, title, tags, rating, refs):
         "domain": d["section"],
         "domain_num": dm.group(1) if dm else "0",
         "category": d["folder"],
-        "scenario": scen.get("key", ""),
-        "scenario_title": scen.get("title", ""),
-        "stage": story.get("stage", ""),
+        "scenario": scen.get("key") or "",
+        "scenario_title": scen.get("title") or "",
+        "chapter_link": link(scen.get("title")),
+        "stage": story.get("stage") or "",
+        "order": "" if story.get("order") is None else str(story["order"]),
+        "objective_links": "\n".join(f'  - "{yq(link(t))}"' for t in objective_titles),
+        "objectives_inline": ", ".join(link(t) for t in objective_titles),
+        "difficulty": "" if obj.get("difficulty") is None else str(obj["difficulty"]),
+        "level": obj.get("level") or "",
+        "story_win": _t(story.get("win")),
+        "story_fail": _t(story.get("fail")),
+        "ask": _t(game.get("ask")),
+        "rule": _t(game.get("rule")),
         "type": d["assessment_type"],
         "correct": "[" + ", ".join(a["letter"] for a in correct) + "]",
         "source": os.path.splitext(d["source"])[0],
@@ -237,7 +355,35 @@ def build_context(d, title, tags, rating, refs):
                 "feedback": _t(a.get("feedback")),
             }
             for a in answers
+            if _t(a.get("feedback"))
         ],
+        "misconceptions_section": [{}] if misconceptions else [],
+        "misconceptions": [
+            {
+                "letter": x["answer"],
+                "misconception": _t(x["misconception"]),
+                "confused": f" · confused with {link(x['confused_with_title'])}" if x.get("confused_with_title") else "",
+            }
+            for x in misconceptions.values()
+        ],
+        "outcomes_section": [{}] if game.get("outcomes") else [],
+        "outcomes": [
+            {
+                "letter": o["answer"],
+                "label": _t(o.get("label")) or "(strategy)",
+                "impact": o.get("impact") or "",
+                "outcome_kind": IMPACT_CALLOUT.get(o.get("impact"), "note"),
+                "outcome_body": _outcome_body(o, (misconceptions.get(o["answer"]) or {}).get("misconception")),
+            }
+            for o in game.get("outcomes") or []
+        ],
+        "playthrough": [{}] if game else [],
+        "briefing": [{"role": p["role"].replace("_", " "), "text": _t(p["text"])} for p in game.get("briefing") or []],
+        "map": [{"map_mermaid": game["map_mermaid"]}] if game.get("map_mermaid") else [],
+        "resolution": [{"resolution_mermaid": game["resolution_mermaid"]}] if game.get("resolution_mermaid") else [],
+        "requirements": [{"requirement": _t(r)} for r in game.get("answer_requirements") or []],
+        "story_lines": [{}] if story.get("win") or story.get("fail") else [],
+        "roadmap": [{}] if refs else [],
     }
     return ctx, blocks
 

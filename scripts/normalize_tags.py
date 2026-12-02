@@ -11,13 +11,13 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I removes it
-from qlib import MAP, resolve_vault  # noqa: E402
+from qlib import MAP, parse_flags, resolve_vault  # noqa: E402
 
-_args = [a for a in sys.argv[1:] if not a.startswith("--")]
+_args, _flags = parse_flags(sys.argv[1:], {"--dry-run"})
 if len(_args) > 1:
     sys.exit(__doc__)
 vault = resolve_vault(_args[0] if _args else None)
-dry = "--dry-run" in sys.argv
+dry = "--dry-run" in _flags
 changed = 0
 used = collections.Counter()
 for f in glob.glob(os.path.join(vault, "Questions", "**", "*.md"), recursive=True):

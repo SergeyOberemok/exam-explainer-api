@@ -5,7 +5,8 @@ Usage:
 
 vault_dir defaults to ../claude-exam-questions (qlib.DEFAULT_VAULT).
 
-- Reads <vault>/raw/*.json (written by export_raw.py), skips every record whose id is already in a note's frontmatter.
+- Reads <vault>/raw/*.json (written by export_raw.py; `_*.json` such as the catalog are not
+  questions), skips every record whose id is already in a note's frontmatter.
 - Renders Templates/Question_Template.md into Questions/<raw folder>/<title>.md.
 - Never overwrites or edits an existing note.
 Exit code 1 if any record was invalid.
@@ -18,28 +19,22 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I removes it
 import qlib  # noqa: E402
 
+# Wiki pages (chapters, objectives) are linked by basename too, so a question may not
+# take one of their names; build_wiki.py checks the other direction.
+
 
 def parse_args(argv):
-    opts = {"vault": None, "dry": False, "only": None, "titles": {}}
-    it = iter(argv)
-    for a in it:
-        if a == "--dry-run":
-            opts["dry"] = True
-        elif a == "--only":
-            opts["only"] = next(it, None)
-        elif a == "--title":
-            kv = next(it, "")
-            k, _, v = kv.partition("=")
-            if not v:
-                sys.exit("--title expects <id>=<Name>")
-            opts["titles"][k] = v
-        elif a.startswith("--"):
-            sys.exit(f"unknown option {a}")
-        elif opts["vault"] is None:
-            opts["vault"] = a
-        else:
-            sys.exit("only one vault directory expected")
-    return opts
+    pos, flags = qlib.parse_flags(argv, {"--dry-run"}, valued={"--only", "--title"})
+    if len(pos) > 1:
+        sys.exit("only one vault directory expected")
+    titles = {}
+    for kv in flags.get("--title", []):
+        k, _, v = kv.partition("=")
+        if not v:
+            sys.exit("--title expects <id>=<Name>")
+        titles[k] = v
+    only = flags.get("--only", [None])[-1]
+    return {"vault": pos[0] if pos else None, "dry": "--dry-run" in flags, "only": only, "titles": titles}
 
 
 def main():
@@ -48,9 +43,15 @@ def main():
     tpl = qlib.load_template(vault)
     known = qlib.existing_ids(vault)
     taken = {os.path.splitext(os.path.basename(p))[0].lower() for p in glob.glob(os.path.join(vault, "**", "*.md"), recursive=True)}
+    taken |= {n.lower() for n in qlib.wiki_page_names(qlib.load_catalog(vault))}
 
     created = skipped = errors = 0
-    for path in sorted(glob.glob(os.path.join(vault, "raw", "*.json"))):
+    paths = qlib.raw_paths(vault)
+    if o["only"]:  # raw files are named <id>.json
+        paths = [p for p in paths if os.path.basename(p) == f"{o['only']}.json"]
+        if not paths:
+            sys.exit(f"no raw/{o['only']}.json")
+    for path in paths:
         name = os.path.basename(path)
         try:
             with open(path, encoding="utf8") as fh:
@@ -64,13 +65,13 @@ def main():
             print(f"ERROR  {name}: {err}")
             errors += 1
             continue
-        if o["only"] and d["id"] != o["only"]:
-            continue
         if d["id"] in known:
             skipped += 1
             continue
 
         title = qlib.safe_filename(o["titles"].get(d["id"]) or qlib.make_title(d["stem"]))
+        if title.lower().endswith(".md"):  # "…CLAUDE.md.md": Obsidian reads [[…CLAUDE.md]] as a file extension
+            title += " file"
         if not title:
             print(f"ERROR  {name}: empty title")
             errors += 1

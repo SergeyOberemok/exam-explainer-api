@@ -100,6 +100,69 @@ def test_write_if_changed_is_idempotent(tmp_path):
     assert mod.write_if_changed(path, "b\n") is True
 
 
+def test_objective_records_without_text_hash_are_kept():
+    # question_objectives records store no text_hash: they used to be dropped, all of them.
+    mod = script()
+    doc = question()
+    record = {
+        "objectives": ["agents-loop-control"],
+        "level": "apply",
+        "difficulty": 2,
+        "tempting": [2],
+        "distractors": [{"misconception": "thinks one", "confused_with": "agents-loop-control"}, None, None],
+    }
+    obj = mod.build_export(doc, record)["objectives"]
+    assert obj["keys"][0]["key"] == "agents-loop-control" and obj["tempting"] == ["c"]
+    assert obj["distractors"][0]["confused_with_title"]
+
+
+def game_doc(question_id, held=False):
+    common = {"entity_ids": [], "condition_id": "", "source_status": "explicit", "added": False}
+    node = {"id": "n1", "type": "start", "label": "Start", "is_question": False, **common}
+    ask = {"id": "n2", "type": "decision", "label": "Which?", "is_question": True, **common}
+    edge = {"source": "n1", "target": "n2", "type": "next", "label": "", "source_status": "explicit", "added": False}
+    return {
+        "question_id": question_id,
+        "held": held,
+        "public": {
+            "briefing": [{"role": "context", "text": "A team."}],
+            "ask": {"text": "Which?"},
+            "tools": [{"index": 0, "label": "Use one"}],
+            "map": {"nodes": [node, ask], "edges": [edge]},
+        },
+        "key": {
+            "rule": "Pick two.",
+            "answer_requirements": ["needs two"],
+            "resolution_flow": {"nodes": [], "edges": []},
+            "outcomes": [
+                {"index": 0, "verdict": "wrong", "impact": "failure", "consequence": "Breaks.",
+                 "beats": [{"kind": "action", "text": "They try one."}], "finding": "f", "next_move": "n"},
+            ],
+        },
+    }
+
+
+def test_game_play_through_is_exported_and_held_is_null():
+    mod = script()
+    doc = question()
+    game = mod.build_export(doc, game=game_doc(str(doc["_id"])))["game"]
+    assert game["ask"] == "Which?" and game["rule"] == "Pick two."
+    assert game["map_mermaid"].startswith("flowchart TD") and game["resolution_mermaid"] == ""
+    assert game["outcomes"][0]["answer"] == "a" and game["outcomes"][0]["label"] == "Use one"
+    assert mod.build_export(doc, game=game_doc(str(doc["_id"]), held=True))["game"] is None
+    json.dumps(game)
+
+
+def test_clean_with_a_filter_is_refused(tmp_path):
+    mod = script()
+    import pytest
+
+    with pytest.raises(ValueError):
+        mod.export(FakeDb(examination=[question()]), tmp_path, clean=True, source="file.json")
+    with pytest.raises(SystemExit):
+        mod.main(["mongodb://unused/db", "--clean", "--limit", "3"])
+
+
 def test_export_skips_held_and_cleans(tmp_path):
     mod = script()
     keep, held = question(), question(pipeline_mode="manual")
@@ -108,7 +171,9 @@ def test_export_skips_held_and_cleans(tmp_path):
 
     counts = mod.export(db, tmp_path, clean=True)
     assert counts == {"exported": 1, "written": 1, "removed": 1}
-    assert sorted(p.name for p in tmp_path.glob("*.json")) == [f"{keep['_id']}.json"]
+    assert {p.name for p in tmp_path.glob("*.json")} == {"_catalog.json", f"{keep['_id']}.json"}
+    catalog = json.loads((tmp_path / "_catalog.json").read_text(encoding="utf-8"))
+    assert catalog["company"] and catalog["scenarios"] and catalog["objectives"]
 
     assert mod.export(db, tmp_path)["written"] == 0
     assert mod.export(db, tmp_path, include_held=True)["exported"] == 2

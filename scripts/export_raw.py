@@ -3,9 +3,12 @@
 The files land in the study vault's `raw/` folder (`../claude-exam-questions/raw/`),
 from where they are turned into Obsidian cards. Each file carries the question with its
 answer key and what the pipeline derived: learning objectives (with the misconception
-behind each wrong answer) and the place in the game's story. A record written for an
-older text of the question is left out (null). Read-only on the database; a file is
-rewritten only when its content changed, so a second run writes nothing.
+behind each wrong answer), the place in the game's story (with its win / fail lines) and
+the play-through of the composed game document (briefing, maps as Mermaid, the outcome
+and play-out of every answer). A record written for an older text of the question, or a
+held game document, is left out (null). `_catalog.json` holds the story and objective
+catalogs. Read-only on the database; a file is rewritten only when its content changed,
+so a second run writes nothing.
 
 Usage: uv run python scripts/export_raw.py [DATABASE_URL] [--out DIR] [--section TEXT]
                                            [--source NAME] [--include-held] [--limit N] [--clean]
@@ -14,7 +17,7 @@ Usage: uv run python scripts/export_raw.py [DATABASE_URL] [--out DIR] [--section
   --source NAME    only questions imported from NAME
   --include-held   also export questions held for manual processing
   --limit N        stop after N questions
-  --clean          delete files in DIR of questions no longer exported
+  --clean          delete files in DIR of questions no longer exported (not with a filter)
 Without DATABASE_URL the one from the environment or `.env` is used.
 """
 
@@ -23,21 +26,30 @@ import json
 import sys
 from pathlib import Path
 
+from pydantic import ValidationError
 from pymongo import MongoClient
 
 from claude_exam.api.config import database_url
 from claude_exam.api.game.domain import chapter_of, correct_indices, usable_story
-from claude_exam.api.objective_catalog import BY_KEY as OBJECTIVE_BY_KEY
+from claude_exam.api.objective_catalog import BY_KEY as OBJECTIVE_BY_KEY, OBJECTIVES
+from claude_exam.api.pipeline.flow import mermaid
 from claude_exam.api.scenario_catalog import (
     BY_KEY as SCENARIO_BY_KEY,
+    COMPANY,
+    COMPANY_INTRO,
+    SCENARIOS,
+    STAGES,
     split_scenario,
     text_hash,
 )
+from claude_exam.api.schemas import GameFlow
 from claude_exam.html_clean import clean_plain
 from claude_exam.paths import REPO_ROOT
 from claude_exam.section_map import folder_for_section
 
 DEFAULT_OUT = REPO_ROOT.parent / "claude-exam-questions" / "raw"
+# The catalogs, next to the questions; names starting with "_" are not questions.
+CATALOG_FILE = "_catalog.json"
 
 
 def _text(value: object) -> str:
@@ -52,7 +64,11 @@ def _folder(section: str) -> str | None:
 
 
 def _objectives(doc: dict, record: dict | None, correct: set[int]) -> dict | None:
-    if not isinstance(record, dict) or record.get("text_hash") != text_hash(doc):
+    # Objective records carry no text_hash (questions are never edited); one that does
+    # and was written for another text is left out.
+    if not isinstance(record, dict):
+        return None
+    if "text_hash" in record and record["text_hash"] != text_hash(doc):
         return None
     keys = [
         {"key": k, "title": OBJECTIVE_BY_KEY[k].title}
@@ -64,18 +80,97 @@ def _objectives(doc: dict, record: dict | None, correct: set[int]) -> dict | Non
         if i in correct or not isinstance(item, dict):
             continue
         confused = item.get("confused_with")
+        confused = confused if isinstance(confused, str) and confused in OBJECTIVE_BY_KEY else None
         distractors.append(
             {
                 "answer": chr(ord("a") + i),
                 "misconception": _text(item.get("misconception")),
-                "confused_with": confused if isinstance(confused, str) else None,
+                "confused_with": confused,
+                "confused_with_title": OBJECTIVE_BY_KEY[confused].title if confused else None,
             }
         )
     return {
         "keys": keys,
         "level": record.get("level"),
         "difficulty": record.get("difficulty"),
+        "tempting": [chr(ord("a") + i) for i in record.get("tempting") or [] if isinstance(i, int)],
         "distractors": distractors,
+    }
+
+
+def _mermaid(flow: object) -> str:
+    """A stored flow as a Mermaid `flowchart TD`, "" when it has no nodes or does not read."""
+    if not isinstance(flow, dict) or not flow.get("nodes"):
+        return ""
+    try:
+        return mermaid(GameFlow.model_validate(flow))
+    except (ValidationError, KeyError):
+        return ""
+
+
+def _strings(value: object) -> list[str]:
+    return [_text(v) for v in value or [] if isinstance(v, str)] if isinstance(value, list) else []
+
+
+def _game(game: dict | None) -> dict | None:
+    """What the composed game document adds: the play-through. None without one or when held."""
+    if not isinstance(game, dict) or game.get("held"):
+        return None
+    public, key = game.get("public") or {}, game.get("key") or {}
+    outcomes = []
+    for item in key.get("outcomes") or []:
+        if not isinstance(item, dict) or not isinstance(item.get("index"), int):
+            continue
+        outcomes.append(
+            {
+                "answer": chr(ord("a") + item["index"]),
+                "label": "",
+                "verdict": item.get("verdict") or "",
+                "impact": item.get("impact") or "",
+                "consequence": _text(item.get("consequence")),
+                "reason": _text(item.get("reason")),
+                "gaps": _strings(item.get("gaps")),
+                "beats": [
+                    {"kind": b.get("kind") or "", "text": _text(b.get("text"))}
+                    for b in item.get("beats") or []
+                    if isinstance(b, dict)
+                ],
+                "finding": _text(item.get("finding")),
+                "next_move": _text(item.get("next_move")),
+            }
+        )
+    labels = {t.get("index"): _text(t.get("label")) for t in public.get("tools") or [] if isinstance(t, dict)}
+    for o in outcomes:
+        o["label"] = labels.get(ord(o["answer"]) - ord("a"), "")
+    return {
+        "briefing": [
+            {"role": p.get("role") or "", "text": _text(p.get("text"))}
+            for p in public.get("briefing") or []
+            if isinstance(p, dict)
+        ],
+        "ask": _text((public.get("ask") or {}).get("text")),
+        "map_mermaid": _mermaid(public.get("map")),
+        "rule": _text(key.get("rule")),
+        "answer_requirements": _strings(key.get("answer_requirements")),
+        "resolution_mermaid": _mermaid(key.get("resolution_flow")),
+        "outcomes": outcomes,
+    }
+
+
+def build_catalog() -> dict:
+    """The story and objective catalogs, for the vault's wiki pages (raw/_catalog.json)."""
+    return {
+        "company": COMPANY,
+        "company_intro": COMPANY_INTRO,
+        "stages": [{"key": s.key, "title": s.title, "description": s.description} for s in STAGES],
+        "scenarios": [
+            {"key": s.key, "title": s.title, "district": s.district, "intro": s.intro, "outro": s.outro}
+            for s in SCENARIOS
+        ],
+        "objectives": [
+            {"key": o.key, "section": o.section, "title": o.title, "statement": o.statement}
+            for o in OBJECTIVES
+        ],
     }
 
 
@@ -92,7 +187,22 @@ def _scenario(doc: dict, story: dict | None) -> dict | None:
     }
 
 
-def build_export(doc: dict, objectives: dict | None = None, story: dict | None = None) -> dict:
+def _story(usable: dict | None) -> dict | None:
+    if not usable:
+        return None
+    return {
+        "scenario": usable.get("scenario"),
+        "stage": usable.get("stage"),
+        "order": usable.get("order") if isinstance(usable.get("order"), int) else None,
+        "beat": usable.get("beat") or "",
+        "win": usable.get("win") or "",
+        "fail": usable.get("fail") or "",
+    }
+
+
+def build_export(
+    doc: dict, objectives: dict | None = None, story: dict | None = None, game: dict | None = None
+) -> dict:
     """One question as the plain dict written to its file: strings and lists only."""
     prompt = doc.get("prompt") or {}
     answers = prompt.get("answers") or []
@@ -122,11 +232,8 @@ def build_export(doc: dict, objectives: dict | None = None, story: dict | None =
         "explanation": _text(prompt.get("explanation")),
         "related_lectures": list(doc.get("related_lectures") or []),
         "objectives": _objectives(doc, objectives, correct),
-        "story": (
-            {"scenario": usable.get("scenario"), "stage": usable.get("stage"), "beat": usable.get("beat") or ""}
-            if usable
-            else None
-        ),
+        "story": _story(usable),
+        "game": _game(game),
     }
 
 
@@ -150,8 +257,11 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
         query["source"] = source
     if not include_held:
         query["pipeline_mode"] = {"$ne": "manual"}
+    if clean and (section or source or limit):
+        raise ValueError("--clean deletes every file not exported, so it cannot be combined with a filter")
     objectives = {r["question_id"]: r for r in db["question_objectives"].find()}
     stories = {r["question_id"]: r for r in db["question_story"].find()}
+    games = {r["question_id"]: r for r in db["game_question"].find()}  # held ones: _game drops them
 
     counts = {"exported": 0, "written": 0, "removed": 0}
     seen: set[str] = set()
@@ -161,14 +271,15 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
         if limit and counts["exported"] >= limit:
             break
         qid = str(doc["_id"])
-        item = build_export(doc, objectives.get(qid), stories.get(qid))
+        item = build_export(doc, objectives.get(qid), stories.get(qid), games.get(qid))
         seen.add(qid)
         counts["exported"] += 1
         counts["written"] += write_if_changed(out / f"{qid}.json", render(item))
+    write_if_changed(out / CATALOG_FILE, render(build_catalog()))
 
     if clean:
         for path in out.glob("*.json"):
-            if path.stem not in seen:
+            if path.stem not in seen and not path.name.startswith("_"):
                 path.unlink()
                 counts["removed"] += 1
     return counts
@@ -184,6 +295,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--clean", action="store_true")
     args = parser.parse_args(argv)
+    if args.clean and (args.section or args.source or args.limit):
+        parser.error("--clean cannot be combined with --section, --source or --limit")
 
     db = MongoClient(database_url(args.database_url)).get_default_database()
     counts = export(

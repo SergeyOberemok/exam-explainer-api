@@ -18,7 +18,10 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I removes it
-from qlib import norm, parse_old, load_template, render_template, resolve_vault, validate, safe_filename  # noqa: E402
+from qlib import (  # noqa: E402
+    load_template, norm, parse_flags, parse_old, raw_paths, render_template, resolve_vault,
+    safe_filename, validate,
+)
 
 
 def read(path):
@@ -37,19 +40,24 @@ def notes_section(text):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    dry, force = "--dry-run" in sys.argv, "--force" in sys.argv
+    args, flags = parse_flags(sys.argv[1:], {"--dry-run", "--force"})
+    dry, force = "--dry-run" in flags, "--force" in flags
     if len(args) > 1:
         sys.exit(__doc__)
     vault = resolve_vault(args[0] if args else None)
     tpl = load_template(vault)
-    raws = [json.loads(read(f)) for f in sorted(glob.glob(os.path.join(vault, "raw", "*.json")))]
+    raws, problems = [], []
+    for f in raw_paths(vault):
+        try:
+            raws.append(json.loads(read(f)))
+        except (OSError, ValueError) as e:
+            problems.append(f"UNREADABLE {os.path.basename(f)}: {e}")
     qdir = os.path.join(vault, "Questions")
     notes = {f: read(f) for f in glob.glob(os.path.join(qdir, "**", "*.md"), recursive=True)}
     idx = {f: norm(t) for f, t in notes.items()}
 
     # ---- pass 1: match + validate + render in memory, write nothing ----
-    plan, used, targets, problems = [], set(), set(), []
+    plan, used, targets = [], set(), set()
     for d in raws:
         err = validate(d)
         if err:

@@ -1,0 +1,94 @@
+# CLAUDE.md: how this vault works
+
+This Obsidian vault is a wiki about the question bank of a Claude certification exam
+and about the game built on it. It follows the "LLM wiki" pattern. Scripts compile the
+facts from the database. Claude maintains the synthesis on top of them. The person using
+the vault reads it, asks questions and rates their understanding.
+
+The scripts live in the API repository (`../exam-explainer-api/scripts/`, see its
+`README_vault.md`). Run them from that folder.
+
+## Layers
+
+| Layer | What | Who writes it |
+| --- | --- | --- |
+| `raw/*.json` | One file per question, exported from MongoDB (question, key, feedback, objectives, misconceptions, story, game play-through). `raw/_catalog.json`: company, stages, chapters, objectives. | `export_raw.py` only. **Never edit.** |
+| `Questions/<Category>/<Title>.md` | One note per question, rendered from `Templates/Question_Template.md`. | `new_from_raw.py` creates; `import_raw.py` re-renders. By hand: only `rating`, `status`, `tags`, the file name, the `Roadmap:` line, and a trailing `##### Notes` section. |
+| `Wiki/Story`, `Wiki/Chapters`, `Wiki/Objectives`, `Wiki/Misconceptions.md`, `index.md` | Entity and overview pages. | `build_wiki.py` writes **only between** `<!-- generated:start … -->` and `<!-- generated:end -->`. Claude writes the `## Synthesis` section below the generated part. |
+| `Wiki/Synthesis/*.md` | Analyses, comparisons, answers worth keeping, study guides. | Claude. |
+| `log.md` | Append-only timeline. | `build_wiki.py` and Claude. |
+| `Wiki/Questions.base` | Table views over the question notes. | By hand. |
+
+Facts (what a question asks, which answer is right, which objective it trains) come from
+`raw/`. Never contradict them in synthesis. If something in `raw/` looks wrong, write
+it under **Open issues** in the page's Synthesis section, and log it. Fixing it happens
+in the database, followed by a new export.
+
+## Conventions
+
+- Link with `[[Page Name]]`. Obsidian resolves links by file name, so a question note
+  must never share a name with a wiki page (`build_wiki.py` refuses to run if one does).
+- Note titles state the decision ("Independent reviewer instead of same-context
+  self-review"). They have no `: ? / # [ ] |`, and must not end in `.md` (Obsidian would
+  read the link as a file extension).
+- Frontmatter on question notes:
+  - `id`, `category`, `domain`, `chapter` (a link), `stage`, `order`, `objectives`
+    (links), `difficulty` (1-3), `level`, `correct`;
+  - `status` (`new` → `reviewed`) and `rating` (0-100, self-assessed).
+- Synthesis pages carry frontmatter `type: synthesis`, `summary: <one line>`, `sources:`
+  (a list of the links they rest on), and `updated: YYYY-MM-DD`.
+- Keep a synthesis page to one topic. Cite the question notes it rests on.
+- Log entries start with `## [YYYY-MM-DD] <kind> | <title>`. Kinds: `build`, `ingest`,
+  `query`, `lint`, `rename`.
+
+## Workflows
+
+### Ingest (new questions arrived in the database)
+1. From the API repo:
+   ```
+   uv run python scripts/export_raw.py
+   python -I scripts/new_from_raw.py --dry-run
+   python -I scripts/new_from_raw.py
+   python -I scripts/build_wiki.py
+   ```
+2. Read each new note (the `CREATE` lines). Titles are cut from the stem and are often
+   clumsy. Rename each such note to a short decision-shaped title ("Independent reviewer
+   instead of self-review"). Notes are matched by `id`, so renaming is safe. Then:
+   - Run `import_raw.py`, which updates the `# Title` heading to match the new file name.
+     It skips notes that are `reviewed` or have Notes; give it `--force` for those.
+   - Run `build_wiki.py` to update the links.
+   - Log a `rename`.
+3. For every chapter and objective that gained questions, update its `## Synthesis`:
+   - what the questions have in common;
+   - the decisive distinction they test;
+   - how this connects to other objectives (see "Mistaken for this objective");
+   - contradictions with what the page already said.
+4. Add or update `Wiki/Synthesis/*` pages when a pattern spans pages, for example "self-review vs
+   independent review across chapters".
+5. Run `build_wiki.py` again (it lists Synthesis pages in `index.md`), then append an
+   `ingest` entry to `log.md`: what was added, which pages were touched.
+
+### Query (the user asks something)
+1. Read `index.md` first, then the pages it points to, then the question notes.
+2. Answer with links to the notes and pages used.
+3. If the answer is worth keeping (a comparison, an explanation that took work, a study
+   plan), file it as `Wiki/Synthesis/<Title>.md`, run `build_wiki.py`, and log a `query`.
+
+### Lint (periodically, or when asked to "health-check the wiki")
+Report, then fix what is safe to fix:
+- question notes no wiki page links to (orphans), and wiki pages with no inbound links;
+- questions whose raw `objectives` or `game` is null (the pipeline has not finished them);
+- objectives with fewer than 2 questions, and chapters or stages with no questions (gaps
+  worth new practice questions);
+- notes still titled from a cut-off stem;
+- synthesis claims that newer questions contradict, or that cite notes that no longer exist;
+- frequent confusion pairs on [[Misconceptions]] with no synthesis page explaining the
+  difference.
+
+Log a `lint` entry with the findings.
+
+## What not to do
+- Do not edit `raw/`, `Templates/` or the generated regions. They are overwritten.
+- Do not change a question's Question, Answer, Explanation or play-through text in its
+  note. `import_raw.py` re-renders them from `raw/`.
+- Do not invent ratings or notes for the user.

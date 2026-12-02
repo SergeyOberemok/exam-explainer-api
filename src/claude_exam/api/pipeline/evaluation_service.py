@@ -50,6 +50,8 @@ class EvaluationEvent(BaseModel):
     stage: str
     status: str
     tokens: int = 0
+    # Model replies the step needed (0: no model call, or not known, as in a saving run).
+    attempts: int = 0
     seconds: float = 0
     detail: str = ""
     warnings: list[str] = []

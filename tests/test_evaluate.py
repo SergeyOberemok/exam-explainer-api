@@ -69,16 +69,18 @@ def test_a_dry_run_streams_one_line_per_step_and_writes_nothing():
     mongo, ica = FakeMongo([q]), ScriptedIca()
     client = client_for(mongo, ica)
     before = written(mongo)
-    stages = ["decompose", "icons", "flow", "resolve", "objectives"]
+    stages = ["decompose", "icons", "flow", "resolve", "playout", "objectives"]
     response = client.post(f"/evaluate/questions/{q['_id']}/run", json={"stages": stages})
     assert response.status_code == 200
     events = lines(response)
     assert [e["stage"] for e in events] == [*stages, "done"]
-    assert [e["status"] for e in events[:4]] == ["ok"] * 4
-    assert events[4]["status"].startswith("skipped")
+    assert [e["status"] for e in events[:5]] == ["ok"] * 5
+    assert all(e["attempts"] >= 1 for e in events[:5])
+    assert events[5]["status"].startswith("skipped")
     result = events[-1]["result"]
     assert result["decomposition"] and result["parts"][-1]["role"] == "ask"
     assert result["resolution"]["rule"]
+    assert result["playout"]["options"][0]["beats"]
     assert result["entities"]["question_icon"] and result["mermaid"]["flow"].startswith("flowchart")
     assert "code_flow" not in result and set(result["mermaid"]) == {"flow", "resolution"}
     assert written(mongo) == before

@@ -21,3 +21,5 @@ Dockerfile
 docker-compose.yml
 frontend/node_modules
 frontend/dist
+# A local build of the page: the image builds its own.
+src/claude_exam/api/static/evaluate

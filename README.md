@@ -3,7 +3,7 @@
 A FastAPI backend for a Claude certification exam question bank, plus the Obsidian vault (study cards and roadmap) it grew out of. It:
 
 - stores practice-exam questions in MongoDB and serves them through study routes (with answer key) and a game API (`/v2/game`, no answer key until answered) for a Unity client;
-- turns an uploaded exam file into playable questions through an IBM Consulting Advantage (ICA) pipeline: learning objectives, story, a decomposition with its parts and entities, the beat, icons, the pre-answer flow and its resolution, composed into one game document per question;
+- turns an uploaded exam file into playable questions through an IBM Consulting Advantage (ICA) pipeline: learning objectives, story, a decomposition with its parts and entities, the beat, icons, the pre-answer flow and its resolution, the answers played out as strategies, composed into one game document per question;
 - keeps a Markdown vault (`Questions/`, `roadmap/`) with a small MCP server and Claude Code skills for studying.
 
 See [CLAUDE.md](CLAUDE.md) for the detailed design of each part.
@@ -55,13 +55,13 @@ Errors are `{"detail": "...", "code": "..."}`. Game responses are flat and null-
 
 ## Testing the extraction pipeline (UI)
 
-With the API running, open <http://127.0.0.1:8000/evaluate/ui/> to try a prompt or gate change on one question. Find a question by id or by its text, pick the steps to run, and see each result (steps, parts, entities, icons, decomposition, beat, flow, resolution, game card, raw JSON). Runs are dry by default: nothing is written to the database unless "save to database" is ticked. If `API_KEY` is set, enter it in the page's key field.
+With the API running, open <http://127.0.0.1:8000/evaluate/ui/> to try a prompt or gate change on one question. Find a question by id or by its text, pick the steps to run, and see each result (steps, parts, entities, icons, decomposition, beat, flow, resolution, strategies, game card, raw JSON). Runs are dry by default: nothing is written to the database unless "save to database" is ticked. If `API_KEY` is set, enter it in the page's key field.
 
-The page is a Svelte 5 + Tailwind v4 app in `frontend/`, built into `src/claude_exam/api/static/evaluate/` (not tracked). Build it once before serving it locally: `cd frontend && npm install && npm run build`. For live editing run `npm run dev` there (Vite proxies the API on `http://127.0.0.1:8000`, or set `API_URL`). The Docker image builds it in a Node stage.
+The page is a Svelte 5 + Tailwind v4 app in `frontend/`, built into `src/claude_exam/api/static/evaluate/` (not tracked). Build it once before serving it locally: `cd frontend && npm ci && npm run build`. For live editing run `npm run dev` there (Vite proxies the API on `http://127.0.0.1:8000`, or set `API_URL`). The Docker image builds it in a Node stage.
 
 ## Adding questions
 
-Upload a practice-exam JSON file to `POST /examination/import` (use `?dry_run=true` first to see the report: new, duplicates, unplayable, unknown scenarios/sections). The import starts a `full` job: `objectives → story → decompose → beat → icons → flow → resolve → compose`. Re-uploading the same file is safe (duplicates are skipped).
+Upload a practice-exam JSON file to `POST /examination/import` (use `?dry_run=true` first to see the report: new, duplicates, unplayable, unknown scenarios/sections). The import starts a `full` job: `objectives → story → decompose → beat → icons → flow → resolve → playout → compose`. Re-uploading the same file is safe (duplicates are skipped).
 
 To resume a broken import or apply a changed prompt or catalog, call `POST /examination/pipeline/backfill` (each step's input key notices what changed). The `ingest-exam` Claude Code skill runs this end to end.
 

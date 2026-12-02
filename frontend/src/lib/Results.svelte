@@ -14,7 +14,9 @@
   let stepsValue = $derived(ui.steps.length || ui.planned.length ? ui.steps : null);
 
   const IMPACT = { success: "ok", partial: "warn", failure: "bad" };
-  const statusTone = (s) => (s === "ok" ? "ok" : s.startsWith("failed") ? "bad" : "warn");
+  const BEAT = { action: "", effect: "warn", signal: "ok" };
+  // "ok" is a dry step, "ok or current" a saving one.
+  const statusTone = (s) => (s.startsWith("ok") ? "ok" : s.startsWith("failed") ? "bad" : "warn");
   const sourceTone = (s) => (s === "explicit" ? "ok" : s === "inferred" ? "warn" : "");
   const list = (a) => (a || []).join(", ");
   const entityHead = ["name", "kind", "ref", "icon", "aliases"];
@@ -31,6 +33,23 @@
 
 {#snippet pairs(obj)}
   <div class="kv">{#each Object.entries(obj || {}) as [k, v]}<span>{k}</span><span>{v}</span>{/each}</div>
+{/snippet}
+
+<!-- One answer tried as a strategy: `OptionPlayout`, and the same fields of a `GameOutcome`. -->
+{#snippet strategy(o, impact)}
+  <h3>{LETTER(o.index)} {#if impact}<Chip tone={IMPACT[impact]}>{impact}</Chip>{/if}</h3>
+  <Table headers={["beat", "text"]} cell={chipCell}
+    rows={(o.beats || []).map((b) => [{ chip: b.kind, tone: BEAT[b.kind] }, b.text])} />
+  <div class="kv mt-1"><span>finding</span><span>{o.finding || "—"}</span><span>next move</span><span>{o.next_move || "—"}</span></div>
+{/snippet}
+
+{#snippet flowTables(f)}
+  <h3>Nodes ({f.nodes.length})</h3>
+  <Table headers={["id", "type", "label", "entities", "flags"]} cell={chipCell}
+    rows={f.nodes.map((n) => [n.id, { chip: n.type }, n.label, list(n.entity_ids),
+      [n.is_question && "question", n.added && "added", n.condition_id].filter(Boolean).join(", ")])} />
+  <h3>Edges ({f.edges.length})</h3>
+  <Table headers={["source → target", "type", "label"]} rows={f.edges.map((e) => [`${e.source} → ${e.target}`, e.type, e.label])} />
 {/snippet}
 
 <section class="flex min-w-0 flex-col gap-3">
@@ -139,12 +158,7 @@
         <span>reason</span><span>{v.reason}</span><span>trigger</span><span>{f.trigger ?? ""}</span>
       </div>
       <div class="my-2"><Diagram source={m.flow} /></div>
-      <h3>Nodes ({f.nodes.length})</h3>
-      <Table headers={["id", "type", "label", "entities", "flags"]} cell={chipCell}
-        rows={f.nodes.map((n) => [n.id, { chip: n.type }, n.label, list(n.entity_ids),
-          [n.is_question && "question", n.added && "added", n.condition_id].filter(Boolean).join(", ")])} />
-      <h3>Edges ({f.edges.length})</h3>
-      <Table headers={["source → target", "type", "label"]} rows={f.edges.map((e) => [`${e.source} → ${e.target}`, e.type, e.label])} />
+      {@render flowTables(f)}
     {/snippet}
   </Panel>
 
@@ -163,6 +177,14 @@
     {/snippet}
   </Panel>
 
+  <Panel id="playout" title="Strategies (each answer played out)" {source} value={r.playout}>
+    {#snippet children(p)}
+      {#each p.options as o}
+        {@render strategy(o, r.resolution?.options.find((x) => x.index === o.index)?.impact)}
+      {/each}
+    {/snippet}
+  </Panel>
+
   {#if r.game || !r.game_missing?.length}
     <Panel id="game" title="Game card (compose, /v2/game)" {source} value={r.game}>
       {#snippet children(g)}
@@ -175,6 +197,10 @@
         <Table headers={["role", "text", "cast"]} cell={chipCell}
           rows={[...card.briefing.map((x) => [{ chip: x.role }, x.text, x.entity_ids.map(member).join(", ")]),
             [{ chip: "ask", tone: "ok" }, card.ask.text, card.ask.entity_ids.map(member).join(", ")]]} />
+        {#if card.requirements?.length}
+          <h3>Requirements</h3>
+          <ul class="list-disc pl-5">{#each card.requirements as q}<li>{q}</li>{/each}</ul>
+        {/if}
         <h3>2. Tools</h3>
         <Table headers={["", "icon", "label", "made of", "text"]}
           rows={card.tools.map((t) => [LETTER(t.index), t.icon || "—", t.label, t.components.map(member).join(", "), t.text])} />
@@ -187,11 +213,18 @@
             rows={card.actions.map((a) => [a.sequence, a.icon, a.name, a.actor ? member(a.actor) : "—", a.target ? member(a.target) : "—",
               a.inputs.map(member).join(", ") || "—", a.outputs.map(member).join(", ") || "—"])} />
         {:else}<p class="muted">no actions</p>{/if}
+        <h3>3. Map</h3>
+        {#if card.map?.nodes?.length}{@render flowTables(card.map)}{:else}<p class="muted">no map</p>{/if}
         <h3>4. Outcomes (after answering)</h3>
         <Table headers={["", "impact", "consequence", "misconception"]} cell={chipCell}
           rows={key.outcomes.map((o) => [LETTER(o.index) + (o.index === key.correct ? " ✓" : ""), { chip: o.impact, tone: IMPACT[o.impact] },
             o.consequence, o.misconception || "—"])} />
         <div class="kv mt-2"><span>win</span><span>{key.win || "—"}</span><span>fail</span><span>{key.fail || "—"}</span><span>rule</span><span>{key.rule || "—"}</span></div>
+        {#if key.outcomes.some((o) => o.beats?.length)}
+          <details><summary><strong>Strategies in the key</strong></summary>
+            {#each key.outcomes as o}{@render strategy(o, o.impact)}{/each}
+          </details>
+        {/if}
       {/snippet}
     </Panel>
   {:else}

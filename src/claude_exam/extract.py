@@ -1,3 +1,4 @@
+import html
 import json
 import sys
 from collections import Counter
@@ -5,10 +6,33 @@ from pathlib import Path
 
 from claude_exam.explanation_parse import is_explanation_based, parse_explanation
 from claude_exam.html_clean import clean_plain, clean_question
+from claude_exam.paths import REPO_ROOT
 from claude_exam.section_map import folder_for_section
-from claude_exam.vault_scan import QUESTIONS_DIR, REPO_ROOT, find_existing, load_vault
 
 STAGING_DIR = REPO_ROOT / ".staging"
+# The old in-repo vault, where staged records skip questions it already has. The study
+# vault moved to ../claude-exam-questions (built from the database), so this folder is
+# gone and the check finds nothing: every record is staged.
+QUESTIONS_DIR = REPO_ROOT / "Questions"
+
+SNIPPET_LEN = 50
+QUESTION_MARKER = "QUESTION:"
+
+
+def load_vault(questions_dir: Path = QUESTIONS_DIR) -> list[tuple[Path, str]]:
+    return [(p, p.read_text(encoding="utf-8")) for p in questions_dir.rglob("*.md")]
+
+
+def snippet_for(question_plain: str) -> str:
+    question_plain = html.unescape(question_plain)
+    idx = question_plain.find(QUESTION_MARKER)
+    tail = question_plain[idx + len(QUESTION_MARKER) :] if idx != -1 else question_plain
+    return tail.strip()[:SNIPPET_LEN]
+
+
+def find_existing(question_plain: str, files: list[tuple[Path, str]]) -> list[Path]:
+    snippet = snippet_for(question_plain)
+    return [path for path, content in files if snippet in content]
 
 
 def build_record_feedback_based(result: dict) -> dict:

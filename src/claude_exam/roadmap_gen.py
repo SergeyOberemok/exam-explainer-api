@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from claude_exam.vault_scan import REPO_ROOT
+from claude_exam.paths import REPO_ROOT
 
 ROADMAP_YAML = REPO_ROOT / "public" / "roadmap.yaml"
 ROADMAP_DIR = REPO_ROOT / "roadmap"

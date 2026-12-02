@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "claude-exam-vault": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory",
+        "../exam-explainer-api",
+        "--extra",
+        "rag",
+        "python",
+        "-m",
+        "claude_exam.mcp_server",
+        "--allow-writes"
+      ]
+    }
+  }
+}

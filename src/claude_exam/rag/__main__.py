@@ -18,10 +18,9 @@ import argparse
 import json
 import logging
 import sys
-from collections import Counter
 
 from claude_exam.rag.embed import EmbedError, OllamaEmbedder
-from claude_exam.rag.indexer import outdated, stale_files, sync
+from claude_exam.rag.indexer import outdated, status_report, sync
 from claude_exam.rag.search import MODES, groups, search, similar
 from claude_exam.rag.settings import get_rag_settings
 from claude_exam.rag.store import VaultIndex
@@ -132,35 +131,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     out = sys.stdout
     try:
-        meta = index.meta()
-        rebuild, rechunk = outdated(meta, settings.embed_model, settings.embed_dims)
+        rebuild, _ = outdated(index.meta(), settings.embed_model, settings.embed_dims)
         if args.command == "status":
-            changed, removed = stale_files(vault, index)
-            rows = index.rows()
-            if rebuild:
-                pending = f"rebuild: {rebuild}"
-            elif rechunk:
-                pending = "re-chunk every file (new index or chunker version)"
-            elif changed or removed:
-                pending = "update the changed files"
-            else:
-                pending = ""
-            data = {
-                "vault": str(vault),
-                "index": str(settings.index_path),
-                "meta": meta,
-                "pending": pending,
-                "settings": {
-                    "model": settings.embed_model,
-                    "dims": settings.embed_dims,
-                },
-                "files": len(index.file_rows()),
-                "chunks": len(rows),
-                "by_kind": dict(Counter(r["kind"] for r in rows)),
-                "by_section_kind": dict(Counter(r["section_kind"] for r in rows)),
-                "changed_since": changed,
-                "removed_since": removed,
-            }
+            data = status_report(
+                vault, index, settings.embed_model, settings.embed_dims
+            )
             if args.json:
                 json.dump(data, out, indent=2, ensure_ascii=False)
             else:

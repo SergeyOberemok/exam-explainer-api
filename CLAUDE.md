@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repository is
 
-The API, pipeline and game backend for a Q&A bank for a Claude Code / Claude API certification exam. (It began as an Obsidian vault; the study vault now lives in the sibling `../claude-exam-questions`, built from the database: see "Exporting questions to the vault". The `Questions/`, `roadmap/` and card-skill notes below describe that older in-repo layout.) The content itself has no build system, linter, or test suite — it's a vault of Markdown notes. A small uv-managed Python package, `src/claude_exam`, backs the vault-lookup tooling (card search/parsing, an MCP server) that the `.claude/skills/` skills use to serve the notes.
+The API, pipeline and game backend for a Q&A bank for a Claude Code / Claude API certification exam. (It began as an Obsidian vault; the study vault now lives in the sibling `../claude-exam-questions`, built from the database: see "Exporting questions to the vault". The `Questions/`, `roadmap/` and card-skill notes below describe that older in-repo layout.) The content itself has no build system, linter, or test suite — it's a vault of Markdown notes. A small uv-managed Python package, `src/claude_exam`, holds the API, the pipeline, the vault search index (`rag/`) and the `claude-exam-vault` MCP server over it.
 
 ## Structure
 
@@ -41,7 +41,7 @@ Tags are topic/keyword slugs (kebab-case) used for Obsidian's tag pane/search, n
 
 A card's `##### References` section ends with an extra `Roadmap: [[Step Title]]` line, wikilinking the matching note under `roadmap/` (see below) — this gives study context for where the question's problem sits on the certification learning path. A card may also carry a roadmap-leaf-derived tag (kebab-case slug of that same `Step Title`) alongside its topic/keyword tags, added only when no existing tag already covers the same concept. The `.claude/skills/roadmap-linker/` skill applies both additions to new or edited cards.
 
-A card may optionally also carry a `rating` frontmatter property (integer 0-100, a self-assessed "how well do I understand this" score, overwritten on each save) and a trailing `##### Notes` section (a dated bullet log, e.g. `- **2026-08-29**: kept mixing up X and Y`, appended to — never overwritten — on each save). Both are absent on most cards; they're written by the `.claude/skills/rate-card/` skill via the MCP server's `update_card` tool, never added by hand.
+A card may optionally also carry a `rating` frontmatter property (integer 0-100, a self-assessed "how well do I understand this" score, overwritten on each save) and a trailing `##### Notes` section (a dated bullet log, e.g. `- **2026-08-29**: kept mixing up X and Y`, appended to — never overwritten — on each save). Both are absent on most cards; in the study vault they're written by the MCP server's `update_note` tool (with `--allow-writes`) from what the user states.
 
 Within Question/Answer/Explanation prose, `==highlight==` marks the phrase(s) that correlate a Question's decisive fact to the phrase in the Answer/Explanation that resolves it (sparingly — often just one span per section); `**bold**` is a separate, older convention that bolds the single Explanation sentence restating the answer. The two never overlap. The `.claude/skills/keyword-highlighter/` skill applies the former to new or edited cards.
 
@@ -57,10 +57,32 @@ This wipes and rewrites `roadmap/` from scratch, so make structural edits in `ro
 
 ## `src/claude_exam` and the `claude-exam-vault` MCP server
 
-`src/claude_exam/vault_scan.py` parses every `Questions/**/*.md` file into a `Card` (title, tags, question, answer, explanation, references, rating, notes) and scores cards against a query by title/tag/question overlap (`search_cards()`). It also holds the vault's only write helpers, `set_card_rating()` and `append_card_note()`, which do targeted in-place edits (never a full frontmatter/body re-serialization) so untouched lines stay byte-identical. Two things sit on top of it:
+The MCP server serves the study vault (`../claude-exam-questions`, `RagSettings.vault`) through the vault search index (see "Vault search index"). The old in-repo card tooling (`vault_scan.py`, `search_cards.py`) is gone. Retrieval only: no model is asked inside the server, and the calling Claude reasons over what it returns.
 
-- `src/claude_exam/search_cards.py` — a CLI (`uv run python -m claude_exam.search_cards "<query>"`) used by the `short-question-answer` skill via Bash.
-- `src/claude_exam/mcp_server.py` — the MCP server (registered in `.mcp.json` as `claude-exam-vault`), mostly a thin retrieval layer exposing `search_vault`, `get_card`, and `list_topics`, plus one narrow write tool, `update_card(relpath, rating=None, notes=None)`, used by the `rate-card` skill. No LLM calls happen inside the server; any rephrasing/explaining/reasoning about what to write is done by the calling skill itself.
+- **Entry point**: `uv run --extra rag python -m claude_exam.mcp_server [--allow-writes]` (`mcp_server.py`, stdio). stdout carries the protocol, so logging goes to stderr and nothing prints. Without the `rag` extra it says so on stderr and exits 2.
+- **Package** (`vault_mcp/`):
+  - `server.py`: `build_server(vault, index, embedder, allow_writes)` is a factory, so tests pass a made-up vault and `FakeEmbedder`. It also holds the `INSTRUCTIONS` and `ToolError` for faults the model can fix.
+  - `models.py`: the Pydantic return models, which give structured output.
+  - `freshness.py`: `IndexGuard`, which decides when to sync.
+  - `notes_io.py`: reads notes from files, so it needs no index, and makes the byte-preserving edits.
+- **Read tools** (`read_only_hint`):
+
+  | Tool | What it does |
+  | --- | --- |
+  | `search` | `rag.search.search`. Falls back to `text` mode, with a warning, when the query cannot be embedded (Ollama down) or the index needs a rebuild. |
+  | `similar` | Uses stored vectors, so it works without Ollama. |
+  | `groups` | Clusters notes or chunks. |
+  | `get_note(ref, sections?)` | Takes a path, a question `id`, a chunk id or a title. `sections` keeps only those headings with their subsections; `References` and `Notes` always end a section. Returns the frontmatter with wikilinks flattened. |
+  | `catalog` | `raw/_catalog.json` plus question counts per chapter, stage and objective, from the note frontmatter. |
+  | `index_status` | `indexer.status_report`, shared with the CLI's `status`. |
+- **With `--allow-writes`**:
+  - `update_note(ref, rating?, status?, note?)` works on question notes only. It overwrites the frontmatter `rating` (0-100) or `status` (`new`/`reviewed`) line, and appends a dated bullet under `##### Notes`. Line endings are kept and nothing else changes. `import_raw.py --force` keeps all three.
+  - `reindex(rebuild?, dry_run?)`.
+- **Who writes the index**: one stdio server starts per Claude Code session.
+  - The vault's `.mcp.json` passes `--allow-writes`; that server brings the index up to date before a read. It only does incremental updates: a rebuild or re-chunk is left to `reindex` or the CLI.
+  - Every other server only reads the index and reports `index.pending` / `changed` / `removed` plus a warning. This repo's `.mcp.json` and the game's (`../exam-cards-game/.mcp.json`, `uv run --directory ../exam-explainer-api ...`) start read-only servers.
+  - Why: Lance commits optimistically, and several processes writing one index can conflict. One `RLock` per process serialises index work, because mcp 2.x runs sync tools in worker threads.
+- Tests: `tests/test_mcp_server.py` (an in-memory `mcp.Client` against `build_server`).
 
 `extract.py`, `section_map.py`, `explanation_parse.py`, and `html_clean.py` are a separate, one-off pipeline that converts raw practice-exam JSON (`public/*.json`) into staged candidate cards (`.staging/*.pending.json`) — unrelated to the lookup tooling above. Turning a staged record into an actual `Questions/**/*.md` file is a manual/agent-driven step, not a script — see the `promote-staged-cards` skill below.
 
@@ -79,7 +101,7 @@ Retrieval over the study vault for Claude's analysis and grouping: an incrementa
 - **Embeddings** (`embed.py`): the `Embedder` protocol (provider-neutral, like `InterrogationService`); `OllamaEmbedder` posts to `/api/embed` with `dimensions` and normalises every vector. Qwen3-Embedding is asymmetric: queries carry `Instruct: <task>\nQuery:<text>` (`embed.query_text`), documents nothing.
 - **Store** (`store.py` `VaultIndex`, the only code touching LanceDB): tables `chunks` (metadata, `text`, `vector`, a full-text index on `text` rebuilt after each change), `files`, `meta` (model, dims, chunker version). Exact vector search (a few hundred rows, no ANN index). Filters go through `where_of` / `sql_str`, which double single quotes; objectives are matched by `array_has(objectives, ...)`.
 - **Reading** (`search.py`): `search` (hybrid by default: vector and BM25 ranks fused by `RRFReranker`; `vector` or `text` modes; one hit per note unless `per_note=False`); `similar` (the notes nearest to a note's mean vector, or the chunks nearest to a chunk; `--section-kind` / `--wrong-only` decide which chunks make the mean on both sides, `--kind` only which notes come back; a title two notes share is refused with their paths); `groups` (average-linkage agglomerative clustering in numpy, with each row's best partner cached so a merge rescans only the rows it touched; groups do not chain; at least 2 members; the default threshold is mean + 1.5 std of the pairwise similarities, since Qwen3's sit in a narrow band; `min_notes` keeps groups that span several notes; the stats show percentiles to choose `--threshold`). Generation stays with Claude; no local model is asked.
-- The vault's `CLAUDE.md` (source `scripts/vault_skeleton/CLAUDE.md`) runs `index` as the last ingest step and starts queries and lint with `search` / `similar` / `groups`. The `claude-exam-vault` MCP server does not use the index yet; that comes next (its `.mcp.json` entry will need `--extra rag`).
+- The vault's `CLAUDE.md` (source `scripts/vault_skeleton/CLAUDE.md`) runs `index` as the last ingest step and starts queries and lint with `search` / `similar` / `groups`. The `claude-exam-vault` MCP server serves the same reads as tools (see `src/claude_exam/mcp_server.py` above).
 
 Tests: `tests/test_rag_chunking.py`, `tests/test_rag_indexer.py`, `tests/test_rag_search.py`, `tests/test_rag_cli.py` (a made-up vault and `FakeEmbedder` in `tests/rag_fixtures.py`; skipped without the extra).
 
@@ -215,7 +237,7 @@ Also top level, for the round filters: `section`, `assessment_type`, `scenario`,
 
 Response is `{items: SearchHit[], total}`; `SearchHit` = `id, score, section, assessment_type, question, answers[], correct_answers[], explanation`. **It does return the answer key** (it backs the study skills), so keep it separate from `/v2/game` and its search (`/v2/search/game-questions`, see "The game document"), whose responses never reveal answers before answering. Like `/questions`, it is open unless `API_KEY` is set (then it needs `X-API-Key`).
 
-Differences from the old card search: Mongo questions have no title or tags (so no title/tag bonuses), `$text` stems and drops stopwords but does not match partial words, and scores are not comparable to the old overlap scores. `short-question-answer`, `extended-question-answer` and `vault-tutor` now call this endpoint; `vault_scan.py`, `search_cards.py` and the `claude-exam-vault` MCP server remain in place but are unused by them until removed.
+Differences from the old card search: Mongo questions have no title or tags (so no title/tag bonuses), `$text` stems and drops stopwords but does not match partial words, and scores are not comparable to the old overlap scores. The old card search and the skills that used it are gone; study lookups over the vault go through the `claude-exam-vault` MCP server.
 
 The `/search` routes are rate limited (120/min per client), and `/v1/search/questions` needs the API key when `API_KEY` is set.
 
@@ -229,11 +251,3 @@ These three skills retrofit or create cards under `Questions/` — distinct from
 - **`keyword-highlighter`** — adds sparing `==highlight==` markup correlating a card's Question to its Answer/Explanation (see "Question card format" above).
 - **`promote-staged-cards`** — turns a `.staging/*.pending.json` record into a real card (title, folder, tags authored by hand from the record's already-cleaned question/answer/explanation), then explicitly invokes `roadmap-linker` and `keyword-highlighter` on it as its last step. This is the intended entry point whenever new practice-exam questions get added to the vault — the other two skills otherwise only run when a card is edited later or the user asks for them by name.
 
-## The four vault skills
-
-Each skill under `.claude/skills/` has a distinct, deliberate output contract — preserve these when editing:
-
-- **`short-question-answer`** — Bash + the `search_cards` CLI. Returns **only** the matched card's `### Answer` text verbatim plus its tags as hashtags — never Question/Explanation/References/frontmatter, never added commentary. For plain "what's the answer to X" lookups.
-- **`extended-question-answer`** — the `claude-exam-vault` MCP tools (`search_vault` + `get_card`). Returns the **full card verbatim** (Question, Answer, Explanation, References, tags) — still no paraphrasing or commentary, just more of the card. For lookups where the user also wants the explanation/references.
-- **`vault-tutor`** — the same MCP tools, but reasons in Claude's own words: rephrases a confusing question/answer in simpler language, or expands on a card's explanation when the user says it didn't help. The only one of the first three that produces freeform prose rather than verbatim card text.
-- **`rate-card`** — the only skill that writes. Takes a rating (0-100) and/or note the user just stated about a card already discussed in the conversation, and persists it via the MCP `update_card` tool. Never fabricates a value, never replaces prior notes (always appends), never touches Question/Answer/Explanation/References/tags.

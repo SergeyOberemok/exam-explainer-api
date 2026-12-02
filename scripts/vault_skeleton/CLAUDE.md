@@ -18,7 +18,8 @@ The scripts live in the API repository (`../exam-explainer-api/scripts/`, see it
 | `Wiki/Synthesis/*.md` | Analyses, comparisons, answers worth keeping, study guides. | Claude. |
 | `log.md` | Append-only timeline. | `build_wiki.py` and Claude. |
 | `Wiki/Questions.base` | Table views over the question notes. | By hand. |
-| `.rag/` | The search index: the question notes, `Wiki/**` and `index.md` in chunks, with local embeddings (Ollama, `qwen3-embedding`) in LanceDB. Derived; delete it to rebuild. | `python -m claude_exam.rag index` only. |
+| `.rag/` | The search index: the question notes, `Wiki/**` and `index.md` in chunks, with local embeddings (Ollama, `qwen3-embedding`) in LanceDB. Derived; delete it to rebuild. | `python -m claude_exam.rag index`, or this vault's MCP server (`--allow-writes`; the servers other projects start only read it). |
+| `.mcp.json` | Starts the `claude-exam-vault` MCP server from `../exam-explainer-api` (edit the path if the API repo lives elsewhere). | `init_vault.py`. |
 
 Facts (what a question asks, which answer is right, which objective it trains) come from
 `raw/`. Never contradict them in synthesis. If something in `raw/` looks wrong, write
@@ -72,8 +73,15 @@ in the database, followed by a new export.
    changed): `uv run --extra rag python -m claude_exam.rag index`.
 
 ### Query (the user asks something)
-1. Find the material with the search index (from the API repo, `R="uv run --extra rag
-   python -m claude_exam.rag"`; each command updates the index first):
+1. Find the material with the search index. The `claude-exam-vault` MCP server
+   (`.mcp.json`; needs Ollama running for meaning search, keywords work without it)
+   has the same commands as tools: `search`, `similar`, `groups`, plus `get_note` (a
+   note whole, or only some `sections`), `catalog` (chapters, stages, objectives with
+   counts: the filter values) and `index_status`. This vault's server may write: reads
+   bring the index up to date first, `reindex` does it explicitly (also after a model
+   change), and `update_note` records a `rating`, `status` or note the user stated.
+   Without the server, use the CLI (from the API repo, `R="uv run --extra rag python
+   -m claude_exam.rag"`; each command updates the index first):
    - `$R search "<question or topic>"`: hybrid keyword + meaning search, one hit per note
      (`--kind question|objective|chapter|synthesis`, `--objective`, `--chapter`,
      `--wrong-only`, `--chunks`, `--full`, `--json`);
@@ -109,4 +117,5 @@ Log a `lint` entry with the findings.
 - Do not edit `raw/`, `Templates/`, `.rag/` or the generated regions. They are overwritten.
 - Do not change a question's Question, Answer, Explanation or play-through text in its
   note. `import_raw.py` re-renders them from `raw/`.
-- Do not invent ratings or notes for the user.
+- Do not invent ratings or notes for the user. Record them (`update_note`) only when the
+  user states them.

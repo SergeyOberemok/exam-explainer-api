@@ -1,0 +1,147 @@
+"""What the vault MCP tools return: typed, so each tool also sends structured content."""
+
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+from claude_exam.rag.search import Hit
+
+
+class IndexInfo(BaseModel):
+    pending: str = Field(
+        description='What the index still lacks from the vault; "" when it is current.'
+    )
+    changed: int = Field(description="Vault files changed or new since the last index.")
+    removed: int = Field(description="Indexed files no longer in the vault.")
+    synced: bool = Field(
+        default=False, description="This call brought the index up to date first."
+    )
+
+
+class HitOut(BaseModel):
+    note_id: str = Field(description="A question's id, else the page's vault path.")
+    path: str = Field(description="Vault path; pass it to get_note.")
+    title: str
+    kind: str = Field(
+        description="question, objective, chapter, story, synthesis, overview, index or page."
+    )
+    section: str
+    chunk_id: str
+    score: float = Field(description="Comparable only within one search mode.")
+    text: str = Field(description="A snippet of the matching chunk (or all of it).")
+    chapter: str = ""
+    objectives: list[str] = []
+    option: str = Field(default="", description="The answer letter of an option chunk.")
+    is_correct: bool = False
+    matches: int = Field(default=1, description="Chunks of this note among the results.")
+
+    @classmethod
+    def of(cls, hit: Hit) -> "HitOut":
+        return cls(**hit.as_dict())
+
+
+class SearchResult(BaseModel):
+    hits: list[HitOut]
+    mode_used: str = Field(description="hybrid, vector or text (after any fallback).")
+    index: IndexInfo
+    warnings: list[str] = []
+
+
+class SimilarResult(BaseModel):
+    hits: list[HitOut]
+    index: IndexInfo
+    warnings: list[str] = []
+
+
+class GroupOut(BaseModel):
+    size: int
+    cohesion: float = Field(description="Mean similarity between the members.")
+    members: list[HitOut] = Field(
+        description="The member closest to the others first; score is its mean similarity to them."
+    )
+
+
+class GroupsResult(BaseModel):
+    groups: list[GroupOut]
+    stats: dict[str, float] = Field(
+        description="Pairwise similarity percentiles, items and the threshold used."
+    )
+    index: IndexInfo
+    warnings: list[str] = []
+
+
+class NoteOut(BaseModel):
+    path: str
+    note_id: str
+    kind: str
+    title: str
+    frontmatter: dict[str, Any] = Field(
+        description="Properties, with wikilinks as plain names."
+    )
+    headings: list[str] = Field(description="Every heading of the note, in order.")
+    markdown: str = Field(
+        description="The note's body (or only the asked sections) without the frontmatter."
+    )
+
+
+class ChapterOut(BaseModel):
+    key: str = ""
+    title: str
+    district: str = ""
+    intro: str = ""
+    questions: int = 0
+    by_stage: dict[str, int] = {}
+
+
+class ObjectiveOut(BaseModel):
+    key: str = ""
+    title: str
+    section: str = ""
+    statement: str = ""
+    questions: int = 0
+
+
+class CatalogOut(BaseModel):
+    company: str = ""
+    company_intro: str = ""
+    stages: list[dict[str, str]] = Field(
+        default=[], description="The five stages every chapter has, in play order."
+    )
+    chapters: list[ChapterOut] = Field(
+        description="The story's chapters (exam scenarios) in play order; `title` is the chapter filter."
+    )
+    objectives: list[ObjectiveOut] = Field(
+        description="Learning objectives; `title` is the objective filter."
+    )
+    categories: dict[str, int] = Field(description="Question notes per category folder.")
+    questions: int
+
+
+class IndexStatus(BaseModel):
+    vault: str
+    index: str
+    meta: dict[str, str]
+    pending: str
+    settings: dict[str, Any]
+    files: int
+    chunks: int
+    by_kind: dict[str, int]
+    by_section_kind: dict[str, int]
+    changed_since: list[str]
+    removed_since: list[str]
+    writes: bool = Field(description="This server may update the index and notes.")
+
+
+class ReindexResult(BaseModel):
+    files_seen: int
+    files_changed: list[str]
+    files_removed: list[str]
+    chunks_total: int
+    chunks_embedded: int
+    chunks_reused: int
+    chunks_deleted: int
+    rebuilt: str
+    dry_run: bool
+    seconds: float
+    warnings: list[str]
+    changed: bool

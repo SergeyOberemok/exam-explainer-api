@@ -1,133 +1,66 @@
-from pathlib import Path
+"""`uv run --extra rag python -m claude_exam.mcp_server [--allow-writes]`
 
-from mcp.server.mcpserver import MCPServer
+The `claude-exam-vault` MCP server (stdio) over the study vault and its search index
+(`claude_exam.vault_mcp`). Read-only unless `--allow-writes`, which adds `update_note`
+and `reindex` and lets reads bring the index up to date first; give it to one session
+only (the vault's), since several processes writing one index can conflict.
 
-from claude_exam.vault_scan import (
-    QUESTIONS_DIR,
-    REPO_ROOT,
-    append_card_note,
-    load_cards,
-    obsidian_url,
-    parse_card,
-    search_cards,
-    set_card_rating,
-)
+stdout carries the protocol: everything else goes to stderr.
+"""
 
-mcp = MCPServer("claude-exam-vault")
+import argparse
+import logging
+import sys
 
 
-@mcp.tool()
-def search_vault(query: str, limit: int = 5) -> list[dict]:
-    """Search Questions/ cards by title/tags/question overlap.
-
-    Returns scored candidates (relpath, title, tags, score, question,
-    answer) — no explanation/references; call get_card for full detail
-    on a chosen match.
-    """
-    cards = load_cards()
-    results = search_cards(query, cards, limit=limit)
-    out = []
-    for score, card in results:
-        relpath = str(card.path.relative_to(REPO_ROOT)).replace("\\", "/")
-        out.append(
-            {
-                "relpath": relpath,
-                "title": card.title,
-                "tags": card.tags,
-                "score": score,
-                "question": card.question,
-                "answer": card.answer,
-                "obsidian_url": obsidian_url(relpath),
-            }
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="python -m claude_exam.mcp_server", description=__doc__.split("\n\n")[1]
+    )
+    parser.add_argument(
+        "--allow-writes",
+        action="store_true",
+        help="add update_note and reindex; sync the index before reads",
+    )
+    args = parser.parse_args(argv)
+    logging.basicConfig(
+        stream=sys.stderr,
+        level=logging.WARNING,
+        format="%(levelname)s %(name)s: %(message)s",
+    )
+    try:
+        from claude_exam.rag.embed import OllamaEmbedder
+        from claude_exam.rag.settings import get_rag_settings
+        from claude_exam.rag.store import VaultIndex
+        from claude_exam.vault_mcp.server import build_server
+    except ImportError as exc:
+        print(
+            f"claude-exam-vault needs the rag extra ({exc}): start it with "
+            "`uv run --extra rag python -m claude_exam.mcp_server`",
+            file=sys.stderr,
         )
-    return out
+        return 2
 
-
-def _resolve_in_questions(relpath: str) -> Path:
-    target = (REPO_ROOT / relpath).resolve()
-    if QUESTIONS_DIR.resolve() not in target.parents:
-        raise ValueError(f"relpath must be inside Questions/: {relpath}")
-    if not target.is_file():
-        raise FileNotFoundError(relpath)
-    return target
-
-
-@mcp.tool()
-def get_card(relpath: str) -> dict:
-    """Return the full content of one vault card given a relpath from search_vault.
-
-    Includes title, tags, question, answer, explanation, and references.
-    """
-    target = _resolve_in_questions(relpath)
-
-    card = parse_card(target, target.read_text(encoding="utf-8"))
-    relpath = str(target.relative_to(REPO_ROOT)).replace("\\", "/")
-    return {
-        "relpath": relpath,
-        "title": card.title,
-        "tags": card.tags,
-        "question": card.question,
-        "answer": card.answer,
-        "explanation": card.explanation,
-        "references": card.references,
-        "rating": card.rating,
-        "notes": card.notes,
-        "obsidian_url": obsidian_url(relpath),
-    }
-
-
-@mcp.tool()
-def list_topics() -> list[dict]:
-    """List topic folders under Questions/ with their card counts, for browsing."""
-    topics = {
-        p.name: sum(1 for _ in p.glob("*.md"))
-        for p in QUESTIONS_DIR.iterdir()
-        if p.is_dir()
-    }
-    return [{"topic": name, "card_count": count} for name, count in sorted(topics.items())]
-
-
-@mcp.tool()
-def update_card(relpath: str, rating: int | None = None, notes: str | None = None) -> dict:
-    """Record self-assessed understanding for a card already fetched via get_card.
-
-    rating: 0-100 integer; overwrites the card's `rating` frontmatter property.
-    notes: free text; appended as a new dated bullet under a `##### Notes`
-    section — existing notes are preserved, never overwritten.
-    At least one of rating/notes must be given. Returns the updated card
-    (same shape as get_card) so the caller can confirm what was stored.
-    """
-    if rating is None and notes is None:
-        raise ValueError("update_card requires at least one of rating or notes")
-    if rating is not None and not (0 <= rating <= 100):
-        raise ValueError(f"rating must be between 0 and 100: {rating}")
-
-    target = _resolve_in_questions(relpath)
-
-    if rating is not None:
-        set_card_rating(target, rating)
-    if notes:
-        append_card_note(target, notes)
-
-    card = parse_card(target, target.read_text(encoding="utf-8"))
-    relpath = str(target.relative_to(REPO_ROOT)).replace("\\", "/")
-    return {
-        "relpath": relpath,
-        "title": card.title,
-        "tags": card.tags,
-        "question": card.question,
-        "answer": card.answer,
-        "explanation": card.explanation,
-        "references": card.references,
-        "rating": card.rating,
-        "notes": card.notes,
-        "obsidian_url": obsidian_url(relpath),
-    }
-
-
-def main() -> None:
-    mcp.run()
+    settings = get_rag_settings()
+    if not settings.vault.is_dir():
+        print(f"No vault at {settings.vault} (set VAULT_PATH)", file=sys.stderr)
+        return 2
+    embedder = OllamaEmbedder(
+        settings.ollama_url,
+        settings.embed_model,
+        settings.embed_dims,
+        settings.embed_batch,
+        settings.embed_timeout,
+    )
+    try:
+        index = VaultIndex(settings.index_path, settings.embed_dims)
+        build_server(
+            settings.vault, index, embedder, allow_writes=args.allow_writes
+        ).run()
+    finally:
+        embedder.close()
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

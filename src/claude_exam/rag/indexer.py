@@ -16,6 +16,7 @@ A different model or dimensions than the index was built with drops it and start
 import hashlib
 import logging
 import time
+from collections import Counter
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -103,6 +104,52 @@ def stale_files(vault: Path, index: VaultIndex) -> tuple[list[str], list[str]]:
     stored = {p: r["file_hash"] for p, r in index.file_rows().items()}
     changed = [p for p, h in current.items() if stored.get(p) != h]
     return changed, sorted(set(stored) - set(current))
+
+
+@dataclass
+class IndexState:
+    """How far the index is behind the vault, without parsing or embedding anything."""
+
+    rebuild: str  # why every vector must be made again ("" when the model still fits)
+    rechunk: bool  # every file must be chunked again (a new index or chunker version)
+    changed: list[str]
+    removed: list[str]
+
+    @property
+    def pending(self) -> str:
+        """What the next `sync` would do, in words; "" when the index is current."""
+        if self.rebuild:
+            return f"rebuild: {self.rebuild}"
+        if self.rechunk:
+            return "re-chunk every file (new index or chunker version)"
+        if self.changed or self.removed:
+            return "update the changed files"
+        return ""
+
+
+def index_state(vault: Path, index: VaultIndex, model: str, dims: int) -> IndexState:
+    rebuild, rechunk = outdated(index.meta(), model, dims)
+    changed, removed = stale_files(vault, index)
+    return IndexState(rebuild, rechunk, changed, removed)
+
+
+def status_report(vault: Path, index: VaultIndex, model: str, dims: int) -> dict:
+    """What the index holds and what the next `sync` would redo (the CLI's `status`)."""
+    state = index_state(vault, index, model, dims)
+    rows = index.rows()
+    return {
+        "vault": str(vault),
+        "index": str(index.path),
+        "meta": index.meta(),
+        "pending": state.pending,
+        "settings": {"model": model, "dims": dims},
+        "files": len(index.file_rows()),
+        "chunks": len(rows),
+        "by_kind": dict(Counter(r["kind"] for r in rows)),
+        "by_section_kind": dict(Counter(r["section_kind"] for r in rows)),
+        "changed_since": state.changed,
+        "removed_since": state.removed,
+    }
 
 
 def _claim_ids(

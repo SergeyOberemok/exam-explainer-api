@@ -4,7 +4,7 @@ A FastAPI backend for a Claude certification exam question bank, plus the Obsidi
 
 - stores practice-exam questions in MongoDB and serves them through study routes (with answer key) and a game API (`/v2/game`, no answer key until answered) for a Unity client;
 - turns an uploaded exam file into playable questions through an IBM Consulting Advantage (ICA) pipeline: learning objectives, story, a decomposition with its parts and entities, the beat, icons, the pre-answer flow and its resolution, the answers played out as strategies, composed into one game document per question;
-- keeps a Markdown vault (`Questions/`, `roadmap/`) with a small MCP server and Claude Code skills for studying.
+- builds an Obsidian study vault from the database, with a search index (local embeddings) and an MCP server over it.
 
 See [CLAUDE.md](CLAUDE.md) for the detailed design of each part.
 
@@ -240,16 +240,25 @@ Repeat steps 2-4, then ask Claude to ingest. All the scripts can be run again:
 
 - `Questions/<Topic>/<Title>.md`: Q&A cards (format in CLAUDE.md); `Templates/` holds the card template.
 - `public/roadmap.yaml` is the study roadmap. Regenerate the `roadmap/` notes with `uv run python -m claude_exam.roadmap_gen` (this wipes and rewrites `roadmap/`).
-- `uv run python -m claude_exam.search_cards "<query>"` searches cards from the CLI.
-- `.mcp.json` registers the `claude-exam-vault` MCP server (`search_vault`, `get_card`, `list_topics`, `update_card`) and a read-only `mongodb-local` server that reads `DATABASE_URL` from `.env` (needs Node/`npx`).
-- Claude Code skills in `.claude/skills/`: `short-question-answer`, `extended-question-answer`, `vault-tutor`, `rate-card`, `roadmap-linker`, `keyword-highlighter`, `promote-staged-cards`, `ingest-exam`.
+- Claude Code skills in `.claude/skills/`: `roadmap-linker`, `keyword-highlighter`, `promote-staged-cards`, `ingest-exam`.
+
+## The vault MCP server
+
+`.mcp.json` registers `claude-exam-vault`, an MCP server over the study vault and its search index, and a read-only `mongodb-local` server that reads `DATABASE_URL` from `.env` (needs Node/`npx`).
+
+- **Starting it:** `uv run --extra rag python -m claude_exam.mcp_server [--allow-writes]`. It needs Ollama for meaning search; without it, searches fall back to keywords.
+- **Tools:** `search`, `similar`, `groups`, `get_note`, `catalog` and `index_status`. With `--allow-writes` it adds `update_note` (rating, status, a dated note on a question note) and `reindex`.
+- **Who starts it:**
+  - The vault's `.mcp.json` (from `scripts/vault_skeleton/`) starts it with `--allow-writes`.
+  - This repo and `../exam-cards-game` start it read-only: those servers never write the index, they only report when it is behind.
+- **Enabling it:** if Claude Code lists it as disabled, turn it on in `/mcp`. The project's `.claude/settings.local.json` may list it under `disabledMcpjsonServers`.
 
 ## Project layout
 
 ```
 src/claude_exam/
   api/          FastAPI app: routers, game/ (service, repository, domain), pipeline steps, catalogs
-  vault_scan.py, search_cards.py, mcp_server.py   vault lookup tooling
+  rag/, vault_mcp/, mcp_server.py                  vault search index and its MCP server
   roadmap_gen.py, extract.py, ...                  roadmap and one-off import helpers
 scripts/        reports and loaders
 tests/          pytest suite, contract/ holds pinned responses

@@ -2,7 +2,7 @@
   "mcpServers": {
     "claude-exam-vault": {
       "command": "uv",
-      "args": ["run", "python", "-m", "claude_exam.mcp_server"]
+      "args": ["run", "--extra", "rag", "python", "-m", "claude_exam.mcp_server"]
     },
     "mongodb-local": {
       "command": "bash",

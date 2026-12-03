@@ -54,7 +54,9 @@ def card_entry(doc: dict) -> dict:
     return {"correct": key.correct, "count": doc["count"], "key": key.model_dump()}
 
 
-def card_answer_result(question_id: str, answer_index: int, entry: dict) -> GameCardAnswerResult:
+def card_answer_result(
+    question_id: str, answer_index: int, entry: dict, round_doc: dict
+) -> GameCardAnswerResult:
     key = GameCardKey.model_validate(entry["key"])
     is_correct = answer_index == key.correct
     return GameCardAnswerResult(
@@ -69,6 +71,8 @@ def card_answer_result(question_id: str, answer_index: int, entry: dict) -> Game
         rule=key.rule,
         answer_requirements=key.answer_requirements,
         resolution_flow=key.resolution_flow,
+        fifty_fifty_remaining=round_doc.get("fifty_fifty_remaining", 0),
+        correct_streak=round_doc.get("correct_streak", 0),
     )
 
 
@@ -96,8 +100,10 @@ class CardService(RoundRules):
         index = await self._findings()
         return [index.enrich(card_of(d)) for d in docs]
 
-    def _result(self, question_id: str, answer_index: int, entry: dict) -> GameCardAnswerResult:
-        return card_answer_result(question_id, answer_index, entry)
+    def _result(
+        self, question_id: str, answer_index: int, entry: dict, round_doc: dict
+    ) -> GameCardAnswerResult:
+        return card_answer_result(question_id, answer_index, entry, round_doc)
 
     # ---------- rounds ----------
 

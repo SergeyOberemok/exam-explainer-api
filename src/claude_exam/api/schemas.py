@@ -1016,6 +1016,10 @@ class GameCardAnswerResult(BaseModel):
     answer_index: int
     is_correct: bool
     correct_index: int
+    # The round after this answer: its 50/50 charges, and the correct answers in a row
+    # towards the next one.
+    fifty_fifty_remaining: int
+    correct_streak: int
     # The outcome of the answer given, and the story line that follows it.
     outcome: GameOutcome
     # Every answer's outcome, by index (the key is out once the question is answered), so a

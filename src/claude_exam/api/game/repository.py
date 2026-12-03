@@ -12,6 +12,7 @@ A `game_rounds` document:
       "answers": {question_id: answer_index},
       "eliminated": {question_id: [index, index]},
       "fifty_fifty_remaining": int,
+      "correct_streak": int,                  # correct answers in a row, towards the next charge
     }
 
 `question_id` keys are validated ObjectId hex strings (`GameQuestionId`), so they are safe
@@ -24,7 +25,14 @@ from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
 
 from claude_exam.api.clock import utc_now
-from claude_exam.api.game.domain import FIFTY_FIFTY_CHARGES, MAX_ROUND_QUESTIONS
+from claude_exam.api.game.domain import (
+    FIFTY_FIFTY_CHARGES,
+    MAX_ROUND_QUESTIONS,
+    STREAK_FOR_CHARGE,
+)
+
+# The round's 50/50 charges and streak, as every answer result reports them.
+CHARGE_FIELDS = {"fifty_fifty_remaining": 1, "correct_streak": 1}
 
 
 class RoundRepository:
@@ -47,19 +55,21 @@ class RoundRepository:
                 "answers": {},
                 "eliminated": {},
                 "fifty_fifty_remaining": FIFTY_FIFTY_CHARGES,
+                "correct_streak": 0,
             }
         )
         return str(result.inserted_id)
 
     async def get_for_question(self, round_id: ObjectId, question_id: str) -> dict | None:
-        """The round's state for one question (and the 50/50 charges); None if no round."""
+        """The round's state for one question (and the 50/50 charges and streak); None if
+        no round."""
         return await self.rounds.find_one(
             {"_id": round_id},
             {
                 f"questions.{question_id}": 1,
                 f"answers.{question_id}": 1,
                 f"eliminated.{question_id}": 1,
-                "fifty_fifty_remaining": 1,
+                **CHARGE_FIELDS,
             },
         )
 
@@ -77,21 +87,46 @@ class RoundRepository:
         return None if doc is None else (doc.get("questions") or {})
 
     async def record_answer(
-        self, round_id: ObjectId, question_id: str, answer_index: int
+        self, round_id: ObjectId, question_id: str, answer_index: int, correct: bool
     ) -> dict | None:
         """Records the answer if the question is in the round, unanswered, the index is in
-        range and not eliminated. Returns the question's entry, or None."""
-        doc = await self.rounds.find_one_and_update(
+        range and not eliminated, and in the same write counts it into the streak (a wrong
+        one restarts it). Returns the question's entry, charges and streak, or None."""
+        streak = (
+            {"$inc": {"correct_streak": 1}} if correct else {"$set": {"correct_streak": 0}}
+        )
+        answer = {f"answers.{question_id}": answer_index}
+        return await self.rounds.find_one_and_update(
             {
                 "_id": round_id,
                 f"questions.{question_id}.count": {"$gt": answer_index},
                 f"answers.{question_id}": {"$exists": False},
                 f"eliminated.{question_id}": {"$ne": answer_index},
             },
-            {"$set": {f"answers.{question_id}": answer_index}},
-            projection={f"questions.{question_id}": 1},
+            {**streak, "$set": {**answer, **streak.get("$set", {})}},
+            projection={f"questions.{question_id}": 1, **CHARGE_FIELDS},
+            return_document=ReturnDocument.AFTER,
         )
-        return None if doc is None else doc["questions"][question_id]
+
+    async def grant_charge(self, round_id: ObjectId) -> dict | None:
+        """For a streak of `STREAK_FOR_CHARGE`: one more 50/50 charge and the streak starts
+        over; a full round only starts over (nothing is saved up). Returns the charges and
+        streak, or None if nothing was due."""
+        due = {"_id": round_id, "correct_streak": {"$gte": STREAK_FOR_CHARGE}}
+        doc = await self.rounds.find_one_and_update(
+            {**due, "fifty_fifty_remaining": {"$lt": FIFTY_FIFTY_CHARGES}},
+            {"$inc": {"fifty_fifty_remaining": 1, "correct_streak": -STREAK_FOR_CHARGE}},
+            projection=CHARGE_FIELDS,
+            return_document=ReturnDocument.AFTER,
+        )
+        if doc is not None:
+            return doc
+        return await self.rounds.find_one_and_update(
+            {**due, "fifty_fifty_remaining": {"$gte": FIFTY_FIFTY_CHARGES}},
+            {"$set": {"correct_streak": 0}},
+            projection=CHARGE_FIELDS,
+            return_document=ReturnDocument.AFTER,
+        )
 
     async def spend_fifty_fifty(
         self, round_id: ObjectId, question_id: str, eliminated: list[int]

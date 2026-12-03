@@ -82,7 +82,7 @@ def test_a_round_serves_cards_without_their_key(bank):
     resp = client.post("/v2/game/rounds", json={"count": 10})
     assert resp.status_code == 201
     body = resp.json()
-    assert body["total"] == 3 and body["fifty_fifty_charges"] == 2
+    assert body["total"] == 3 and body["fifty_fifty_charges"] == 3
     ids = [i["id"] for i in body["items"]]
     assert sorted(ids) == sorted(str(q["_id"]) for q in questions[:3])  # not the held one
     text = json.dumps(body)
@@ -138,7 +138,7 @@ def test_fifty_fifty_removes_two_wrong_tools(bank):
     url = f"/v2/game/rounds/{round_id}/fifty-fifty"
     four = client.post(url, json={"question_id": str(questions[0]["_id"])}).json()
     assert len(four["eliminated_indices"]) == 2 and 1 not in four["eliminated_indices"]
-    assert four["fifty_fifty_remaining"] == 1
+    assert four["fifty_fifty_remaining"] == 2
     two = client.post(url, json={"question_id": str(questions[1]["_id"])})
     assert (two.status_code, two.json()["code"]) == (409, "too_few_answers")
 
@@ -192,10 +192,10 @@ def clones(db, count):
 
 @pytest.fixture
 def many():
-    """A client over four four-answer questions (enough for every 50/50 charge): their
+    """A client over five four-answer questions (enough for every 50/50 charge): their
     ids, the client and the round store."""
     _, db = _bank()
-    cards = clones(db, 4)
+    cards = clones(db, 5)
     exam = [{"_id": ObjectId(c["question_id"])} for c in cards]
     rounds = FakeRounds()
     app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(cards)
@@ -233,7 +233,7 @@ def test_recorded_answer_errors(many):
 
 def test_fifty_fifty_repeats_blocks_its_answers_and_runs_out(many):
     ids, client, _ = many
-    round_id = client.post("/v2/game/rounds", json={"count": 4}).json()["round_id"]
+    round_id = client.post("/v2/game/rounds", json={"count": 5}).json()["round_id"]
     base = f"/v2/game/rounds/{round_id}"
     first = client.post(f"{base}/fifty-fifty", json={"question_id": ids[0]}).json()
     # Asking again repeats the result without using a charge.
@@ -246,10 +246,63 @@ def test_fifty_fifty_repeats_blocks_its_answers_and_runs_out(many):
     client.post(f"{base}/answers", json={"question_id": ids[1], "answer_index": 1})
     answered = client.post(f"{base}/fifty-fifty", json={"question_id": ids[1]})
     assert (answered.status_code, answered.json()["code"]) == (409, "already_answered")
-    last = client.post(f"{base}/fifty-fifty", json={"question_id": ids[2]}).json()
+    second = client.post(f"{base}/fifty-fifty", json={"question_id": ids[2]}).json()
+    assert second["fifty_fifty_remaining"] == 1
+    last = client.post(f"{base}/fifty-fifty", json={"question_id": ids[3]}).json()
     assert last["fifty_fifty_remaining"] == 0
-    empty = client.post(f"{base}/fifty-fifty", json={"question_id": ids[3]})
+    empty = client.post(f"{base}/fifty-fifty", json={"question_id": ids[4]})
     assert (empty.status_code, empty.json()["code"]) == (409, "no_fifty_fifty_charges")
+
+
+def _play(client, count=5):
+    """A new round: its base url and its question ids, in order."""
+    body = client.post("/v2/game/rounds", json={"count": count}).json()
+    return f"/v2/game/rounds/{body['round_id']}", [i["id"] for i in body["items"]]
+
+
+def _answer(client, base, question_id, answer_index=1):
+    """(charges, streak) after an answer; 1 is the correct one."""
+    body = client.post(
+        f"{base}/answers", json={"question_id": question_id, "answer_index": answer_index}
+    ).json()
+    return body["fifty_fifty_remaining"], body["correct_streak"]
+
+
+def test_three_correct_in_a_row_give_a_charge_back(many):
+    _, client, _ = many
+    base, ids = _play(client)
+    for question_id in ids[3:]:
+        client.post(f"{base}/fifty-fifty", json={"question_id": question_id})
+    assert _answer(client, base, ids[0]) == (1, 1)
+    assert _answer(client, base, ids[1]) == (1, 2)
+    assert _answer(client, base, ids[2]) == (2, 0)
+    # A retry and a read repeat the result without counting again.
+    assert _answer(client, base, ids[2]) == (2, 0)
+    assert _answer(client, base, ids[3]) == (2, 1)
+    assert _answer(client, base, ids[3]) == (2, 1)
+    recorded = client.get(f"{base}/answers/{ids[0]}").json()
+    assert (recorded["fifty_fifty_remaining"], recorded["correct_streak"]) == (2, 1)
+
+
+def test_a_wrong_answer_restarts_the_streak(many):
+    _, client, _ = many
+    base, ids = _play(client)
+    client.post(f"{base}/fifty-fifty", json={"question_id": ids[4]})
+    _answer(client, base, ids[0])
+    _answer(client, base, ids[1])
+    assert _answer(client, base, ids[2], 0) == (2, 0)
+    assert _answer(client, base, ids[3]) == (2, 1)
+
+
+def test_a_full_round_gains_nothing_and_saves_nothing_up(many):
+    _, client, _ = many
+    base, ids = _play(client)
+    _answer(client, base, ids[0])
+    _answer(client, base, ids[1])
+    assert _answer(client, base, ids[2]) == (3, 0)
+    spent = client.post(f"{base}/fifty-fifty", json={"question_id": ids[3]}).json()
+    assert spent["fifty_fifty_remaining"] == 2
+    assert _answer(client, base, ids[3]) == (2, 1)
 
 
 def test_batch_errors(many):

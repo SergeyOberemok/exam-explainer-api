@@ -33,7 +33,10 @@ from claude_exam.api.schemas import (
 logger = logging.getLogger(__name__)
 
 ROUND_TTL_SECONDS = 24 * 60 * 60
-FIFTY_FIFTY_CHARGES = 2
+# A round starts with this many 50/50 charges and never holds more.
+FIFTY_FIFTY_CHARGES = 3
+# This many correct answers in a row give one spent charge back.
+STREAK_FOR_CHARGE = 3
 FIFTY_FIFTY_ELIMINATES = 2
 # The game has one card and one key per answer.
 MAX_ANSWERS = 4

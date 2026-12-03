@@ -1036,6 +1036,14 @@
           "title": "Correct Index",
           "type": "integer"
         },
+        "correct_streak": {
+          "title": "Correct Streak",
+          "type": "integer"
+        },
+        "fifty_fifty_remaining": {
+          "title": "Fifty Fifty Remaining",
+          "type": "integer"
+        },
         "is_correct": {
           "title": "Is Correct",
           "type": "boolean"
@@ -1077,6 +1085,8 @@
         "answer_index",
         "is_correct",
         "correct_index",
+        "fifty_fifty_remaining",
+        "correct_streak",
         "outcome",
         "review"
       ],

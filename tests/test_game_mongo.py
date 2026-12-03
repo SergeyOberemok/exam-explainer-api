@@ -103,6 +103,24 @@ async def test_answer_once_eliminated_blocked_and_recorded(db):
     assert await svc.recorded_answer(rid, qid) == result
 
 
+async def test_a_streak_gives_a_charge_back_up_to_the_most(db):
+    svc, ids = await make_service(db, 7)
+    game_round = await svc.create_round(7, "", "")
+    rid = ObjectId(game_round.round_id)
+    order = [c.id for c in game_round.items]
+    await svc.fifty_fifty(rid, order[6])
+
+    seen = []
+    for question_id in order[:6]:
+        result = await svc.answer(rid, question_id, 1)
+        seen.append((result.fifty_fifty_remaining, result.correct_streak))
+    # The third in a row refills; at the most, the sixth only starts the streak over.
+    assert seen == [(2, 1), (2, 2), (3, 0), (3, 1), (3, 2), (3, 0)]
+    removed = (await svc.fifty_fifty(rid, order[6])).eliminated_indices
+    left = next(i for i in range(4) if i != 1 and i not in removed)
+    assert (await svc.answer(rid, order[6], left)).correct_streak == 0
+
+
 async def test_batches_exclude_everything_in_the_round(db):
     svc, ids = await make_service(db, 6)
     game_round = await svc.create_round(2, "", "")

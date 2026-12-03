@@ -3,6 +3,8 @@
   "answer_index": 1,
   "is_correct": true,
   "correct_index": 1,
+  "fifty_fifty_remaining": 2,
+  "correct_streak": 1,
   "outcome": {
     "index": 1,
     "verdict": "correct",

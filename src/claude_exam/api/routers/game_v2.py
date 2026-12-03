@@ -34,11 +34,13 @@ from claude_exam.api.schemas import (
     GameFiftyFiftyRequest,
     GameFiftyFiftyResult,
     GameObjectiveList,
+    GameProblemList,
     GameRoundBatchRequest,
     GameRoundQuestionRequest,
     GameRoundRequest,
     GameSectionList,
     GameStory,
+    GameTagList,
     SearchRequest,
 )
 from claude_exam.api.security import round_rate_limit, search_rate_limit
@@ -68,6 +70,8 @@ async def create_round(body: GameRoundRequest, service: CardServiceDep) -> GameC
         body.scenario,
         body.stage,
         body.ordered,
+        body.problem,
+        body.tag,
     )
 
 
@@ -141,6 +145,21 @@ async def list_sections(service: CardServiceDep) -> GameSectionList:
 async def list_objectives(service: CardServiceDep) -> GameObjectiveList:
     """The objective catalog with how many served questions each objective has."""
     return await service.objectives()
+
+
+@router.get("/problems")
+async def list_problems(service: CardServiceDep) -> GameProblemList:
+    """The vault's problem groups in its order, with how many served questions each lists:
+    key, title and order only (a problem's summary and synthesis name the fix). Send a key
+    as `problem` to start a round of them."""
+    return await service.problems()
+
+
+@router.get("/tags")
+async def list_tags(service: CardServiceDep) -> GameTagList:
+    """The vault's tags of served questions, with counts. Send one as `tag` to start a
+    round of them."""
+    return await service.tags()
 
 
 @router.get("/story")

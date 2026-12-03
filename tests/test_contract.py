@@ -27,6 +27,8 @@ from test_jobs import decomposition_reply, flow_reply, playout_reply, resolution
 from claude_exam.api.dependencies import (
     get_async_collection,
     get_async_game_question_collection,
+    get_async_problems_collection,
+    get_async_question_findings_collection,
     get_async_rounds_collection,
 )
 from claude_exam.api.icon_catalog import ICONS
@@ -210,6 +212,17 @@ def client_v2():
     app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(v2_cards())
     app.dependency_overrides[get_async_collection] = lambda: FakeCollection(EXAM)
     app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
+    # The vault's pushed findings; the game sees only a problem's key, title and order and
+    # a question's tags.
+    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection([
+        {"key": "api-keys-leak", "title": "API keys leak into requests", "order": 0,
+         "summary": "s", "question_ids": [str(Q1)], "see": [], "synthesis": "s"},
+        {"key": "empty-problem", "title": "A problem with no served question", "order": 1,
+         "summary": "", "question_ids": [str(Q2)], "see": [], "synthesis": ""},
+    ])
+    app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection([
+        {"question_id": str(Q1), "title": "Send the key in a header", "tags": ["tools-and-mcps", "domain-2"]},
+    ])
     return TestClient(app)
 
 
@@ -234,6 +247,13 @@ def test_game_v2_flow_responses(client_v2):
     check("v2_add_question.json", client.post(f"{base}/questions", json={"question_id": str(Q1)}).json())
     check("v2_search.json", client.post("/v2/search/game-questions", json={"q": "key"}).json())
     check("v2_story.json", client.get("/v2/game/story").json())
+    check("v2_problems.json", client.get("/v2/game/problems").json())
+    check("v2_tags.json", client.get("/v2/game/tags").json())
+    check("v2_objectives.json", client.get("/v2/game/objectives").json())
+    check("v2_round_problem.json", {
+        **client.post("/v2/game/rounds", json={"count": 50, "problem": "api-keys-leak"}).json(),
+        "round_id": ROUND_ID,
+    })
 
 
 def test_validation_error_response(client_v2):

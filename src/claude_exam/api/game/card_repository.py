@@ -45,16 +45,22 @@ def story_order(doc: dict) -> tuple:
 
 
 def card_query(filters: dict, exclude: list[str] = ()) -> dict:
-    """The served documents a round's filters allow (empty strings mean "any"), leaving
-    out the question ids in `exclude`."""
+    """The served documents a round's filters allow (empty strings mean "any"; `ids`, when
+    present, is the only question ids allowed), leaving out the question ids in `exclude`."""
     query: dict = dict(SERVED)
     for field in ("section", "assessment_type", "scenario", "stage"):
         if filters.get(field):
             query[field] = filters[field]
     if filters.get("objective"):
         query["objectives"] = filters["objective"]
+    ids: dict = {}
+    # A problem or tag round stores the question ids it resolved to (`CardService`).
+    if filters.get("ids") is not None:
+        ids["$in"] = list(filters["ids"])
     if exclude:
-        query["question_id"] = {"$nin": list(exclude)}
+        ids["$nin"] = list(exclude)
+    if ids:
+        query["question_id"] = ids
     return query
 
 

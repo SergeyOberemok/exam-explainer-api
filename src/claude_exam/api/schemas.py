@@ -240,6 +240,10 @@ class GameRoundRequest(BaseModel):
     stage: str = Field(default="", max_length=100)
     # With `scenario` or `stage`: serve the questions in story order instead of at random.
     ordered: bool = False
+    # A problem key (`GET /v2/game/problems`) or a vault tag (`GET /v2/game/tags`): only
+    # the questions the vault's last pushed pass lists under it.
+    problem: str = Field(default="", max_length=100)
+    tag: str = Field(default="", max_length=100)
 
 
 class GameRoundBatchRequest(BaseModel):
@@ -293,6 +297,34 @@ class GameObjective(BaseModel):
 
 class GameObjectiveList(BaseModel):
     items: list[GameObjective]
+
+
+class GameProblemRef(BaseModel):
+    """A problem the question poses, as the game may show it before answering: only its
+    key, title and place in the vault's list. A problem's summary, synthesis and `see`
+    pages name the fix, so they never reach `/v2/game`."""
+
+    key: str
+    title: str
+    order: int = 0
+
+
+class GameProblem(GameProblemRef):
+    # Served questions listed under the problem.
+    count: int = 0
+
+
+class GameProblemList(BaseModel):
+    items: list[GameProblem]
+
+
+class GameTag(BaseModel):
+    key: str
+    count: int = 0
+
+
+class GameTagList(BaseModel):
+    items: list[GameTag]
 
 
 class GameStage(BaseModel):
@@ -915,6 +947,10 @@ class GameCard(BaseModel):
     actions: list[GameAction] = []
     tools: list[GameTool] = []
     map: GameFlow = Field(default_factory=lambda: GameFlow())
+    # From the vault's last pushed pass (`findings/`): the problems listing the question
+    # (vault order) and its tags. Never the question's vault title, which names the answer.
+    problems: list[GameProblemRef] = []
+    tags: list[str] = []
 
 
 class GameOutcome(BaseModel):

@@ -3,6 +3,7 @@ question bank (its text index), only for questions the game serves (a `game_ques
 document, not held), and the hits come back as their composed cards, best first,
 without the key."""
 
+from claude_exam.api.game.card_findings import CardFindings
 from claude_exam.api.game.card_repository import CardRepository
 from claude_exam.api.game.card_service import card_of
 from claude_exam.api.game.domain import ids_filter
@@ -12,9 +13,15 @@ from claude_exam.api.schemas import GameCardList
 
 
 class CardSearch:
-    def __init__(self, cards: CardRepository, questions: QuestionRepository) -> None:
+    def __init__(
+        self,
+        cards: CardRepository,
+        questions: QuestionRepository,
+        findings: CardFindings | None = None,
+    ) -> None:
         self.cards = cards
         self.questions = questions
+        self.findings = findings
 
     async def search(
         self, q: str, *, section: str = "", assessment_type: str = "", limit: int = 5
@@ -24,4 +31,7 @@ class CardSearch:
         docs = await self.questions.ranked(flt, limit)
         found = await self.cards.get_many([str(d["_id"]) for d in docs])
         items = [card_of(found[str(d["_id"])]) for d in docs if str(d["_id"]) in found]
+        if self.findings is not None and items:
+            index = await self.findings.load()
+            items = [index.enrich(c) for c in items]
         return GameCardList(items=items, total=len(items))

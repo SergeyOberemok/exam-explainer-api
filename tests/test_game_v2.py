@@ -24,6 +24,8 @@ from test_jobs import (
 from claude_exam.api.dependencies import (
     get_async_collection,
     get_async_game_question_collection,
+    get_async_problems_collection,
+    get_async_question_findings_collection,
     get_async_rounds_collection,
 )
 from claude_exam.api.main import app
@@ -309,3 +311,96 @@ def test_the_game_needs_no_api_key_and_v1_game_is_gone(many):
     app.state.api_key = None
     for path in ("/v1/game/sections", "/game/sections", "/v1/search/game-questions?q=ok"):
         assert client.get(path).status_code == 404
+
+
+# ---------- the vault's findings: problems and tags ----------
+
+LEAKS = ("summary", "synthesis", "see")
+
+
+def _with_findings(bank_ids):
+    """Problems and findings as `push_findings.py` stores them, with every field the game
+    must not see filled in."""
+    a, b, c, held = bank_ids
+    problems = [
+        {"key": "second-problem", "title": "Second problem", "order": 1, "summary": "FIX-SUMMARY",
+         "question_ids": [c, held], "see": ["FIX-PAGE"], "synthesis": "FIX-SYNTHESIS"},
+        {"key": "first-problem", "title": "First problem", "order": 0, "summary": "FIX-SUMMARY",
+         "question_ids": [a, b], "see": ["FIX-PAGE"], "synthesis": "FIX-SYNTHESIS"},
+    ]
+    findings = [
+        {"question_id": a, "title": "FIX-TITLE a", "tags": ["support", "domain-1"]},
+        {"question_id": c, "title": "FIX-TITLE c", "tags": ["support"]},
+        {"question_id": held, "title": "FIX-TITLE held", "tags": ["support"]},
+    ]
+    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection(problems)
+    app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection(findings)
+
+
+@pytest.fixture
+def found(bank):
+    questions, client = bank
+    ids = [str(q["_id"]) for q in questions]
+    _with_findings(ids)
+    return ids, client
+
+
+def _no_leak(body):
+    text = json.dumps(body)
+    assert "FIX-" not in text
+    return body
+
+
+def test_cards_carry_their_problems_and_tags_but_nothing_that_names_the_fix(found):
+    ids, client = found
+    items = _no_leak(client.post("/v2/game/rounds", json={"count": 10}).json())["items"]
+    by_id = {c["id"]: c for c in items}
+    assert by_id[ids[0]]["problems"] == [{"key": "first-problem", "title": "First problem", "order": 0}]
+    assert by_id[ids[0]]["tags"] == ["support", "domain-1"]
+    assert by_id[ids[2]]["problems"][0]["key"] == "second-problem"
+    assert by_id[ids[1]]["tags"] == []
+    _no_leak(client.get(f"/v2/game/questions/{ids[0]}").json())
+    _no_leak(client.get("/v2/game/questions").json())
+
+
+def test_a_problem_round_serves_only_its_questions_in_every_batch(found):
+    ids, client = found
+    resp = client.post("/v2/game/rounds", json={"count": 1, "problem": "first-problem"})
+    assert resp.status_code == 201
+    body = resp.json()
+    assert body["total"] == 2 and len(body["items"]) == 1
+    rid = body["round_id"]
+    batch1 = client.post(f"/v2/game/rounds/{rid}/batches", json={"batch_index": 1, "count": 5}).json()
+    served = {body["items"][0]["id"], *(c["id"] for c in batch1["items"])}
+    assert served == {ids[0], ids[1]} and batch1["remaining"] == 0
+    empty = client.post(f"/v2/game/rounds/{rid}/batches", json={"batch_index": 2, "count": 5}).json()
+    assert empty["items"] == []
+
+
+def test_a_tag_round_and_unknown_keys(found):
+    ids, client = found
+    body = client.post("/v2/game/rounds", json={"count": 10, "tag": "support"}).json()
+    assert {c["id"] for c in body["items"]} == {ids[0], ids[2]}  # the held one is not served
+    both = client.post("/v2/game/rounds", json={"count": 10, "tag": "support", "problem": "first-problem"})
+    assert {c["id"] for c in both.json()["items"]} == {ids[0]}
+    assert client.post("/v2/game/rounds", json={"count": 10, "problem": "nope"}).status_code == 404
+    assert client.post("/v2/game/rounds", json={"count": 10, "tag": "nope"}).status_code == 404
+
+
+def test_problem_and_tag_lists_count_served_questions(found):
+    ids, client = found
+    problems = _no_leak(client.get("/v2/game/problems").json())["items"]
+    assert problems == [
+        {"key": "first-problem", "title": "First problem", "order": 0, "count": 2},
+        {"key": "second-problem", "title": "Second problem", "order": 1, "count": 1},
+    ]
+    tags = client.get("/v2/game/tags").json()["items"]
+    assert tags == [{"key": "domain-1", "count": 1}, {"key": "support", "count": 2}]
+
+
+def test_search_results_carry_problems(found):
+    ids, client = found
+    items = _no_leak(client.post("/v2/search/game-questions", json={"q": "mode"}).json())["items"]
+    for card in items:
+        if card["id"] == ids[0]:
+            assert card["problems"][0]["key"] == "first-problem"

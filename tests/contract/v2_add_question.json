@@ -160,6 +160,17 @@
           "added": false
         }
       ]
-    }
+    },
+    "problems": [
+      {
+        "key": "api-keys-leak",
+        "title": "API keys leak into requests",
+        "order": 0
+      }
+    ],
+    "tags": [
+      "tools-and-mcps",
+      "domain-2"
+    ]
   }
 }

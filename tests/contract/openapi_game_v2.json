@@ -22,6 +22,28 @@
         ]
       }
     },
+    "/v2/game/problems": {
+      "get": {
+        "description": "The vault's problem groups in its order, with how many served questions each lists:\nkey, title and order only (a problem's summary and synthesis name the fix). Send a key\nas `problem` to start a round of them.",
+        "operationId": "list_problems_v2_game_problems_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameProblemList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Problems",
+        "tags": [
+          "game v2"
+        ]
+      }
+    },
     "/v2/game/questions": {
       "get": {
         "description": "Served questions without their answer keys. To play, start a round.",
@@ -505,6 +527,28 @@
         ]
       }
     },
+    "/v2/game/tags": {
+      "get": {
+        "description": "The vault's tags of served questions, with counts. Send one as `tag` to start a\nround of them.",
+        "operationId": "list_tags_v2_game_tags_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameTagList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Tags",
+        "tags": [
+          "game v2"
+        ]
+      }
+    },
     "/v2/search/game-questions": {
       "get": {
         "description": "Served questions matching `q`, best first, without their answer key. To play one,\nadd it to a round with `POST /v2/game/rounds/{round_id}/questions`.",
@@ -908,6 +952,14 @@
           "title": "Objectives",
           "type": "array"
         },
+        "problems": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GameProblemRef"
+          },
+          "title": "Problems",
+          "type": "array"
+        },
         "question": {
           "title": "Question",
           "type": "string"
@@ -938,6 +990,14 @@
           "default": "",
           "title": "Stem",
           "type": "string"
+        },
+        "tags": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
         },
         "tools": {
           "default": [],
@@ -1444,6 +1504,74 @@
       "title": "GamePart",
       "type": "object"
     },
+    "GameProblem": {
+      "properties": {
+        "count": {
+          "default": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "order": {
+          "default": 0,
+          "title": "Order",
+          "type": "integer"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "title"
+      ],
+      "title": "GameProblem",
+      "type": "object"
+    },
+    "GameProblemList": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/components/schemas/GameProblem"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "GameProblemList",
+      "type": "object"
+    },
+    "GameProblemRef": {
+      "description": "A problem the question poses, as the game may show it before answering: only its\nkey, title and place in the vault's list. A problem's summary, synthesis and `see`\npages name the fix, so they never reach `/v2/game`.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "order": {
+          "default": 0,
+          "title": "Order",
+          "type": "integer"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "title"
+      ],
+      "title": "GameProblemRef",
+      "type": "object"
+    },
     "GameReview": {
       "description": "What one version of a question shows once it is answered.",
       "properties": {
@@ -1526,6 +1654,12 @@
           "title": "Ordered",
           "type": "boolean"
         },
+        "problem": {
+          "default": "",
+          "maxLength": 100,
+          "title": "Problem",
+          "type": "string"
+        },
         "scenario": {
           "default": "",
           "maxLength": 100,
@@ -1542,6 +1676,12 @@
           "default": "",
           "maxLength": 100,
           "title": "Stage",
+          "type": "string"
+        },
+        "tag": {
+          "default": "",
+          "maxLength": 100,
+          "title": "Tag",
           "type": "string"
         }
       },
@@ -1612,6 +1752,40 @@
         "chapters"
       ],
       "title": "GameStory",
+      "type": "object"
+    },
+    "GameTag": {
+      "properties": {
+        "count": {
+          "default": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "title": "GameTag",
+      "type": "object"
+    },
+    "GameTagList": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/components/schemas/GameTag"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "GameTagList",
       "type": "object"
     },
     "GameTool": {

@@ -10,6 +10,7 @@ round entry and comes back, for the answer given, in the answer result.
 from bson import ObjectId
 
 from claude_exam.api.game import errors
+from claude_exam.api.game.card_findings import CardFindings, FindingsIndex
 from claude_exam.api.game.card_repository import CardRepository, card_query
 from claude_exam.api.game.domain import (
     FIFTY_FIFTY_CHARGES,
@@ -33,8 +34,12 @@ from claude_exam.api.schemas import (
     GameChapter,
     GameObjective,
     GameObjectiveList,
+    GameProblem,
+    GameProblemList,
     GameStage,
     GameStory,
+    GameTag,
+    GameTagList,
 )
 
 
@@ -76,10 +81,20 @@ class CardService(RoundRules):
         cards: CardRepository,
         rounds: RoundRepository,
         questions: QuestionRepository | None = None,
+        findings: CardFindings | None = None,
     ) -> None:
         self.cards = cards
         self.rounds = rounds
         self.questions = questions
+        self.findings = findings
+
+    async def _findings(self) -> FindingsIndex:
+        return await self.findings.load() if self.findings is not None else FindingsIndex()
+
+    async def _cards(self, docs: list[dict]) -> list[GameCard]:
+        """The public cards of `docs`, with the problems and tags the vault gives them."""
+        index = await self._findings()
+        return [index.enrich(card_of(d)) for d in docs]
 
     def _result(self, question_id: str, answer_index: int, entry: dict) -> GameCardAnswerResult:
         return card_answer_result(question_id, answer_index, entry)
@@ -104,6 +119,8 @@ class CardService(RoundRules):
         scenario: str = "",
         stage: str = "",
         ordered: bool = False,
+        problem: str = "",
+        tag: str = "",
     ) -> GameCardRound:
         filters = {
             "section": section or "",
@@ -112,7 +129,22 @@ class CardService(RoundRules):
             "scenario": scenario or "",
             "stage": stage or "",
             "ordered": bool(ordered),
+            "problem": problem or "",
+            "tag": tag or "",
         }
+        index = await self._findings()
+        if problem or tag:
+            # Resolved once and kept with the round, so its batches draw from the same set.
+            allowed: set[str] | None = None
+            if problem:
+                ids = index.ids_for_problem(problem)
+                if ids is None:
+                    raise errors.NoQuestions()
+                allowed = set(ids)
+            if tag:
+                tagged = set(index.ids_for_tag(tag))
+                allowed = tagged if allowed is None else allowed & tagged
+            filters["ids"] = sorted(allowed or ())
         docs = await self._pick(filters, [], count)
         if not docs:
             raise errors.NoQuestions()
@@ -120,7 +152,7 @@ class CardService(RoundRules):
         round_id = await self.rounds.create(filters, {d["question_id"]: card_entry(d) for d in docs})
         return GameCardRound(
             round_id=round_id,
-            items=[card_of(d) for d in docs],
+            items=[index.enrich(card_of(d)) for d in docs],
             total=total,
             fifty_fifty_charges=FIFTY_FIFTY_CHARGES,
         )
@@ -136,7 +168,7 @@ class CardService(RoundRules):
             stored = await self.cards.get_many(batches[batch_index])
             return GameCardBatch(
                 batch_index=batch_index,
-                items=[card_of(stored[i]) for i in batches[batch_index] if i in stored],
+                items=await self._cards([stored[i] for i in batches[batch_index] if i in stored]),
                 remaining=await self.cards.count(card_query(filters, in_round)),
             )
         if batch_index > len(batches):
@@ -153,7 +185,7 @@ class CardService(RoundRules):
             raise errors.RoundChanged()
         return GameCardBatch(
             batch_index=batch_index,
-            items=[card_of(d) for d in docs],
+            items=await self._cards(docs),
             remaining=await self.cards.count(card_query(filters, in_round + list(entries))),
         )
 
@@ -171,7 +203,7 @@ class CardService(RoundRules):
                 raise errors.RoundNotFound()
             if stored.get(question_id) is None:
                 raise errors.RoundFull()
-        return GameCardRoundQuestion(item=card_of(doc))
+        return GameCardRoundQuestion(item=(await self._cards([doc]))[0])
 
     # ---------- browsing, without answer keys ----------
 
@@ -180,13 +212,13 @@ class CardService(RoundRules):
     ) -> GameCardList:
         query = card_query({"section": section, "assessment_type": assessment_type})
         docs, total = await self.cards.browse(query, count, shuffle)
-        return GameCardList(items=[card_of(d) for d in dedupe(docs, "question_id")], total=total)
+        return GameCardList(items=await self._cards(dedupe(docs, "question_id")), total=total)
 
     async def get_question(self, question_id: str) -> GameCard:
         doc = await self.cards.get(question_id)
         if doc is None:
             raise errors.QuestionNotFound()
-        return card_of(doc)
+        return (await self._cards([doc]))[0]
 
     async def sections(self) -> list[str]:
         return sorted(s for s in await self.cards.sections() if s)
@@ -208,6 +240,33 @@ class CardService(RoundRules):
                 for o in OBJECTIVES
             ]
         )
+
+    async def problems(self) -> GameProblemList:
+        """The vault's problems in its order, with how many served questions each lists."""
+        index = await self._findings()
+        served = set(await self.cards.served_ids())
+        return GameProblemList(
+            items=[
+                GameProblem(
+                    key=p.key,
+                    title=p.title,
+                    order=p.order,
+                    count=sum(1 for q in set(index.question_ids.get(p.key, [])) if q in served),
+                )
+                for p in index.problems
+            ]
+        )
+
+    async def tags(self) -> GameTagList:
+        """Every vault tag of a served question, with how many served questions have it."""
+        index = await self._findings()
+        served = set(await self.cards.served_ids())
+        counts: dict[str, int] = {}
+        for qid, tags in index.tags.items():
+            if qid in served:
+                for t in set(tags):
+                    counts[t] = counts.get(t, 0) + 1
+        return GameTagList(items=[GameTag(key=k, count=counts[k]) for k in sorted(counts)])
 
     async def story(self) -> GameStory:
         counts: dict[tuple, int] = {}

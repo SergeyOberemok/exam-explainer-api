@@ -1,0 +1,66 @@
+"""What the game may see of the vault's findings (`findings/`): each question's problems and
+tags, and the questions under a problem or a tag.
+
+Only a whitelist leaves this module: a problem's `key`, `title` and `order`, and a
+question's `tags`. A problem's `summary`, `synthesis` and `see` pages and a question's vault
+`title` name the fix, and the game sends everything it gets before the answer.
+"""
+
+from dataclasses import dataclass, field
+
+from claude_exam.api.findings.repository import ProblemRepository, QuestionFindingsRepository
+from claude_exam.api.schemas import GameCard, GameProblemRef
+
+
+@dataclass
+class FindingsIndex:
+    """One read of the findings, enough for a request."""
+
+    problems: list[GameProblemRef] = field(default_factory=list)
+    question_ids: dict[str, list[str]] = field(default_factory=dict)  # problem key -> ids
+    by_question: dict[str, list[GameProblemRef]] = field(default_factory=dict)
+    tags: dict[str, list[str]] = field(default_factory=dict)  # question id -> tags
+
+    def enrich(self, card: GameCard) -> GameCard:
+        problems = self.by_question.get(card.id, [])
+        tags = self.tags.get(card.id, [])
+        if not problems and not tags:
+            return card
+        return card.model_copy(update={"problems": list(problems), "tags": list(tags)})
+
+    def ids_for_problem(self, key: str) -> list[str] | None:
+        """The question ids under a problem; None for an unknown key."""
+        return self.question_ids.get(key)
+
+    def ids_for_tag(self, tag: str) -> list[str]:
+        return sorted(q for q, tags in self.tags.items() if tag in tags)
+
+
+class CardFindings:
+    """Reads the findings through their repositories (the only code touching them)."""
+
+    def __init__(
+        self, problems: ProblemRepository | None, findings: QuestionFindingsRepository | None
+    ) -> None:
+        self.problems = problems
+        self.findings = findings
+
+    async def load(self) -> FindingsIndex:
+        index = FindingsIndex()
+        if self.problems is not None:
+            for doc in await self.problems.all():
+                key, title = doc.get("key"), doc.get("title")
+                if not isinstance(key, str) or not key or not isinstance(title, str) or not title:
+                    continue
+                ref = GameProblemRef(key=key, title=title, order=int(doc.get("order") or 0))
+                ids = [q for q in doc.get("question_ids") or [] if isinstance(q, str)]
+                index.problems.append(ref)
+                index.question_ids[key] = ids
+                for qid in ids:
+                    index.by_question.setdefault(qid, []).append(ref)
+        if self.findings is not None:
+            for qid, record in (await self.findings.all()).items():
+                tags = [t for t in record.get("tags") or [] if isinstance(t, str) and t]
+                if tags:
+                    index.tags[qid] = tags
+        return index

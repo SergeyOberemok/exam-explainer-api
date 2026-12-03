@@ -14,6 +14,7 @@ from claude_exam.api.findings.repository import ProblemRepository, QuestionFindi
 from claude_exam.api.findings.service import FindingsService
 from claude_exam.api.game.card_repository import CardRepository
 from claude_exam.api.game.card_search import CardSearch
+from claude_exam.api.game.card_findings import CardFindings
 from claude_exam.api.game.card_service import CardService
 from claude_exam.api.game.errors import (
     QuestionNotFound,
@@ -378,19 +379,34 @@ def get_round_repository(rounds: AsyncRoundsCollectionDep) -> RoundRepository:
 RoundRepositoryDep = Annotated[RoundRepository, Depends(get_round_repository)]
 
 
+def get_card_findings(
+    problems: ProblemRepoDep, findings: QuestionFindingsRepoDep
+) -> CardFindings:
+    """What the game may see of the vault's findings (`game/card_findings.py`)."""
+    return CardFindings(problems, findings)
+
+
+CardFindingsDep = Annotated[CardFindings, Depends(get_card_findings)]
+
+
 def get_card_service(
-    cards: CardRepositoryDep, rounds: RoundRepositoryDep, questions: QuestionRepositoryDep
+    cards: CardRepositoryDep,
+    rounds: RoundRepositoryDep,
+    questions: QuestionRepositoryDep,
+    findings: CardFindingsDep,
 ) -> CardService:
     """The `/v2/game` service, over the composed `game_question` documents."""
-    return CardService(cards, rounds, questions)
+    return CardService(cards, rounds, questions, findings)
 
 
 CardServiceDep = Annotated[CardService, Depends(get_card_service)]
 
 
-def get_card_search(cards: CardRepositoryDep, questions: QuestionRepositoryDep) -> CardSearch:
+def get_card_search(
+    cards: CardRepositoryDep, questions: QuestionRepositoryDep, findings: CardFindingsDep
+) -> CardSearch:
     """The `/v2` game search (`game/card_search.py`)."""
-    return CardSearch(cards, questions)
+    return CardSearch(cards, questions, findings)
 
 
 CardSearchDep = Annotated[CardSearch, Depends(get_card_search)]

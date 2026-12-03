@@ -16,6 +16,7 @@ from claude_exam.api.pipeline.batch import STALE_JOB_SECONDS
 from claude_exam.api.pipeline.jobs import JobRepository
 from claude_exam.api.routers.evaluate import router as evaluate_router
 from claude_exam.api.routers.examination import router as examination_router
+from claude_exam.api.routers.findings import router as findings_router
 from claude_exam.api.routers.game_v2 import router as game_v2_router
 from claude_exam.api.routers.game_v2 import search_router as search_v2_router
 from claude_exam.api.routers.ica import router as ica_router
@@ -65,6 +66,7 @@ app.include_router(examination_router)
 app.include_router(evaluate_router)
 app.include_router(ica_router)
 app.include_router(questions_router)
+app.include_router(findings_router)
 
 # The prompt evaluation page over the /evaluate routes: the build of `frontend/` (not tracked;
 # `npm run build`). The directory is created when missing so the API starts, and the page

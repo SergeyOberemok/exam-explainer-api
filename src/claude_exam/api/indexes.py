@@ -24,6 +24,9 @@ from claude_exam.api.scenario_catalog import text_hash
 
 logger = logging.getLogger(__name__)
 
+# Case-insensitive comparison for the unique title indexes.
+TITLE_COLLATION = {"locale": "en", "strength": 2}
+
 
 async def ensure_text_hashes(db: AsyncDatabase) -> int:
     """Give every stored question its `text_hash` (questions imported before the import
@@ -76,6 +79,33 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
         (collections.GAME_QUESTION, [("held", 1), ("section", 1), ("assessment_type", 1)], {}),
         (collections.GAME_QUESTION, [("held", 1), ("scenario", 1), ("stage", 1), ("order", 1)], {}),
         (collections.GAME_QUESTION, "objectives", {}),
+        # The vault's findings (`findings/repository.py`): one record per question and a
+        # stable key per problem; titles are page names, which Obsidian compares without
+        # case, so they are unique without case too.
+        (collections.QUESTION_FINDINGS, "question_id", {"unique": True}),
+        (
+            collections.QUESTION_FINDINGS,
+            "title",
+            {
+                "name": "title_unique",
+                "unique": True,
+                "collation": TITLE_COLLATION,
+                "partialFilterExpression": {"title": {"$type": "string"}},
+            },
+        ),
+        (collections.PROBLEMS, "key", {"unique": True}),
+        (
+            collections.PROBLEMS,
+            "title",
+            {
+                "name": "title_unique",
+                "unique": True,
+                "collation": TITLE_COLLATION,
+                # Partial, so a push can free the titles of the problems it renames first.
+                "partialFilterExpression": {"title": {"$type": "string"}},
+            },
+        ),
+        (collections.PROBLEMS, "question_ids", {}),
         # Rounds are only needed while a game is played; Mongo drops them after a day.
         (collections.ROUNDS, "created_at", {"expireAfterSeconds": ROUND_TTL_SECONDS}),
     ]

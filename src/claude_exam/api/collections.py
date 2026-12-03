@@ -1,6 +1,7 @@
 """The MongoDB collections the API uses, by name: the one list of them. Each is touched
 only by its repository (`questions/repository.py`, `pipeline/records.py`,
-`pipeline/jobs.py`, `game/*repository.py`); `indexes.py` creates their indexes."""
+`pipeline/jobs.py`, `game/*repository.py`, `findings/repository.py`); `indexes.py`
+creates their indexes."""
 
 from fastapi import Request
 from pymongo.asynchronous.database import AsyncDatabase
@@ -17,6 +18,10 @@ GAME_QUESTION = "game_question"
 ROUNDS = "game_rounds"
 # Pipeline jobs (`JobRepository`).
 JOBS = "simplification_jobs"
+# What the study vault's improvement passes found, pushed after each pass
+# (`findings/repository.py`): curated, not derived, so `scripts/reset_db.py` keeps them.
+PROBLEMS = "problems"
+QUESTION_FINDINGS = "question_findings"
 
 
 def database(request: Request) -> AsyncDatabase:

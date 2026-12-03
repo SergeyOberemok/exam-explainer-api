@@ -10,6 +10,8 @@ from pymongo.asynchronous.collection import AsyncCollection
 from claude_exam.api import collections
 from claude_exam.api.collections import database
 from claude_exam.api.config import Settings, get_settings
+from claude_exam.api.findings.repository import ProblemRepository, QuestionFindingsRepository
+from claude_exam.api.findings.service import FindingsService
 from claude_exam.api.game.card_repository import CardRepository
 from claude_exam.api.game.card_search import CardSearch
 from claude_exam.api.game.card_service import CardService
@@ -303,6 +305,54 @@ def get_evaluation_service(
 
 
 EvaluationServiceDep = Annotated[EvaluationService, Depends(get_evaluation_service)]
+
+
+def get_async_problems_collection(request: Request) -> AsyncCollection:
+    """The vault's problem groups (`findings/`)."""
+    return database(request)[collections.PROBLEMS]
+
+
+AsyncProblemsCollectionDep = Annotated[AsyncCollection, Depends(get_async_problems_collection)]
+
+
+def get_async_question_findings_collection(request: Request) -> AsyncCollection:
+    """The vault's titles and tags of questions, one record per question (`findings/`)."""
+    return database(request)[collections.QUESTION_FINDINGS]
+
+
+AsyncQuestionFindingsCollectionDep = Annotated[
+    AsyncCollection, Depends(get_async_question_findings_collection)
+]
+
+
+def get_problem_repository(collection: AsyncProblemsCollectionDep) -> ProblemRepository:
+    return ProblemRepository(collection)
+
+
+ProblemRepoDep = Annotated[ProblemRepository, Depends(get_problem_repository)]
+
+
+def get_question_findings_repository(
+    collection: AsyncQuestionFindingsCollectionDep,
+) -> QuestionFindingsRepository:
+    return QuestionFindingsRepository(collection)
+
+
+QuestionFindingsRepoDep = Annotated[
+    QuestionFindingsRepository, Depends(get_question_findings_repository)
+]
+
+
+def get_findings_service(
+    questions: QuestionRepositoryDep,
+    problems: ProblemRepoDep,
+    findings: QuestionFindingsRepoDep,
+) -> FindingsService:
+    """The vault's findings: read them (`findings/service.py`)."""
+    return FindingsService(questions, problems, findings)
+
+
+FindingsServiceDep = Annotated[FindingsService, Depends(get_findings_service)]
 
 
 def get_round_object_id(round_id: str) -> ObjectId:

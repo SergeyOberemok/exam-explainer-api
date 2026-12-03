@@ -1,6 +1,6 @@
 ---
 name: problem-linker
-description: Use when the user wants the study vault's questions grouped or linked by the problem they pose, wants to refresh or regroup the problem hubs or the Obsidian graph view, or after new questions were ingested into the vault (../claude-exam-questions). Clusters the question notes with the claude-exam-vault MCP server (groups, similar), names each recurring problem, curates Wiki/problems.json, and renders one hub page per problem under Wiki/Problems with build_wiki.py, so the questions cluster around their hub in the graph view. Never edits question notes, raw/ or generated regions.
+description: Use when the user wants the study vault's questions grouped or linked by the problem they pose, wants to refresh or regroup the problem hubs or the Obsidian graph view, or after new questions were ingested into the vault (../claude-exam-questions). Clusters the question notes with the claude-exam-vault MCP server (groups, similar), names each recurring problem, curates Wiki/problems.json, and renders one hub page per problem under Wiki/Problems with build_wiki.py, so the questions cluster around their hub in the graph view, then pushes the pass into the database (push_findings.py). Never edits question notes, raw/ or generated regions.
 ---
 
 # Problem linker
@@ -14,18 +14,21 @@ questions gather around coloured hubs.
 Who does what:
 - **Claude** decides the grouping and the names. It writes them to `Wiki/problems.json`.
 - **`build_wiki.py`** renders `Wiki/Problems/<Title>.md` from that file, between the generated markers. It also adds a `## Problems` section to `index.md`.
+- **`scripts/push_findings.py`** stores the finished pass in the database: the problems (with each hub's synthesis) and the questions' titles and tags. `export_raw.py` brings them back into `raw/`, so a vault rebuilt from the database starts from this pass.
 - **`.obsidian/graph.json`** (from `scripts/vault_skeleton/`) colours the hubs and hides `index`, `log`, `Misconceptions` and `Problems across questions`, because those pages link to everything.
 
 ## `Wiki/problems.json`
 
 ```json
 {"method": "groups(kind=question, threshold=0.69) ...", "updated": "YYYY-MM-DD",
- "problems": [{"title": "A subagent knows only what it is given",
+ "problems": [{"key": "a-subagent-knows-only-what-it-is-given",
+               "title": "A subagent knows only what it is given",
                "summary": "One line: what goes wrong, and the kind of fix.",
                "questions": ["<raw id>", "..."],
                "see": ["Subagents start with nothing"]}]}
 ```
 
+- `key` is the problem's stable id in the database. The first push gives a new problem its key and writes it into this file. Leave it out for a new problem; never change or reuse one. Keep it when you rename a problem, so the database sees a rename rather than a removal and an addition.
 - `questions` holds raw `id`s, taken from the note frontmatter or from the `get_note` / `search` results. File names are not used, so a renamed note stays in its problem.
 - `see` holds the names of related wiki pages, usually `Wiki/Synthesis/` pages. The hub names them in plain text, not as links.
 - **A hub links only its questions.** Its chapters, objectives and `see` pages are plain text. Chapters and objectives each link a quarter of the bank, so links from hubs to them would pull every question into one cluster in the graph.
@@ -58,6 +61,11 @@ Who does what:
    - Run `build_wiki.py` again; `index.md` lists the synthesis pages.
    - Append `## [YYYY-MM-DD] lint | problem hubs` to `log.md`, with the threshold, the number of hubs, the questions covered and the splits made.
    - Run `uv run --extra rag python -m claude_exam.rag index` so the hubs become searchable.
+8. **Push the pass into the database.** From this repo:
+   1. Run `uv run python scripts/push_findings.py --dry-run` and read the diff: added, changed and removed problems and questions.
+   2. Run `uv run python scripts/push_findings.py`. It stores the pass and gives new problems their key in `Wiki/problems.json`. It also appends a `push` entry to `log.md`.
+   3. Run `uv run python scripts/export_raw.py`, so `raw/` carries the pass.
+   - The push refuses, and writes nothing, when the vault is not consistent: `MISSING` (a hub not built), `STALE`, or a rule broken (a title or tag the vault rules forbid, a title used twice, an unknown question). Fix it and push again. `UNGROUPED` is only listed.
 
 ## Graph view
 

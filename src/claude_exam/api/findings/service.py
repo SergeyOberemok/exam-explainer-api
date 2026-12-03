@@ -1,0 +1,256 @@
+"""What the API does with the vault's findings: read them, and take a whole improvement
+pass of the vault (`push`, the one write path, run by `scripts/push_findings.py`).
+
+A push is checked whole before anything is written, so a pass that breaks a rule
+(`rules.py`, an unknown question, a title used twice) writes nothing. It writes only what
+changed and reports it, so pushing the same pass again writes nothing. The vault holds
+the pass whole: a stored problem it no longer lists is deleted. Titles may swap or be
+handed on within a pass (renamed documents free their old titles first). A question note it does
+not name keeps its stored findings (a held question has no note).
+"""
+
+from pymongo.errors import DuplicateKeyError
+
+from claude_exam.api.findings import rules
+from claude_exam.api.findings.errors import FindingInvalid, ProblemNotFound, TitleTaken
+from claude_exam.api.findings.repository import ProblemRepository, QuestionFindingsRepository
+from claude_exam.api.questions.errors import QuestionNotFound
+from claude_exam.api.questions.repository import QuestionRepository
+from claude_exam.api.schemas import (
+    FindingChange,
+    ProblemGroup,
+    ProblemGroupList,
+    ProblemRef,
+    PushReport,
+    QuestionFindings,
+    VaultIteration,
+)
+
+QUESTION_FIELDS = ("title", "tags")
+PROBLEM_FIELDS = ("title", "summary", "question_ids", "see", "synthesis")
+
+
+def to_problem(doc: dict) -> ProblemGroup:
+    return ProblemGroup(
+        key=doc["key"],
+        title=doc.get("title", ""),
+        summary=doc.get("summary", ""),
+        question_ids=doc.get("question_ids", []),
+        see=doc.get("see", []),
+        synthesis=doc.get("synthesis", ""),
+        updated_at=doc.get("updated_at"),
+    )
+
+
+def _changed(stored: dict | None, fields: dict, names: tuple[str, ...]) -> list[str]:
+    if stored is None:
+        return list(names)
+    return [n for n in names if stored.get(n) != fields[n]]
+
+
+def _renamed(stored: dict | None, fields: dict) -> bool:
+    """A stored document whose title changes other than in case (a case change keeps
+    its index entry, so it needs no freeing)."""
+    old = (stored or {}).get("title")
+    return isinstance(old, str) and old.lower() != fields["title"].lower()
+
+
+class FindingsService:
+    def __init__(
+        self,
+        questions: QuestionRepository,
+        problems: ProblemRepository,
+        findings: QuestionFindingsRepository,
+    ) -> None:
+        self.questions = questions
+        self.problems = problems
+        self.findings = findings
+
+    # --- reads ------------------------------------------------------------------------
+
+    async def question(self, question_id: str) -> QuestionFindings:
+        """A question's findings (`QuestionNotFound` for an unknown id); a question no
+        pass has named has no title and no tags."""
+        if not await self.questions.exists(question_id):
+            raise QuestionNotFound()
+        record = await self.findings.get(question_id) or {}
+        problems = await self.problems.with_question(question_id)
+        return QuestionFindings(
+            question_id=question_id,
+            title=record.get("title"),
+            tags=record.get("tags", []),
+            problems=[ProblemRef(key=p["key"], title=p["title"]) for p in problems],
+            updated_at=record.get("updated_at"),
+        )
+
+    async def problem_list(self) -> ProblemGroupList:
+        items = [to_problem(d) for d in await self.problems.all()]
+        return ProblemGroupList(items=items, total=len(items))
+
+    async def problem(self, key: str) -> ProblemGroup:
+        doc = await self.problems.get(key)
+        if doc is None:
+            raise ProblemNotFound()
+        return to_problem(doc)
+
+    # --- the push ---------------------------------------------------------------------
+
+    async def push(self, iteration: VaultIteration, dry_run: bool = False) -> PushReport:
+        """Store one improvement pass of the vault (see the module docstring).
+        `FindingInvalid` (nothing written) when it breaks a rule."""
+        stored_findings = await self.findings.all()
+        stored_problems = {p["key"]: p for p in await self.problems.all()}
+        faults = await self._faults(iteration, stored_findings)
+        if faults:
+            raise FindingInvalid(faults)
+        keys = self._keys(iteration, stored_problems)
+
+        question_changes, question_writes = [], []
+        for q in iteration.questions:
+            fields = {"title": q.title, "tags": q.tags}
+            stored = stored_findings.get(q.question_id)
+            changed = _changed(stored, fields, QUESTION_FIELDS)
+            if changed:
+                question_changes.append(
+                    FindingChange(
+                        ref=q.question_id,
+                        title=q.title,
+                        change="added" if stored is None else "changed",
+                        fields=[] if stored is None else changed,
+                    )
+                )
+                question_writes.append((q.question_id, fields))
+
+        problem_changes, problem_writes, reorders = [], [], []
+        for order, (key, p) in enumerate(zip(keys, iteration.problems)):
+            fields = {
+                "title": p.title,
+                "summary": p.summary,
+                "question_ids": p.question_ids,
+                "see": p.see,
+                "synthesis": p.synthesis,
+            }
+            stored = stored_problems.get(key)
+            changed = _changed(stored, fields, PROBLEM_FIELDS)
+            if changed:
+                problem_changes.append(
+                    FindingChange(
+                        ref=key,
+                        title=p.title,
+                        change="added" if stored is None else "changed",
+                        fields=[] if stored is None else changed,
+                    )
+                )
+                problem_writes.append((key, {**fields, "order": order}))
+            elif stored.get("order") != order:
+                reorders.append((key, order))
+        removed = [k for k in stored_problems if k not in set(keys)]
+        problem_changes += [
+            FindingChange(ref=k, title=stored_problems[k].get("title", ""), change="removed")
+            for k in removed
+        ]
+
+        if not dry_run:
+            # Titles are unique (without case), so a pass may swap two or hand one on: the
+            # renamed documents give up their old titles first, then take the new ones. A
+            # push cut off in between leaves them without a title; the next one sets it.
+            renamed_problems = [k for k, f in problem_writes if _renamed(stored_problems.get(k), f)]
+            renamed_questions = [i for i, f in question_writes if _renamed(stored_findings.get(i), f)]
+            try:
+                await self.problems.delete(removed)
+                await self.problems.clear_titles(renamed_problems)
+                await self.findings.clear_titles(renamed_questions)
+                for key, fields in problem_writes:
+                    await self.problems.upsert(key, fields)
+                for key, order in reorders:
+                    await self.problems.set_order(key, order)
+                for question_id, fields in question_writes:
+                    await self.findings.upsert(question_id, fields)
+            except DuplicateKeyError as exc:
+                raise TitleTaken() from exc
+
+        return PushReport(
+            dry_run=dry_run,
+            questions=question_changes,
+            problems=problem_changes,
+            unchanged_questions=len(iteration.questions) - len(question_writes),
+            unchanged_problems=len(iteration.problems) - len(problem_writes),
+            moved=len(reorders),
+            keys={p.title: key for key, p in zip(keys, iteration.problems)},
+        )
+
+    async def _faults(self, iteration: VaultIteration, stored: dict[str, dict]) -> list[str]:
+        faults: list[str] = []
+        reserved = rules.reserved_titles()
+        ids = [q.question_id for q in iteration.questions]
+        ids += [i for p in iteration.problems for i in p.question_ids]
+        known = await self.questions.existing_ids(list(dict.fromkeys(ids)))
+        problem_titles = {p.title.lower() for p in iteration.problems}
+
+        seen_ids: set[str] = set()
+        titles: dict[str, str] = {}
+        for q in iteration.questions:
+            where = f"question {q.question_id}"
+            if q.question_id in seen_ids:
+                faults.append(f"{where}: listed twice")
+            seen_ids.add(q.question_id)
+            if q.question_id not in known:
+                faults.append(f"{where}: the bank has no such question")
+            faults += [f"{where}: title {q.title!r} {f}" for f in rules.title_faults(q.title)]
+            faults += [f"{where}: {f}" for f in rules.tag_faults(q.tags)]
+            low = q.title.lower()
+            if low in titles:
+                faults.append(f"{where}: title {q.title!r} is also question {titles[low]}'s")
+            titles.setdefault(low, q.question_id)
+            if low in reserved:
+                faults.append(f"{where}: title {q.title!r} is the name of a wiki page")
+            if low in problem_titles:
+                faults.append(f"{where}: title {q.title!r} is also a problem's")
+        for question_id, record in stored.items():
+            low = (record.get("title") or "").lower()
+            if question_id not in seen_ids and low in titles:
+                faults.append(
+                    f"question {titles[low]}: title {record['title']!r} is stored for "
+                    f"question {question_id}"
+                )
+
+        seen_titles: set[str] = set()
+        seen_keys: set[str] = set()
+        for p in iteration.problems:
+            where = f"problem {p.title!r}"
+            faults += [f"{where}: title {f}" for f in rules.title_faults(p.title)]
+            if p.title.lower() in seen_titles:
+                faults.append(f"{where}: title used twice")
+            seen_titles.add(p.title.lower())
+            if p.title.lower() in reserved:
+                faults.append(f"{where}: title is the name of a wiki page")
+            if p.key is not None:
+                if p.key in seen_keys:
+                    faults.append(f"{where}: key {p.key!r} used twice")
+                seen_keys.add(p.key)
+            if not p.question_ids:
+                faults.append(f"{where}: lists no question")
+            if len(set(p.question_ids)) != len(p.question_ids):
+                faults.append(f"{where}: a question is listed twice")
+            faults += [
+                f"{where}: the bank has no question {i}" for i in p.question_ids if i not in known
+            ]
+            if any(not s.strip() for s in p.see):
+                faults.append(f"{where}: an empty 'see' page")
+        return faults
+
+    @staticmethod
+    def _keys(iteration: VaultIteration, stored: dict[str, dict]) -> list[str]:
+        """The key of each pushed problem: its own, else the stored problem with its title
+        that no other pushed problem claims (a vault that lost its keys), else a new one."""
+        given = {p.key for p in iteration.problems if p.key}
+        by_title = {d.get("title", "").lower(): k for k, d in stored.items() if k not in given}
+        taken = given | set(stored)
+        keys = []
+        for p in iteration.problems:
+            key = p.key or by_title.pop(p.title.lower(), None)
+            if key is None:
+                key = rules.key_of(p.title, taken)
+            taken.add(key)
+            keys.append(key)
+        return keys

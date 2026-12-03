@@ -10,6 +10,9 @@ Usage: python -I scripts/import_raw.py [vault_dir] [--dry-run] [--force]
 - Notes that were already reviewed (status other than "new") or that have a "##### Notes"
   section are SKIPPED unless --force is given. With --force, status and the Notes section are kept.
 - Notes with no raw source are left untouched.
+- Prints PUSH for a note whose file name or tags differ from the title and tags the last
+  pushed improvement pass stored (raw `title`, `tags`): the vault is ahead of the database,
+  so run push_findings.py. The note keeps its own.
 """
 import glob
 import json
@@ -57,7 +60,7 @@ def main():
     idx = {f: norm(t) for f, t in notes.items()}
 
     # ---- pass 1: match + validate + render in memory, write nothing ----
-    plan, used, targets = [], set(), set()
+    plan, used, targets, ahead = [], set(), set(), []
     for d in raws:
         err = validate(d)
         if err:
@@ -73,12 +76,14 @@ def main():
         old = hits[0]
         used.add(old)
         old_text = notes[old]
+        title = os.path.splitext(os.path.basename(old))[0]
+        tags, rating = parse_old(old_text)
+        if (d.get("title") and d["title"] != title) or (d.get("tags") and d["tags"] != tags):
+            ahead.append(title)
         edited = status_of(old_text) not in (None, "new") or bool(notes_section(old_text))
         if edited and not force:
             plan.append((old, None, "SKIP (reviewed/has Notes; use --force)", None))
             continue
-        title = os.path.splitext(os.path.basename(old))[0]
-        tags, rating = parse_old(old_text)
         new = os.path.join(qdir, safe_filename(d["folder"]), os.path.basename(old))
         if os.path.normcase(os.path.normpath(old)) != os.path.normcase(os.path.normpath(new)) and (
                 os.path.exists(new) or new in targets):
@@ -118,6 +123,8 @@ def main():
             fh.write(content)
         if moved:
             os.remove(old)
+    for title in ahead:
+        print(f"PUSH {title} (title or tags differ from the last push: run push_findings.py)")
     print(f"{'DRY RUN: ' if dry else ''}matched={len(used)} skipped={skipped} moves={moves} folders={folders}")
 
 

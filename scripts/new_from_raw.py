@@ -45,6 +45,7 @@ def main():
     taken = {os.path.splitext(os.path.basename(p))[0].lower() for p in glob.glob(os.path.join(vault, "**", "*.md"), recursive=True)}
     taken |= {n.lower() for n in qlib.wiki_page_names(qlib.load_catalog(vault))}
     taken |= {p["title"].lower() for p in qlib.load_problems(vault)[0]}  # hub pages not built yet
+    taken |= {p["title"].lower() for p in qlib.load_problems(vault, qlib.RAW_PROBLEMS_REL)[0]}
 
     created = skipped = errors = 0
     paths = qlib.raw_paths(vault)
@@ -70,7 +71,8 @@ def main():
             skipped += 1
             continue
 
-        title = qlib.safe_filename(o["titles"].get(d["id"]) or qlib.make_title(d["stem"]))
+        # The title of the last pushed improvement pass (push_findings.py) when there is one.
+        title = qlib.safe_filename(o["titles"].get(d["id"]) or d.get("title") or qlib.make_title(d["stem"]))
         if title.lower().endswith(".md"):  # "…CLAUDE.md.md": Obsidian reads [[…CLAUDE.md]] as a file extension
             title += " file"
         if not title:
@@ -88,7 +90,7 @@ def main():
         folder = qlib.safe_filename(d["folder"])
         target = os.path.join(vault, "Questions", folder, title + ".md")
         try:
-            content = qlib.render_template(tpl, d, title, qlib.default_tags(d), None)
+            content = qlib.render_template(tpl, d, title, d.get("tags") or qlib.default_tags(d), None)
         except ValueError as e:
             print(f"ERROR  {name}: {e}")
             errors += 1

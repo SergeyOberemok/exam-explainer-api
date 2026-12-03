@@ -18,6 +18,12 @@ Only the part between the generated markers (qlib.GENERATED_START / END) is rewr
 anything written around it (Claude's synthesis, your notes) is kept. A page is written only
 when it changes, so a second run writes nothing. Question notes are linked by file name, found
 by the `id` in their frontmatter (renaming a note is fine; run this again afterwards).
+When Wiki/problems.json is missing and raw/_problems.json (the problems of the last pushed
+improvement pass, export_raw.py) exists, it is written from there first (RESTORE), and a hub
+page without a synthesis gets the pushed one: a vault rebuilt from raw/ starts from the last
+pass. Only a hub page being created gets it (a renamed hub too, matched by key), so a
+synthesis the vault cleared stays cleared. What the vault has is never overwritten.
+
 Exits 1 without writing when a wiki page would share its name with a question note, or when
 Wiki/problems.json is malformed or names a question raw/ does not have. Prints STALE for a
 problem page the mapping no longer names (never deleted) and UNGROUPED for each question
@@ -195,7 +201,10 @@ class Wiki:
                 if i in self.by_id:
                     members.append(self.by_id[i])
                 else:
-                    self.errors.append(f"{qlib.PROBLEMS_REL} '{p['title']}': no raw question {i}")
+                    self.errors.append(
+                        f"{qlib.PROBLEMS_REL} '{p['title']}': no raw question {i} (held or gone "
+                        "from the bank? remove it from the problem, or export_raw.py --include-held)"
+                    )
             lines = [p["summary"], ""] if p["summary"] else []
             lines.append(f"## Questions ({len(members)})")
             for d in members:
@@ -274,6 +283,32 @@ class Wiki:
         return self.pages
 
 
+def restore_problems(vault, dry):
+    """Write Wiki/problems.json from raw/_problems.json when the vault has none; returns
+    the raw problems ([] without the file). Exits on a malformed raw file."""
+    raw, errors = qlib.load_problems(vault, qlib.RAW_PROBLEMS_REL)
+    if errors:
+        print("\n".join(f"ERROR  {e}" for e in errors))
+        sys.exit("aborted: fix raw/_problems.json (run export_raw.py), nothing written")
+    path = os.path.join(vault, qlib.PROBLEMS_REL)
+    if raw and not os.path.exists(path):
+        print(f"RESTORE {qlib.PROBLEMS_REL} from {qlib.RAW_PROBLEMS_REL} ({len(raw)} problems)")
+        if not dry:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            extra = {"method": f"restored from {qlib.RAW_PROBLEMS_REL} (the last push)",
+                     "updated": datetime.date.today().isoformat()}
+            qlib.write_problems_file(path, raw, extra)
+    return raw
+
+
+def pushed_synthesis(raw, problem):
+    """The synthesis the last push stored for `problem` (by key, else by title), or ""."""
+    for r in raw:
+        if (problem["key"] and r["key"] == problem["key"]) or (not problem["key"] and r["title"] == problem["title"]):
+            return r["synthesis"]
+    return ""
+
+
 def new_page(props, title, body):
     fm = "\n".join(f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in props.items())
     synthesis = "" if title in ("Index",) else (
@@ -309,7 +344,11 @@ def main():
             continue
         records.append(d)
     notes = {i: os.path.splitext(os.path.basename(p))[0] for i, p in qlib.existing_ids(vault).items()}
+    raw_problems = restore_problems(vault, dry)
     problems, problem_errors = qlib.load_problems(vault)
+    if dry and raw_problems and not os.path.exists(os.path.join(vault, qlib.PROBLEMS_REL)):
+        problems = raw_problems  # what the restore would write
+    hubs = {os.path.join(qlib.PROBLEMS_DIR, f"{p['title']}.md").replace(os.sep, "/"): p for p in problems}
 
     wiki = Wiki(vault, catalog, records, notes, problems)
     pages = wiki.build()
@@ -342,6 +381,11 @@ def main():
             content = qlib.replace_generated(old, body)
         else:
             old, content = None, new_page(props, title, body)
+        # Only a hub page being created (a vault rebuilt from raw/, or a renamed hub, by key)
+        # gets the pushed synthesis: one the vault cleared stays cleared.
+        restored = pushed_synthesis(raw_problems, hubs[rel]) if rel in hubs and old is None else ""
+        if restored:
+            content = qlib.with_hub_synthesis(content, restored)
         if content == old:
             continue
         changed.append(rel)

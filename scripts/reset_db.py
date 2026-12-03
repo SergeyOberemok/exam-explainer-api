@@ -1,8 +1,9 @@
 """Make the database fresh: empty every collection except the original questions
-(`examination`), so the pipeline starts again from the imported questions alone.
+(`examination`) and the study vault's findings (`problems`, `question_findings`: curated,
+not derived), so the pipeline starts again from the imported questions alone.
 
 Emptied (documents deleted, indexes kept, so a running API needs no restart): every
-collection of the database but `examination` and those named with `--keep`; today that is
+collection of the database but `examination`, the findings and those named with `--keep`; today that is
 the pipeline's records (`question_objectives`, `question_story`, `question_decomposition`,
 `game_question`), the jobs (`simplification_jobs`) and the game rounds (`game_rounds`).
 
@@ -27,6 +28,8 @@ from claude_exam.api.config import database_url
 from claude_exam.api.pipeline import hold
 
 KEPT = collections.EXAMINATION
+# Kept too: what the vault's improvement passes pushed (`scripts/push_findings.py`).
+CURATED = (collections.PROBLEMS, collections.QUESTION_FINDINGS)
 
 
 def parse(argv: list[str]) -> tuple[list[str], set[str]]:
@@ -50,7 +53,7 @@ def main() -> int:
     argv = sys.argv[1:]
     args, keep = parse(argv)
     db = MongoClient(database_url(args[0] if args else None)).get_default_database()
-    kept = {KEPT, *keep}
+    kept = {KEPT, *CURATED, *keep}
 
     names = sorted(n for n in db.list_collection_names() if not n.startswith("system.") and n not in kept)
     print(f"database {db.name!r}: {db[KEPT].count_documents({})} questions in {KEPT!r} are kept")

@@ -43,6 +43,12 @@ class QuestionRepository:
         found = await self.examination.find_one({"_id": object_id}, {"_id": 1})
         return found is not None
 
+    async def existing_ids(self, question_ids: list[str]) -> set[str]:
+        """Which of `question_ids` the bank holds (a malformed id is not held)."""
+        object_ids = [o for o in map(object_id_or_none, question_ids) if o is not None]
+        cursor = self.examination.find({"_id": {"$in": object_ids}}, {"_id": 1})
+        return {str(doc["_id"]) async for doc in cursor}
+
     async def page(self, query: dict, offset: int, limit: int) -> tuple[list[dict], int]:
         """The matching questions in id order, `offset` and `limit` applied, and how many
         match in all."""

@@ -136,13 +136,27 @@ PROBLEMS_REL = os.path.join("Wiki", "problems.json")
 PROBLEMS_DIR = os.path.join("Wiki", "Problems")
 
 
-def load_problems(vault):
-    """The problem hubs Claude curated in Wiki/problems.json, as (problems, errors).
+# The problems as the database holds them after the last push (scripts/push_findings.py),
+# exported by export_raw.py: the same shape as Wiki/problems.json, with each hub's synthesis.
+RAW_PROBLEMS_REL = os.path.join("raw", "_problems.json")
+# What build_wiki.py writes below a new page's generated region, for Claude to replace.
+SYNTHESIS_HEADING = "## Synthesis"
+SYNTHESIS_PLACEHOLDER = (
+    "_Claude keeps this part: connections, patterns and open questions across "
+    "the pages above. See CLAUDE.md._"
+)
 
-    Each problem is {"title", "summary", "questions": [raw id, ...], "see": [page name, ...]}.
-    No file means no problems and no error; a file that does not have this shape gives
-    errors (strings) and no problems."""
-    path = os.path.join(vault, PROBLEMS_REL)
+
+def load_problems(vault, rel=PROBLEMS_REL):
+    """The problem hubs Claude curated in Wiki/problems.json (or `rel`, e.g.
+    RAW_PROBLEMS_REL), as (problems, errors).
+
+    Each problem is {"title", "summary", "questions": [raw id, ...], "see": [page name, ...],
+    "key": stable key or None (given by the first push), "synthesis": str ("" unless the
+    file has one: the raw export does)}. No file means no problems and no error; a file
+    that does not have this shape gives errors (strings) and no problems."""
+    PROBLEMS_REL = rel  # noqa: N806 (the messages name the file read)
+    path = os.path.join(vault, rel)
     if not os.path.exists(path):
         return [], []
     try:
@@ -153,7 +167,7 @@ def load_problems(vault):
     items = data.get("problems") if isinstance(data, dict) else None
     if not isinstance(items, list):
         return [], [f"{PROBLEMS_REL}: expected an object with a 'problems' list"]
-    errors, seen, out = [], set(), []
+    errors, seen, keys, out = [], set(), set(), []
     for n, p in enumerate(items, 1):
         where = f"{PROBLEMS_REL} problem {n}"
         if not isinstance(p, dict):
@@ -184,8 +198,53 @@ def load_problems(vault):
         if not isinstance(see, list) or not all(isinstance(s, str) and s for s in see):
             errors.append(f"{where}: 'see' must be a list of page names")
             see = []
-        out.append({"title": title, "summary": summary.strip(), "questions": qs, "see": see})
+        key = p.get("key")
+        if key is not None and (not isinstance(key, str) or not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", key)):
+            errors.append(f"{where}: 'key' must be a slug (kebab-case)")
+            key = None
+        elif key is not None and key in keys:
+            errors.append(f"{where}: key '{key}' used twice")
+        if key is not None:
+            keys.add(key)
+        synthesis = p.get("synthesis") or ""
+        if not isinstance(synthesis, str):
+            errors.append(f"{where}: 'synthesis' must be a string")
+            synthesis = ""
+        out.append({"title": title, "summary": summary.strip(), "questions": qs, "see": see,
+                    "key": key, "synthesis": synthesis.strip()})
     return ([], errors) if errors else (out, [])
+
+
+def write_problems_file(path, problems, extra=None):
+    """Write Wiki/problems.json: `extra` (e.g. method, updated) first, then the problems
+    with their key (when they have one) and without synthesis (that lives in the hub page)."""
+    items = []
+    for p in problems:
+        item = {"key": p["key"]} if p.get("key") else {}
+        item.update({"title": p["title"], "summary": p["summary"], "questions": p["questions"], "see": p["see"]})
+        items.append(item)
+    data = {**(extra or {}), "problems": items}
+    with open(path, "w", encoding="utf8", newline="\n") as fh:
+        fh.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+
+
+def hub_synthesis(text):
+    """A hub page's synthesis: the text below the generated region without its
+    `## Synthesis` heading, "" when there is none or only the placeholder."""
+    end = text.find(GENERATED_END)
+    if end == -1:
+        return ""
+    rest = text[end + len(GENERATED_END):].replace("\r\n", "\n").strip()
+    if rest.startswith(SYNTHESIS_HEADING):
+        rest = rest[len(SYNTHESIS_HEADING):].strip()
+    return "" if rest in ("", SYNTHESIS_PLACEHOLDER) else rest
+
+
+def with_hub_synthesis(text, synthesis):
+    """`text` with the part below the generated region set to `synthesis` under its heading."""
+    end = text.find(GENERATED_END)
+    head = text if end == -1 else text[:end + len(GENERATED_END)]
+    return f"{head.rstrip()}\n\n{SYNTHESIS_HEADING}\n{synthesis.strip()}\n"
 
 
 def replace_generated(old, body):

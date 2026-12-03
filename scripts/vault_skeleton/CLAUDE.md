@@ -15,13 +15,19 @@ The scripts live in the API repository (`../exam-explainer-api/scripts/`, see it
 | `raw/*.json` | One file per question, exported from MongoDB (question, key, feedback, objectives, misconceptions, story, game play-through). `raw/_catalog.json`: company, stages, chapters, objectives. | `export_raw.py` only. **Never edit.** |
 | `Questions/<Category>/<Title>.md` | One note per question, rendered from `Templates/Question_Template.md`. | `new_from_raw.py` creates; `import_raw.py` re-renders. By hand: only `rating`, `status`, `tags`, the file name, and a trailing `##### Notes` section. |
 | `Wiki/Story`, `Wiki/Chapters`, `Wiki/Objectives`, `Wiki/Problems`, `Wiki/Misconceptions.md`, `index.md` | Entity, problem-hub and overview pages. | `build_wiki.py` writes **only between** `<!-- generated:start … -->` and `<!-- generated:end -->`. Claude writes the `## Synthesis` section below the generated part. |
-| `Wiki/problems.json` | The problem hubs: each recurring problem's title, one-line summary, its questions (by `id`) and related `see` pages. `build_wiki.py` renders one `Wiki/Problems/<Title>.md` per problem. A hub links **only its questions** (chapters, objectives and related pages are plain text, also in its Synthesis), so in the graph view the questions cluster around it. | Claude, with the `problem-linker` skill (API repo). |
+| `Wiki/problems.json` | The problem hubs: each recurring problem's stable `key` (given by the first push), title, one-line summary, its questions (by `id`) and related `see` pages. `build_wiki.py` renders one `Wiki/Problems/<Title>.md` per problem. A hub links **only its questions** (chapters, objectives and related pages are plain text, also in its Synthesis), so in the graph view the questions cluster around it. | Claude, with the `problem-linker` skill (API repo). |
+| `raw/_problems.json` | The problems as the database holds them after the last push, each with its hub's synthesis. When `Wiki/problems.json` is missing, `build_wiki.py` restores it from here; a hub page it creates (a rebuilt vault, a renamed hub) gets the pushed Synthesis, so one you cleared stays cleared. | `export_raw.py` only. **Never edit.** |
+| Database: `problems`, `question_findings` | The last pushed improvement pass: the problems and their synthesis, and each question's title (its note's file name) and tags. `export_raw.py` writes them back into `raw/` (`title`, `tags`, `problems` per question). | `push_findings.py` (API repo), after a pass. |
 | `.obsidian/graph.json` | Graph view: colour groups per page kind and question category; `index`, `log`, `Misconceptions` and `Problems across questions` filtered out (they link to everything). | `init_vault.py`; by hand after. |
 | `Wiki/Synthesis/*.md` | Analyses, comparisons, answers worth keeping, study guides. | Claude. |
 | `log.md` | Append-only timeline. | `build_wiki.py` and Claude. |
 | `Wiki/Questions.base` | Table views over the question notes. | By hand. |
 | `.rag/` | The search index: the question notes, `Wiki/**` and `index.md` in chunks, with local embeddings (Ollama, `qwen3-embedding`) in LanceDB. Derived; delete it to rebuild. | `python -m claude_exam.rag index`, or this vault's MCP server (`--allow-writes`; the servers other projects start only read it). |
 | `.mcp.json` | Starts the `claude-exam-vault` MCP server from `../exam-explainer-api` (edit the path if the API repo lives elsewhere). | `init_vault.py`. |
+
+This vault is where the questions are improved: normalization and adjustment passes that
+make the question flow more informative for the learner (titles, tags, problem groups and
+their synthesis). The database receives each finished pass through `push_findings.py`.
 
 Facts (what a question asks, which answer is right, which objective it trains) come from
 `raw/`. Never contradict them in synthesis. If something in `raw/` looks wrong, write
@@ -43,7 +49,7 @@ in the database, followed by a new export.
   (a list of the links they rest on), and `updated: YYYY-MM-DD`.
 - Keep a synthesis page to one topic. Cite the question notes it rests on.
 - Log entries start with `## [YYYY-MM-DD] <kind> | <title>`. Kinds: `build`, `ingest`,
-  `query`, `lint`, `rename`.
+  `query`, `lint`, `rename`, `push`.
 
 ## Workflows
 
@@ -62,6 +68,7 @@ in the database, followed by a new export.
      It skips notes that are `reviewed` or have Notes; give it `--force` for those.
    - Run `build_wiki.py` to update the links.
    - Log a `rename`.
+   - The new titles reach the database with the push at the end of the ingest (step 7).
 3. For every chapter and objective that gained questions, update its `## Synthesis`:
    - what the questions have in common;
    - the decisive distinction they test;
@@ -76,6 +83,24 @@ in the database, followed by a new export.
    `ingest` entry to `log.md`: what was added, which pages were touched.
 6. Update the search index (from the API repo; it embeds only the chunks whose text
    changed): `uv run --extra rag python -m claude_exam.rag index`.
+7. Push the pass into the database (see Improve, step 4).
+
+### Improve (a normalization or adjustment pass)
+Titles, tags, problem groups or hub synthesis changed to make the questions read better:
+1. Make the changes: rename notes in Obsidian (it updates the links), fix tags
+   (`normalize_tags.py`), regroup with the `problem-linker` skill, write the hubs' Synthesis.
+2. Run `build_wiki.py`. It must report no `ERROR` or `STALE` (`UNGROUPED` is fine).
+3. Lint what you touched (see Lint).
+4. From the API repo:
+   ```
+   uv run python scripts/push_findings.py --dry-run
+   uv run python scripts/push_findings.py
+   uv run python scripts/export_raw.py
+   ```
+   Read the dry run's diff before pushing. The push refuses, writing nothing, when the vault
+   is not consistent or a title or tag breaks a rule. It gives new problems their `key` in
+   `Wiki/problems.json` and logs a `push`. `import_raw.py` prints `PUSH <note>` for notes
+   whose title or tags are newer than the last push.
 
 ### Query (the user asks something)
 1. Find the material with the search index. The `claude-exam-vault` MCP server

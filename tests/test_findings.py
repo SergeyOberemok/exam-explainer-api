@@ -1,0 +1,361 @@
+"""The vault's findings: the rules, the push (`FindingsService.push`) and the read routes."""
+
+import importlib.util
+from pathlib import Path
+
+import pytest
+from bson import ObjectId
+from fakes import FakeCollection, FakeStore
+from fastapi.testclient import TestClient
+
+from claude_exam.api.dependencies import (
+    get_async_collection,
+    get_async_problems_collection,
+    get_async_question_findings_collection,
+)
+from claude_exam.api.findings import rules
+from claude_exam.api.findings.errors import FindingInvalid
+from claude_exam.api.findings.repository import ProblemRepository, QuestionFindingsRepository
+from claude_exam.api.findings.service import FindingsService
+from claude_exam.api.main import app
+from claude_exam.api.objective_catalog import OBJECTIVES
+from claude_exam.api.questions.repository import QuestionRepository
+from claude_exam.api.scenario_catalog import SCENARIOS
+from claude_exam.api.schemas import VaultIteration
+
+pytestmark = pytest.mark.anyio
+
+ROOT = Path(__file__).resolve().parents[1]
+A, B, C = (str(ObjectId()) for _ in range(3))
+
+
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
+
+
+def qlib():
+    spec = importlib.util.spec_from_file_location("qlib", ROOT / "scripts" / "qlib.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class Db:
+    def __init__(self, ids=(A, B, C)):
+        self.examination = FakeCollection([{"_id": ObjectId(i)} for i in ids])
+        self.problems = FakeStore(unique=("title",))
+        self.findings = FakeStore(unique=("title",))
+
+    def service(self):
+        return FindingsService(
+            QuestionRepository(self.examination),
+            ProblemRepository(self.problems),
+            QuestionFindingsRepository(self.findings),
+        )
+
+
+def iteration(questions=None, problems=None):
+    return VaultIteration.model_validate(
+        {
+            "questions": questions
+            if questions is not None
+            else [
+                {"question_id": A, "title": "Fresh reviewer catches self-approved refunds", "tags": ["support", "domain-4"]},
+                {"question_id": B, "title": "Delegation prompt carries the findings", "tags": ["dev-tools"]},
+            ],
+            "problems": problems
+            if problems is not None
+            else [
+                {"title": "A model grading its own work", "summary": "Self-review shares blind spots.",
+                 "question_ids": [A], "see": ["Self-assessment is not evidence"], "synthesis": "Use a fresh context."},
+                {"title": "A subagent knows only what it is given", "question_ids": [B, A]},
+            ],
+        }
+    )
+
+
+# --- rules ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "title",
+    ["Ends with a dot.", "Has a: colon", "Links [[x]]", "Notes CLAUDE.md", "Two  spaces", " Padded", "", "Hash #1"],
+)
+def test_titles_qlib_would_change_are_refused(title):
+    assert rules.title_faults(title)
+    # The vault's own rule agrees: page_name changes the title, or (".md", which page_name
+    # keeps) load_problems and new_from_raw refuse or extend it.
+    if title.strip() and not title.endswith(".md"):
+        assert qlib().page_name(title) != title
+
+
+def test_a_plain_title_passes_and_qlib_keeps_it():
+    title = "Pass subagent definitions to claude -p with --agents"
+    assert rules.title_faults(title) == [] and qlib().page_name(title) == title
+
+
+def test_tags_are_kebab_case_and_listed_once():
+    assert rules.tag_faults(["domain-1", "agents/subagents"]) == []
+    assert rules.tag_faults(["Domain 1"]) and rules.tag_faults(["a", "a"])
+
+
+def test_reserved_titles_are_the_catalog_pages():
+    reserved = rules.reserved_titles()
+    assert SCENARIOS[0].title.lower() in reserved and OBJECTIVES[0].title.lower() in reserved
+    assert "index" in reserved
+
+
+def test_new_keys_are_slugs_made_unique():
+    assert rules.key_of("A model grading its own work", set()) == "a-model-grading-its-own-work"
+    assert rules.key_of("Batch API, when?", {"batch-api-when"}) == "batch-api-when-2"
+
+
+# --- the push ---------------------------------------------------------------------------
+
+
+async def test_a_push_stores_the_pass_and_a_second_one_writes_nothing():
+    db = Db()
+    service = db.service()
+    report = await service.push(iteration())
+    assert [c.change for c in report.questions] == ["added", "added"]
+    assert [c.change for c in report.problems] == ["added", "added"]
+    assert report.keys == {
+        "A model grading its own work": "a-model-grading-its-own-work",
+        "A subagent knows only what it is given": "a-subagent-knows-only-what-it-is-given",
+    }
+    stored = {p["key"]: p for p in db.problems.docs}
+    assert stored["a-model-grading-its-own-work"]["synthesis"] == "Use a fresh context."
+    assert [p["order"] for p in db.problems.docs] == [0, 1]
+
+    found = await service.question(A)
+    assert found.title == "Fresh reviewer catches self-approved refunds"
+    assert [p.key for p in found.problems] == ["a-model-grading-its-own-work", "a-subagent-knows-only-what-it-is-given"]
+
+    writes = db.problems.writes + db.findings.writes
+    again = await service.push(iteration())
+    assert again.questions == [] and again.problems == []
+    assert again.unchanged_questions == 2 and again.unchanged_problems == 2
+    assert db.problems.writes + db.findings.writes == writes
+
+
+async def test_a_dry_run_reports_and_writes_nothing():
+    db = Db()
+    report = await db.service().push(iteration(), dry_run=True)
+    assert report.dry_run and len(report.questions) == 2
+    assert db.problems.docs == [] and db.findings.docs == []
+
+
+async def test_a_renamed_hub_keeps_its_key_and_a_dropped_one_is_deleted():
+    db = Db()
+    service = db.service()
+    keys = (await service.push(iteration())).keys
+    renamed = [
+        {"key": keys["A model grading its own work"], "title": "Self-review shares blind spots",
+         "question_ids": [A, C], "synthesis": "Use a fresh context."},
+    ]
+    report = await service.push(iteration(problems=renamed))
+    changes = {c.ref: c for c in report.problems}
+    assert changes["a-model-grading-its-own-work"].change == "changed"
+    assert changes["a-model-grading-its-own-work"].fields == ["title", "summary", "question_ids", "see"]
+    assert changes["a-subagent-knows-only-what-it-is-given"].change == "removed"
+    assert [p["key"] for p in db.problems.docs] == ["a-model-grading-its-own-work"]
+
+
+async def test_a_vault_that_lost_its_keys_finds_them_by_title():
+    db = Db()
+    service = db.service()
+    await service.push(iteration())
+    report = await service.push(iteration())  # the same pass, without keys again
+    assert report.problems == []
+    assert len(db.problems.docs) == 2
+
+
+async def test_a_title_change_of_a_question_is_reported_by_field():
+    db = Db()
+    service = db.service()
+    await service.push(iteration())
+    questions = [
+        {"question_id": A, "title": "Independent reviewer instead of self-review", "tags": ["support", "domain-4"]},
+        {"question_id": B, "title": "Delegation prompt carries the findings", "tags": ["dev-tools", "domain-1"]},
+    ]
+    report = await service.push(iteration(questions=questions))
+    assert [(c.ref, c.fields) for c in report.questions] == [(A, ["title"]), (B, ["tags"])]
+
+
+@pytest.mark.parametrize(
+    ("questions", "problems", "fault"),
+    [
+        ([{"question_id": A, "title": "Same", "tags": []}, {"question_id": B, "title": "same", "tags": []}], [], "also question"),
+        ([{"question_id": A, "title": "One", "tags": []}, {"question_id": A, "title": "Two", "tags": []}], [], "listed twice"),
+        ([{"question_id": str(ObjectId()), "title": "Ghost", "tags": []}], [], "no such question"),
+        ([{"question_id": "not-an-id", "title": "Ghost", "tags": []}], [], "no such question"),
+        ([{"question_id": A, "title": "Bad: colon", "tags": []}], [], "holds one of"),
+        ([{"question_id": A, "title": "Fine", "tags": ["Not Kebab"]}], [], "kebab-case"),
+        ([{"question_id": A, "title": OBJECTIVES[0].title, "tags": []}], [], "name of a wiki page"),
+        ([{"question_id": A, "title": "Shared", "tags": []}], [{"title": "Shared", "question_ids": [A]}], "also a problem"),
+        ([], [{"title": "Empty", "question_ids": []}], "lists no question"),
+        ([], [{"title": "Twice", "question_ids": [A, A]}], "listed twice"),
+        ([], [{"title": "Unknown", "question_ids": [str(ObjectId())]}], "the bank has no question"),
+        ([], [{"title": "X", "question_ids": [A]}, {"title": "x", "question_ids": [B]}], "title used twice"),
+        ([], [{"key": "k", "title": "X", "question_ids": [A]}, {"key": "k", "title": "Y", "question_ids": [B]}], "used twice"),
+    ],
+)
+async def test_a_pass_that_breaks_a_rule_writes_nothing(questions, problems, fault):
+    db = Db()
+    good = iteration().questions[1:] if not any(q["question_id"] == B for q in questions) else []
+    bad = VaultIteration.model_validate({"questions": questions, "problems": problems})
+    bad.questions += good  # one good item does not get through either
+    with pytest.raises(FindingInvalid) as exc:
+        await db.service().push(bad)
+    assert any(fault in f for f in exc.value.faults), exc.value.faults
+    assert db.problems.docs == [] and db.findings.docs == []
+
+
+async def test_questions_can_swap_titles_and_pass_one_on():
+    db = Db()
+    service = db.service()
+    await service.push(iteration())
+    swap = [
+        {"question_id": A, "title": "Delegation prompt carries the findings", "tags": []},
+        {"question_id": B, "title": "Fresh reviewer catches self-approved refunds", "tags": []},
+    ]
+    report = await service.push(iteration(questions=swap))
+    assert {c.ref: c.fields for c in report.questions} == {A: ["title", "tags"], B: ["title", "tags"]}
+    titles = {f["question_id"]: f["title"] for f in db.findings.docs}
+    assert titles == {A: swap[0]["title"], B: swap[1]["title"]}
+
+    chain = [  # A takes B's title, B a new one: A comes first, so its old title holder moves after it
+        {"question_id": A, "title": "Fresh reviewer catches self-approved refunds", "tags": []},
+        {"question_id": B, "title": "Subagent gets the findings in its prompt", "tags": []},
+    ]
+    await service.push(iteration(questions=chain))
+    assert {f["question_id"]: f["title"] for f in db.findings.docs} == {A: chain[0]["title"], B: chain[1]["title"]}
+    assert (await service.push(iteration(questions=chain))).questions == []
+
+
+async def test_problems_can_swap_titles():
+    db = Db()
+    service = db.service()
+    keys = (await service.push(iteration())).keys
+    first, second = "A model grading its own work", "A subagent knows only what it is given"
+    swapped = [
+        {"key": keys[first], "title": second, "question_ids": [A]},
+        {"key": keys[second], "title": first, "question_ids": [B, A]},
+    ]
+    report = await service.push(iteration(problems=swapped))
+    assert {c.ref for c in report.problems} == set(keys.values())
+    assert {p["key"]: p["title"] for p in db.problems.docs} == {keys[first]: second, keys[second]: first}
+
+
+async def test_a_reorder_is_reported_as_moved():
+    db = Db()
+    service = db.service()
+    pushed = iteration()
+    await service.push(pushed)
+    reversed_ = iteration(problems=[p.model_dump() for p in reversed(pushed.problems)])
+    dry = await service.push(reversed_, dry_run=True)
+    assert dry.problems == [] and dry.moved == 2
+    assert [p["order"] for p in sorted(db.problems.docs, key=lambda d: d["key"])] == [0, 1]
+    report = await service.push(reversed_)
+    assert report.moved == 2 and report.unchanged_problems == 2
+    assert (await service.push(reversed_)).moved == 0
+
+
+class ReadOnly:
+    """`examination` behind a guard: reads pass through, any other call fails the test."""
+
+    READS = {"find", "find_one", "count_documents", "aggregate", "distinct"}
+
+    def __init__(self, collection):
+        self._collection = collection
+
+    def __getattr__(self, name):
+        if name not in self.READS:
+            raise AssertionError(f"the findings wrote to examination: {name}")
+        return getattr(self._collection, name)
+
+
+async def test_no_push_ever_writes_the_question_bank():
+    """`examination` is the source every derived record comes from: a push only reads it."""
+    import copy
+
+    db = Db()
+    before = copy.deepcopy(db.examination.docs)
+    service = FindingsService(
+        QuestionRepository(ReadOnly(db.examination)),
+        ProblemRepository(db.problems),
+        QuestionFindingsRepository(db.findings),
+    )
+    first = iteration()
+    keys = (await service.push(first, dry_run=True)).keys
+    await service.push(first)
+    swapped = iteration(
+        questions=[
+            {"question_id": A, "title": "Delegation prompt carries the findings", "tags": []},
+            {"question_id": B, "title": "Fresh reviewer catches self-approved refunds", "tags": ["x"]},
+        ],
+        problems=[{"key": keys["A model grading its own work"], "title": "Renamed", "question_ids": [C]}],
+    )
+    await service.push(swapped)  # renamed, swapped, a problem removed
+    await service.push(iteration(problems=[p.model_dump() for p in reversed(first.problems)]))  # moved
+    await service.question(A)
+    await service.problem_list()
+    assert db.examination.docs == before
+
+
+async def test_a_title_stored_for_a_question_the_pass_does_not_name_is_taken():
+    db = Db()
+    service = db.service()
+    await service.push(iteration())
+    clash = [{"question_id": C, "title": "Delegation prompt carries the findings", "tags": []}]
+    with pytest.raises(FindingInvalid) as exc:
+        await service.push(iteration(questions=clash))
+    assert "is stored for question" in exc.value.detail
+
+
+# --- routes -----------------------------------------------------------------------------
+
+
+@pytest.fixture
+def stored():
+    """A database after one push, served through the app."""
+    import anyio
+
+    db = Db()
+    anyio.run(db.service().push, iteration())
+    app.dependency_overrides[get_async_collection] = lambda: db.examination
+    app.dependency_overrides[get_async_problems_collection] = lambda: db.problems
+    app.dependency_overrides[get_async_question_findings_collection] = lambda: db.findings
+    return db
+
+
+@pytest.fixture
+def client():
+    return TestClient(app)
+
+
+def test_problem_routes(stored, client):
+    listed = client.get("/problems").json()
+    assert listed["total"] == 2 and listed["items"][0]["title"] == "A model grading its own work"
+    one = client.get("/problems/a-model-grading-its-own-work").json()
+    assert one["question_ids"] == [A] and one["synthesis"] == "Use a fresh context."
+    missing = client.get("/problems/nope")
+    assert missing.status_code == 404 and missing.json()["code"] == "problem_not_found"
+
+
+def test_question_findings_route(stored, client):
+    found = client.get(f"/questions/{A}/findings").json()
+    assert found["title"] == "Fresh reviewer catches self-approved refunds"
+    assert found["tags"] == ["support", "domain-4"] and len(found["problems"]) == 2
+    unnamed = client.get(f"/questions/{C}/findings").json()
+    assert unnamed["title"] is None and unnamed["tags"] == [] and unnamed["problems"] == []
+    for bad in (str(ObjectId()), "nope"):
+        response = client.get(f"/questions/{bad}/findings")
+        assert response.status_code == 404 and response.json()["code"] == "question_not_found"
+
+
+def test_findings_need_the_api_key_when_one_is_set(stored, client):
+    app.state.api_key = "secret"
+    assert client.get("/problems").status_code == 401
+    assert client.get("/problems", headers={"X-API-Key": "secret"}).status_code == 200

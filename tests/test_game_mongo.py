@@ -172,3 +172,42 @@ async def test_v2_rounds_serve_composed_documents_and_answer_once(db):
     listed = await svc.list_questions(10, None, None, shuffle=False)
     assert [c.id for c in listed.items] == sorted(ids[:2]) and listed.total == 2
     assert await svc.sections() == ["S"]
+
+
+# --- the vault's findings: titles swapped within one push, against the real indexes ----
+
+
+async def test_findings_push_swaps_titles_against_the_unique_indexes(db):
+    from claude_exam.api import collections
+    from claude_exam.api.findings.repository import ProblemRepository, QuestionFindingsRepository
+    from claude_exam.api.findings.service import FindingsService
+    from claude_exam.api.indexes import ensure_indexes
+    from claude_exam.api.schemas import VaultIteration
+
+    await ensure_indexes(db)
+    a, b = str(ObjectId()), str(ObjectId())
+    await db[collections.EXAMINATION].insert_many([{"_id": ObjectId(a)}, {"_id": ObjectId(b)}])
+    service = FindingsService(
+        QuestionRepository(db[collections.EXAMINATION]),
+        ProblemRepository(db[collections.PROBLEMS]),
+        QuestionFindingsRepository(db[collections.QUESTION_FINDINGS]),
+    )
+
+    def iteration(qa, qb, pa, pb, keys=None):
+        keys = keys or {}
+        return VaultIteration.model_validate({
+            "questions": [{"question_id": a, "title": qa, "tags": []}, {"question_id": b, "title": qb, "tags": []}],
+            "problems": [{"key": keys.get("p"), "title": pa, "question_ids": [a]},
+                         {"key": keys.get("q"), "title": pb, "question_ids": [b]}],
+        })
+
+    first = await service.push(iteration("Alpha", "Beta", "Problem one", "Problem two"))
+    keys = {"p": first.keys["Problem one"], "q": first.keys["Problem two"]}
+    # Swapped, and changed only in case for one of them: the real indexes compare without case.
+    await service.push(iteration("beta", "Alpha", "Problem two", "Problem one", keys))
+    titles = {d["question_id"]: d["title"] async for d in db[collections.QUESTION_FINDINGS].find()}
+    assert titles == {a: "beta", b: "Alpha"}
+    problems = {d["key"]: d["title"] async for d in db[collections.PROBLEMS].find()}
+    assert problems == {keys["p"]: "Problem two", keys["q"]: "Problem one"}
+    again = await service.push(iteration("beta", "Alpha", "Problem two", "Problem one", keys))
+    assert again.questions == [] and again.problems == []

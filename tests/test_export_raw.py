@@ -171,9 +171,37 @@ def test_export_skips_held_and_cleans(tmp_path):
 
     counts = mod.export(db, tmp_path, clean=True)
     assert counts == {"exported": 1, "written": 1, "removed": 1}
-    assert {p.name for p in tmp_path.glob("*.json")} == {"_catalog.json", f"{keep['_id']}.json"}
+    assert {p.name for p in tmp_path.glob("*.json")} == {
+        "_catalog.json", "_problems.json", f"{keep['_id']}.json"
+    }
     catalog = json.loads((tmp_path / "_catalog.json").read_text(encoding="utf-8"))
     assert catalog["company"] and catalog["scenarios"] and catalog["objectives"]
 
     assert mod.export(db, tmp_path)["written"] == 0
     assert mod.export(db, tmp_path, include_held=True)["exported"] == 2
+
+
+def test_findings_of_the_last_push_are_exported(tmp_path):
+    mod = script()
+    one, other = question(), question()
+    qid = str(one["_id"])
+    db = FakeDb(
+        examination=[one, other],
+        question_findings=[{"question_id": qid, "title": "Fresh reviewer", "tags": ["support"]}],
+        problems=[
+            {"key": "second", "order": 1, "title": "Second", "summary": "", "question_ids": [qid],
+             "see": [], "synthesis": ""},
+            {"key": "first", "order": 0, "title": "First", "summary": "S.", "question_ids": [qid],
+             "see": ["Page"], "synthesis": "Why it recurs."},
+        ],
+    )
+    mod.export(db, tmp_path)
+    item = json.loads((tmp_path / f"{qid}.json").read_text(encoding="utf-8"))
+    assert item["title"] == "Fresh reviewer" and item["tags"] == ["support"]
+    assert item["problems"] == [{"key": "first", "title": "First"}, {"key": "second", "title": "Second"}]
+    bare = json.loads((tmp_path / f"{other['_id']}.json").read_text(encoding="utf-8"))
+    assert bare["title"] is None and bare["tags"] == [] and bare["problems"] == []
+    problems = json.loads((tmp_path / "_problems.json").read_text(encoding="utf-8"))["problems"]
+    assert [p["key"] for p in problems] == ["first", "second"]
+    assert problems[0] == {"key": "first", "title": "First", "summary": "S.", "questions": [qid],
+                           "see": ["Page"], "synthesis": "Why it recurs."}

@@ -1,0 +1,197 @@
+"""Push one improvement pass of the study vault into the database.
+
+The vault (`../claude-exam-questions`) is where questions are improved: normalization and
+adjustment passes that make the question flow more informative (decision-shaped titles,
+normalized tags, the problem groups in Wiki/problems.json with each hub's synthesis). Run
+this after a pass, once the vault is built and consistent: it reads
+
+- every question note's `id`, file name (its title) and `tags`;
+- Wiki/problems.json, and the `## Synthesis` of each hub page Wiki/Problems/<Title>.md,
+
+and stores them through `FindingsService.push` (`problems`, `question_findings`), which
+checks the whole pass first and writes nothing when something breaks a rule. Then run
+`export_raw.py`, so `raw/` carries the pass (a vault rebuilt from it starts from there).
+
+It refuses before asking the database when the vault is not consistent: Wiki/problems.json
+does not read or names a question raw/ does not have, a hub page is missing (run
+build_wiki.py) or a hub page is no longer in Wiki/problems.json (STALE). A question in no
+problem is fine (a one-off) and only listed (UNGROUPED). A problem listing a question raw/
+lacks (held, or gone from the bank) is refused with what to do. A new problem gets its
+stable key from the push, written back into Wiki/problems.json (the only file it changes
+besides the `push` entry of log.md). After a push that changed something it reminds you to
+run export_raw.py, which closes the loop.
+
+Usage: uv run python scripts/push_findings.py [DATABASE_URL] [--vault DIR] [--dry-run]
+Without DATABASE_URL the one from the environment or `.env` is used; without --vault, the
+vault of qlib.default_vault(). Exits 1 when the vault or the pass is refused.
+"""
+
+import argparse
+import asyncio
+import datetime
+import json
+import os
+import sys
+from pathlib import Path
+
+from pymongo import AsyncMongoClient
+
+from claude_exam.api import collections
+from claude_exam.api.config import database_url
+from claude_exam.api.findings.errors import FindingInvalid, TitleTaken
+from claude_exam.api.findings.repository import ProblemRepository, QuestionFindingsRepository
+from claude_exam.api.findings.service import FindingsService
+from claude_exam.api.questions.repository import QuestionRepository
+from claude_exam.api.schemas import PushReport, VaultIteration
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import qlib  # noqa: E402
+
+
+def hub_rel(name: str) -> str:
+    """A hub page's path in messages, as build_wiki.py prints it."""
+    return f"{qlib.PROBLEMS_DIR}/{name}".replace(os.sep, "/")
+
+
+def read_vault(vault: str) -> tuple[dict, list[dict], list[str], list[str]]:
+    """The pass as `VaultIteration` data, the problems as `qlib.load_problems` read them,
+    why the vault cannot be pushed (empty when it can) and the notes in no problem."""
+    faults: list[str] = []
+    notes = qlib.existing_ids(vault)
+    questions = []
+    for question_id, path in sorted(notes.items(), key=lambda x: x[1]):
+        with open(path, encoding="utf8") as fh:
+            tags, _ = qlib.parse_old(fh.read())
+        title = os.path.splitext(os.path.basename(path))[0]
+        questions.append({"question_id": question_id, "title": title, "tags": tags})
+
+    problems, errors = qlib.load_problems(vault)
+    faults += errors
+    raw_ids = {Path(p).stem for p in qlib.raw_paths(vault)}
+    hub_dir = os.path.join(vault, qlib.PROBLEMS_DIR)
+    pushed = []
+    for p in problems:
+        faults += [
+            f"{qlib.PROBLEMS_REL} '{p['title']}': no raw question {i} (held or gone from the bank? "
+            "remove it from the problem, or export_raw.py --include-held)"
+            for i in p["questions"] if i not in raw_ids
+        ]
+        hub = os.path.join(hub_dir, f"{p['title']}.md")
+        synthesis = ""
+        if os.path.exists(hub):
+            with open(hub, encoding="utf8") as fh:
+                synthesis = qlib.hub_synthesis(fh.read())
+        else:
+            faults.append(f"MISSING  {hub_rel(p['title'] + '.md')} (run build_wiki.py)")
+        pushed.append({
+            "key": p["key"], "title": p["title"], "summary": p["summary"],
+            "question_ids": p["questions"], "see": p["see"], "synthesis": synthesis,
+        })
+    titles = {f"{p['title']}.md" for p in problems}
+    for f in sorted(os.listdir(hub_dir)) if os.path.isdir(hub_dir) else []:
+        if f.endswith(".md") and f not in titles:
+            faults.append(f"STALE  {hub_rel(f)} (not in {qlib.PROBLEMS_REL})")
+    ungrouped = []
+    if problems:
+        grouped = {i for p in problems for i in p["questions"]}
+        ungrouped = [
+            f"UNGROUPED  {os.path.splitext(os.path.basename(path))[0]}"
+            for i, path in sorted(notes.items(), key=lambda x: x[1])
+            if i in raw_ids and i not in grouped
+        ]
+    return {"questions": questions, "problems": pushed}, problems, faults, ungrouped
+
+
+def write_keys(vault: str, problems: list[dict], keys: dict[str, str]) -> bool:
+    """Give the problems of Wiki/problems.json the keys the push assigned; True when the
+    file changed. Its other fields (method, updated) are kept."""
+    if all(p["key"] == keys.get(p["title"]) for p in problems):
+        return False
+    path = os.path.join(vault, qlib.PROBLEMS_REL)
+    with open(path, encoding="utf-8-sig") as fh:
+        extra = {k: v for k, v in json.load(fh).items() if k != "problems"}
+    qlib.write_problems_file(path, [{**p, "key": keys.get(p["title"], p["key"])} for p in problems], extra)
+    return True
+
+
+def describe(report: PushReport) -> list[str]:
+    lines = []
+    for kind, changes in (("question", report.questions), ("problem", report.problems)):
+        for c in changes:
+            what = f" ({', '.join(c.fields)})" if c.fields else ""
+            lines.append(f"{c.change.upper():8} {kind} {c.title}{what}")
+    return lines
+
+
+def summary(report: PushReport) -> str:
+    def counts(changes, unchanged):
+        by = {k: sum(1 for c in changes if c.change == k) for k in ("added", "changed", "removed")}
+        return ", ".join(f"{n} {k}" for k, n in by.items() if n) + (", " if any(by.values()) else "") + f"{unchanged} unchanged"
+
+    moved = f", {report.moved} moved" if report.moved else ""
+    return (f"questions: {counts(report.questions, report.unchanged_questions)}; "
+            f"problems: {counts(report.problems, report.unchanged_problems)}{moved}")
+
+
+def log_push(vault: str, report: PushReport) -> None:
+    with open(os.path.join(vault, "log.md"), "a", encoding="utf8", newline="\n") as fh:
+        fh.write(f"\n## [{datetime.date.today().isoformat()}] push | {summary(report)}\n")
+
+
+def service_for(db) -> FindingsService:
+    return FindingsService(
+        QuestionRepository(db[collections.EXAMINATION]),
+        ProblemRepository(db[collections.PROBLEMS]),
+        QuestionFindingsRepository(db[collections.QUESTION_FINDINGS]),
+    )
+
+
+async def push(service: FindingsService, vault: str, dry_run: bool) -> int:
+    """Read the vault and push it (see the module docstring); the exit status."""
+    data, problems, faults, ungrouped = read_vault(vault)
+    for line in ungrouped:
+        print(line)
+    if faults:
+        print("\n".join(faults))
+        print(f"refused: {len(faults)} problem(s) in the vault, nothing pushed")
+        return 1
+    try:
+        report = await service.push(VaultIteration.model_validate(data), dry_run)
+    except FindingInvalid as exc:
+        print("\n".join(f"  ! {f}" for f in exc.faults))
+        print(f"refused: {len(exc.faults)} fault(s), nothing written")
+        return 1
+    except TitleTaken as exc:
+        print(f"refused: {exc.detail} (a title clashes with a stored one)")
+        return 1
+    print("\n".join(describe(report)))
+    changed = bool(report.questions or report.problems or report.moved)
+    if not dry_run:
+        if write_keys(vault, problems, report.keys):
+            print(f"KEYS     written into {qlib.PROBLEMS_REL}")
+        if changed:
+            log_push(vault, report)
+    print(("DRY RUN: " if dry_run else "") + summary(report))
+    if changed and not dry_run:
+        # Until raw/ carries the pass, import_raw.py reports the vault as ahead (PUSH) and a
+        # vault rebuilt from raw/ starts from the pass before.
+        print("next: uv run python scripts/export_raw.py")
+    return 0
+
+
+async def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("database_url", nargs="?")
+    parser.add_argument("--vault")
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args(argv)
+    vault = qlib.resolve_vault(args.vault)
+    mongo: AsyncMongoClient = AsyncMongoClient(database_url(args.database_url))
+    try:
+        return await push(service_for(mongo.get_default_database()), vault, args.dry_run)
+    finally:
+        await mongo.close()
+
+
+if __name__ == "__main__":
+    sys.exit(asyncio.run(main()))

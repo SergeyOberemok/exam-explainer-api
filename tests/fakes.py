@@ -11,6 +11,7 @@ import copy
 import re
 
 from bson import ObjectId
+from pymongo.errors import DuplicateKeyError
 
 from claude_exam.api.llm.providers.ica.service import IcaInterrogationService
 from claude_exam.api.pipeline.batch import run_simplification_job
@@ -226,3 +227,76 @@ class FakeRounds:
             current = get_path(doc, path)
             set_path(doc, path, (current if current is not MISSING else []) + list(items))
         return copy.deepcopy(doc) if return_document else before
+
+
+class FakeStore:
+    """A writable collection (the findings' `problems` and `question_findings`): finds,
+    upserts with `$set` / `$setOnInsert`, `update_one` / `update_many` with `$set` and
+    `$unset`, and `delete_many`; copies on read, like a real driver. `unique` names fields
+    that are unique without case where they hold a string (the `title_unique` indexes):
+    a write that would repeat one raises `DuplicateKeyError` and changes nothing."""
+
+    def __init__(self, docs=(), unique=()):
+        self.docs = [copy.deepcopy(d) for d in docs]
+        self.unique = tuple(unique)
+        self.writes = 0
+
+    def _first(self, query):
+        return next((d for d in self.docs if matches(d, query)), None)
+
+    def _apply(self, doc, update):
+        """`doc` with `update` applied, as a new dict; raises on a unique clash."""
+        new = copy.deepcopy(doc)
+        for path, value in update.get("$set", {}).items():
+            set_path(new, path, copy.deepcopy(value))
+        for path in update.get("$unset", {}):
+            new.pop(path, None)
+        for field in self.unique:
+            value = new.get(field)
+            if not isinstance(value, str):
+                continue
+            for other in self.docs:
+                if other is not doc and isinstance(other.get(field), str) and other[field].lower() == value.lower():
+                    raise DuplicateKeyError(f"E11000 duplicate key: {field} {value!r}")
+        return new
+
+    def _replace(self, doc, new):
+        self.docs[next(i for i, d in enumerate(self.docs) if d is doc)] = new
+
+    async def find_one(self, query, projection=None):
+        doc = self._first(query)
+        return None if doc is None else copy.deepcopy(doc)
+
+    def find(self, query=None, projection=None):
+        return FakeCursor([copy.deepcopy(d) for d in self.docs if matches(d, query or {})])
+
+    async def find_one_and_update(self, query, update, upsert=False, return_document=None):
+        doc = self._first(query)
+        if doc is None:
+            if not upsert:
+                return None
+            fresh = {"_id": ObjectId(), **{k: v for k, v in query.items() if not isinstance(v, dict)}}
+            fresh.update(copy.deepcopy(update.get("$setOnInsert", {})))
+            new = self._apply(fresh, update)
+            self.docs.append(new)
+        else:
+            new = self._apply(doc, update)
+            self._replace(doc, new)
+        self.writes += 1
+        return copy.deepcopy(new)
+
+    async def update_one(self, query, update):
+        doc = self._first(query)
+        if doc is not None:
+            self._replace(doc, self._apply(doc, update))
+            self.writes += 1
+
+    async def update_many(self, query, update):
+        for doc in [d for d in self.docs if matches(d, query)]:
+            self._replace(doc, self._apply(doc, update))
+            self.writes += 1
+
+    async def delete_many(self, query):
+        before = len(self.docs)
+        self.docs = [d for d in self.docs if not matches(d, query)]
+        self.writes += before != len(self.docs)

@@ -6,9 +6,10 @@ from where they are turned into Obsidian cards. Each file carries the question w
 answer key and what the pipeline derived: learning objectives (with the misconception
 behind each wrong answer), the place in the game's story (with its win / fail lines) and
 the play-through of the composed game document (briefing, maps as Mermaid, the outcome
-and play-out of every answer). A record written for an older text of the question, or a
+and play-out of every answer), and what the vault's last pushed improvement pass found
+(`title`, `tags`, `problems`; `scripts/push_findings.py`). A record written for an older text of the question, or a
 held game document, is left out (null). `_catalog.json` holds the story and objective
-catalogs. Read-only on the database; a file is rewritten only when its content changed,
+catalogs, `_problems.json` the problem groups (with each hub's synthesis). Read-only on the database; a file is rewritten only when its content changed,
 so a second run writes nothing.
 
 Usage: uv run python scripts/export_raw.py [DATABASE_URL] [--out DIR] [--section TEXT]
@@ -31,6 +32,7 @@ from pathlib import Path
 from pydantic import ValidationError
 from pymongo import MongoClient
 
+from claude_exam.api import collections
 from claude_exam.api.config import database_url
 from claude_exam.api.game.domain import chapter_of, correct_indices, usable_story
 from claude_exam.api.objective_catalog import BY_KEY as OBJECTIVE_BY_KEY, OBJECTIVES
@@ -53,6 +55,7 @@ import qlib  # noqa: E402
 
 # The catalogs, next to the questions; names starting with "_" are not questions.
 CATALOG_FILE = "_catalog.json"
+PROBLEMS_FILE = "_problems.json"
 
 
 def _text(value: object) -> str:
@@ -203,10 +206,34 @@ def _story(usable: dict | None) -> dict | None:
     }
 
 
+def build_problems(problems: list[dict]) -> dict:
+    """The problem groups as raw/_problems.json holds them: Wiki/problems.json's shape
+    (`qlib.load_problems`), with each hub's synthesis."""
+    return {
+        "problems": [
+            {
+                "key": p["key"],
+                "title": p.get("title", ""),
+                "summary": p.get("summary", ""),
+                "questions": list(p.get("question_ids") or []),
+                "see": list(p.get("see") or []),
+                "synthesis": p.get("synthesis", ""),
+            }
+            for p in sorted(problems, key=lambda p: (p.get("order", 0), p["key"]))
+        ]
+    }
+
+
 def build_export(
-    doc: dict, objectives: dict | None = None, story: dict | None = None, game: dict | None = None
+    doc: dict,
+    objectives: dict | None = None,
+    story: dict | None = None,
+    game: dict | None = None,
+    findings: dict | None = None,
+    problems: list[dict] = (),
 ) -> dict:
-    """One question as the plain dict written to its file: strings and lists only."""
+    """One question as the plain dict written to its file: strings and lists only.
+    `findings` is its `question_findings` record, `problems` the problems listing it."""
     prompt = doc.get("prompt") or {}
     answers = prompt.get("answers") or []
     feedbacks = prompt.get("feedbacks") or []
@@ -237,6 +264,9 @@ def build_export(
         "objectives": _objectives(doc, objectives, correct),
         "story": _story(usable),
         "game": _game(game),
+        "title": (findings or {}).get("title"),
+        "tags": list((findings or {}).get("tags") or []),
+        "problems": [{"key": p["key"], "title": p.get("title", "")} for p in problems],
     }
 
 
@@ -265,6 +295,12 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
     objectives = {r["question_id"]: r for r in db["question_objectives"].find()}
     stories = {r["question_id"]: r for r in db["question_story"].find()}
     games = {r["question_id"]: r for r in db["game_question"].find()}  # held ones: _game drops them
+    findings = {r["question_id"]: r for r in db[collections.QUESTION_FINDINGS].find()}
+    problems = build_problems(list(db[collections.PROBLEMS].find()))["problems"]
+    by_question: dict[str, list[dict]] = {}
+    for p in problems:
+        for qid in p["questions"]:
+            by_question.setdefault(qid, []).append(p)
 
     counts = {"exported": 0, "written": 0, "removed": 0}
     seen: set[str] = set()
@@ -274,11 +310,15 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
         if limit and counts["exported"] >= limit:
             break
         qid = str(doc["_id"])
-        item = build_export(doc, objectives.get(qid), stories.get(qid), games.get(qid))
+        item = build_export(
+            doc, objectives.get(qid), stories.get(qid), games.get(qid),
+            findings.get(qid), by_question.get(qid, []),
+        )
         seen.add(qid)
         counts["exported"] += 1
         counts["written"] += write_if_changed(out / f"{qid}.json", render(item))
     write_if_changed(out / CATALOG_FILE, render(build_catalog()))
+    write_if_changed(out / PROBLEMS_FILE, render({"problems": problems}))
 
     if clean:
         for path in out.glob("*.json"):

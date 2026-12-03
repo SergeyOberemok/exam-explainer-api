@@ -38,6 +38,7 @@ from claude_exam.api.schemas import (
     GameRoundBatchRequest,
     GameRoundQuestionRequest,
     GameRoundRequest,
+    GameRoundState,
     GameSectionList,
     GameStory,
     GameTagList,
@@ -75,12 +76,20 @@ async def create_round(body: GameRoundRequest, service: CardServiceDep) -> GameC
     )
 
 
+@router.get("/rounds/{round_id}", dependencies=[Depends(round_rate_limit)])
+async def get_round_state(round_oid: RoundObjectIdDep, service: CardServiceDep) -> GameRoundState:
+    """Read a round back to play on, e.g. after the game was closed: its cards, the results
+    of the answered questions (never the key of an open one), the 50/50s used and the
+    charges and streak. Restarts the round's expiry. 404 `round_not_found`."""
+    return await service.round_state(round_oid)
+
+
 @router.post("/rounds/{round_id}/batches")
 async def next_round_batch(
     body: GameRoundBatchRequest, round_oid: RoundObjectIdDep, service: CardServiceDep
 ) -> GameCardBatch:
     """The round's next questions, none already in it; asking for an existing batch
-    returns it again."""
+    returns it again, without a question held or edited since."""
     return await service.next_batch(round_oid, body.batch_index, body.count)
 
 
@@ -90,7 +99,8 @@ async def answer_round_question(
 ) -> GameCardAnswerResult:
     """Answer one question of a round, once: the outcome of that answer, the review and
     the resolved flow. The same answer again repeats the result; another one is 409
-    `already_answered`."""
+    `already_answered`; a question held since it entered the round is 422
+    `question_not_playable`."""
     return await service.answer(round_oid, body.question_id, body.answer_index)
 
 
@@ -106,7 +116,8 @@ async def get_round_answer(
 async def use_round_fifty_fifty(
     body: GameFiftyFiftyRequest, round_oid: RoundObjectIdDep, service: CardServiceDep
 ) -> GameFiftyFiftyResult:
-    """Remove two random wrong answers (tools) from an unanswered question."""
+    """Remove two random wrong answers (tools) from an unanswered question; 422
+    `question_not_playable` for one held since it entered the round."""
     return await service.fifty_fifty(round_oid, body.question_id)
 
 
@@ -115,7 +126,8 @@ async def add_round_question(
     body: GameRoundQuestionRequest, round_oid: RoundObjectIdDep, service: CardServiceDep
 ) -> GameCardRoundQuestion:
     """Add a served question (a search result) to the round. 404 `question_not_found`
-    for an unknown id, 422 `question_not_playable` for one the game does not serve."""
+    for an unknown id, 422 `question_not_playable` for one the game does not serve, 409
+    `question_changed` for one the round has from before it was edited."""
     return await service.add_question(round_oid, body.question_id)
 
 

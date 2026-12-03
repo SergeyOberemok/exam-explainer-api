@@ -15,7 +15,8 @@ A `game_question` document:
     }
 
 Rounds are the same `game_rounds` documents as v1 (`RoundRepository`); their entries hold
-`correct`, `count` and the `key`.
+`correct`, `count`, the `key` and the `text_hash` the key belongs to (see
+`repository.py`).
 """
 
 import asyncio
@@ -104,12 +105,16 @@ class CardRepository:
         return await self.cards.find_one({"question_id": question_id, **SERVED})
 
     async def get_many(self, question_ids: list[str]) -> dict[str, dict]:
-        """Documents by question id, served or not (a stored batch is shown again as it
-        was handed out)."""
+        """Documents by question id, served or not; the caller decides what to show."""
         if not question_ids:
             return {}
         cursor = self.cards.find({"question_id": {"$in": list(question_ids)}}, _NO_KEY)
         return {d["question_id"]: d for d in await cursor.to_list()}
+
+    async def is_held(self, question_id: str) -> bool:
+        """True for a document that exists and is held."""
+        query = {"question_id": question_id, "held": True}
+        return await self.cards.find_one(query, {"_id": 1}) is not None
 
     async def served_ids(self) -> list[str]:
         return [str(i) for i in await self.cards.distinct("question_id", SERVED)]

@@ -32,7 +32,8 @@ from claude_exam.api.schemas import (
 
 logger = logging.getLogger(__name__)
 
-ROUND_TTL_SECONDS = 24 * 60 * 60
+# A round is dropped this long after it was last played or resumed (TTL on `touched_at`).
+ROUND_TTL_SECONDS = 30 * 24 * 60 * 60
 # A round starts with this many 50/50 charges and never holds more.
 FIFTY_FIFTY_CHARGES = 3
 # This many correct answers in a row give one spent charge back.

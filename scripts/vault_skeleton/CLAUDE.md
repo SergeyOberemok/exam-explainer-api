@@ -79,6 +79,9 @@ in the database, followed by a new export.
    Place the new questions in the problem hubs: follow the `problem-linker` skill
    (cluster with `groups`/`similar`, update `Wiki/problems.json`, keep existing titles,
    write each changed hub's `## Synthesis`).
+   Then follow the `duplicate-patterns` skill (API repo): near-duplicate questions, wrong
+   beliefs that recur across questions, and **What sets each one apart** on every hub with
+   three or more questions.
 5. Run `build_wiki.py` again (it lists Synthesis pages in `index.md`), then append an
    `ingest` entry to `log.md`: what was added, which pages were touched.
 6. Update the search index (from the API repo; it embeds only the chunks whose text
@@ -140,6 +143,7 @@ Report, then fix what is safe to fix:
 - question groups (`groups --kind question`) whose members train different objectives
   (a tag may be wrong), misconception groups across questions with no synthesis page,
   and near-duplicate questions (`groups --level chunk --wrong-only --threshold 0.78`);
+  the `duplicate-patterns` skill (API repo) covers the last two;
 - problem hubs out of step with the clustering: `UNGROUPED` and `STALE` lines from
   `build_wiki.py`, hubs whose members drifted apart, hubs without a `## Synthesis`
   (fix with the `problem-linker` skill).

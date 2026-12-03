@@ -305,6 +305,182 @@ def test_a_full_round_gains_nothing_and_saves_nothing_up(many):
     assert _answer(client, base, ids[3]) == (2, 1)
 
 
+def test_a_round_read_back_has_its_state_and_only_the_answered_keys(many):
+    ids, client, _ = many
+    base, in_round = _play(client, 3)
+    fresh = client.get(base).json()
+    assert [c["id"] for c in fresh["items"]] == in_round
+    assert fresh["answers"] == [] and fresh["eliminated"] == []
+    assert "Plan mode blocks edits." not in json.dumps(fresh)  # the explanation
+    assert (fresh["fifty_fifty_remaining"], fresh["correct_streak"]) == (3, 0)
+    assert (fresh["batch_count"], fresh["remaining"]) == (1, 2)
+
+    removed = client.post(f"{base}/fifty-fifty", json={"question_id": in_round[1]}).json()
+    answered = client.post(f"{base}/answers", json={"question_id": in_round[0], "answer_index": 1})
+    batch = client.post(f"{base}/batches", json={"batch_index": 1, "count": 1}).json()
+    added = next(i for i in ids if i not in {*in_round, batch["items"][0]["id"]})
+    client.post(f"{base}/questions", json={"question_id": added})
+
+    state = client.get(base).json()
+    assert [c["id"] for c in state["items"]] == [*in_round, batch["items"][0]["id"], added]
+    assert state["answers"] == [answered.json() | {"fifty_fifty_remaining": 2, "correct_streak": 1}]
+    assert state["eliminated"] == [
+        {"question_id": in_round[1], "eliminated_indices": removed["eliminated_indices"]}
+    ]
+    assert (state["batch_count"], state["remaining"]) == (2, 0)
+    # One explanation: the answered question's. No open question's key comes along.
+    assert json.dumps(state).count("Plan mode blocks edits.") == 1
+    assert all("key" not in c and "correct" not in c for c in state["items"])
+
+
+def test_reading_back_an_unknown_round_is_404(many):
+    _, client, _ = many
+    for round_id in (NO_ID, "nope"):
+        gone = client.get(f"/v2/game/rounds/{round_id}")
+        assert (gone.status_code, gone.json()["code"]) == (404, "round_not_found")
+
+
+def test_reading_back_leaves_out_a_question_edited_or_gone(many):
+    _, client, rounds = many
+    base, in_round = _play(client, 3)
+    client.post(f"{base}/answers", json={"question_id": in_round[0], "answer_index": 1})
+    cards = app.dependency_overrides[get_async_game_question_collection]()
+    stored = next(iter(rounds.docs.values()))
+    # The round took the card's hash; a card composed from other texts has another.
+    stored["questions"][in_round[0]]["text_hash"] = "before-the-edit"
+    for doc in cards.docs:
+        doc["text_hash"] = "now"
+    stored["questions"][in_round[1]]["text_hash"] = "now"
+    stored["questions"][in_round[2]].pop("text_hash")  # a round from before hashes
+    app.dependency_overrides[get_async_game_question_collection] = lambda: cards
+    state = client.get(base).json()
+    assert [c["id"] for c in state["items"]] == in_round[1:] and state["answers"] == []
+
+    cards.docs[:] = [d for d in cards.docs if d["question_id"] != in_round[1]]
+    assert [c["id"] for c in client.get(base).json()["items"]] == in_round[2:]
+
+
+def test_adding_a_question_edited_since_it_entered_the_round_is_refused(many):
+    _, client, rounds = many
+    base, in_round = _play(client, 2)
+    cards = app.dependency_overrides[get_async_game_question_collection]()
+    stored = next(iter(rounds.docs.values()))
+    for doc in cards.docs:
+        doc["text_hash"] = "now"
+    stored["questions"][in_round[0]]["text_hash"] = "before-the-edit"
+    stored["questions"][in_round[1]]["text_hash"] = "now"
+    app.dependency_overrides[get_async_game_question_collection] = lambda: cards
+    before = copy.deepcopy(stored)
+
+    refused = client.post(f"{base}/questions", json={"question_id": in_round[0]})
+    assert (refused.status_code, refused.json()["code"]) == (409, "question_changed")
+    assert "item" not in refused.json() and next(iter(rounds.docs.values())) == before
+
+    unchanged = client.post(f"{base}/questions", json={"question_id": in_round[1]})
+    assert unchanged.status_code == 200 and unchanged.json()["item"]["id"] == in_round[1]
+
+
+def test_a_replayed_batch_leaves_out_a_question_edited_since(many):
+    _, client, rounds = many
+    base, _ = _play(client, 2)
+    cards = app.dependency_overrides[get_async_game_question_collection]()
+    for doc in cards.docs:
+        doc["text_hash"] = "now"
+    app.dependency_overrides[get_async_game_question_collection] = lambda: cards
+    stored = next(iter(rounds.docs.values()))
+    for entry in stored["questions"].values():
+        entry["text_hash"] = "now"
+    batch = client.post(f"{base}/batches", json={"batch_index": 1, "count": 2}).json()
+    first, second = (c["id"] for c in batch["items"])
+    stored["questions"][first]["text_hash"] = "before-the-edit"
+    again = client.post(f"{base}/batches", json={"batch_index": 1, "count": 2}).json()
+    assert [c["id"] for c in again["items"]] == [second]
+
+
+def test_a_question_held_since_it_entered_the_round_is_not_played_on(many):
+    _, client, _ = many
+    base, in_round = _play(client, 3)
+    answered, held, other = in_round
+    first = _answer(client, base, answered)
+    cards = app.dependency_overrides[get_async_game_question_collection]()
+    for doc in cards.docs:
+        doc["held"] = doc["question_id"] in (answered, held)
+    app.dependency_overrides[get_async_game_question_collection] = lambda: cards
+
+    state = client.get(base).json()
+    assert [c["id"] for c in state["items"]] == [other] and state["answers"] == []
+    for url, body in (
+        ("answers", {"question_id": held, "answer_index": 1}),
+        ("fifty-fifty", {"question_id": held}),
+    ):
+        refused = client.post(f"{base}/{url}", json=body)
+        assert (refused.status_code, refused.json()["code"]) == (422, "question_not_playable")
+    # What was recorded before the hold stays: a retry and a read repeat it.
+    assert _answer(client, base, answered) == first
+    assert client.get(f"{base}/answers/{answered}").status_code == 200
+
+
+def test_a_replayed_batch_leaves_out_a_held_question(many):
+    _, client, _ = many
+    base, _ = _play(client, 2)
+    batch = client.post(f"{base}/batches", json={"batch_index": 1, "count": 2}).json()
+    first, second = (c["id"] for c in batch["items"])
+    cards = app.dependency_overrides[get_async_game_question_collection]()
+    for doc in cards.docs:
+        doc["held"] = doc["question_id"] == first
+    app.dependency_overrides[get_async_game_question_collection] = lambda: cards
+    again = client.post(f"{base}/batches", json={"batch_index": 1, "count": 2}).json()
+    assert [c["id"] for c in again["items"]] == [second]
+
+
+def test_playing_and_reading_back_restart_the_expiry(many, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from claude_exam.api.game import repository
+
+    ids, client, rounds = many
+    clock = [datetime(2026, 1, 1, tzinfo=timezone.utc)]
+    monkeypatch.setattr(repository, "utc_now", lambda: clock[0])
+    base, in_round = _play(client, 2)
+    stored = next(iter(rounds.docs.values()))
+    assert stored["touched_at"] == stored["created_at"] == clock[0]
+
+    def step(request):
+        clock[0] += timedelta(days=1)
+        assert request().status_code == 200
+        assert next(iter(rounds.docs.values()))["touched_at"] == clock[0]
+
+    step(lambda: client.post(f"{base}/fifty-fifty", json={"question_id": in_round[0]}))
+    step(lambda: client.post(f"{base}/answers", json={"question_id": in_round[1], "answer_index": 1}))
+    step(lambda: client.post(f"{base}/batches", json={"batch_index": 1, "count": 1}))
+    last = next(i for i in ids if i not in next(iter(rounds.docs.values()))["question_ids"])
+    step(lambda: client.post(f"{base}/questions", json={"question_id": last}))
+    step(lambda: client.get(base))
+    assert next(iter(rounds.docs.values()))["created_at"] == datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+
+@pytest.mark.parametrize("code", [None, "IndexNotFound", "NamespaceNotFound"])
+def test_the_creation_time_expiry_is_retired(code):
+    from pymongo.errors import OperationFailure
+
+    from claude_exam.api.indexes import retire_round_creation_ttl
+
+    class Rounds:
+        dropped = []
+
+        async def update_many(self, query, update):
+            assert query == {"touched_at": {"$exists": False}} and "touched_at" in update["$set"]
+
+        async def drop_index(self, name):
+            self.dropped.append(name)
+            if code:
+                raise OperationFailure("gone", details={"codeName": code})
+
+    rounds = Rounds()
+    asyncio.run(retire_round_creation_ttl({"game_rounds": rounds}))
+    assert rounds.dropped[-1] == "created_at_1"
+
+
 def test_batch_errors(many):
     _, client, _ = many
     round_id = client.post("/v2/game/rounds", json={"count": 1}).json()["round_id"]

@@ -1,6 +1,6 @@
 ---
 name: problem-linker
-description: Use when the user wants the study vault's questions grouped or linked by the problem they pose, wants to refresh or regroup the problem hubs or the Obsidian graph view, or after new questions were ingested into the vault (../claude-exam-questions). Clusters the question notes with the claude-exam-vault MCP server (groups, similar), names each recurring problem, curates Wiki/problems.json, and renders one hub page per problem under Wiki/Problems with build_wiki.py, so the questions cluster around their hub in the graph view, then pushes the pass into the database (push_findings.py). Never edits question notes, raw/ or generated regions.
+description: Use when the user wants the study vault's questions grouped or linked by the problem they pose, wants to refresh or regroup the problem hubs or the Obsidian graph view, or after new questions were ingested into the vault (../claude-exam-questions). Clusters the question notes with the claude-exam-vault MCP server (groups, similar), names each recurring problem, curates Wiki/problems.json, and renders one hub page per problem under Wiki/Problems with build_wiki.py, so the questions cluster around their hub in the graph view, then pushes the pass into the database (push_findings.py). Never edits question notes, raw/ or generated regions. For near-duplicates, recurring misconceptions and what sets sibling questions apart, use duplicate-patterns, which follows this one.
 ---
 
 # Problem linker
@@ -44,7 +44,7 @@ Who does what:
 2. **Cluster the questions.**
    - Run `groups(kind="question", stats_only=true)` and choose a threshold around the 90th percentile of the pairwise similarities. Write the threshold and the spread into `method`.
    - Run `groups(kind="question", threshold=<t>)`.
-   - To cross-check, run `groups(level="chunk", section_kind="case", kind="question")`. It clusters the scenarios alone, without the answers.
+   - To cross-check, run `groups(level="chunk", section_kind="case", kind="question")`. It clusters the scenarios alone, without the answers. Where the two runs disagree about a question, read it before placing it.
 3. **Reconcile with the current `Wiki/problems.json`.** Read the file. If it is missing, start from `Wiki/Synthesis/Problems across questions.md`. Keep the titles stable:
    - When a group mostly matches an existing problem, keep that problem's title and update its members.
    - Place a new question by calling `similar(<its note>, kind="question")` and adding it to the problem its nearest neighbours belong to. If no problem fits, leave it ungrouped.
@@ -56,12 +56,12 @@ Who does what:
    - `ERROR` (an unknown id, a bad title, a title used twice) or a name clash means nothing was written. Fix the file and run it again.
    - `STALE Wiki/Problems/<x>.md` means the mapping no longer names that page. Delete the page if the problem is gone. If it was renamed, move its `## Synthesis` text to the new page, then delete it.
    - `UNGROUPED <note>` lists the questions that are in no problem. Fine for one-offs. Mention them in the overview.
-6. **Write the synthesis.** On each new or changed hub, write the `## Synthesis` section below the generated part. Write the decisive distinction across its members, and what makes the wrong answers tempting there. Base it on the members' Answer and "Why not the others" sections. Name objectives, chapters, synthesis pages and other hubs in plain text, without `[[ ]]`, so the hub keeps linking only its questions. Also update `Wiki/Synthesis/Problems across questions.md`, the overview of the hubs: how they were made, the hub links, what is not grouped, and the open issues.
+6. **Write the synthesis.** On each new or changed hub, write the `## Synthesis` section below the generated part. Write the decisive distinction across its members, and what makes the wrong answers tempting there. Base it on the members' Answer and "Why not the others" sections. Name objectives, chapters, synthesis pages and other hubs in plain text, without `[[ ]]`, so the hub keeps linking only its questions. Also update `Wiki/Synthesis/Problems across questions.md`, the overview of the hubs: how they were made, the hub links, what is not grouped, and the open issues. Keep what `duplicate-patterns` wrote: each hub's `### What sets each one apart` block, and the overview's "Same core, different twist" and near-duplicate lines.
 7. **Close the step.**
    - Run `build_wiki.py` again; `index.md` lists the synthesis pages.
    - Append `## [YYYY-MM-DD] lint | problem hubs` to `log.md`, with the threshold, the number of hubs, the questions covered and the splits made.
    - Run `uv run --extra rag python -m claude_exam.rag index` so the hubs become searchable.
-8. **Push the pass into the database.** From this repo:
+8. **Push the pass into the database.** After an ingest, run the `duplicate-patterns` skill first, since it adds to the same hubs, and push once when both are done. From this repo:
    1. Run `uv run python scripts/push_findings.py --dry-run` and read the diff: added, changed and removed problems and questions.
    2. Run `uv run python scripts/push_findings.py`. It stores the pass and gives new problems their key in `Wiki/problems.json`. It also appends a `push` entry to `log.md`.
    3. Run `uv run python scripts/export_raw.py`, so `raw/` carries the pass.

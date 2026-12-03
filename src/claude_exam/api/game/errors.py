@@ -33,6 +33,14 @@ class TooFewAnswers(ApiError):
     status_code, code, detail = 409, "too_few_answers", "too few answers for 50/50"
 
 
+class QuestionChanged(ApiError):
+    status_code, code, detail = (
+        409,
+        "question_changed",
+        "the question was edited since it entered the round",
+    )
+
+
 class RoundFull(ApiError):
     status_code, code, detail = 409, "round_full", "the round has the most questions it can hold"
 

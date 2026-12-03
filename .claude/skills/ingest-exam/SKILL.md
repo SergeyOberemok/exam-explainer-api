@@ -163,9 +163,11 @@ export. Once the job is done, bring the new questions into the study vault
 1. `uv run python scripts/export_raw.py`: the new questions go into `raw/`. Questions no
    pass has named yet have `title: null`, so they get a title made from the stem.
 2. Follow the vault's own `CLAUDE.md`, the **Ingest** workflow: `new_from_raw.py`,
-   `build_wiki.py`, then the `problem-linker` skill to put the new questions into problems.
+   `build_wiki.py`, then the `problem-linker` skill to put the new questions into problems,
+   then the `duplicate-patterns` skill (near-duplicates, recurring wrong beliefs, what sets
+   the siblings in a hub apart).
 3. The pass ends with `push_findings.py` (dry run first) and `export_raw.py` again. That
-   stores the titles, tags and problems in the database, so the next import starts from
+   stores the titles, tags and problems (with the hubs' synthesis) in the database, so the next import starts from
    them.
 
 Questions imported with `manual=true` stay held, and `export_raw` skips them until

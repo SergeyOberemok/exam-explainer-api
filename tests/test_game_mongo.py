@@ -192,6 +192,30 @@ async def test_v2_rounds_serve_composed_documents_and_answer_once(db):
     assert await svc.sections() == ["S"]
 
 
+async def test_a_round_is_read_back_and_the_old_expiry_index_retired(db):
+    from claude_exam.api import collections
+    from claude_exam.api.indexes import ensure_indexes
+
+    svc, ids = await make_service(db, 2)
+    rid = ObjectId((await svc.create_round(2, "", "")).round_id)
+    await db[collections.ROUNDS].create_index("created_at", expireAfterSeconds=86400)
+    await db[collections.ROUNDS].update_one({"_id": rid}, {"$unset": {"touched_at": ""}})
+    await ensure_indexes(db)
+    await ensure_indexes(db)  # Safe to run again.
+    indexes = await db[collections.ROUNDS].index_information()
+    assert "created_at_1" not in indexes
+    assert indexes["touched_at_1"]["expireAfterSeconds"] == 30 * 24 * 60 * 60
+
+    before = (await db[collections.ROUNDS].find_one({"_id": rid}))["touched_at"]
+    await svc.answer(rid, ids[0], 1)
+    state = await svc.round_state(rid)
+    assert sorted(c.id for c in state.items) == sorted(ids)
+    assert [a.question_id for a in state.answers] == [ids[0]] and state.batch_count == 1
+    assert (await db[collections.ROUNDS].find_one({"_id": rid}))["touched_at"] >= before
+    with pytest.raises(errors.RoundNotFound):
+        await svc.round_state(ObjectId())
+
+
 # --- the vault's findings: titles swapped within one push, against the real indexes ----
 
 

@@ -14,7 +14,7 @@ STORY = "question_story"
 DECOMPOSITION = "question_decomposition"
 # The composed game documents (`compose.py`; the game reads them through `CardRepository`).
 GAME_QUESTION = "game_question"
-# Game rounds (`RoundRepository`, expire after a day).
+# Game rounds (`RoundRepository`, expire 30 days after they were last played).
 ROUNDS = "game_rounds"
 # Pipeline jobs (`JobRepository`).
 JOBS = "simplification_jobs"

@@ -32,10 +32,13 @@ from claude_exam.api.schemas import (
     GameCardRound,
     GameCardRoundQuestion,
     GameChapter,
+    GameFiftyFiftyResult,
     GameObjective,
     GameObjectiveList,
     GameProblem,
     GameProblemList,
+    GameRoundEliminated,
+    GameRoundState,
     GameStage,
     GameStory,
     GameTag,
@@ -49,9 +52,34 @@ def card_of(doc: dict) -> GameCard:
 
 def card_entry(doc: dict) -> dict:
     """What a round keeps for one question: the fields the round rules read (`correct`,
-    `count`) and the answer key."""
+    `count`), the answer key, and the hash of the text and answers the key belongs to."""
     key = GameCardKey.model_validate(doc["key"])
-    return {"correct": key.correct, "count": doc["count"], "key": key.model_dump()}
+    return {
+        "correct": key.correct,
+        "count": doc["count"],
+        "key": key.model_dump(),
+        "text_hash": doc.get("text_hash") or "",
+    }
+
+
+def same_text(entry: dict, doc: dict) -> bool:
+    """False when the question's text or answers changed since it entered the round, so
+    its card no longer fits the round's key. Unknown (no hash on either side) is True."""
+    then, now = entry.get("text_hash"), doc.get("text_hash")
+    return not then or not now or then == now
+
+
+def showable(question_ids: list[str], entries: dict, stored: dict) -> list[str]:
+    """The ids of a round's questions whose card can be shown again: still there, not
+    held since, and not edited since it entered the round."""
+    return [
+        i
+        for i in question_ids
+        if i in stored
+        and i in entries
+        and not stored[i].get("held")
+        and same_text(entries[i], stored[i])
+    ]
 
 
 def card_answer_result(
@@ -171,10 +199,14 @@ class CardService(RoundRules):
         filters = layout.get("filters") or {}
         in_round = list(layout.get("question_ids") or [])
         if batch_index < len(batches):
+            entries = await self.rounds.get_entries(round_id, batches[batch_index])
+            if entries is None:
+                raise errors.RoundNotFound()
             stored = await self.cards.get_many(batches[batch_index])
+            kept = showable(batches[batch_index], entries, stored)
             return GameCardBatch(
                 batch_index=batch_index,
-                items=await self._cards([stored[i] for i in batches[batch_index] if i in stored]),
+                items=await self._cards([stored[i] for i in kept]),
                 remaining=await self.cards.count(card_query(filters, in_round)),
             )
         if batch_index > len(batches):
@@ -197,7 +229,8 @@ class CardService(RoundRules):
 
     async def add_question(self, round_id: ObjectId, question_id: str) -> GameCardRoundQuestion:
         """Adds a served question (a search result) to the round; adding one it already
-        has changes nothing and returns it again."""
+        has changes nothing and returns it again, unless it was edited since: the round
+        keeps the old text's key, so the new card must not be played with it."""
         doc = await self.cards.get(question_id)
         if doc is None:
             if self.questions is not None and await self.questions.exists(question_id):
@@ -207,9 +240,66 @@ class CardService(RoundRules):
             stored = await self.rounds.get_entries(round_id, [question_id])
             if stored is None:
                 raise errors.RoundNotFound()
-            if stored.get(question_id) is None:
+            entry = stored.get(question_id)
+            if entry is None:
                 raise errors.RoundFull()
+            if not same_text(entry, doc):
+                raise errors.QuestionChanged()
         return GameCardRoundQuestion(item=(await self._cards([doc]))[0])
+
+    async def round_state(self, round_id: ObjectId) -> GameRoundState:
+        """The round as it stands, for a client that comes back to it: its cards in the
+        order added, the result of each answered question (the only keys sent), what the
+        50/50 removed, and the charges and streak. A question that is gone, or was held
+        or edited since, is left out. Reading it counts as playing, so the round doesn't expire."""
+        doc = await self.rounds.resume(round_id)
+        if doc is None:
+            raise errors.RoundNotFound()
+        ids = list(doc.get("question_ids") or [])
+        entries = doc.get("questions") or {}
+        stored = await self.cards.get_many(ids)
+        kept = showable(ids, entries, stored)
+        answers = doc.get("answers") or {}
+        eliminated = doc.get("eliminated") or {}
+        return GameRoundState(
+            round_id=str(round_id),
+            items=await self._cards([stored[i] for i in kept]),
+            answers=[self._result(i, answers[i], entries[i], doc) for i in kept if i in answers],
+            eliminated=[
+                GameRoundEliminated(question_id=i, eliminated_indices=eliminated[i])
+                for i in kept
+                if i in eliminated
+            ],
+            fifty_fifty_remaining=doc.get("fifty_fifty_remaining", 0),
+            correct_streak=doc.get("correct_streak", 0),
+            batch_count=len(doc.get("batches") or []),
+            remaining=await self.cards.count(card_query(doc.get("filters") or {}, ids)),
+        )
+
+    # A question held after it entered a round is not played on: no new answer or 50/50.
+    # What the round recorded before stays readable (and a retry repeats it). One that is
+    # merely gone still plays, since the round's key fits the card the client has.
+
+    async def answer(
+        self, round_id: ObjectId, question_id: str, answer_index: int
+    ) -> GameCardAnswerResult:
+        await self._refuse_held(round_id, question_id, "answers")
+        return await super().answer(round_id, question_id, answer_index)
+
+    async def fifty_fifty(self, round_id: ObjectId, question_id: str) -> GameFiftyFiftyResult:
+        await self._refuse_held(round_id, question_id, "eliminated")
+        return await super().fifty_fifty(round_id, question_id)
+
+    async def _refuse_held(self, round_id: ObjectId, question_id: str, done: str) -> None:
+        """422 for a held question the round has nothing recorded for under `done`. An
+        unknown round or question is left for the round rules to report."""
+        if not await self.cards.is_held(question_id):
+            return
+        doc = await self.rounds.get_for_question(round_id, question_id)
+        if doc is None or question_id not in (doc.get("questions") or {}):
+            return
+        if question_id not in (doc.get(done) or {}):
+            raise errors.QuestionNotPlayable()
 
     # ---------- browsing, without answer keys ----------
 

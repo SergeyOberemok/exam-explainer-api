@@ -243,6 +243,10 @@ def test_game_v2_flow_responses(client_v2):
     check("v2_answer_wrong.json", client.post(
         f"/v2/game/rounds/{other}/answers", json={"question_id": str(Q1), "answer_index": 2}
     ).json())
+    check("v2_round_state.json", {**client.get(base).json(), "round_id": ROUND_ID})
+    gone = client.get(f"/v2/game/rounds/{'0' * 24}")
+    assert gone.status_code == 404
+    check("error_round_not_found.json", gone.json())
     check("v2_batch_empty.json", client.post(f"{base}/batches", json={"batch_index": 1}).json())
     check("v2_add_question.json", client.post(f"{base}/questions", json={"question_id": str(Q1)}).json())
     check("v2_search.json", client.post("/v2/search/game-questions", json={"q": "key"}).json())

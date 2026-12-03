@@ -3,10 +3,14 @@
 A `game_rounds` document:
 
     {
-      "created_at": datetime,                 # TTL index: dropped after ROUND_TTL_SECONDS
+      "created_at": datetime,
+      "touched_at": datetime,                 # last write or resume; TTL index: dropped
+                                              # ROUND_TTL_SECONDS after it
       "filters": {"section": str, "assessment_type": str, "objective": str,
                   "scenario": str, "stage": str, "ordered": bool},
-      "questions": {question_id: {correct, count, key}},  # never sent before answering
+      "questions": {question_id: {correct, count, key, text_hash}},  # never sent before
+                                              # answering; `text_hash`: the text the key
+                                              # belongs to (rounds made before it have none)
       "question_ids": [question_id, ...],     # every question in the round, in the order added
       "batches": [[question_id, ...], ...],   # batch 0 is the start; each later one is one /batches call
       "answers": {question_id: answer_index},
@@ -45,9 +49,11 @@ class RoundRepository:
 
     async def create(self, filters: dict, entries: dict[str, dict]) -> str:
         ids = list(entries)
+        now = utc_now()
         result = await self.rounds.insert_one(
             {
-                "created_at": utc_now(),
+                "created_at": now,
+                "touched_at": now,
                 "filters": filters,
                 "questions": entries,
                 "question_ids": ids,
@@ -59,6 +65,15 @@ class RoundRepository:
             }
         )
         return str(result.inserted_id)
+
+    async def resume(self, round_id: ObjectId) -> dict | None:
+        """The whole round, keys included (the service sends only the answered ones),
+        marked as played now so it doesn't expire; None if no round."""
+        return await self.rounds.find_one_and_update(
+            {"_id": round_id},
+            {"$set": {"touched_at": utc_now()}},
+            return_document=ReturnDocument.AFTER,
+        )
 
     async def get_for_question(self, round_id: ObjectId, question_id: str) -> dict | None:
         """The round's state for one question (and the 50/50 charges and streak); None if
@@ -103,7 +118,7 @@ class RoundRepository:
                 f"answers.{question_id}": {"$exists": False},
                 f"eliminated.{question_id}": {"$ne": answer_index},
             },
-            {**streak, "$set": {**answer, **streak.get("$set", {})}},
+            {**streak, "$set": {**answer, **streak.get("$set", {}), "touched_at": utc_now()}},
             projection={f"questions.{question_id}": 1, **CHARGE_FIELDS},
             return_document=ReturnDocument.AFTER,
         )
@@ -115,7 +130,10 @@ class RoundRepository:
         due = {"_id": round_id, "correct_streak": {"$gte": STREAK_FOR_CHARGE}}
         doc = await self.rounds.find_one_and_update(
             {**due, "fifty_fifty_remaining": {"$lt": FIFTY_FIFTY_CHARGES}},
-            {"$inc": {"fifty_fifty_remaining": 1, "correct_streak": -STREAK_FOR_CHARGE}},
+            {
+                "$inc": {"fifty_fifty_remaining": 1, "correct_streak": -STREAK_FOR_CHARGE},
+                "$set": {"touched_at": utc_now()},
+            },
             projection=CHARGE_FIELDS,
             return_document=ReturnDocument.AFTER,
         )
@@ -123,7 +141,7 @@ class RoundRepository:
             return doc
         return await self.rounds.find_one_and_update(
             {**due, "fifty_fifty_remaining": {"$gte": FIFTY_FIFTY_CHARGES}},
-            {"$set": {"correct_streak": 0}},
+            {"$set": {"correct_streak": 0, "touched_at": utc_now()}},
             projection=CHARGE_FIELDS,
             return_document=ReturnDocument.AFTER,
         )
@@ -142,7 +160,7 @@ class RoundRepository:
                 "fifty_fifty_remaining": {"$gt": 0},
             },
             {
-                "$set": {f"eliminated.{question_id}": eliminated},
+                "$set": {f"eliminated.{question_id}": eliminated, "touched_at": utc_now()},
                 "$inc": {"fifty_fifty_remaining": -1},
             },
             projection={"fifty_fifty_remaining": 1},
@@ -159,7 +177,7 @@ class RoundRepository:
                 f"question_ids.{MAX_ROUND_QUESTIONS - 1}": {"$exists": False},
             },
             {
-                "$set": {f"questions.{question_id}": entry},
+                "$set": {f"questions.{question_id}": entry, "touched_at": utc_now()},
                 "$push": {"question_ids": question_id},
             },
             projection={"_id": 1},
@@ -180,7 +198,10 @@ class RoundRepository:
                 f"question_ids.{MAX_ROUND_QUESTIONS - len(ids)}": {"$exists": False},
             },
             {
-                "$set": {f"questions.{i}": e for i, e in entries.items()},
+                "$set": {
+                    **{f"questions.{i}": e for i, e in entries.items()},
+                    "touched_at": utc_now(),
+                },
                 "$push": {"question_ids": {"$each": ids}, "batches": ids},
             },
             projection={"_id": 1},

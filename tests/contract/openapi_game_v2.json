@@ -219,9 +219,52 @@
         ]
       }
     },
+    "/v2/game/rounds/{round_id}": {
+      "get": {
+        "description": "Read a round back to play on, e.g. after the game was closed: its cards, the results\nof the answered questions (never the key of an open one), the 50/50s used and the\ncharges and streak. Restarts the round's expiry. 404 `round_not_found`.",
+        "operationId": "get_round_state_v2_game_rounds__round_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "round_id",
+            "required": true,
+            "schema": {
+              "title": "Round Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameRoundState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Round State",
+        "tags": [
+          "game v2"
+        ]
+      }
+    },
     "/v2/game/rounds/{round_id}/answers": {
       "post": {
-        "description": "Answer one question of a round, once: the outcome of that answer, the review and\nthe resolved flow. The same answer again repeats the result; another one is 409\n`already_answered`.",
+        "description": "Answer one question of a round, once: the outcome of that answer, the review and\nthe resolved flow. The same answer again repeats the result; another one is 409\n`already_answered`; a question held since it entered the round is 422\n`question_not_playable`.",
         "operationId": "answer_round_question_v2_game_rounds__round_id__answers_post",
         "parameters": [
           {
@@ -327,7 +370,7 @@
     },
     "/v2/game/rounds/{round_id}/batches": {
       "post": {
-        "description": "The round's next questions, none already in it; asking for an existing batch\nreturns it again.",
+        "description": "The round's next questions, none already in it; asking for an existing batch\nreturns it again, without a question held or edited since.",
         "operationId": "next_round_batch_v2_game_rounds__round_id__batches_post",
         "parameters": [
           {
@@ -380,7 +423,7 @@
     },
     "/v2/game/rounds/{round_id}/fifty-fifty": {
       "post": {
-        "description": "Remove two random wrong answers (tools) from an unanswered question.",
+        "description": "Remove two random wrong answers (tools) from an unanswered question; 422\n`question_not_playable` for one held since it entered the round.",
         "operationId": "use_round_fifty_fifty_v2_game_rounds__round_id__fifty_fifty_post",
         "parameters": [
           {
@@ -433,7 +476,7 @@
     },
     "/v2/game/rounds/{round_id}/questions": {
       "post": {
-        "description": "Add a served question (a search result) to the round. 404 `question_not_found`\nfor an unknown id, 422 `question_not_playable` for one the game does not serve.",
+        "description": "Add a served question (a search result) to the round. 404 `question_not_found`\nfor an unknown id, 422 `question_not_playable` for one the game does not serve, 409\n`question_changed` for one the round has from before it was edited.",
         "operationId": "add_round_question_v2_game_rounds__round_id__questions_post",
         "parameters": [
           {
@@ -1624,6 +1667,28 @@
       "title": "GameRoundBatchRequest",
       "type": "object"
     },
+    "GameRoundEliminated": {
+      "description": "What the 50/50 removed from one question of a round.",
+      "properties": {
+        "eliminated_indices": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Eliminated Indices",
+          "type": "array"
+        },
+        "question_id": {
+          "title": "Question Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question_id",
+        "eliminated_indices"
+      ],
+      "title": "GameRoundEliminated",
+      "type": "object"
+    },
     "GameRoundQuestionRequest": {
       "properties": {
         "question_id": {
@@ -1696,6 +1761,64 @@
         }
       },
       "title": "GameRoundRequest",
+      "type": "object"
+    },
+    "GameRoundState": {
+      "description": "A round read back to be played on: its cards in the order added, the results of the\nanswered questions only (so no key of an open one), and the round's counters.",
+      "properties": {
+        "answers": {
+          "items": {
+            "$ref": "#/components/schemas/GameCardAnswerResult"
+          },
+          "title": "Answers",
+          "type": "array"
+        },
+        "batch_count": {
+          "title": "Batch Count",
+          "type": "integer"
+        },
+        "correct_streak": {
+          "title": "Correct Streak",
+          "type": "integer"
+        },
+        "eliminated": {
+          "items": {
+            "$ref": "#/components/schemas/GameRoundEliminated"
+          },
+          "title": "Eliminated",
+          "type": "array"
+        },
+        "fifty_fifty_remaining": {
+          "title": "Fifty Fifty Remaining",
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/components/schemas/GameCard"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "remaining": {
+          "title": "Remaining",
+          "type": "integer"
+        },
+        "round_id": {
+          "title": "Round Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "round_id",
+        "items",
+        "answers",
+        "eliminated",
+        "fifty_fifty_remaining",
+        "correct_streak",
+        "batch_count",
+        "remaining"
+      ],
+      "title": "GameRoundState",
       "type": "object"
     },
     "GameSectionList": {

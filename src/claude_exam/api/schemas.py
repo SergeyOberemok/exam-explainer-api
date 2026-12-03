@@ -1032,6 +1032,29 @@ class GameCardAnswerResult(BaseModel):
     resolution_flow: GameFlow = Field(default_factory=lambda: GameFlow())
 
 
+class GameRoundEliminated(BaseModel):
+    """What the 50/50 removed from one question of a round."""
+
+    question_id: str
+    eliminated_indices: list[int]
+
+
+class GameRoundState(BaseModel):
+    """A round read back to be played on: its cards in the order added, the results of the
+    answered questions only (so no key of an open one), and the round's counters."""
+
+    round_id: str
+    items: list[GameCard]
+    answers: list[GameCardAnswerResult]
+    eliminated: list[GameRoundEliminated]
+    fifty_fifty_remaining: int
+    correct_streak: int
+    # How many batches the round has; the next one to ask for.
+    batch_count: int
+    # Playable questions the round doesn't have yet.
+    remaining: int
+
+
 class HeldQuestion(BaseModel):
     """A question held for manual processing (`pipeline/hold.py`), as the evaluation
     page lists it: the start of its text and the steps it still needs."""

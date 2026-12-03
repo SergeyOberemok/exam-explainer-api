@@ -13,6 +13,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import DuplicateKeyError, OperationFailure
 
 from claude_exam.api import collections
+from claude_exam.api.clock import utc_now
 from claude_exam.api.game.domain import ROUND_TTL_SECONDS
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.questions.search import (
@@ -49,8 +50,25 @@ async def ensure_text_hashes(db: AsyncDatabase) -> int:
     return filled
 
 
+async def retire_round_creation_ttl(db: AsyncDatabase) -> None:
+    """Rounds used to expire a fixed time after `created_at`. They now expire after
+    `touched_at`: give older rounds one, and drop the old index, which would otherwise
+    go on deleting rounds still being played. Safe to run at every start. It assumes
+    the old process has stopped (as when the container is recreated): a round an old one
+    makes after this has no `touched_at` and would not expire before the next start."""
+    rounds = db[collections.ROUNDS]
+    await rounds.update_many({"touched_at": {"$exists": False}}, {"$set": {"touched_at": utc_now()}})
+    try:
+        await rounds.drop_index("created_at_1")
+    except OperationFailure as exc:
+        code = exc.details.get("codeName") if exc.details else None
+        if code not in ("IndexNotFound", "NamespaceNotFound"):
+            logger.error("Old round expiry index not dropped (%s); drop created_at_1 by hand.", code or exc)
+
+
 async def ensure_indexes(db: AsyncDatabase) -> None:
     await ensure_text_hashes(db)
+    await retire_round_creation_ttl(db)
     specs = [
         # One stored question per text: the import's duplicate check, made race-safe.
         # Not created while the bank holds the same question twice (logged below).
@@ -106,8 +124,8 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
             },
         ),
         (collections.PROBLEMS, "question_ids", {}),
-        # Rounds are only needed while a game is played; Mongo drops them after a day.
-        (collections.ROUNDS, "created_at", {"expireAfterSeconds": ROUND_TTL_SECONDS}),
+        # Rounds are kept while a game may be resumed; Mongo drops one left untouched.
+        (collections.ROUNDS, "touched_at", {"expireAfterSeconds": ROUND_TTL_SECONDS}),
     ]
     for collection, keys, options in specs:
         try:

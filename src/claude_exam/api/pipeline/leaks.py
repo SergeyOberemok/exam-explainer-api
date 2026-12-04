@@ -135,21 +135,26 @@ _WORD = re.compile(r"[a-z][a-z0-9_-]{3,}")
 def points_at_correct(
     texts, question: "KeyFreeQuestion | dict", correct: list[int], what: str = "the text"
 ) -> str:
-    """A soft check (never rejects): when `texts` share clearly more words with the
-    correct answer than with any other (words of the stem do not count), they may point
-    at it. "" when nothing stands out or the question has not exactly one correct
-    answer. The caller passes `correct`, so this module never reads the key."""
+    """A soft check (never rejects): when `texts` share clearly more words with a
+    correct answer than with any answer outside `correct` (words of the stem do not
+    count), they may point at it. "" when nothing stands out. With several correct
+    answers (a multi-select question) each is tested against the others. The caller
+    passes `correct`, so this module never reads the key."""
     q = as_view(question)
     words = set(_WORD.findall(" ".join(texts).lower()))
     stem = set(_WORD.findall(q.stem.lower()))
     overlap = [len((set(_WORD.findall(a.lower())) - stem) & words) for a in q.answers]
-    if len(correct) != 1 or len(overlap) < 2:
+    correct = [i for i in correct if 0 <= i < len(overlap)]
+    rest = [o for i, o in enumerate(overlap) if i not in correct]
+    if not correct or not rest:
         return ""
-    best = overlap[correct[0]]
-    others = max(o for i, o in enumerate(overlap) if i != correct[0])
-    if best >= 2 and best >= 2 * max(others, 1):
-        return (
-            f"{what} shares {best} words with the correct answer "
-            f"{chr(65 + correct[0])} and at most {others} with the others"
-        )
+    others = max(rest)
+    for c in correct:
+        best = overlap[c]
+        if best >= 2 and best >= 2 * max(others, 1):
+            which = "the correct answer" if len(correct) == 1 else "a correct answer"
+            return (
+                f"{what} shares {best} words with {which} "
+                f"{chr(65 + c)} and at most {others} with the others"
+            )
     return ""

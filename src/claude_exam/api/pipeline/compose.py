@@ -42,6 +42,7 @@ from claude_exam.api.game.domain import (
     answers_of,
     correct_indices,
     difficulty_of,
+    has_playable_key,
     entities_of,
     flow_of,
     game_flow,
@@ -140,8 +141,11 @@ def missing(
 ) -> list[str]:
     """What the question still lacks before it can be composed ([] when nothing)."""
     lacks = []
-    if not (2 <= len(answers_of(doc)) <= MAX_ANSWERS and len(correct_indices(doc)) == 1):
-        lacks.append("a playable question (2 to 4 answers, exactly one correct)")
+    if not has_playable_key(doc):
+        lacks.append(
+            f"a playable question (2 to {MAX_ANSWERS} answers, one correct, "
+            "or several on a multi-select question)"
+        )
     semantic = read_decomposition(decomposition, doc)
     if semantic is None:
         lacks.append("decomposition")
@@ -251,6 +255,7 @@ def compose(
         beat=place["beat"],
         question=(doc.get("prompt") or {}).get("question") or "",
         stem=place["stem"],
+        pick_count=len(correct_indices(doc)),
         briefing=briefing,
         ask=ask,
         cast=cast,
@@ -259,12 +264,13 @@ def compose(
         map=flow_of(doc, decomposition),
     )
 
-    correct = correct_indices(doc)[0]
+    correct = correct_indices(doc)
     misconceptions = misconceptions_of(objectives, count, correct)
     lines = outcomes_of(doc, story)
     played = _playouts(decomposition, count)
     key = GameCardKey(
-        correct=correct,
+        correct=correct[0],
+        correct_indices=correct,
         review=to_review(doc),
         outcomes=[
             GameOutcome(

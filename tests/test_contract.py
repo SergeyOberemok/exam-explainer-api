@@ -9,9 +9,14 @@
 - `tests/contract/openapi_game_v2.json`: the OpenAPI schemas and paths of `/v2/game`
   (composed questions, `compose.py`).
 
-After an intended change, regenerate both copies and commit them in both repos:
+After an intended change, regenerate the files here:
 
     UPDATE_CONTRACT=1 uv run --with pytest pytest tests/test_contract.py
+
+The game's copy is checked or written only with `UNITY_CONTRACT=1` (the API can change
+ahead of the client: the client syncs its copy when it follows, then commit both repos):
+
+    UPDATE_CONTRACT=1 UNITY_CONTRACT=1 uv run --with pytest pytest tests/test_contract.py
 """
 
 import json
@@ -41,6 +46,7 @@ UNITY_CONTRACT_DIR = (
     Path(__file__).resolve().parents[2] / "exam-cards-game" / "Assets" / "Tests" / "EditMode" / "Contract"
 )
 UPDATE = os.environ.get("UPDATE_CONTRACT") == "1"
+UNITY = os.environ.get("UNITY_CONTRACT") == "1"
 ROUND_ID = "65f000000000000000000001"
 
 Q1 = ObjectId("65f0000000000000000000a1")
@@ -145,7 +151,7 @@ STORY = [
 def check(name: str, body: dict) -> None:
     text = json.dumps(body, indent=2, ensure_ascii=False, sort_keys=False) + "\n"
     targets = [CONTRACT_DIR / name]
-    if UNITY_CONTRACT_DIR.parent.is_dir():
+    if UNITY and UNITY_CONTRACT_DIR.parent.is_dir():
         targets.append(UNITY_CONTRACT_DIR / name)
     for path in targets:
         if UPDATE:
@@ -193,7 +199,7 @@ V2_DECOMPOSITION = {
     **DECOMPOSITION[0],
     "semantic": V2_SEMANTIC,
     "icons": V2_ICONS,
-    "icons_ica": {"model_id": "claude-haiku-5-5", "finish_reason": "stop", "total_tokens": 1, "attempts": 1},
+    "icons_ica": {"model_id": "claude-sonnet-5-5", "finish_reason": "stop", "total_tokens": 1, "attempts": 1},
     "flow": flow_reply(),
     "resolution": V2_RESOLUTION,
     "playout": playout_reply(3),
@@ -258,6 +264,69 @@ def test_game_v2_flow_responses(client_v2):
         **client.post("/v2/game/rounds", json={"count": 50, "problem": "api-keys-leak"}).json(),
         "round_id": ROUND_ID,
     })
+
+
+# Q4: a multi-select question ("Select TWO", A and C correct), played one pick per call.
+Q4 = ObjectId("65f0000000000000000000a4")
+MULTI = {
+    **question(
+        Q4,
+        "Which TWO settings keep the key out of logs? (Select TWO.)",
+        ["Redact headers", "Log everything", "Use a secret store", "Print the key"],
+        "a",
+    ),
+    "assessment_type": "multi-select",
+    "correct_response": ["a", "c"],
+}
+MULTI_STORY = {**STORY[0], "_id": ObjectId("65f0000000000000000000d4"), "question_id": str(Q4),
+               "text_hash": text_hash(MULTI)}
+MULTI_TAGS = {
+    "_id": ObjectId("65f0000000000000000000c4"),
+    "question_id": str(Q4),
+    "objectives": ["tools-mcp-config"],
+    "difficulty": 2,
+    "distractors": [None, {"confused_with": None, "misconception": "Logs are private."}, None,
+                    {"confused_with": None, "misconception": "Printing is harmless."}],
+}
+MULTI_DECOMPOSITION = {
+    "_id": ObjectId("65f0000000000000000000e4"),
+    "question_id": str(Q4),
+    "text_hash": text_hash(MULTI),
+    "parts": [{"role": "ask", "text": "Which TWO settings keep the key out of logs?", "entity_ids": []}],
+    "entities": {"question_icon": "credential", "question": [], "answers": []},
+    "semantic": decomposition_reply(4),
+    "icons": {"question": "credential", "answers": ["permission", "file", "credential", "terminal"],
+              "entities": {"e1": "credential", "e2": "idea"}, "actions": {}},
+    "flow": flow_reply(),
+    "resolution": resolution_reply(4, (0, 2)),
+    "playout": playout_reply(4),
+}
+
+
+@pytest.fixture
+def client_multi():
+    composed, lacks = compose.compose(MULTI, MULTI_TAGS, MULTI_STORY, MULTI_DECOMPOSITION)
+    assert lacks == []
+    cards = [{**composed, "_id": ObjectId("65f0000000000000000000f4"), "question_id": str(Q4), "held": False}]
+    rounds = FakeRounds()
+    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(cards)
+    app.dependency_overrides[get_async_collection] = lambda: FakeCollection([MULTI])
+    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
+    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection([])
+    app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection([])
+    return TestClient(app)
+
+
+def test_game_v2_multi_select_responses(client_multi):
+    client = client_multi
+    game_round = client.post("/v2/game/rounds", json={"count": 1, "assessment_type": "multi-select"}).json()
+    assert game_round["items"][0]["pick_count"] == 2
+    base = f"/v2/game/rounds/{game_round['round_id']}"
+    pick = {"question_id": str(Q4)}
+    check("v2_answer_multi_first_pick.json", client.post(f"{base}/answers", json={**pick, "answer_index": 2}).json())
+    check("v2_round_state_multi_picking.json", {**client.get(base).json(), "round_id": ROUND_ID})
+    check("v2_answer_multi_scored.json", client.post(f"{base}/answers", json={**pick, "answer_index": 1}).json())
+    check("v2_answer_multi_solved.json", client.post(f"{base}/answers", json={**pick, "answer_index": 0}).json())
 
 
 def test_validation_error_response(client_v2):

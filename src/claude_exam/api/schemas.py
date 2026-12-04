@@ -938,6 +938,9 @@ class GameCard(BaseModel):
     # The full original text (a fallback); `stem` is it without the scenario paragraph.
     question: str
     stem: str = ""
+    # How many cards answer it: 1, or the number of correct answers of a multi-select
+    # question ("Select TWO"), which is played one pick at a time.
+    pick_count: int = 1
     # The question's semantic parts without the ask: context, current state, constraint,
     # problem, consequence and goal, in that order.
     briefing: list[GamePart] = []
@@ -977,7 +980,10 @@ class GameOutcome(BaseModel):
 class GameCardKey(BaseModel):
     """The answer key of a composed question (never sent before answering)."""
 
+    # The first correct answer; `correct_indices` has them all (one, or several on a
+    # multi-select question). Keys composed before it existed have only `correct`.
     correct: int
+    correct_indices: list[int] = []
     review: GameReview
     outcomes: list[GameOutcome]
     rule: str = ""
@@ -1012,10 +1018,29 @@ class GameCardRoundQuestion(BaseModel):
 
 
 class GameCardAnswerResult(BaseModel):
+    """The result of one answer. A multi-select question (`GameCard.pick_count` > 1) is
+    answered one pick per call; the first `needed` picks are scored, all or nothing.
+    Before the scoring pick (`scored` false) the key stays back: `is_correct` says only
+    whether this card is one of the correct ones, `correct_index` is -1,
+    `correct_indices` is [], `outcomes` hold the picked cards only, and each outcome
+    keeps `index`, `verdict`, `impact`, `beats`, `finding` and `next_move`; the rest is
+    empty. From the scoring pick on it is the whole key, as for a single answer."""
+
     question_id: str
     answer_index: int
+    # The question's result: on a multi-select question, once scored, true only when the
+    # scored picks are exactly the correct answers.
     is_correct: bool
     correct_index: int
+    correct_indices: list[int] = []
+    # The picks so far, in order (just `[answer_index]` for a single answer), the correct
+    # ones among them, and how many picks are scored.
+    picked: list[int] = []
+    found: list[int] = []
+    needed: int = 1
+    scored: bool = True
+    # Every correct answer has been picked (scored or not).
+    solved: bool = False
     # The round after this answer: its 50/50 charges, and the correct answers in a row
     # towards the next one.
     fifty_fifty_remaining: int
@@ -1046,6 +1071,9 @@ class GameRoundState(BaseModel):
     round_id: str
     items: list[GameCard]
     answers: list[GameCardAnswerResult]
+    # Multi-select questions picked but not scored yet: the result of the last pick
+    # (partial, key held back).
+    picks: list[GameCardAnswerResult] = []
     eliminated: list[GameRoundEliminated]
     fifty_fifty_remaining: int
     correct_streak: int

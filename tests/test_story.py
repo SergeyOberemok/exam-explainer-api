@@ -174,14 +174,14 @@ def test_record_fields_identify_the_question():
 
 async def test_write_story_returns_fields_and_meta():
     ica = FakeIca(reply(GOOD))
-    fields, meta = await write_story(ica, DOC, "claude-haiku-5-5")
+    fields, meta = await write_story(ica, DOC, "claude-sonnet-5-5")
     assert fields == GOOD and meta.total_tokens == 42
     assert "story of a quiz game" in ica.calls[0]["system"]
 
 
 async def test_write_story_rejects_a_truncated_reply():
     with pytest.raises(ApiError) as exc:
-        await write_story(FakeIca(reply(GOOD, finish_reason="length")), DOC, "claude-haiku-5-5")
+        await write_story(FakeIca(reply(GOOD, finish_reason="length")), DOC, "claude-sonnet-5-5")
     assert exc.value.status_code == 502
 
 
@@ -192,7 +192,7 @@ async def test_write_story_rejects_a_truncated_reply():
 async def test_question_of_an_unknown_scenario_or_without_a_key_is_refused_without_calling_the_model(doc):
     ica = FakeIca(reply(GOOD))
     with pytest.raises(ApiError) as exc:
-        await write_story(ica, doc, "claude-haiku-5-5")
+        await write_story(ica, doc, "claude-sonnet-5-5")
     assert exc.value.status_code == 422 and ica.calls == []
 
 

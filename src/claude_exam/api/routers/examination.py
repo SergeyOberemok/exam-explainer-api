@@ -10,7 +10,7 @@ from claude_exam.api.dependencies import (
     QuestionObjectIdDep,
     QuestionRecordsDep,
 )
-from claude_exam.api.llm.types import ModelId
+from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
 from claude_exam.api.schemas import (
     DecompositionRecord,
     EntitiesBackfill,
@@ -55,7 +55,7 @@ async def import_practice_exam(
             "processed from the evaluation page (or released by hand)"
         ),
     ] = False,
-    model_id: ModelIdQuery = "claude-haiku-5-5",
+    model_id: ModelIdQuery = DEFAULT_MODEL,
     dry_run: Annotated[
         bool,
         Query(description="Store nothing and start no job: only report what an import would do"),
@@ -90,7 +90,7 @@ async def import_practice_exam(
 @router.post("/pipeline/backfill", status_code=202)
 async def backfill_pipeline(
     pipeline: PipelineServiceDep,
-    model_id: ModelIdQuery = "claude-haiku-5-5",
+    model_id: ModelIdQuery = DEFAULT_MODEL,
     only_missing: Annotated[
         bool,
         Query(
@@ -129,7 +129,7 @@ async def pick_question_icons(
     doc: ExaminationDocDep,
     pipeline: PipelineServiceDep,
     _exclusive: ExclusiveRunDep,
-    model_id: ModelIdQuery = "claude-haiku-5-5",
+    model_id: ModelIdQuery = DEFAULT_MODEL,
     max_tokens: MaxTokensQuery = None,
 ) -> DecompositionRecord:
     """
@@ -143,7 +143,7 @@ async def pick_question_icons(
 @router.post("/icons/backfill", status_code=202)
 async def backfill_icons(
     pipeline: PipelineServiceDep,
-    model_id: ModelIdQuery = "claude-haiku-5-5",
+    model_id: ModelIdQuery = DEFAULT_MODEL,
     only_missing: Annotated[
         bool, Query(description="Skip questions whose icons are current")
     ] = True,
@@ -179,7 +179,7 @@ async def decompose_question(
     doc: ExaminationDocDep,
     pipeline: PipelineServiceDep,
     _exclusive: ExclusiveRunDep,
-    model_id: ModelIdQuery = "claude-haiku-5-5",
+    model_id: ModelIdQuery = DEFAULT_MODEL,
     max_tokens: MaxTokensQuery = None,
 ) -> DecompositionRecord:
     """(Re)write the decomposition of one question (key-free, `decompose.py`), with its
@@ -193,7 +193,7 @@ async def draw_question_flow(
     doc: ExaminationDocDep,
     pipeline: PipelineServiceDep,
     _exclusive: ExclusiveRunDep,
-    model_id: ModelIdQuery = "claude-haiku-5-5",
+    model_id: ModelIdQuery = DEFAULT_MODEL,
     max_tokens: MaxTokensQuery = None,
 ) -> DecompositionRecord:
     """(Re)write the pre-answer flow of a decomposed question (key-free, `flow.py`);
@@ -207,7 +207,7 @@ async def resolve_question(
     doc: ExaminationDocDep,
     pipeline: PipelineServiceDep,
     _exclusive: ExclusiveRunDep,
-    model_id: ModelIdQuery = "claude-haiku-5-5",
+    model_id: ModelIdQuery = DEFAULT_MODEL,
     max_tokens: MaxTokensQuery = None,
 ) -> DecompositionRecord:
     """(Re)write the resolution of a question with a current flow (sees the key,
@@ -222,7 +222,7 @@ async def play_out_question(
     doc: ExaminationDocDep,
     pipeline: PipelineServiceDep,
     _exclusive: ExclusiveRunDep,
-    model_id: ModelIdQuery = "claude-haiku-5-5",
+    model_id: ModelIdQuery = DEFAULT_MODEL,
     max_tokens: MaxTokensQuery = None,
 ) -> DecompositionRecord:
     """(Re)write the play-out of the strategies of a resolved question (sees the key,
@@ -234,7 +234,7 @@ async def play_out_question(
 @router.post("/playout/backfill", status_code=202)
 async def backfill_playouts(
     pipeline: PipelineServiceDep,
-    model_id: ModelIdQuery = "claude-haiku-5-5",
+    model_id: ModelIdQuery = DEFAULT_MODEL,
     only_missing: Annotated[
         bool, Query(description="Skip questions whose play-out and game document are current")
     ] = True,
@@ -268,7 +268,7 @@ async def tag_question_objectives(
     doc: ExaminationDocDep,
     pipeline: PipelineServiceDep,
     _exclusive: ExclusiveRunDep,
-    model_id: ModelIdQuery = "claude-haiku-5-5",
+    model_id: ModelIdQuery = DEFAULT_MODEL,
     max_tokens: MaxTokensQuery = None,
 ) -> QuestionObjectives:
     """
@@ -283,7 +283,7 @@ async def tag_question_objectives(
 @router.post("/objectives/backfill", status_code=202)
 async def backfill_objectives(
     pipeline: PipelineServiceDep,
-    model_id: ModelIdQuery = "claude-haiku-5-5",
+    model_id: ModelIdQuery = DEFAULT_MODEL,
     only_missing: Annotated[
         bool,
         Query(description="Skip questions already tagged with the current catalog and prompt"),
@@ -318,7 +318,7 @@ async def write_question_story(
     doc: ExaminationDocDep,
     pipeline: PipelineServiceDep,
     _exclusive: ExclusiveRunDep,
-    model_id: ModelIdQuery = "claude-haiku-5-5",
+    model_id: ModelIdQuery = DEFAULT_MODEL,
     max_tokens: MaxTokensQuery = None,
 ) -> QuestionStory:
     """
@@ -339,7 +339,7 @@ async def write_question_beat(
     doc: ExaminationDocDep,
     pipeline: PipelineServiceDep,
     _exclusive: ExclusiveRunDep,
-    model_id: ModelIdQuery = "claude-haiku-5-5",
+    model_id: ModelIdQuery = DEFAULT_MODEL,
     max_tokens: MaxTokensQuery = None,
 ) -> QuestionStory:
     """
@@ -353,7 +353,7 @@ async def write_question_beat(
 @router.post("/story/backfill", status_code=202)
 async def backfill_story(
     pipeline: PipelineServiceDep,
-    model_id: ModelIdQuery = "claude-haiku-5-5",
+    model_id: ModelIdQuery = DEFAULT_MODEL,
     only_missing: Annotated[
         bool,
         Query(

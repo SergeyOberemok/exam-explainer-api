@@ -44,7 +44,7 @@ from claude_exam.api.schemas import (
 
 pytestmark = pytest.mark.anyio
 MONGO_URL = os.environ.get("TEST_MONGO_URL")
-MODEL = "claude-haiku-5-5"
+MODEL = "claude-sonnet-5-5"
 
 
 @pytest.fixture

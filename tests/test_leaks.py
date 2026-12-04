@@ -26,7 +26,7 @@ from claude_exam.api.scenario_catalog import text_hash
 from claude_exam.api.schemas import QuestionDecomposition
 
 pytestmark = pytest.mark.anyio
-MODEL = "claude-haiku-5-5"
+MODEL = "claude-sonnet-5-5"
 
 
 @pytest.fixture

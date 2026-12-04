@@ -8,12 +8,19 @@ A `game_rounds` document:
                                               # ROUND_TTL_SECONDS after it
       "filters": {"section": str, "assessment_type": str, "objective": str,
                   "scenario": str, "stage": str, "ordered": bool},
-      "questions": {question_id: {correct, count, key, text_hash}},  # never sent before
-                                              # answering; `text_hash`: the text the key
-                                              # belongs to (rounds made before it have none)
+      "questions": {question_id: {correct, correct_indices, count, key, text_hash}},
+                                              # never sent before answering; `text_hash`:
+                                              # the text the key belongs to (rounds made
+                                              # before it have none); `correct` is the first
+                                              # correct answer, `correct_indices` all of them
+                                              # (entries made before it have only `correct`)
       "question_ids": [question_id, ...],     # every question in the round, in the order added
       "batches": [[question_id, ...], ...],   # batch 0 is the start; each later one is one /batches call
-      "answers": {question_id: answer_index},
+      "answers": {question_id: answer_index}, # the scored answer; for a multi-select
+                                              # question its first pick, set by the pick
+                                              # that scores it
+      "picks": {question_id: [index, ...]},   # multi-select questions only: every pick, in
+                                              # order (the first `len(correct_indices)` scored)
       "eliminated": {question_id: [index, index]},
       "fifty_fifty_remaining": int,
       "correct_streak": int,                  # correct answers in a row, towards the next charge
@@ -59,6 +66,7 @@ class RoundRepository:
                 "question_ids": ids,
                 "batches": [ids],
                 "answers": {},
+                "picks": {},
                 "eliminated": {},
                 "fifty_fifty_remaining": FIFTY_FIFTY_CHARGES,
                 "correct_streak": 0,
@@ -83,6 +91,7 @@ class RoundRepository:
             {
                 f"questions.{question_id}": 1,
                 f"answers.{question_id}": 1,
+                f"picks.{question_id}": 1,
                 f"eliminated.{question_id}": 1,
                 **CHARGE_FIELDS,
             },
@@ -123,6 +132,42 @@ class RoundRepository:
             return_document=ReturnDocument.AFTER,
         )
 
+    async def record_pick(
+        self,
+        round_id: ObjectId,
+        question_id: str,
+        answer_index: int,
+        before: list[int],
+        *,
+        completes: bool,
+        correct: bool,
+    ) -> dict | None:
+        """Records one pick on a multi-select question if its picks are still exactly
+        `before` (so of two concurrent picks only one applies) and the index is in range
+        and not eliminated. When it `completes` the scored picks, the same write sets
+        `answers` to the first pick and counts the result into the streak (a wrong one
+        restarts it). Returns the question's entry, picks, charges and streak, or None."""
+        path = f"picks.{question_id}"
+        update: dict = {"$push": {path: answer_index}, "$set": {"touched_at": utc_now()}}
+        if completes:
+            update["$set"][f"answers.{question_id}"] = (before or [answer_index])[0]
+            if correct:
+                update["$inc"] = {"correct_streak": 1}
+            else:
+                update["$set"]["correct_streak"] = 0
+        return await self.rounds.find_one_and_update(
+            {
+                "_id": round_id,
+                f"questions.{question_id}.count": {"$gt": answer_index},
+                f"eliminated.{question_id}": {"$ne": answer_index},
+                # An equality match on [] would not match a missing field.
+                path: before if before else {"$exists": False},
+            },
+            update,
+            projection={f"questions.{question_id}": 1, path: 1, **CHARGE_FIELDS},
+            return_document=ReturnDocument.AFTER,
+        )
+
     async def grant_charge(self, round_id: ObjectId) -> dict | None:
         """For a streak of `STREAK_FOR_CHARGE`: one more 50/50 charge and the streak starts
         over; a full round only starts over (nothing is saved up). Returns the charges and
@@ -156,6 +201,7 @@ class RoundRepository:
                 "_id": round_id,
                 f"questions.{question_id}": {"$exists": True},
                 f"answers.{question_id}": {"$exists": False},
+                f"picks.{question_id}": {"$exists": False},
                 f"eliminated.{question_id}": {"$exists": False},
                 "fifty_fifty_remaining": {"$gt": 0},
             },

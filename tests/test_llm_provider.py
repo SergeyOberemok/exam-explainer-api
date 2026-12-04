@@ -74,7 +74,7 @@ async def test_a_reply_the_provider_marks_unfinished_is_a_bad_reply():
 
     llm = OtherProvider(finish_reason="max_tokens", stopped_early=True)
     with pytest.raises(LlmBadReply) as exc:
-        await ask_json(llm, "claude-haiku-5-5", "x", system="learning objective", what="objectives")
+        await ask_json(llm, "claude-sonnet-5-5", "x", system="learning objective", what="objectives")
     assert exc.value.status_code == 502 and "max_tokens" in exc.value.detail
 
 
@@ -154,13 +154,13 @@ async def test_the_ica_client_logs_each_call_without_its_key(caplog):
         headers={"Authorization": f"Bearer {secret}"},
         transport=httpx.MockTransport(answer),
     )
-    await client.chat_model("claude-haiku-5-5", "hi", max_tokens=100, json_object=True)
+    await client.chat_model("claude-sonnet-5-5", "hi", max_tokens=100, json_object=True)
     (call,) = [r.getMessage() for r in caplog.records if r.getMessage().startswith("ICA call")]
-    assert "model=claude-haiku-5-5" in call and "format=json_object" in call
+    assert "model=claude-sonnet-5-5" in call and "format=json_object" in call
     assert "finish_reason=length" in call and "tokens(prompt/completion/total)=11/22/33" in call
 
     with pytest.raises(Exception):
-        await client.chat_model("claude-haiku-5-5", "boom")
+        await client.chat_model("claude-sonnet-5-5", "boom")
     (refused,) = [r.getMessage() for r in caplog.records if "-> 400" in r.getMessage()]
     assert len(refused) < 700  # the body is cut to 500 characters
     assert all(secret not in r.getMessage() for r in caplog.records)

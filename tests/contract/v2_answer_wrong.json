@@ -3,6 +3,16 @@
   "answer_index": 2,
   "is_correct": false,
   "correct_index": 1,
+  "correct_indices": [
+    1
+  ],
+  "picked": [
+    2
+  ],
+  "found": [],
+  "needed": 1,
+  "scored": true,
+  "solved": false,
   "fifty_fifty_remaining": 3,
   "correct_streak": 0,
   "outcome": {

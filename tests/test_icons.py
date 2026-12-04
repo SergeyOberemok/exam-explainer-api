@@ -115,7 +115,7 @@ def test_user_message_lists_each_entity_once_and_hides_the_answer_key():
 
 async def test_pick_icons_returns_entities_with_icons_and_meta():
     ica = FakeIca(reply(GOOD_ICONS))
-    result, picked, meta = await pick_icons(ica, VIEW, entities(), "claude-haiku-5-5")
+    result, picked, meta = await pick_icons(ica, VIEW, entities(), "claude-sonnet-5-5")
     assert result.answers[1].icon == "plan" and meta.total_tokens == 42
     assert picked.answers == ["write", "plan"] and picked.question == "mode"
     assert "icon catalog" in ica.calls[0]["system"]
@@ -124,7 +124,7 @@ async def test_pick_icons_returns_entities_with_icons_and_meta():
 async def test_pick_icons_rejects_a_truncated_reply():
     ica = FakeIca(reply(GOOD_ICONS, finish_reason="length"))
     with pytest.raises(ApiError) as exc:
-        await pick_icons(ica, VIEW, entities(), "claude-haiku-5-5")
+        await pick_icons(ica, VIEW, entities(), "claude-sonnet-5-5")
     assert exc.value.status_code == 502
 
 
@@ -143,7 +143,7 @@ def test_icons_are_not_picked_for_a_decomposition_of_an_earlier_text():
 
     doc = {"_id": "q1", "prompt": {"question": "Which mode?", "answers": ["a", "b"]}}
     try:
-        asyncio.run(assign_and_store(Ica(), DecompositionRepository(Collection()), doc, "claude-haiku-5-5"))
+        asyncio.run(assign_and_store(Ica(), DecompositionRepository(Collection()), doc, "claude-sonnet-5-5"))
     except ApiError as exc:
         assert exc.status_code == 404
     else:

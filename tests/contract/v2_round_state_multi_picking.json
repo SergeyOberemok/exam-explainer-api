@@ -1,0 +1,226 @@
+{
+  "round_id": "65f000000000000000000001",
+  "items": [
+    {
+      "id": "65f0000000000000000000a4",
+      "section": "Tools and MCPs",
+      "assessment_type": "multi-select",
+      "scenario": "support",
+      "stage": "build",
+      "objectives": [
+        "tools-mcp-config"
+      ],
+      "difficulty": 2,
+      "requirements": [
+        "No edit before review"
+      ],
+      "icon": "credential",
+      "beat": "The first API call of the support agent is refused.",
+      "question": "Which TWO settings keep the key out of logs? (Select TWO.)",
+      "stem": "",
+      "pick_count": 2,
+      "briefing": [],
+      "ask": {
+        "text": "Which TWO settings keep the key out of logs?",
+        "entity_ids": []
+      },
+      "cast": [
+        {
+          "ref": "e1",
+          "name": "Agent",
+          "type": "actor",
+          "aliases": [],
+          "icon": "credential",
+          "scene": false
+        },
+        {
+          "ref": "e2",
+          "name": "Ambiguity",
+          "type": "concept",
+          "aliases": [],
+          "icon": "idea",
+          "scene": false
+        }
+      ],
+      "actions": [],
+      "tools": [
+        {
+          "index": 0,
+          "text": "Redact headers",
+          "label": "a proposal",
+          "icon": "permission",
+          "components": []
+        },
+        {
+          "index": 1,
+          "text": "Log everything",
+          "label": "a proposal",
+          "icon": "file",
+          "components": []
+        },
+        {
+          "index": 2,
+          "text": "Use a secret store",
+          "label": "a proposal",
+          "icon": "credential",
+          "components": []
+        },
+        {
+          "index": 3,
+          "text": "Print the key",
+          "label": "a proposal",
+          "icon": "terminal",
+          "components": []
+        }
+      ],
+      "map": {
+        "primary": "process_flow",
+        "secondary": [],
+        "reason": "No branching.",
+        "trigger": "Work starts",
+        "nodes": [
+          {
+            "id": "n1",
+            "type": "start",
+            "label": "Work starts",
+            "entity_ids": [],
+            "icon": "",
+            "condition_id": "",
+            "source_status": "inferred",
+            "is_question": false,
+            "added": false
+          },
+          {
+            "id": "n2",
+            "type": "process",
+            "label": "Edits happen",
+            "entity_ids": [],
+            "icon": "",
+            "condition_id": "",
+            "source_status": "inferred",
+            "is_question": false,
+            "added": false
+          },
+          {
+            "id": "n3",
+            "type": "decision",
+            "label": "Which mode?",
+            "entity_ids": [],
+            "icon": "",
+            "condition_id": "",
+            "source_status": "inferred",
+            "is_question": true,
+            "added": false
+          }
+        ],
+        "edges": [
+          {
+            "source": "n1",
+            "target": "n2",
+            "type": "next",
+            "label": "",
+            "source_status": "inferred",
+            "added": false
+          },
+          {
+            "source": "n2",
+            "target": "n3",
+            "type": "next",
+            "label": "",
+            "source_status": "inferred",
+            "added": false
+          }
+        ]
+      },
+      "problems": [],
+      "tags": []
+    }
+  ],
+  "answers": [],
+  "picks": [
+    {
+      "question_id": "65f0000000000000000000a4",
+      "answer_index": 2,
+      "is_correct": true,
+      "correct_index": -1,
+      "correct_indices": [],
+      "picked": [
+        2
+      ],
+      "found": [
+        2
+      ],
+      "needed": 2,
+      "scored": false,
+      "solved": false,
+      "fifty_fifty_remaining": 3,
+      "correct_streak": 0,
+      "outcome": {
+        "index": 2,
+        "verdict": "correct",
+        "impact": "success",
+        "consequence": "",
+        "misconception": "",
+        "reason": "",
+        "gaps": [],
+        "supported_requirements": [],
+        "beats": [
+          {
+            "kind": "action",
+            "text": "The team tries it."
+          },
+          {
+            "kind": "signal",
+            "text": "The review log shows the result."
+          }
+        ],
+        "finding": "Reviews need to come before edits.",
+        "next_move": "Look at when the review happens."
+      },
+      "outcomes": [
+        {
+          "index": 2,
+          "verdict": "correct",
+          "impact": "success",
+          "consequence": "",
+          "misconception": "",
+          "reason": "",
+          "gaps": [],
+          "supported_requirements": [],
+          "beats": [
+            {
+              "kind": "action",
+              "text": "The team tries it."
+            },
+            {
+              "kind": "signal",
+              "text": "The review log shows the result."
+            }
+          ],
+          "finding": "Reviews need to come before edits.",
+          "next_move": "Look at when the review happens."
+        }
+      ],
+      "story_line": "",
+      "review": {
+        "explanation": "",
+        "feedbacks": []
+      },
+      "rule": "",
+      "answer_requirements": [],
+      "resolution_flow": {
+        "primary": "",
+        "secondary": [],
+        "reason": "",
+        "trigger": "",
+        "nodes": [],
+        "edges": []
+      }
+    }
+  ],
+  "eliminated": [],
+  "fifty_fifty_remaining": 3,
+  "correct_streak": 0,
+  "batch_count": 1,
+  "remaining": 0
+}

@@ -23,9 +23,27 @@ import asyncio
 
 from pymongo.asynchronous.collection import AsyncCollection
 
+from claude_exam.api.game.domain import ASSESSMENT_ANY, MULTI_SELECT
 from claude_exam.api.scenario_catalog import BY_KEY, STAGE_KEYS
 
 SERVED: dict = {"held": False}
+
+
+def served_query(assessment_type: str = "") -> dict:
+    """The served documents a request may get. Multi-select questions are opt-in: they
+    are left out unless `assessment_type` asks for them, so a client without the
+    discovery play (`GameCard.pick_count` > 1) never meets one by chance. That covers
+    rounds, batches, browsing, the game search and the counts (each takes
+    `assessment_type`); a question added by its
+    id (`GET /v2/game/questions/{id}`, adding to a round) is not filtered.
+    `ASSESSMENT_ANY` ("any") serves every kind, single and multi-select mixed."""
+    query = dict(SERVED)
+    if assessment_type == ASSESSMENT_ANY:
+        return query
+    query["assessment_type"] = assessment_type if assessment_type else {"$ne": MULTI_SELECT}
+    return query
+
+
 # What a card query never needs to read back.
 _NO_KEY = {"key": 0}
 
@@ -48,8 +66,8 @@ def story_order(doc: dict) -> tuple:
 def card_query(filters: dict, exclude: list[str] = ()) -> dict:
     """The served documents a round's filters allow (empty strings mean "any"; `ids`, when
     present, is the only question ids allowed), leaving out the question ids in `exclude`."""
-    query: dict = dict(SERVED)
-    for field in ("section", "assessment_type", "scenario", "stage"):
+    query = served_query(filters.get("assessment_type") or "")
+    for field in ("section", "scenario", "stage"):
         if filters.get(field):
             query[field] = filters[field]
     if filters.get("objective"):
@@ -116,16 +134,19 @@ class CardRepository:
         query = {"question_id": question_id, "held": True}
         return await self.cards.find_one(query, {"_id": 1}) is not None
 
-    async def served_ids(self) -> list[str]:
-        return [str(i) for i in await self.cards.distinct("question_id", SERVED)]
+    async def served_ids(self, assessment_type: str = "") -> list[str]:
+        """The question ids `served_query(assessment_type)` allows."""
+        query = served_query(assessment_type)
+        return [str(i) for i in await self.cards.distinct("question_id", query)]
 
-    async def sections(self) -> list[str]:
-        return await self.cards.distinct("section", SERVED)
+    async def sections(self, assessment_type: str = "") -> list[str]:
+        return await self.cards.distinct("section", served_query(assessment_type))
 
-    async def summaries(self) -> list[dict]:
-        """The filter fields of every served document (for the objective and story
-        counts)."""
+    async def summaries(self, assessment_type: str = "") -> list[dict]:
+        """The filter fields of every document `served_query(assessment_type)` allows
+        (for the objective and story counts)."""
         cursor = self.cards.find(
-            SERVED, {"question_id": 1, "objectives": 1, "scenario": 1, "stage": 1}
+            served_query(assessment_type),
+            {"question_id": 1, "objectives": 1, "scenario": 1, "stage": 1},
         )
         return await cursor.to_list()

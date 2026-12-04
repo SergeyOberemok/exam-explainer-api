@@ -14,7 +14,7 @@ from typing import Any, get_args
 from pydantic import BaseModel, Field
 
 from claude_exam.api.llm.service import InterrogationService
-from claude_exam.api.llm.types import ModelId
+from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
 from claude_exam.api.pipeline import hold
 from claude_exam.api.pipeline.hold_service import HoldService
 from claude_exam.api.pipeline.preview import DRY_STAGES, Result, original_view, run_dry
@@ -22,8 +22,6 @@ from claude_exam.api.pipeline.records_service import QuestionRecords
 from claude_exam.api.pipeline.service import PipelineService
 from claude_exam.api.pipeline.stages import STAGES
 from claude_exam.api.schemas import JobStage
-
-DEFAULT_MODEL: ModelId = "claude-haiku-5-5"
 
 
 class EvaluationView(BaseModel):

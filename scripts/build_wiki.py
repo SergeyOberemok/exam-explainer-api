@@ -318,6 +318,24 @@ def new_page(props, title, body):
     return f"---\n{fm}\n---\n\n# {title}\n\n{qlib.replace_generated('', body)}{synthesis}"
 
 
+def with_props(text, props):
+    """`text` with the frontmatter keys this script owns (`props`) set to their current
+    values; other keys and their order are kept, a missing key is added at the end."""
+    if not text.startswith("---\n"):
+        return text
+    end = text.find("\n---\n", 4)
+    if end == -1:
+        return text
+    lines, seen = text[4:end].split("\n"), set()
+    for i, line in enumerate(lines):
+        key = line.split(":", 1)[0]
+        if ":" in line and key in props and not line.startswith((" ", "-")):
+            lines[i] = f"{key}: {json.dumps(props[key], ensure_ascii=False)}"
+            seen.add(key)
+    lines += [f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in props.items() if k not in seen]
+    return "---\n" + "\n".join(lines) + text[end:]
+
+
 def main():
     args, flags = qlib.parse_flags(sys.argv[1:], {"--dry-run"})
     if len(args) > 1:
@@ -378,7 +396,7 @@ def main():
         if os.path.exists(path):
             with open(path, encoding="utf8") as fh:
                 old = fh.read().replace("\r\n", "\n")
-            content = qlib.replace_generated(old, body)
+            content = with_props(qlib.replace_generated(old, body), props)
         else:
             old, content = None, new_page(props, title, body)
         # Only a hub page being created (a vault rebuilt from raw/, or a renamed hub, by key)

@@ -7,7 +7,9 @@ from pydantic import BaseModel
 
 # Models a pipeline job or call may use (validated on the routes, listed by
 # `GET /evaluate/options`). Stored records keep the id as a plain string.
-ModelId = Literal["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]
+ModelId = Literal["claude-sonnet-5-5", "claude-opus-5-5"]
+# What a job, a call or the evaluation page uses when no model is named.
+DEFAULT_MODEL: ModelId = "claude-sonnet-5-5"
 
 
 @dataclass(frozen=True)

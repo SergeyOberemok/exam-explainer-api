@@ -108,7 +108,9 @@ def test_parse_reads_distractors_keyed_by_answer_letter():
     assert parse(distractors={"C": last, "A": first}) == parse()
     # A null entry for the correct answer is the same as none.
     assert parse(distractors={"A": first, "B": None, "C": last}) == parse()
-    for broken in ({"A": first}, {"A": first, "B": first, "C": last}, {"A": first, "C": last, "D": last}):
+    # So is a misconception written for it anyway: the key decides, and it is dropped.
+    assert parse(distractors={"A": first, "B": first, "C": last}) == parse()
+    for broken in ({"A": first}, {"A": first, "C": last, "D": last}):
         with pytest.raises(ApiError) as exc:
             parse(distractors=broken)
         assert exc.value.status_code == 502
@@ -129,9 +131,7 @@ def test_main_objective_may_belong_to_another_section():
         {"tempting": None},
         {"distractors": GOOD["distractors"][:2]},
         {"distractors": "none"},
-        # The correct answer must not get a misconception...
-        {"distractors": [GOOD["distractors"][0], GOOD["distractors"][0], GOOD["distractors"][2]]},
-        # ...and every wrong answer needs one.
+        # Every wrong answer needs a misconception.
         {"distractors": [None, None, GOOD["distractors"][2]]},
         {"distractors": [{"misconception": " "}, None, GOOD["distractors"][2]]},
     ],
@@ -163,14 +163,14 @@ def test_user_message_carries_the_answer_key():
 
 async def test_tag_question_returns_fields_and_meta():
     ica = FakeIca(reply(GOOD))
-    fields, meta = await tag_question(ica, DOC, "claude-haiku-5-5")
+    fields, meta = await tag_question(ica, DOC, "claude-sonnet-5-5")
     assert fields["objectives"][0] == "claude-code-planning" and meta.total_tokens == 42
     assert "learning objective" in ica.calls[0]["system"]
 
 
 async def test_tag_question_rejects_a_truncated_reply():
     with pytest.raises(ApiError) as exc:
-        await tag_question(FakeIca(reply(GOOD, finish_reason="length")), DOC, "claude-haiku-5-5")
+        await tag_question(FakeIca(reply(GOOD, finish_reason="length")), DOC, "claude-sonnet-5-5")
     assert exc.value.status_code == 502
 
 
@@ -185,5 +185,5 @@ async def test_tag_question_rejects_a_truncated_reply():
 async def test_untaggable_question_is_refused_without_calling_the_model(doc):
     ica = FakeIca(reply(GOOD))
     with pytest.raises(ApiError) as exc:
-        await tag_question(ica, doc, "claude-haiku-5-5")
+        await tag_question(ica, doc, "claude-sonnet-5-5")
     assert exc.value.status_code == 422 and ica.calls == []

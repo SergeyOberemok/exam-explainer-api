@@ -103,6 +103,33 @@ async def test_answer_once_eliminated_blocked_and_recorded(db):
     assert await svc.recorded_answer(rid, qid) == result
 
 
+async def test_multi_select_picks_are_conditional_on_the_picks_before(db):
+    """A multi-select question (B and D correct): the first pick matches a missing
+    `picks` field (an equality on [] would not), a pick decided on stale picks misses,
+    and the second pick scores all or nothing in the same write."""
+    qid = str(ObjectId())
+    multi = card(qid, assessment_type="multi-select")
+    multi["key"]["correct_indices"] = [1, 3]
+    await db["game_question"].insert_one(multi)
+    await db["examination"].insert_one({"_id": ObjectId(qid)})
+    svc = CardService(
+        CardRepository(db["game_question"]),
+        RoundRepository(db["game_rounds"]),
+        QuestionRepository(db["examination"]),
+    )
+    rid = ObjectId((await svc.create_round(10, "", "")).round_id)
+
+    first = await svc.answer(rid, qid, 3)
+    assert (first.scored, first.is_correct, first.correct_indices) == (False, True, [])
+    # Decided on the picks before the first one: the write misses.
+    assert await svc.rounds.record_pick(rid, qid, 0, [], completes=False, correct=False) is None
+    scored = await svc.answer(rid, qid, 1)
+    assert scored.scored and scored.is_correct and scored.correct_streak == 1
+    stored = await db["game_rounds"].find_one({"_id": rid})
+    assert stored["picks"][qid] == [3, 1] and stored["answers"][qid] == 3
+    assert await svc.recorded_answer(rid, qid) == scored
+
+
 async def test_a_streak_gives_a_charge_back_up_to_the_most(db):
     svc, ids = await make_service(db, 7)
     game_round = await svc.create_round(7, "", "")

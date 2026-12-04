@@ -195,6 +195,26 @@ def test_new_notes_then_wiki_is_idempotent_and_keeps_synthesis(vault):
     assert rerender.returncode == 0 and "matched=2" in rerender.stdout, rerender.stdout + rerender.stderr
 
 
+def test_build_wiki_refreshes_the_counts_in_an_existing_pages_frontmatter(vault):
+    write_raw(vault, record())
+    assert run("new_from_raw.py", vault).returncode == 0
+    assert run("build_wiki.py", vault).returncode == 0
+    chapter = vault / "Wiki" / "Chapters" / "The Front Desk.md"
+    assert "questions: 1\n" in chapter.read_text(encoding="utf-8")
+    chapter.write_text(chapter.read_text(encoding="utf-8").replace("---\n\n#", "mine: kept\n---\n\n#", 1),
+                       encoding="utf-8")
+
+    second = record(SECOND)
+    second["question"] += " Another one."  # a distinct question in the same chapter
+    write_raw(vault, second)
+    assert run("new_from_raw.py", vault).returncode == 0
+    assert run("build_wiki.py", vault).returncode == 0
+    text = chapter.read_text(encoding="utf-8")
+    assert "questions: 2\n" in text and "questions: 1\n" not in text
+    assert "mine: kept\n" in text
+    assert "changed=0" in run("build_wiki.py", vault).stdout
+
+
 def test_build_wiki_refuses_a_note_named_like_a_page(vault):
     write_raw(vault, record())
     assert run("new_from_raw.py", vault, "--title", f"{record()['id']}=Human review").returncode == 0

@@ -15,11 +15,57 @@ from claude_exam.api.game.repository import RoundRepository
 from claude_exam.api.schemas import GameFiftyFiftyResult
 
 
+def correct_set(entry: dict) -> list[int]:
+    """The correct answers of a round entry. Entries stored before multi-select questions
+    were played have only `correct`."""
+    stored = entry.get("correct_indices")
+    if isinstance(stored, list) and stored:
+        return sorted(stored)
+    return [entry["correct"]]
+
+
+def picks_needed(entry: dict) -> int:
+    """How many picks answer the question: 1, or its number of correct answers."""
+    return len(correct_set(entry))
+
+
+def eliminates(entry: dict) -> int:
+    """How many wrong answers the 50/50 removes: `FIFTY_FIFTY_ELIMINATES` for a single
+    answer, half the wrong ones (rounded down) on a multi-select question, so the
+    correct ones are never all that is left."""
+    wrong = entry["count"] - len(correct_set(entry))
+    if picks_needed(entry) == 1:
+        return FIFTY_FIFTY_ELIMINATES if wrong >= FIFTY_FIFTY_ELIMINATES else 0
+    return wrong // 2
+
+
+def picks_of(round_doc: dict | None, question_id: str) -> list[int]:
+    """The picks recorded for a multi-select question, in order ([] when none)."""
+    picks = ((round_doc or {}).get("picks") or {}).get(question_id)
+    return list(picks) if isinstance(picks, list) else []
+
+
+def is_solved(entry: dict, picks: list[int]) -> bool:
+    """Every correct answer of a multi-select question has been picked."""
+    return set(correct_set(entry)) <= set(picks)
+
+
+def last_answer(round_doc: dict, question_id: str, entry: dict) -> int | None:
+    """The answer a result is read back for: the last pick of a multi-select question,
+    else the recorded answer (None when nothing is recorded)."""
+    if picks_needed(entry) > 1:
+        picks = picks_of(round_doc, question_id)
+        return picks[-1] if picks else None
+    return (round_doc.get("answers") or {}).get(question_id)
+
+
 class RoundRules:
     """What a round does with the entries it stores, whatever the questions look like:
     answering once, reading a recorded answer, the 50/50 and the streak that earns its
-    charges back. An entry has at least `correct` and `count`; `_result` turns it, with the
-    round's charges and streak, into the answer result of the API version."""
+    charges back. An entry has at least `correct` and `count` (and `correct_indices` for
+    a multi-select question, answered one pick per call: `picks` in the round, the first
+    `picks_needed` scored all or nothing); `_result` turns it, with the round's picks,
+    charges and streak, into the answer result of the API version."""
 
     rounds: RoundRepository
 
@@ -44,10 +90,28 @@ class RoundRules:
             if answer_index in (round_doc.get("eliminated") or {}).get(question_id, []):
                 raise errors.AnswerEliminated()
         else:
+            if picks_of(round_doc, question_id):
+                raise errors.AlreadyAnswered()
             if round_doc.get("fifty_fifty_remaining", 0) <= 0:
                 raise errors.NoFiftyFiftyCharges()
-            if question["count"] - 1 < FIFTY_FIFTY_ELIMINATES:
+            if eliminates(question) < 1:
                 raise errors.TooFewAnswers()
+        raise errors.RoundChanged()
+
+    @staticmethod
+    def _raise_pick_error(round_doc: dict | None, question_id: str, answer_index: int) -> None:
+        """Explain why a pick on a multi-select question didn't apply."""
+        if round_doc is None:
+            raise errors.RoundNotFound()
+        question = (round_doc.get("questions") or {}).get(question_id)
+        if question is None:
+            raise errors.QuestionNotInRound()
+        if answer_index >= question["count"]:
+            raise errors.AnswerOutOfRange()
+        if answer_index in (round_doc.get("eliminated") or {}).get(question_id, []):
+            raise errors.AnswerEliminated()
+        if is_solved(question, picks_of(round_doc, question_id)):
+            raise errors.AlreadyAnswered()
         raise errors.RoundChanged()
 
     async def answer(
@@ -55,11 +119,14 @@ class RoundRules:
     ):
         """Answers once; the same answer again repeats the result. A different answer is
         `AlreadyAnswered`, after which the client reads the recorded one (`recorded_answer`).
-        Only a newly recorded answer counts into the streak."""
+        Only a newly recorded answer counts into the streak. A multi-select question is
+        answered one pick per call instead (`_answer_pick`)."""
         # The correct answer of a question never changes within a round, so it can be read
         # ahead of the write that needs it.
         doc = await self.rounds.get_for_question(round_id, question_id)
         question = ((doc or {}).get("questions") or {}).get(question_id)
+        if question is not None and picks_needed(question) > 1:
+            return await self._answer_pick(round_id, question_id, answer_index, doc, question)
         correct = question is not None and question["correct"] == answer_index
         doc = await self.rounds.record_answer(round_id, question_id, answer_index, correct)
         if doc is None:
@@ -74,22 +141,60 @@ class RoundRules:
             doc = {**doc, **(granted or {})}
         return self._result(question_id, answer_index, doc["questions"][question_id], doc)
 
+    async def _answer_pick(
+        self, round_id: ObjectId, question_id: str, answer_index: int, doc: dict, question: dict
+    ):
+        """One pick on a multi-select question. The same card again repeats its result.
+        The pick that reaches `picks_needed` scores the question, all or nothing, and only
+        it counts into the streak; later picks are recorded (the player keeps looking
+        until every correct card is found) but change no score. Once every correct card
+        is found, a new pick is `AlreadyAnswered`. Two concurrent picks cannot both apply:
+        the write is conditional on the picks it was decided on."""
+        before = picks_of(doc, question_id)
+        if answer_index in before:
+            return self._result(question_id, answer_index, question, doc)
+        if is_solved(question, before):
+            raise errors.AlreadyAnswered()
+        correct = correct_set(question)
+        needed = len(correct)
+        completes = len(before) + 1 == needed
+        is_correct = completes and set(before + [answer_index]) == set(correct)
+        updated = await self.rounds.record_pick(
+            round_id, question_id, answer_index, before, completes=completes, correct=is_correct
+        )
+        if updated is None:
+            current = await self.rounds.get_for_question(round_id, question_id)
+            # A concurrent retry of the same pick: repeat its result.
+            if answer_index in picks_of(current, question_id):
+                return self._result(question_id, answer_index, current["questions"][question_id], current)
+            self._raise_pick_error(current, question_id, answer_index)
+        if completes and updated.get("correct_streak", 0) >= STREAK_FOR_CHARGE:
+            granted = await self.rounds.grant_charge(round_id)
+            if granted is None:
+                granted = await self.rounds.get_for_question(round_id, question_id)
+            charges = ("fifty_fifty_remaining", "correct_streak")
+            updated = {**updated, **{k: v for k, v in (granted or {}).items() if k in charges}}
+        return self._result(question_id, answer_index, updated["questions"][question_id], updated)
+
     async def recorded_answer(self, round_id: ObjectId, question_id: str):
-        """The answer the round has recorded for a question, with its result and reviews."""
+        """The answer the round has recorded for a question, with its result and reviews
+        (for a multi-select question, the result of its last pick, partial until scored)."""
         doc = await self.rounds.get_for_question(round_id, question_id)
         if doc is None:
             raise errors.RoundNotFound()
         entry = (doc.get("questions") or {}).get(question_id)
         if entry is None:
             raise errors.QuestionNotInRound()
-        answered = (doc.get("answers") or {}).get(question_id)
+        answered = last_answer(doc, question_id, entry)
         if answered is None:
             raise errors.QuestionNotAnswered()
         return self._result(question_id, answered, entry, doc)
 
     async def fifty_fifty(self, round_id: ObjectId, question_id: str) -> GameFiftyFiftyResult:
-        """Removes two random wrong answers from an unanswered question, once per question
-        (asking again repeats the result), within the round's charges."""
+        """Removes random wrong answers (`eliminates`: two, or half the wrong ones on a
+        multi-select question) from an unanswered question, once per question (asking
+        again repeats the result), within the round's charges. A multi-select question
+        with a pick recorded counts as answered."""
         doc = await self.rounds.get_for_question(round_id, question_id)
         question = ((doc or {}).get("questions") or {}).get(question_id)
         already = ((doc or {}).get("eliminated") or {}).get(question_id)
@@ -103,14 +208,16 @@ class RoundRules:
         usable = (
             question is not None
             and question_id not in (doc.get("answers") or {})
+            and not picks_of(doc, question_id)
             and doc.get("fifty_fifty_remaining", 0) > 0
-            and question["count"] - 1 >= FIFTY_FIFTY_ELIMINATES
+            and eliminates(question) >= 1
         )
         if not usable:
             self._raise_round_error(doc, question_id)
 
-        wrong = [i for i in range(question["count"]) if i != question["correct"]]
-        eliminated = sorted(random.sample(wrong, FIFTY_FIFTY_ELIMINATES))
+        correct = set(correct_set(question))
+        wrong = [i for i in range(question["count"]) if i not in correct]
+        eliminated = sorted(random.sample(wrong, eliminates(question)))
         remaining = await self.rounds.spend_fifty_fifty(round_id, question_id, eliminated)
         if remaining is None:
             self._raise_round_error(

@@ -19,6 +19,7 @@
       "beat": "The first API call of the support agent is refused.",
       "question": "SCENARIO: You are building a customer support resolution agent.\n\nQUESTION: Which header carries the API key?",
       "stem": "Which header carries the API key?",
+      "pick_count": 1,
       "briefing": [
         {
           "role": "context",

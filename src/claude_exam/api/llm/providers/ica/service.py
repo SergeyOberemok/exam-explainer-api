@@ -6,7 +6,9 @@ What is ICA-specific about a pipeline call lives here:
   accepts it but honours it only as best effort (`scripts/probe_ica_schema.py`: one probe
   was followed by every model, a nested one was ignored by Sonnet, and Haiku once left out
   a required field). A model or gateway that refuses the format is asked again with
-  `json_object`, and remembered for the life of this service;
+  `json_object`, and remembered for the life of this service; a `json_schema` reply that
+  ends with `finish_reason` "tool_calls" (garbled, and repeated on a retry) is asked
+  again with `json_object` for that call only;
 - `THINKING_RESERVE` (in `IcaClient.chat_model`).
 """
 
@@ -94,6 +96,13 @@ def _format_refused(exc: Exception) -> bool:
     )
 
 
+def _garbled(data: dict[str, Any]) -> bool:
+    """A `json_schema` reply that stopped as a tool call instead of an answer."""
+    choices = data.get("choices")
+    first = choices[0] if isinstance(choices, list) and choices else None
+    return isinstance(first, dict) and first.get("finish_reason") == "tool_calls"
+
+
 class IcaInterrogationService:
     """`InterrogationService` over the ICA chat-models endpoint."""
 
@@ -130,6 +139,18 @@ class IcaInterrogationService:
                     str(getattr(exc, "detail", exc))[:300],
                 )
                 self._no_schema.add((request.model, request.schema.__name__))
+            if data is not None and _garbled(data):
+                # Seen with Sonnet: the gateway's structured output ends as a tool call
+                # with tool markup inside the JSON. The same request gets the same reply,
+                # so a retry does not help; this one call is asked again without the
+                # schema (not remembered: other prompts come back fine).
+                logger.warning(
+                    "%s ended the %s json_schema reply with finish_reason='tool_calls'; "
+                    "asking again with json_object",
+                    request.model,
+                    request.schema.__name__,
+                )
+                data = None
         if data is None:
             # `json_object` keeps fences and prose out of the reply; `extract_json` still
             # copes with them, for a gateway or model that ignores the flag.

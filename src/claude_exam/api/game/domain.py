@@ -6,6 +6,7 @@ Questions come from `examination` (id in `_id`); the pipeline's records name the
 """
 
 import logging
+from collections.abc import Iterable
 
 from pydantic import ValidationError
 
@@ -47,6 +48,15 @@ MAX_ROUND_QUESTIONS = 500
 # `$sample` runs on the pre-filter and `is_playable` has the last word, so ask for more
 # than needed and trim: a round then rarely comes back short.
 OVERSAMPLE_FACTOR = 2
+# A multi-select question ("Select TWO") is played as a discovery: one card per pick,
+# the first `picks_needed` picks scored all or nothing.
+MULTI_SELECT = "multi-select"
+# The `assessment_type` a client sends to be served every kind of question (single and
+# multi-select mixed); empty leaves multi-select out, any other value is an exact match.
+ASSESSMENT_ANY = "any"
+MIN_WRONG_FOR_MULTI = 2
+
+
 def letter_to_index(letter: object) -> int:
     """'a' -> 0, 'b' -> 1, ...; -1 for anything that isn't a single letter
     (correct_response stores option letters, but stored data may be malformed)."""
@@ -69,14 +79,31 @@ def correct_indices(doc: dict) -> list[int]:
     )
 
 
+def is_multi_select(doc: dict) -> bool:
+    return (doc.get("assessment_type") or "") == MULTI_SELECT
+
+
+def picks_needed(doc: dict) -> int:
+    """How many cards a player picks to answer: the number of correct answers."""
+    return len(correct_indices(doc))
+
+
+def has_playable_key(doc: dict) -> bool:
+    """2..MAX_ANSWERS answers and either exactly one correct answer, or a multi-select
+    question with several correct ones and at least `MIN_WRONG_FOR_MULTI` wrong ones (so
+    the discovery and the 50/50 still mean something)."""
+    count = len(answers_of(doc))
+    correct = len(correct_indices(doc))
+    if not 2 <= count <= MAX_ANSWERS:
+        return False
+    if correct == 1:
+        return True
+    return is_multi_select(doc) and correct >= 2 and count - correct >= MIN_WRONG_FOR_MULTI
+
+
 def is_playable(doc: dict) -> bool:
-    """Pick-one: 2..MAX_ANSWERS answers and exactly one valid correct answer, and not held
-    for manual processing (`hold.is_held`)."""
-    return (
-        2 <= len(answers_of(doc)) <= MAX_ANSWERS
-        and len(correct_indices(doc)) == 1
-        and not hold.is_held(doc)
-    )
+    """`has_playable_key`, and not held for manual processing (`hold.is_held`)."""
+    return has_playable_key(doc) and not hold.is_held(doc)
 
 
 def entities_of(record: dict | None, count: int) -> PromptEntities:
@@ -115,16 +142,18 @@ def difficulty_of(tags: dict | None) -> int:
     return value if not isinstance(value, bool) and value in (1, 2, 3) else 0
 
 
-def misconceptions_of(tags: dict | None, count: int, correct: int) -> list[str]:
-    """One text per answer: what picking it suggests the player got wrong ("" for the
-    correct answer and wherever the record has none). This is part of the answer key."""
+def misconceptions_of(tags: dict | None, count: int, correct: int | Iterable[int]) -> list[str]:
+    """One text per answer: what picking it suggests the player got wrong ("" for a
+    correct answer and wherever the record has none). This is part of the answer key.
+    `correct` is the correct index or a collection of them."""
+    correct = {correct} if isinstance(correct, int) else set(correct)
     raw = (tags or {}).get("distractors")
     raw = raw if isinstance(raw, list) else []
     texts = []
     for i in range(count):
         item = raw[i] if i < len(raw) else None
         text = item.get("misconception") if isinstance(item, dict) else None
-        texts.append(text if isinstance(text, str) and i != correct else "")
+        texts.append(text if isinstance(text, str) and i not in correct else "")
     return texts
 
 

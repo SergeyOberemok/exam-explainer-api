@@ -1,0 +1,238 @@
+{
+  "question_id": "65f0000000000000000000a4",
+  "answer_index": 0,
+  "is_correct": false,
+  "correct_index": 0,
+  "correct_indices": [
+    0,
+    2
+  ],
+  "picked": [
+    2,
+    1,
+    0
+  ],
+  "found": [
+    2,
+    0
+  ],
+  "needed": 2,
+  "scored": true,
+  "solved": true,
+  "fifty_fifty_remaining": 3,
+  "correct_streak": 0,
+  "outcome": {
+    "index": 0,
+    "verdict": "correct",
+    "impact": "success",
+    "consequence": "The review goes well.",
+    "misconception": "",
+    "reason": "Because.",
+    "gaps": [],
+    "supported_requirements": [
+      "No edit before review"
+    ],
+    "beats": [
+      {
+        "kind": "action",
+        "text": "The team tries it."
+      },
+      {
+        "kind": "signal",
+        "text": "The review log shows the result."
+      }
+    ],
+    "finding": "Reviews need to come before edits.",
+    "next_move": "Look at when the review happens."
+  },
+  "outcomes": [
+    {
+      "index": 0,
+      "verdict": "correct",
+      "impact": "success",
+      "consequence": "The review goes well.",
+      "misconception": "",
+      "reason": "Because.",
+      "gaps": [],
+      "supported_requirements": [
+        "No edit before review"
+      ],
+      "beats": [
+        {
+          "kind": "action",
+          "text": "The team tries it."
+        },
+        {
+          "kind": "signal",
+          "text": "The review log shows the result."
+        }
+      ],
+      "finding": "Reviews need to come before edits.",
+      "next_move": "Look at when the review happens."
+    },
+    {
+      "index": 1,
+      "verdict": "incorrect",
+      "impact": "failure",
+      "consequence": "The edits land unreviewed.",
+      "misconception": "Logs are private.",
+      "reason": "Because.",
+      "gaps": [
+        "Edits before review"
+      ],
+      "supported_requirements": [],
+      "beats": [
+        {
+          "kind": "action",
+          "text": "The team tries it."
+        },
+        {
+          "kind": "signal",
+          "text": "The review log shows the result."
+        }
+      ],
+      "finding": "Reviews need to come before edits.",
+      "next_move": "Look at when the review happens."
+    },
+    {
+      "index": 2,
+      "verdict": "correct",
+      "impact": "success",
+      "consequence": "The review goes well.",
+      "misconception": "",
+      "reason": "Because.",
+      "gaps": [],
+      "supported_requirements": [
+        "No edit before review"
+      ],
+      "beats": [
+        {
+          "kind": "action",
+          "text": "The team tries it."
+        },
+        {
+          "kind": "signal",
+          "text": "The review log shows the result."
+        }
+      ],
+      "finding": "Reviews need to come before edits.",
+      "next_move": "Look at when the review happens."
+    },
+    {
+      "index": 3,
+      "verdict": "incorrect",
+      "impact": "failure",
+      "consequence": "The edits land unreviewed.",
+      "misconception": "Printing is harmless.",
+      "reason": "Because.",
+      "gaps": [
+        "Edits before review"
+      ],
+      "supported_requirements": [],
+      "beats": [
+        {
+          "kind": "action",
+          "text": "The team tries it."
+        },
+        {
+          "kind": "signal",
+          "text": "The review log shows the result."
+        }
+      ],
+      "finding": "Reviews need to come before edits.",
+      "next_move": "Look at when the review happens."
+    }
+  ],
+  "story_line": "Every call still comes back unauthorized.",
+  "review": {
+    "explanation": "Why: Which TWO settings keep the key out of logs? (Select TWO.)",
+    "feedbacks": [
+      "Feedback for Redact headers.",
+      "Feedback for Log everything.",
+      "Feedback for Use a secret store.",
+      "Feedback for Print the key."
+    ]
+  },
+  "rule": "Plan first when edits need review.",
+  "answer_requirements": [
+    "No edit before review"
+  ],
+  "resolution_flow": {
+    "primary": "process_flow",
+    "secondary": [],
+    "reason": "No branching.",
+    "trigger": "Work starts",
+    "nodes": [
+      {
+        "id": "n1",
+        "type": "start",
+        "label": "Work starts",
+        "entity_ids": [],
+        "icon": "",
+        "condition_id": "",
+        "source_status": "inferred",
+        "is_question": false,
+        "added": false
+      },
+      {
+        "id": "n2",
+        "type": "process",
+        "label": "Edits happen",
+        "entity_ids": [],
+        "icon": "",
+        "condition_id": "",
+        "source_status": "inferred",
+        "is_question": false,
+        "added": false
+      },
+      {
+        "id": "n4",
+        "type": "process",
+        "label": "Plan before editing",
+        "entity_ids": [],
+        "icon": "",
+        "condition_id": "",
+        "source_status": "inferred",
+        "is_question": false,
+        "added": true
+      },
+      {
+        "id": "n5",
+        "type": "end",
+        "label": "Reviewed changes",
+        "entity_ids": [],
+        "icon": "",
+        "condition_id": "",
+        "source_status": "inferred",
+        "is_question": false,
+        "added": true
+      }
+    ],
+    "edges": [
+      {
+        "source": "n1",
+        "target": "n2",
+        "type": "next",
+        "label": "",
+        "source_status": "inferred",
+        "added": false
+      },
+      {
+        "source": "n2",
+        "target": "n4",
+        "type": "next",
+        "label": "",
+        "source_status": "inferred",
+        "added": true
+      },
+      {
+        "source": "n4",
+        "target": "n5",
+        "type": "next",
+        "label": "",
+        "source_status": "inferred",
+        "added": true
+      }
+    ]
+  }
+}

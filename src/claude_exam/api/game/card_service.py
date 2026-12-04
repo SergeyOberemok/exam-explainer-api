@@ -7,6 +7,8 @@ complete. Its `public` part is sent; its `key` goes into the
 round entry and comes back, for the answer given, in the answer result.
 """
 
+from collections.abc import Callable
+
 from bson import ObjectId
 
 from claude_exam.api.game import errors
@@ -19,7 +21,13 @@ from claude_exam.api.game.domain import (
     dedupe,
 )
 from claude_exam.api.game.repository import RoundRepository
-from claude_exam.api.game.service import RoundRules
+from claude_exam.api.game.service import (
+    RoundRules,
+    correct_set,
+    last_answer,
+    picks_needed,
+    picks_of,
+)
 from claude_exam.api.objective_catalog import OBJECTIVES
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.scenario_catalog import COMPANY, COMPANY_INTRO, SCENARIOS, STAGES
@@ -35,9 +43,11 @@ from claude_exam.api.schemas import (
     GameFiftyFiftyResult,
     GameObjective,
     GameObjectiveList,
+    GameOutcome,
     GameProblem,
     GameProblemList,
     GameRoundEliminated,
+    GameReview,
     GameRoundState,
     GameStage,
     GameStory,
@@ -52,10 +62,12 @@ def card_of(doc: dict) -> GameCard:
 
 def card_entry(doc: dict) -> dict:
     """What a round keeps for one question: the fields the round rules read (`correct`,
-    `count`), the answer key, and the hash of the text and answers the key belongs to."""
+    `correct_indices`, `count`), the answer key, and the hash of the text and answers the
+    key belongs to."""
     key = GameCardKey.model_validate(doc["key"])
     return {
         "correct": key.correct,
+        "correct_indices": key.correct_indices or [key.correct],
         "count": doc["count"],
         "key": key.model_dump(),
         "text_hash": doc.get("text_hash") or "",
@@ -82,16 +94,61 @@ def showable(question_ids: list[str], entries: dict, stored: dict) -> list[str]:
     ]
 
 
+def held_back(outcome: GameOutcome) -> GameOutcome:
+    """An outcome as a multi-select pick shows it before the question is scored: only
+    what the play-out's spoiler gate covers (the rest may name another correct card)."""
+    return GameOutcome(
+        index=outcome.index,
+        verdict=outcome.verdict,
+        impact=outcome.impact,
+        beats=list(outcome.beats),
+        finding=outcome.finding,
+        next_move=outcome.next_move,
+    )
+
+
 def card_answer_result(
     question_id: str, answer_index: int, entry: dict, round_doc: dict
 ) -> GameCardAnswerResult:
+    """The result of `answer_index` as the round stands. On a multi-select question it
+    is partial (key held back) until the question is scored and the whole key from then
+    on, also for a repeated earlier pick: a retry never takes a scored question back."""
     key = GameCardKey.model_validate(entry["key"])
-    is_correct = answer_index == key.correct
+    correct = correct_set(entry)
+    needed = len(correct)
+    picks = picks_of(round_doc, question_id) if needed > 1 else []
+    if needed == 1:
+        picks = [answer_index]
+    elif answer_index not in picks:
+        picks = [*picks, answer_index]
+    scored = len(picks) >= needed
+    found = [i for i in picks if i in correct]
+    common = {
+        "question_id": question_id,
+        "answer_index": answer_index,
+        "picked": picks,
+        "found": found,
+        "needed": needed,
+        "scored": scored,
+        "solved": set(correct) <= set(picks),
+        "fifty_fifty_remaining": round_doc.get("fifty_fifty_remaining", 0),
+        "correct_streak": round_doc.get("correct_streak", 0),
+    }
+    if not scored:
+        return GameCardAnswerResult(
+            **common,
+            is_correct=answer_index in correct,
+            correct_index=-1,
+            outcome=held_back(key.outcomes[answer_index]),
+            outcomes=[held_back(key.outcomes[i]) for i in picks],
+            review=GameReview(),
+        )
+    is_correct = set(picks[:needed]) == set(correct)
     return GameCardAnswerResult(
-        question_id=question_id,
-        answer_index=answer_index,
+        **common,
         is_correct=is_correct,
         correct_index=key.correct,
+        correct_indices=correct,
         outcome=key.outcomes[answer_index],
         outcomes=key.outcomes,
         story_line=key.win if is_correct else key.fail,
@@ -99,8 +156,6 @@ def card_answer_result(
         rule=key.rule,
         answer_requirements=key.answer_requirements,
         resolution_flow=key.resolution_flow,
-        fifty_fifty_remaining=round_doc.get("fifty_fifty_remaining", 0),
-        correct_streak=round_doc.get("correct_streak", 0),
     )
 
 
@@ -261,10 +316,16 @@ class CardService(RoundRules):
         kept = showable(ids, entries, stored)
         answers = doc.get("answers") or {}
         eliminated = doc.get("eliminated") or {}
+        last = {i: last_answer(doc, i, entries[i]) for i in kept}
         return GameRoundState(
             round_id=str(round_id),
             items=await self._cards([stored[i] for i in kept]),
-            answers=[self._result(i, answers[i], entries[i], doc) for i in kept if i in answers],
+            answers=[self._result(i, last[i], entries[i], doc) for i in kept if i in answers],
+            picks=[
+                self._result(i, last[i], entries[i], doc)
+                for i in kept
+                if i not in answers and last[i] is not None
+            ],
             eliminated=[
                 GameRoundEliminated(question_id=i, eliminated_indices=eliminated[i])
                 for i in kept
@@ -283,22 +344,34 @@ class CardService(RoundRules):
     async def answer(
         self, round_id: ObjectId, question_id: str, answer_index: int
     ) -> GameCardAnswerResult:
-        await self._refuse_held(round_id, question_id, "answers")
+        def recorded(doc: dict) -> bool:
+            # A held question takes no new answer or pick; a repeat of a recorded one
+            # still gets its result (a different single answer is then `AlreadyAnswered`).
+            if picks_needed(doc["questions"][question_id]) > 1:
+                return answer_index in picks_of(doc, question_id)
+            return question_id in (doc.get("answers") or {})
+
+        await self._refuse_held(round_id, question_id, recorded)
         return await super().answer(round_id, question_id, answer_index)
 
     async def fifty_fifty(self, round_id: ObjectId, question_id: str) -> GameFiftyFiftyResult:
-        await self._refuse_held(round_id, question_id, "eliminated")
+        await self._refuse_held(
+            round_id, question_id, lambda doc: question_id in (doc.get("eliminated") or {})
+        )
         return await super().fifty_fifty(round_id, question_id)
 
-    async def _refuse_held(self, round_id: ObjectId, question_id: str, done: str) -> None:
-        """422 for a held question the round has nothing recorded for under `done`. An
-        unknown round or question is left for the round rules to report."""
+    async def _refuse_held(
+        self, round_id: ObjectId, question_id: str, recorded: Callable[[dict], bool]
+    ) -> None:
+        """422 for a held question unless `recorded(round)` says the request repeats what
+        the round already holds for it. An unknown round or question is left for the
+        round rules to report."""
         if not await self.cards.is_held(question_id):
             return
         doc = await self.rounds.get_for_question(round_id, question_id)
         if doc is None or question_id not in (doc.get("questions") or {}):
             return
-        if question_id not in (doc.get(done) or {}):
+        if not recorded(doc):
             raise errors.QuestionNotPlayable()
 
     # ---------- browsing, without answer keys ----------
@@ -316,12 +389,15 @@ class CardService(RoundRules):
             raise errors.QuestionNotFound()
         return (await self._cards([doc]))[0]
 
-    async def sections(self) -> list[str]:
-        return sorted(s for s in await self.cards.sections() if s)
+    async def sections(self, assessment_type: str = "") -> list[str]:
+        return sorted(s for s in await self.cards.sections(assessment_type) if s)
 
-    async def objectives(self) -> GameObjectiveList:
+    # The counts below are of the questions a round with the same `assessment_type`
+    # would serve (`card_repository.served_query`: multi-select only when asked for).
+
+    async def objectives(self, assessment_type: str = "") -> GameObjectiveList:
         counts: dict[str, int] = {}
-        for doc in await self.cards.summaries():
+        for doc in await self.cards.summaries(assessment_type):
             for key in set(doc.get("objectives") or []):
                 counts[key] = counts.get(key, 0) + 1
         return GameObjectiveList(
@@ -337,10 +413,10 @@ class CardService(RoundRules):
             ]
         )
 
-    async def problems(self) -> GameProblemList:
+    async def problems(self, assessment_type: str = "") -> GameProblemList:
         """The vault's problems in its order, with how many served questions each lists."""
         index = await self._findings()
-        served = set(await self.cards.served_ids())
+        served = set(await self.cards.served_ids(assessment_type))
         return GameProblemList(
             items=[
                 GameProblem(
@@ -353,10 +429,10 @@ class CardService(RoundRules):
             ]
         )
 
-    async def tags(self) -> GameTagList:
+    async def tags(self, assessment_type: str = "") -> GameTagList:
         """Every vault tag of a served question, with how many served questions have it."""
         index = await self._findings()
-        served = set(await self.cards.served_ids())
+        served = set(await self.cards.served_ids(assessment_type))
         counts: dict[str, int] = {}
         for qid, tags in index.tags.items():
             if qid in served:
@@ -364,9 +440,9 @@ class CardService(RoundRules):
                     counts[t] = counts.get(t, 0) + 1
         return GameTagList(items=[GameTag(key=k, count=counts[k]) for k in sorted(counts)])
 
-    async def story(self) -> GameStory:
+    async def story(self, assessment_type: str = "") -> GameStory:
         counts: dict[tuple, int] = {}
-        for doc in await self.cards.summaries():
+        for doc in await self.cards.summaries(assessment_type):
             key = (doc.get("scenario"), doc.get("stage"))
             counts[key] = counts.get(key, 0) + 1
         chapters = []

@@ -10,8 +10,10 @@ before the first answer.
 
 The player may try one strategy after another, so a WRONG one must not hand over the
 right one: `spoiler_errors` rejects a wrong play-out that repeats the correct answer or
-its mechanism, or names an entity only the correct answer names. The gate catches names,
-not paraphrases; `playout_warnings` is the soft check behind it.
+its mechanism, or names an entity only the correct answer names. On a multi-select
+question (several correct answers, found one by one) a correct strategy may not hand over
+the other correct ones either. The gate catches names, not paraphrases;
+`playout_warnings` is the soft check behind it.
 
 Stored on the question's `question_decomposition` record; writing a decomposition, a flow
 or a resolution clears it.
@@ -20,17 +22,24 @@ or a resolution clears it.
 import json
 import logging
 import re
+from collections.abc import Iterable
 
 from pydantic import ValidationError
 
-from claude_exam.api.game.domain import answers_of, correct_indices
+from claude_exam.api.game.domain import answers_of, correct_indices, has_playable_key
 from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
 from claude_exam.api.pipeline.decompose import has_resolution, invented_numbers, read_decomposition
 from claude_exam.api.pipeline.errors import MissingInput, NotProcessable
-from claude_exam.api.pipeline.flow import compact, key_block, parsed_model, story_block
+from claude_exam.api.pipeline.flow import (
+    compact,
+    key_block,
+    multi_note,
+    parsed_model,
+    story_block,
+)
 from claude_exam.api.pipeline.leaks import (
     MIN_ANSWER_CHARS,
     answer_only_entities,
@@ -113,13 +122,34 @@ STYLE
 """
 
 
+# Appended to the system message of a multi-select question only.
+MULTI_PLAYOUT_NOTE = """
+
+MULTI-SELECT: this question has {{COUNT}} correct answers ({{LETTERS}}); the fix is \
+their combination, and the player looks for them one by one. Each correct strategy is \
+one piece of the fix: its beats show it working, but the problem is not fully solved \
+by it alone. Its finding says what it settled; its next_move says what is still \
+missing, as a place to look, never naming or paraphrasing the other correct \
+answer(s), nor a part or tool only they mention (the player is still looking for \
+them). The NO SPOILERS rule covers every correct answer: no strategy names or \
+paraphrases a correct answer other than itself.\
+"""
+
+
 def playout_messages(
     doc: dict, decomposition: QuestionDecomposition, resolution: Resolution, place: dict | None
 ) -> tuple[str, str]:
     """The (system, user) messages that play out `doc` after `resolution`; 422 unless it
-    has exactly one correct answer (which a job does not retry)."""
-    if len(correct_indices(doc)) != 1:
-        raise NotProcessable("the play-out needs exactly one correct answer")
+    has exactly one correct answer, or several on a multi-select question (which a job
+    does not retry). A multi-select question gets `MULTI_PLAYOUT_NOTE` appended; a
+    single-answer question's messages are as they were before, so are their keys."""
+    correct = correct_indices(doc)
+    # As in `flow.resolve_messages`: a single-answer question is played out whatever its
+    # number of answers, as before multi-select.
+    if len(correct) != 1 and not has_playable_key(doc):
+        raise NotProcessable(
+            "the play-out needs exactly one correct answer, or several on a multi-select question"
+        )
     scenario = BY_KEY.get((place or {}).get("scenario") or "")
     output = (
         "OUTPUT FORMAT - respond with ONLY one JSON object of exactly this shape, every "
@@ -133,6 +163,8 @@ def playout_messages(
         .replace("{{PERSON}}", person_rule(bool(scenario and scenario.cast)))
         .replace("{{OUTPUT}}", output)
     )
+    if len(correct) > 1:
+        system += multi_note(MULTI_PLAYOUT_NOTE, correct)
     proposals = "\n".join(
         f"  {chr(65 + o.index)}: {o.mechanism}"
         for o in sorted(decomposition.answer_options, key=lambda o: o.index)
@@ -165,42 +197,59 @@ def _texts(option: OptionPlayout) -> list[tuple[str, str]]:
 
 
 def spoiler_errors(
-    doc: dict, decomposition: QuestionDecomposition, option: OptionPlayout, correct: int
+    doc: dict,
+    decomposition: QuestionDecomposition,
+    option: OptionPlayout,
+    correct: int | Iterable[int],
 ) -> list[str]:
-    """Why the lines of a WRONG strategy hand over the correct one ([] when they do not).
-    What the scenario, the stem or the strategy's own answer names may be said."""
+    """Why the lines of a strategy hand over a correct answer other than its own ([] when
+    they do not): a wrong strategy may not hand over any correct one, and on a
+    multi-select question a correct strategy may not hand over the other correct ones.
+    What the scenario, the stem or the strategy's own answer names may be said.
+    `correct` is the correct index or a collection of them."""
+    correct = [correct] if isinstance(correct, int) else sorted(correct)
     q = key_free(doc)
     answers = [normalize(a) for a in q.answers]
-    if option.index == correct or not 0 <= option.index < len(answers):
+    if not 0 <= option.index < len(answers):
+        return []
+    hidden = [i for i in correct if i != option.index and 0 <= i < len(answers)]
+    if not hidden:
         return []
     scenario = normalize(f"{q.paragraph}\n{q.stem}")
     own = answers[option.index]
     entities = [
         e
         for e in answer_only_entities(decomposition, q)
-        if names_in(e, answers[correct]) and not names_in(e, own)
+        if any(names_in(e, answers[i]) for i in hidden) and not names_in(e, own)
     ]
-    mechanism = next(
-        (normalize(o.mechanism) for o in decomposition.answer_options if o.index == correct), ""
-    )
+    mechanisms = {o.index: normalize(o.mechanism) for o in decomposition.answer_options}
     phrases = [
         p
-        for p in (answers[correct], mechanism)
+        for i in hidden
+        for p in (answers[i], mechanisms.get(i, ""))
         if len(p) >= MIN_ANSWER_CHARS and p not in scenario and p not in own
     ]
     letter = chr(65 + option.index)
+    one_of = option.index in correct
+    whose = "another correct answer" if one_of else "the correct answer"
     errors = []
     for where, text in _texts(option):
         named = names_entity(text, entities)
         if named:
-            reason = f"names {named!r}, which only the correct answer mentions"
+            reason = f"names {named!r}, which only {whose} mentions"
         elif any(p in normalize(text) for p in phrases):
-            reason = "repeats what the correct answer proposes"
+            reason = f"repeats what {whose} proposes"
         else:
             continue
         errors.append(
-            f"option {letter} {where} {reason}: a wrong strategy must not hand over the "
-            "right one; talk about this strategy and the problem"
+            f"option {letter} {where} {reason}: "
+            + (
+                "the player is still looking for the other correct answer; say what is "
+                "still missing without naming it"
+                if one_of
+                else "a wrong strategy must not hand over the right one; talk about this "
+                "strategy and the problem"
+            )
         )
     return errors
 
@@ -229,7 +278,7 @@ def playout_errors(
     count = len(answers_of(doc))
     if sorted(o.index for o in playout.options) != list(range(count)):
         return [f"options must have one item per answer, with index 0 to {count - 1}"]
-    correct = correct_indices(doc)[0]
+    correct = correct_indices(doc)
     for option in playout.options:
         letter = chr(65 + option.index)
         if not MIN_BEATS <= len(option.beats) <= MAX_BEATS:
@@ -260,18 +309,19 @@ def playout_errors(
 
 
 def playout_warnings(doc: dict, playout: Playout) -> list[str]:
-    """A soft check (never rejects): the wrong strategies whose lines share clearly more
-    words with the correct answer than with the others (`leaks.points_at_correct`)."""
+    """A soft check (never rejects): the strategies whose lines share clearly more words
+    with a correct answer other than their own than with the others
+    (`leaks.points_at_correct`)."""
     correct = correct_indices(doc)
     found = (
         points_at_correct(
             [text for _, text in _texts(option)],
             doc,
-            correct,
+            [i for i in correct if i != option.index],
             what=f"the play-out of {chr(65 + option.index)}",
         )
         for option in playout.options
-        if option.index not in correct
+        if option.index not in correct or len(correct) > 1
     )
     return [warning for warning in found if warning]
 
@@ -286,7 +336,8 @@ async def playout_item(
     *,
     place: dict | None,
 ) -> tuple[Playout, CallMeta]:
-    """The play-out of one question's strategies; needs exactly one correct answer."""
+    """The play-out of one question's strategies; needs exactly one correct answer, or
+    several on a multi-select question."""
     system, user = playout_messages(doc, decomposition, resolution, place)
     parsed, meta = await ask_validated(
         llm,

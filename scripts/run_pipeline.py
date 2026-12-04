@@ -18,7 +18,7 @@ one question by hand.
 
 Usage:
   uv run python scripts/run_pipeline.py QUESTION_ID [DATABASE_URL]
-      [--stages decompose,icons,flow] [--mode full] [--model claude-haiku-5-5]
+      [--stages decompose,icons,flow] [--mode full] [--model claude-sonnet-5-5]
       [--force] [--dry-run] [--show] [--mermaid] [--out FILE]
 
   --stages    comma-separated steps, run in the given order (default: those of --mode)
@@ -47,7 +47,7 @@ from claude_exam.api.game.domain import answers_of, correct_indices
 from claude_exam.api.ids import object_id_or_none
 from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.service import InterrogationService
-from claude_exam.api.llm.types import ModelId
+from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
 from claude_exam.api.logging_config import configure_logging
 from claude_exam.api.pipeline.flow import mermaid
 from claude_exam.api.pipeline.jobs import JobRepository
@@ -65,7 +65,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("database_url", nargs="?")
     parser.add_argument("--stages", default="")
     parser.add_argument("--mode", default="full", choices=list(STAGES))
-    parser.add_argument("--model", default="claude-haiku-5-5", choices=list(get_args(ModelId)))
+    parser.add_argument("--model", default=DEFAULT_MODEL, choices=list(get_args(ModelId)))
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--show", action="store_true")

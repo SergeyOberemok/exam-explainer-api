@@ -4,6 +4,25 @@
       "get": {
         "description": "The objective catalog with how many served questions each objective has.",
         "operationId": "list_objectives_v2_game_objectives_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "assessment_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assessment Type"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -14,6 +33,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Objectives",
@@ -26,6 +55,25 @@
       "get": {
         "description": "The vault's problem groups in its order, with how many served questions each lists:\nkey, title and order only (a problem's summary and synthesis name the fix). Send a key\nas `problem` to start a round of them.",
         "operationId": "list_problems_v2_game_problems_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "assessment_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assessment Type"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -36,6 +84,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Problems",
@@ -530,6 +588,25 @@
     "/v2/game/sections": {
       "get": {
         "operationId": "list_sections_v2_game_sections_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "assessment_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assessment Type"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -540,6 +617,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Sections",
@@ -552,6 +639,25 @@
       "get": {
         "description": "The company, its chapters and stages with their served question counts.",
         "operationId": "get_story_v2_game_story_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "assessment_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assessment Type"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -562,6 +668,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Get Story",
@@ -574,6 +690,25 @@
       "get": {
         "description": "The vault's tags of served questions, with counts. Send one as `tag` to start a\nround of them.",
         "operationId": "list_tags_v2_game_tags_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "assessment_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assessment Type"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -584,6 +719,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Tags",
@@ -995,6 +1140,11 @@
           "title": "Objectives",
           "type": "array"
         },
+        "pick_count": {
+          "default": 1,
+          "title": "Pick Count",
+          "type": "integer"
+        },
         "problems": {
           "default": [],
           "items": {
@@ -1062,6 +1212,7 @@
       "type": "object"
     },
     "GameCardAnswerResult": {
+      "description": "The result of one answer. A multi-select question (`GameCard.pick_count` > 1) is\nanswered one pick per call; the first `needed` picks are scored, all or nothing.\nBefore the scoring pick (`scored` false) the key stays back: `is_correct` says only\nwhether this card is one of the correct ones, `correct_index` is -1,\n`correct_indices` is [], `outcomes` hold the picked cards only, and each outcome\nkeeps `index`, `verdict`, `impact`, `beats`, `finding` and `next_move`; the rest is\nempty. From the scoring pick on it is the whole key, as for a single answer.",
       "properties": {
         "answer_index": {
           "title": "Answer Index",
@@ -1079,6 +1230,14 @@
           "title": "Correct Index",
           "type": "integer"
         },
+        "correct_indices": {
+          "default": [],
+          "items": {
+            "type": "integer"
+          },
+          "title": "Correct Indices",
+          "type": "array"
+        },
         "correct_streak": {
           "title": "Correct Streak",
           "type": "integer"
@@ -1087,9 +1246,22 @@
           "title": "Fifty Fifty Remaining",
           "type": "integer"
         },
+        "found": {
+          "default": [],
+          "items": {
+            "type": "integer"
+          },
+          "title": "Found",
+          "type": "array"
+        },
         "is_correct": {
           "title": "Is Correct",
           "type": "boolean"
+        },
+        "needed": {
+          "default": 1,
+          "title": "Needed",
+          "type": "integer"
         },
         "outcome": {
           "$ref": "#/components/schemas/GameOutcome"
@@ -1100,6 +1272,14 @@
             "$ref": "#/components/schemas/GameOutcome"
           },
           "title": "Outcomes",
+          "type": "array"
+        },
+        "picked": {
+          "default": [],
+          "items": {
+            "type": "integer"
+          },
+          "title": "Picked",
           "type": "array"
         },
         "question_id": {
@@ -1116,6 +1296,16 @@
           "default": "",
           "title": "Rule",
           "type": "string"
+        },
+        "scored": {
+          "default": true,
+          "title": "Scored",
+          "type": "boolean"
+        },
+        "solved": {
+          "default": false,
+          "title": "Solved",
+          "type": "boolean"
         },
         "story_line": {
           "default": "",
@@ -1797,6 +1987,14 @@
             "$ref": "#/components/schemas/GameCard"
           },
           "title": "Items",
+          "type": "array"
+        },
+        "picks": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GameCardAnswerResult"
+          },
+          "title": "Picks",
           "type": "array"
         },
         "remaining": {

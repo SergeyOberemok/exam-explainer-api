@@ -141,6 +141,41 @@
           "count": 0
         }
       ]
+    },
+    {
+      "key": "workflow",
+      "title": "Set Up the Workbench",
+      "district": "The Workshop",
+      "intro": "The application team wants Claude Code in its daily work: writing and refactoring code, debugging and documentation, with shared slash commands, CLAUDE.md files and a clear sense of when to plan first and when to just do it.",
+      "outro": "A new engineer gets the team's conventions with the first pull, and big changes start with a plan.",
+      "count": 0,
+      "stages": [
+        {
+          "key": "design",
+          "title": "Design",
+          "count": 0
+        },
+        {
+          "key": "build",
+          "title": "Build",
+          "count": 0
+        },
+        {
+          "key": "team",
+          "title": "Team",
+          "count": 0
+        },
+        {
+          "key": "incident",
+          "title": "Incident",
+          "count": 0
+        },
+        {
+          "key": "scale",
+          "title": "Scale",
+          "count": 0
+        }
+      ]
     }
   ]
 }

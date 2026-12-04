@@ -148,36 +148,46 @@ async def get_question(question_id: QuestionIdPath, service: CardServiceDep) -> 
     return await service.get_question(question_id)
 
 
+# The counts below take the round's `assessment_type`: multi-select questions are counted
+# only when it is "multi-select", as a round serves them only then.
+
+
 @router.get("/sections")
-async def list_sections(service: CardServiceDep) -> GameSectionList:
-    return GameSectionList(items=await service.sections())
+async def list_sections(
+    service: CardServiceDep, assessment_type: AssessmentType = None
+) -> GameSectionList:
+    return GameSectionList(items=await service.sections(assessment_type or ""))
 
 
 @router.get("/objectives")
-async def list_objectives(service: CardServiceDep) -> GameObjectiveList:
+async def list_objectives(
+    service: CardServiceDep, assessment_type: AssessmentType = None
+) -> GameObjectiveList:
     """The objective catalog with how many served questions each objective has."""
-    return await service.objectives()
+    return await service.objectives(assessment_type or "")
 
 
 @router.get("/problems")
-async def list_problems(service: CardServiceDep) -> GameProblemList:
+async def list_problems(
+    service: CardServiceDep, assessment_type: AssessmentType = None
+) -> GameProblemList:
     """The vault's problem groups in its order, with how many served questions each lists:
     key, title and order only (a problem's summary and synthesis name the fix). Send a key
     as `problem` to start a round of them."""
-    return await service.problems()
+    return await service.problems(assessment_type or "")
 
 
 @router.get("/tags")
-async def list_tags(service: CardServiceDep) -> GameTagList:
+async def list_tags(service: CardServiceDep, assessment_type: AssessmentType = None) -> GameTagList:
     """The vault's tags of served questions, with counts. Send one as `tag` to start a
     round of them."""
-    return await service.tags()
+    return await service.tags(assessment_type or "")
 
 
 @router.get("/story")
-async def get_story(service: CardServiceDep) -> GameStory:
+async def get_story(service: CardServiceDep, assessment_type: AssessmentType = None) -> GameStory:
     """The company, its chapters and stages with their served question counts."""
-    return await service.story()
+    return await service.story(assessment_type or "")
 
 
 @search_router.get("/game-questions")

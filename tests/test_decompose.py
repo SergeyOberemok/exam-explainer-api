@@ -52,7 +52,7 @@ from claude_exam.api.schemas import (
 from claude_exam.api.text import normalize
 
 pytestmark = pytest.mark.anyio
-MODEL = "claude-haiku-5-5"
+MODEL = "claude-sonnet-5-5"
 
 
 @pytest.fixture
@@ -341,6 +341,36 @@ async def test_ask_json_sends_the_schema_and_falls_back_when_it_is_refused():
     # Refused once, then remembered: the second call goes straight to json_object.
     assert refusing.formats == ["refused", "json_object", "json_object"]
     assert parsed["question_summary"]
+
+
+async def test_a_tool_calls_reply_to_a_schema_is_asked_again_without_it_for_that_call_only():
+    class Garbling(ScriptedIca):
+        async def chat_model(self, *args, response_format=None, **kwargs):
+            if response_format:
+                self.formats.append("garbled")
+                return {
+                    "choices": [
+                        {"message": {"content": '{"a": "<parameter name=\\"x\\">'}, "finish_reason": "tool_calls"}
+                    ]
+                }
+            return await super().chat_model(*args, **kwargs)
+
+    ica = Garbling()
+    for _ in range(2):
+        parsed, meta = await ask_json(
+            ica, MODEL, "x", system="question decomposition engine", what="d", schema=QuestionDecomposition
+        )
+        assert parsed["question_summary"] and meta.finish_reason == "stop"
+    # Not remembered: the next call tries the schema again.
+    assert ica.formats == ["garbled", "json_object", "garbled", "json_object"]
+
+
+def test_an_odd_reply_shape_is_not_taken_for_a_tool_calls_reply():
+    from claude_exam.api.llm.providers.ica.service import _garbled
+
+    assert _garbled({"choices": [{"finish_reason": "tool_calls"}]})
+    for data in ({}, {"choices": None}, {"choices": []}, {"choices": [None]}, {"choices": "x"}):
+        assert not _garbled(data)
 
 
 async def test_a_refused_schema_is_remembered_per_step_not_per_model():

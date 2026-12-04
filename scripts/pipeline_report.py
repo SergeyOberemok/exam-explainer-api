@@ -29,7 +29,7 @@ from collections import Counter
 from pymongo import MongoClient
 
 from claude_exam.api.config import database_url
-from claude_exam.api.game.domain import correct_indices, is_playable
+from claude_exam.api.game.domain import has_playable_key, is_playable
 from claude_exam.api.objective_catalog import for_section, normalize_section
 from claude_exam.api.pipeline import compose, decompose, hold
 from claude_exam.api.pipeline import keys as pipeline_keys
@@ -106,7 +106,7 @@ def main() -> int:
                 warning = leak_warning(doc, flow)
                 if warning:
                     leaks.append((question_id, warning))
-        if decompose.matches(record, doc) and record.get("playout") and len(correct_indices(doc)) == 1:
+        if decompose.matches(record, doc) and record.get("playout") and has_playable_key(doc):
             try:
                 playout = Playout.model_validate(record["playout"])
             except ValueError:

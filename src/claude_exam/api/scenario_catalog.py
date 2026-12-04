@@ -97,6 +97,15 @@ SCENARIOS: tuple[ScenarioDef, ...] = (
         "Leadership reads the reports and, more to the point, trusts the citations.",
         "multi-agent research system",
     ),
+    ScenarioDef(
+        "workflow", "Set Up the Workbench", "The Workshop",
+        "The application team wants Claude Code in its daily work: writing and "
+        "refactoring code, debugging and documentation, with shared slash commands, "
+        "CLAUDE.md files and a clear sense of when to plan first and when to just do it.",
+        "A new engineer gets the team's conventions with the first pull, and big changes "
+        "start with a plan.",
+        "accelerate software development",
+    ),
 )
 
 STAGES: tuple[StageDef, ...] = (

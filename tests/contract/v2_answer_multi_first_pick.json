@@ -1,0 +1,79 @@
+{
+  "question_id": "65f0000000000000000000a4",
+  "answer_index": 2,
+  "is_correct": true,
+  "correct_index": -1,
+  "correct_indices": [],
+  "picked": [
+    2
+  ],
+  "found": [
+    2
+  ],
+  "needed": 2,
+  "scored": false,
+  "solved": false,
+  "fifty_fifty_remaining": 3,
+  "correct_streak": 0,
+  "outcome": {
+    "index": 2,
+    "verdict": "correct",
+    "impact": "success",
+    "consequence": "",
+    "misconception": "",
+    "reason": "",
+    "gaps": [],
+    "supported_requirements": [],
+    "beats": [
+      {
+        "kind": "action",
+        "text": "The team tries it."
+      },
+      {
+        "kind": "signal",
+        "text": "The review log shows the result."
+      }
+    ],
+    "finding": "Reviews need to come before edits.",
+    "next_move": "Look at when the review happens."
+  },
+  "outcomes": [
+    {
+      "index": 2,
+      "verdict": "correct",
+      "impact": "success",
+      "consequence": "",
+      "misconception": "",
+      "reason": "",
+      "gaps": [],
+      "supported_requirements": [],
+      "beats": [
+        {
+          "kind": "action",
+          "text": "The team tries it."
+        },
+        {
+          "kind": "signal",
+          "text": "The review log shows the result."
+        }
+      ],
+      "finding": "Reviews need to come before edits.",
+      "next_move": "Look at when the review happens."
+    }
+  ],
+  "story_line": "",
+  "review": {
+    "explanation": "",
+    "feedbacks": []
+  },
+  "rule": "",
+  "answer_requirements": [],
+  "resolution_flow": {
+    "primary": "",
+    "secondary": [],
+    "reason": "",
+    "trigger": "",
+    "nodes": [],
+    "edges": []
+  }
+}

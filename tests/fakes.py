@@ -20,7 +20,7 @@ from claude_exam.api.pipeline.stores import Stores
 
 
 async def run_job(
-    db, llm, ids, mode="full", only_missing=False, concurrency=1, model="claude-haiku-5-5"
+    db, llm, ids, mode="full", only_missing=False, concurrency=1, model="claude-sonnet-5-5"
 ):
     """Queue and run a pipeline job over `db`'s collections (fake or real), as the
     backfill does; returns the job as stored (`SimplificationJob`)."""

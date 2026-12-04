@@ -162,8 +162,9 @@ def parse_objectives(parsed: dict, section: str, n_answers: int, correct: list[i
     first), `level`, `tempting`, `difficulty` (derived, see `difficulty_of`),
     `distractors`. Anything that decides how the question
     is grouped or what a wrong answer means must be right, or the reply is rejected
-    (502, so a job retries it). Only the optional extras are trimmed: an unknown
-    secondary key or `confused_with` is dropped. The main objective may be of another
+    (502, so a job retries it). Only what carries no information is trimmed: an unknown
+    secondary key or `confused_with`, and an entry for a correct answer in `tempting` or
+    `distractors` (the key decides those), are dropped. The main objective may be of another
     section than the question's: the source's sections overlap, and the model reads the
     question while the section is only a label.
     """
@@ -219,8 +220,11 @@ def parse_objectives(parsed: dict, section: str, n_answers: int, correct: list[i
     for i, item in enumerate(raw):
         letter = chr(65 + i)
         if i in correct:
+            # The key decides this one; an entry the model wrote for it anyway (Sonnet
+            # did, the same way on every retry) says nothing and is dropped, like a
+            # correct answer in `tempting`.
             if item is not None:
-                raise bad(f"distractor {letter} must be null: it is the correct answer")
+                logger.info("dropping the distractor of %s: it is the correct answer", letter)
             distractors.append(None)
             continue
         text = item.get("misconception") if isinstance(item, dict) else None

@@ -26,7 +26,7 @@ from collections import defaultdict
 
 from pydantic import ValidationError
 
-from claude_exam.api.game.domain import correct_indices
+from claude_exam.api.game.domain import correct_indices, has_playable_key
 from claude_exam.api.icon_catalog import ICON_KEYS, ICONS
 from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.prompting import schema_skeleton
@@ -197,6 +197,31 @@ partly work (it meets some requirements, the situation improves but the problem 
 
 {{OUTPUT}}\
 """
+
+
+# Appended to the resolution's system message of a multi-select question only (so a
+# single-answer question's messages, and its input key, stay as they were).
+MULTI_RESOLVE_NOTE = """
+
+MULTI-SELECT: this question has {{COUNT}} correct answers ({{LETTERS}}), and the fix is \
+their COMBINATION. Wherever the rules above say "the correct answer", read "each correct \
+answer", with these changes:
+- flow: add the steps of EVERY correct mechanism, so the continued flow shows how they \
+work together.
+- options: every correct answer has verdict "correct" and impact "success". Each one \
+supports the requirements its own mechanism achieves (at least one); together the \
+correct answers support every requirement. A correct answer's gaps name what it leaves \
+to the other correct answer(s), without naming them.
+- consequence of a correct answer: what it brings to the combined fix in the STORY.
+- rule: one line covering why the combination is needed.\
+"""
+
+
+def multi_note(template: str, correct: list[int]) -> str:
+    """A multi-select note with the number and letters of the correct answers."""
+    return template.replace("{{COUNT}}", str(len(correct))).replace(
+        "{{LETTERS}}", ", ".join(chr(65 + i) for i in correct)
+    )
 
 
 def _system(template: str, model) -> str:
@@ -481,13 +506,28 @@ def resolution_errors(
                 f"option {letter}: supported_requirements must be copied word for word "
                 f"from answer_requirements; not found: {'; '.join(unknown)}"
             )
-        if o.verdict == "correct":
+        if o.verdict == "correct" and len(correct) == 1:
             missing = [r for r in resolution.answer_requirements if r not in o.supported_requirements]
             if missing:
                 errors.append(
                     f"option {letter} is correct, so it supports every answer requirement; "
                     f"missing: {'; '.join(missing)}"
                 )
+        elif o.verdict == "correct" and not o.supported_requirements:
+            errors.append(
+                f"option {letter} is one of the correct answers, so it supports at least "
+                "one answer requirement"
+            )
+    if len(correct) > 1:
+        together = {
+            r for o in resolution.options if o.index in correct for r in o.supported_requirements
+        }
+        missing = [r for r in resolution.answer_requirements if r not in together]
+        if missing:
+            errors.append(
+                "the correct answers together support every answer requirement; "
+                f"none of them supports: {'; '.join(missing)}"
+            )
     if not resolution.rule.strip():
         errors.append("rule must be one line a learner can take to similar questions")
     return errors
@@ -696,10 +736,17 @@ def resolve_messages(
 ) -> tuple[str, str]:
     """The (system, user) messages that resolve `doc` after `flow`, with the story the
     consequences are set in (`place`, what `game.domain.story_of` returned; None or
-    empty without a chapter); 422 unless it has exactly one correct answer (which a job
-    does not retry)."""
-    if len(correct_indices(doc)) != 1:
-        raise NotProcessable("the resolution needs exactly one correct answer")
+    empty without a chapter); 422 unless its key is playable (one correct answer, or
+    several on a multi-select question; a job does not retry it). A multi-select
+    question gets `MULTI_RESOLVE_NOTE` appended; a single-answer question's messages
+    are the same as before multi-select existed, so their input keys did not change."""
+    # Not just `has_playable_key`: a single-answer question is resolved whatever its
+    # number of answers, as before multi-select (compose still refuses more than
+    # MAX_ANSWERS), so no stored resolution became unprocessable.
+    if len(correct_indices(doc)) != 1 and not has_playable_key(doc):
+        raise NotProcessable(
+            "the resolution needs exactly one correct answer, or several on a multi-select question"
+        )
     questions = {n.id for n in flow.nodes if n.is_question}
     before = flow.model_copy(deep=True)
     before.nodes = [n for n in before.nodes if n.id not in questions]
@@ -715,6 +762,9 @@ def resolve_messages(
     system = _system(_RESOLVE_SYSTEM, Resolution).replace(
         "{{CONSEQUENCE_WORDS}}", str(MAX_CONSEQUENCE_WORDS)
     )
+    correct = correct_indices(doc)
+    if len(correct) > 1:
+        system += multi_note(MULTI_RESOLVE_NOTE, correct)
     return system, user
 
 
@@ -770,8 +820,8 @@ async def resolve_item(
     *,
     place: dict | None,
 ) -> tuple[Resolution, CallMeta]:
-    """The resolution of one question: needs exactly one correct answer (422 otherwise,
-    which a job does not retry). `place` sets its consequences in the story."""
+    """The resolution of one question: needs a playable key (`has_playable_key`; 422
+    otherwise, which a job does not retry). `place` sets its consequences in the story."""
     system, user = resolve_messages(doc, decomposition, flow, place)
     parsed, meta = await ask_validated(
         llm,

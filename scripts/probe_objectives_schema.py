@@ -66,7 +66,7 @@ async def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("database_url", nargs="?")
     parser.add_argument("--n", type=int, default=6)
-    parser.add_argument("--models", default="claude-haiku-5-5,claude-sonnet-5-5")
+    parser.add_argument("--models", default="claude-sonnet-5-5,claude-opus-5-5")
     args = parser.parse_args()
     db = MongoClient(database_url(args.database_url)).get_default_database()
     docs, seen = [], {}

@@ -6,7 +6,7 @@ without the key."""
 from claude_exam.api.game.card_findings import CardFindings
 from claude_exam.api.game.card_repository import CardRepository
 from claude_exam.api.game.card_service import card_of
-from claude_exam.api.game.domain import ids_filter
+from claude_exam.api.game.domain import ASSESSMENT_ANY, ids_filter
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.questions.search import build_filter
 from claude_exam.api.schemas import GameCardList
@@ -26,8 +26,10 @@ class CardSearch:
     async def search(
         self, q: str, *, section: str = "", assessment_type: str = "", limit: int = 5
     ) -> GameCardList:
-        served = await self.cards.served_ids()
-        flt = {**build_filter(q, section, assessment_type), "_id": ids_filter(served)}
+        served = await self.cards.served_ids(assessment_type)
+        # `served` already applies the kind ("any" is no filter at all on the bank's side).
+        kind = "" if assessment_type == ASSESSMENT_ANY else assessment_type
+        flt = {**build_filter(q, section, kind), "_id": ids_filter(served)}
         docs = await self.questions.ranked(flt, limit)
         found = await self.cards.get_many([str(d["_id"]) for d in docs])
         items = [card_of(found[str(d["_id"])]) for d in docs if str(d["_id"]) in found]

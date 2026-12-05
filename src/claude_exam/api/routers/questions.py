@@ -11,7 +11,7 @@ from claude_exam.api.dependencies import (
     QuestionFiltersDep,
     QuestionServiceDep,
 )
-from claude_exam.api.schemas import Question, QuestionCreate, QuestionPage
+from claude_exam.api.schemas.questions import Question, QuestionCreate, QuestionPage
 from claude_exam.api.security import require_api_key
 
 # Returns the answer key and feedback, so it needs the API key when one is configured.

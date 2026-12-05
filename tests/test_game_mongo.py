@@ -251,7 +251,7 @@ async def test_findings_push_swaps_titles_against_the_unique_indexes(db):
     from claude_exam.api.findings.repository import ProblemRepository, QuestionFindingsRepository
     from claude_exam.api.findings.service import FindingsService
     from claude_exam.api.indexes import ensure_indexes
-    from claude_exam.api.schemas import VaultIteration
+    from claude_exam.api.schemas.findings import VaultIteration
 
     await ensure_indexes(db)
     a, b = str(ObjectId()), str(ObjectId())

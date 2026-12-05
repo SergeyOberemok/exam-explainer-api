@@ -13,7 +13,7 @@ from claude_exam.api.pipeline.records import (
     ObjectivesRepository,
     StoryRepository,
 )
-from claude_exam.api.schemas import DecompositionRecord
+from claude_exam.api.schemas.decomposition import DecompositionRecord
 
 
 class QuestionRecords:

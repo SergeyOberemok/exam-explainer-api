@@ -10,7 +10,7 @@ from claude_exam.api.pipeline import hold
 from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.pipeline.stages import missing_stages
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas import HeldQuestion, HeldQuestionList, HoldState
+from claude_exam.api.schemas.jobs import HeldQuestion, HeldQuestionList, HoldState
 from claude_exam.api.text import squash, truncate
 
 # Characters of the question text a list item shows.

@@ -4,7 +4,7 @@ computed in memory, nothing written) or, with `persist`, for real (each step a o
 job through `PipelineService.run_job_now`, so its records are written).
 
 The models of the page's requests and stream live here, next to the only code that builds
-them (`preview.DRY_STAGES`, their default, would make `schemas.py` import the pipeline).
+them (`preview.DRY_STAGES`, their default, would make `schemas.jobs` import the pipeline).
 """
 
 import time
@@ -21,7 +21,7 @@ from claude_exam.api.pipeline.preview import DRY_STAGES, Result, original_view, 
 from claude_exam.api.pipeline.records_service import QuestionRecords
 from claude_exam.api.pipeline.service import PipelineService
 from claude_exam.api.pipeline.stages import STAGES
-from claude_exam.api.schemas import JobStage
+from claude_exam.api.schemas.jobs import JobStage
 
 
 class EvaluationView(BaseModel):

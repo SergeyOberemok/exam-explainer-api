@@ -8,7 +8,7 @@ the hold (`hold_service.py`) all decide from here.
 from claude_exam.api.pipeline import keys as pipeline_keys
 from claude_exam.api.pipeline.keys import Records
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas import JobMode, JobStage
+from claude_exam.api.schemas.jobs import JobMode, JobStage
 
 # The steps each job mode runs for a question, in order. In "full" the objectives come
 # first because the story step orders a question by its difficulty. The decomposition

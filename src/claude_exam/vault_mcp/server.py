@@ -32,6 +32,7 @@ from claude_exam.vault_mcp.models import (
     IndexStatus,
     NoteOut,
     ObjectiveOut,
+    RawOut,
     ReindexResult,
     SearchResult,
     SimilarResult,
@@ -52,9 +53,11 @@ Use `search` first (hybrid keyword + meaning, one hit per note), then `get_note`
 hit's `path` to read it (`sections` keeps only some headings, e.g. ["Play-through"]).
 `similar` finds the notes nearest to one; `groups` clusters notes or wrong-answer
 beliefs across questions; `catalog` lists chapters, stages and objectives with counts
-(their titles are the `chapter` / `objective` filters).
+(their titles are the `chapter` / `objective` filters). `get_raw` gives one question as
+structured JSON, as exported from the database (key, objectives, story, and the game
+play-through under `game`).
 
-Question notes hold the answer key. Each response's `index` says whether the index is
+Question notes and their exports hold the answer key. Each response's `index` says whether the index is
 behind the vault; `warnings` say when a search fell back to keywords only.
 """
 
@@ -364,6 +367,31 @@ def build_server(
         """One note of the vault: its properties (frontmatter) and markdown. Read from the
         file, so it is current even when the index is behind."""
         return _note_out(vault, _resolve(vault, ref), sections)
+
+    @mcp.tool(title="Read a question's export", annotations=READ)
+    def get_raw(
+        ref: Annotated[
+            str,
+            Field(description="A question id, a chunk id, or a question note's path or title."),
+        ],
+        fields: Annotated[
+            list[str] | None,
+            Field(
+                description='Only these top-level fields, e.g. ["game"] or ["answers", '
+                '"correct_response"]; `keys` lists them all.'
+            ),
+        ] = None,
+    ) -> RawOut:
+        """One question as structured JSON, from the vault's `raw/` export of the database:
+        the question with its key and feedback, objectives and misconceptions, the story and
+        the game play-through (`game`, null when the question has none). Use get_note to read
+        it as prose. Holds the answer key."""
+        try:
+            question_id, path, data = notes_io.read_raw(vault, ref)
+            chosen = notes_io.select_fields(data, fields) if fields else data
+        except notes_io.NoteError as exc:
+            raise ToolError(str(exc)) from exc
+        return RawOut(id=question_id, path=path, keys=list(data), data=chosen)
 
     @mcp.tool(title="Chapters, stages and objectives", annotations=READ)
     def catalog() -> CatalogOut:

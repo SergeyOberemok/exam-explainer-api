@@ -20,7 +20,7 @@ from claude_exam.api.pipeline.batch import run_simplification_job, run_step
 from claude_exam.api.pipeline.jobs import JobRepository
 from claude_exam.api.pipeline.stages import missing_stages
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas import (
+from claude_exam.api.schemas.jobs import (
     EntitiesBackfill,
     JobMode,
     JobStage,

@@ -106,6 +106,15 @@ SCENARIOS: tuple[ScenarioDef, ...] = (
         "start with a plan.",
         "accelerate software development",
     ),
+    ScenarioDef(
+        "extraction", "Read the Paperwork", "The Records Room",
+        "The finance team wants a system that pulls invoices, contracts and forms into "
+        "structured records, checks every record against a JSON schema, and hands clean "
+        "data to the billing system without hand fixes.",
+        "Invoices file themselves, and the records that reach billing are ones nobody has "
+        "to check twice.",
+        "structured data extraction",
+    ),
 )
 
 STAGES: tuple[StageDef, ...] = (

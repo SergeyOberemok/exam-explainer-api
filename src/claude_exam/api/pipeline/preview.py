@@ -36,7 +36,7 @@ from claude_exam.api.scenario_catalog import (
     stem_of,
     text_hash,
 )
-from claude_exam.api.schemas import (
+from claude_exam.api.schemas.decomposition import (
     DecisionFlow,
     Playout,
     PromptEntities,

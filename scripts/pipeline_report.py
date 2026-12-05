@@ -38,7 +38,7 @@ from claude_exam.api.pipeline.keys import Records
 from claude_exam.api.pipeline.playout import playout_warnings
 from claude_exam.api.pipeline.stages import STAGES
 from claude_exam.api.scenario_catalog import unknown_paragraph
-from claude_exam.api.schemas import DecisionFlow, Playout
+from claude_exam.api.schemas.decomposition import DecisionFlow, Playout
 
 
 def stage_states(

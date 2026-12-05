@@ -27,7 +27,7 @@ from claude_exam.api.clock import utc_now
 from claude_exam.api.ids import object_id
 from claude_exam.api.llm.types import ModelId
 from claude_exam.api.pipeline.errors import JobNotFound
-from claude_exam.api.schemas import JobMode, SimplificationJob
+from claude_exam.api.schemas.jobs import JobMode, SimplificationJob
 
 logger = logging.getLogger(__name__)
 

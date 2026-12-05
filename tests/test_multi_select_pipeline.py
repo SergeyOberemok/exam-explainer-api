@@ -18,7 +18,13 @@ from test_jobs import (
 
 from claude_exam.api.pipeline import flow, playout
 from claude_exam.api.pipeline.leaks import points_at_correct
-from claude_exam.api.schemas import DecisionFlow, OptionPlayout, Playout, QuestionDecomposition, Resolution
+from claude_exam.api.schemas.decomposition import (
+    DecisionFlow,
+    OptionPlayout,
+    Playout,
+    QuestionDecomposition,
+    Resolution,
+)
 
 PLACE = {"scenario": "support", "stage": "build"}
 SECRET_STORE = "Keep the key in a secret store"

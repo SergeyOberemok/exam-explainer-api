@@ -52,7 +52,7 @@ from claude_exam.api.pipeline.records import DecompositionRepository
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
 from claude_exam.api.pipeline.story import person_rule
 from claude_exam.api.scenario_catalog import BY_KEY
-from claude_exam.api.schemas import (
+from claude_exam.api.schemas.decomposition import (
     DecompositionRecord,
     OptionPlayout,
     Playout,

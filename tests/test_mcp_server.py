@@ -79,7 +79,8 @@ def files_table(index):
 async def test_write_tools_only_with_the_flag(vault, index, writes):
     async with client(vault, index, writes=writes) as c:
         names = {t.name for t in (await c.list_tools()).tools}
-    assert {"search", "similar", "groups", "get_note", "catalog", "index_status"} <= names
+    reads = {"search", "similar", "groups", "get_note", "get_raw", "catalog", "index_status"}
+    assert reads <= names
     assert (WRITE_TOOLS <= names) is writes
     assert not (WRITE_TOOLS & names) or writes
 
@@ -308,3 +309,52 @@ def test_properties_keep_crlf():
     text = "---\r\nid: x\r\nstatus: new\r\nrating: 1\r\n---\r\n# T\r\n"
     out = notes_io.set_status(notes_io.set_rating(text, 40), "reviewed")
     assert out == "---\r\nid: x\r\nstatus: reviewed\r\nrating: 40\r\n---\r\n# T\r\n"
+
+
+def write_raw(vault, question_id):
+    data = {"id": question_id, "answers": ["a", "b"], "game": {"rule": "r"}, "story": None}
+    (vault / "raw" / f"{question_id}.json").write_text(json.dumps(data), encoding="utf-8")
+    return data
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "ref", [TOKEN["id"], f"{TOKEN['id']}#case#0", TOKEN_PATH, TOKEN["title"]]
+)
+async def test_get_raw(vault, index, ref):
+    data = write_raw(vault, TOKEN["id"])
+    async with client(vault, index) as c:
+        out = (await c.call_tool("get_raw", {"ref": ref})).structured_content
+    assert out["id"] == TOKEN["id"]
+    assert out["path"] == f"raw/{TOKEN['id']}.json"
+    assert out["data"] == data and out["keys"] == list(data)
+
+
+@pytest.mark.anyio
+async def test_get_raw_fields(vault, index):
+    data = write_raw(vault, TOKEN["id"])
+    async with client(vault, index) as c:
+        out = (
+            await c.call_tool("get_raw", {"ref": TOKEN["id"], "fields": ["game", "story"]})
+        ).structured_content
+    assert out["data"] == {"game": data["game"], "story": None}
+    assert out["keys"] == list(data)
+
+
+@pytest.mark.parametrize(
+    ("ref", "message"),
+    [
+        (SUBAGENT["id"], "no export"),
+        ("index.md", "not a question note"),
+        ("_catalog", "no note"),
+        ("../raw/_catalog", "no note"),
+    ],
+)
+def test_read_raw_refuses(vault, ref, message):
+    with pytest.raises(notes_io.NoteError, match=message):
+        notes_io.read_raw(vault, ref)
+
+
+def test_select_fields_names_a_missing_one(vault):
+    with pytest.raises(notes_io.NoteError, match="'gam'"):
+        notes_io.select_fields({"game": 1}, ["gam"])

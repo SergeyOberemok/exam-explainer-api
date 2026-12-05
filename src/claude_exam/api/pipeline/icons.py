@@ -32,7 +32,7 @@ from claude_exam.api.pipeline.decompose import (
 from claude_exam.api.pipeline.question_view import KeyFreeQuestion, key_free
 from claude_exam.api.pipeline.records import DecompositionRepository
 from claude_exam.api.pipeline.step_key import step_key
-from claude_exam.api.schemas import (
+from claude_exam.api.schemas.decomposition import (
     AnswerEntities,
     DecompEvent,
     DecompositionRecord,

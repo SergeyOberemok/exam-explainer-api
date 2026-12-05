@@ -23,7 +23,7 @@ from claude_exam.api.pipeline.leaks import AnswerOnly, answer_only, leak, leak_e
 from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.pipeline.records import StoryRepository
 from claude_exam.api.scenario_catalog import text_hash
-from claude_exam.api.schemas import QuestionDecomposition
+from claude_exam.api.schemas.decomposition import QuestionDecomposition
 
 pytestmark = pytest.mark.anyio
 MODEL = "claude-sonnet-5-5"

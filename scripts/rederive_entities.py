@@ -30,7 +30,7 @@ from claude_exam.api.pipeline.decompose import read_decomposition
 from claude_exam.api.pipeline.entities import derive_entities
 from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas import VisualEntity
+from claude_exam.api.schemas.decomposition import VisualEntity
 
 
 def rederived(record: dict, doc: dict) -> dict | None:

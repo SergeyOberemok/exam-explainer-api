@@ -11,7 +11,7 @@ from claude_exam.api.pipeline.service import PipelineService
 from claude_exam.api.questions.errors import InvalidImport
 from claude_exam.api.questions.normalization import normalize_result
 from claude_exam.api.questions.service import QuestionService
-from claude_exam.api.schemas import ImportResult
+from claude_exam.api.schemas.questions import ImportResult
 
 
 def read_results(raw: bytes) -> list[dict]:

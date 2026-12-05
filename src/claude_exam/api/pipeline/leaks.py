@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass
 
 from claude_exam.api.pipeline.question_view import KeyFreeQuestion, as_view
-from claude_exam.api.schemas import QuestionDecomposition
+from claude_exam.api.schemas.decomposition import QuestionDecomposition
 from claude_exam.api.text import normalize
 
 # An answer shorter than this is a word or two ("Opus", "Use hooks"): finding it in a
@@ -130,20 +130,39 @@ def leak_errors(texts, terms: AnswerOnly, why: str) -> list[str]:
 
 
 _WORD = re.compile(r"[a-z][a-z0-9_-]{3,}")
+# Words long enough for `_WORD` that say nothing about what an answer proposes.
+_FILLER = frozenset({
+    "with", "from", "only", "that", "this", "than", "then", "into", "onto", "each",
+    "when", "what", "which", "they", "them", "their", "there", "have", "will", "been",
+    "before", "after", "also", "more", "most", "some", "such", "does", "every",
+})
+
+
+def _root(word: str) -> str:
+    """A word without a plural or third-person "s", so "delegates" and "delegate" match."""
+    if len(word) > 4 and word.endswith("s") and not word.endswith("ss"):
+        return word[:-1]
+    return word
+
+
+def _words(text: str) -> set[str]:
+    return {_root(w) for w in _WORD.findall(text.lower()) if w not in _FILLER}
 
 
 def points_at_correct(
     texts, question: "KeyFreeQuestion | dict", correct: list[int], what: str = "the text"
 ) -> str:
     """A soft check (never rejects): when `texts` share clearly more words with a
-    correct answer than with any answer outside `correct` (words of the stem do not
-    count), they may point at it. "" when nothing stands out. With several correct
-    answers (a multi-select question) each is tested against the others. The caller
-    passes `correct`, so this module never reads the key."""
+    correct answer than with any answer outside `correct`, they may point at it. Words
+    of the scenario paragraph and the stem do not count (the player reads them anyway,
+    and the pre-answer texts are drawn from them), nor filler words; a plural matches
+    its singular. "" when nothing stands out. With several correct answers (a
+    multi-select question) each is tested against the others. The caller passes
+    `correct`, so this module never reads the key."""
     q = as_view(question)
-    words = set(_WORD.findall(" ".join(texts).lower()))
-    stem = set(_WORD.findall(q.stem.lower()))
-    overlap = [len((set(_WORD.findall(a.lower())) - stem) & words) for a in q.answers]
+    words = _words(" ".join(texts))
+    given = _words(q.paragraph) | _words(q.stem)
+    overlap = [len((_words(a) - given) & words) for a in q.answers]
     correct = [i for i in correct if 0 <= i < len(overlap)]
     rest = [o for i, o in enumerate(overlap) if i not in correct]
     if not correct or not rest:

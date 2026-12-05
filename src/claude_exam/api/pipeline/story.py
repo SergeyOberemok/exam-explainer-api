@@ -43,7 +43,7 @@ from claude_exam.api.scenario_catalog import (
     text_hash,
     unknown_paragraph,
 )
-from claude_exam.api.schemas import QuestionStory
+from claude_exam.api.schemas.records import QuestionStory
 from claude_exam.api.text import squash
 
 logger = logging.getLogger(__name__)

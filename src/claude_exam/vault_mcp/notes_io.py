@@ -2,11 +2,14 @@
 and the few edits the vault allows by hand on a question note (`rating`, `status`, a
 trailing `##### Notes` section; see the vault's `CLAUDE.md`).
 
+`raw/<id>.json`, the export a question note is rendered from, is read here too.
+
 Needs no index: a note can be read even when the index is behind or Ollama is down. The
 edits change only their own lines, so every other byte of the file stays as it was, and
 `import_raw.py --force` keeps all three (it keeps `rating`, `status` and the Notes).
 """
 
+import json
 import re
 from datetime import date
 from pathlib import Path
@@ -26,6 +29,8 @@ _STATUS = re.compile(r"^status:[^\r\n]*", re.MULTILINE)
 _LEVEL = re.compile(r"^level:[^\r\n]*", re.MULTILINE)
 _HEADING = re.compile(r"^#{1,6}[ \t]+\S", re.MULTILINE)
 _NOTES_HEADING = re.compile(r"^#{1,6}[ \t]+Notes[ \t]*\r?$", re.MULTILINE)
+# A question id as a file name in `raw/`: no separators, and never `_catalog` / `_problems`.
+_RAW_ID = re.compile(r"[0-9A-Za-z][0-9A-Za-z_-]*")
 
 
 class NoteError(LookupError):
@@ -128,6 +133,51 @@ def select_sections(body: str, wanted: list[str]) -> str:
             out.append(f"{'#' * section.level} {section.heading}")
             out.extend(section.lines)
     return "\n".join(out).strip() + "\n"
+
+
+# The export a question note is rendered from
+
+
+def _raw_path(vault: Path, question_id: str) -> str | None:
+    relpath = f"raw/{question_id}.json"
+    if _RAW_ID.fullmatch(question_id) and (vault / relpath).is_file():
+        return relpath
+    return None
+
+
+def read_raw(vault: Path, ref: str) -> tuple[str, str, dict]:
+    """The question id, vault path and content of the export of the question `ref` names:
+    a question id or chunk id (no note needed), or a question note's path or title. Raises
+    `NoteError`."""
+    question_id = ref.strip().split("#", 1)[0]
+    relpath = _raw_path(vault, question_id)
+    if not relpath:
+        note_path = resolve_note(vault, ref)
+        note = parse_note(note_path, read_text(vault, note_path))
+        if note.kind != "question":
+            raise NoteError(f"{note_path} is not a question note; only questions have an export")
+        question_id = note.note_id
+        relpath = _raw_path(vault, question_id)
+        if not relpath:
+            raise NoteError(f"raw/ has no export of {note_path}")
+    try:
+        data = json.loads(read_text(vault, relpath))
+    except ValueError as exc:
+        raise NoteError(f"{relpath} is not valid JSON: {exc}") from exc
+    return question_id, relpath, data
+
+
+def select_fields(data: dict, wanted: list[str]) -> dict:
+    """The top-level fields of an export named in `wanted`, in the export's order. Raises
+    `NoteError` for a field it lacks."""
+    keys = {w.strip() for w in wanted if w.strip()}
+    missing = sorted(keys - set(data))
+    if missing:
+        raise NoteError(
+            f"the export has no field {', '.join(repr(m) for m in missing)}; it has: "
+            + ", ".join(data)
+        )
+    return {k: v for k, v in data.items() if k in keys}
 
 
 # Edits (question notes only)

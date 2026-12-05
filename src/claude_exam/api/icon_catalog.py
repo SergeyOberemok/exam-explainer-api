@@ -26,7 +26,7 @@ KEY_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 KIND_FALLBACK = {"actor": "actor", "object": "object", "action": "action"}
 
 # The icon of a decomposition entity whose pick is missing or unknown, by its type
-# (`schemas.DecompEntityType`); an event (an action) gets "action".
+# (`schemas.decomposition.DecompEntityType`); an event (an action) gets "action".
 TYPE_FALLBACK = {
     "actor": "actor",
     "system": "server",

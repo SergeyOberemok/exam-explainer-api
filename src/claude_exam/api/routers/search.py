@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 
 from claude_exam.api.dependencies import QuestionServiceDep
-from claude_exam.api.schemas import (
+from claude_exam.api.schemas.questions import (
     SEARCH_TEXT_MAX,
     SearchRequest,
     SearchResponse,

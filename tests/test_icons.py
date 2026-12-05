@@ -11,7 +11,7 @@ from claude_exam.api.pipeline.icons import (
     parse_icons,
     pick_icons,
 )
-from claude_exam.api.schemas import PromptEntities
+from claude_exam.api.schemas.decomposition import PromptEntities
 
 pytestmark = pytest.mark.anyio
 
@@ -171,7 +171,7 @@ def _decomposed():
     from test_jobs import TAGGABLE, decomposition_with_plan_mode, in_chapter
 
     from claude_exam.api.pipeline.question_view import key_free
-    from claude_exam.api.schemas import QuestionDecomposition
+    from claude_exam.api.schemas.decomposition import QuestionDecomposition
 
     d = decomposition_with_plan_mode()
     d["entities"].append(

@@ -12,7 +12,7 @@ from bson import ObjectId
 from claude_exam.api.game import errors
 from claude_exam.api.game.domain import FIFTY_FIFTY_ELIMINATES, STREAK_FOR_CHARGE
 from claude_exam.api.game.repository import RoundRepository
-from claude_exam.api.schemas import GameFiftyFiftyResult
+from claude_exam.api.schemas.game import GameFiftyFiftyResult
 
 
 def correct_set(entry: dict) -> list[int]:

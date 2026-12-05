@@ -9,7 +9,7 @@ from claude_exam.api.game.card_service import card_of
 from claude_exam.api.game.domain import ASSESSMENT_ANY, ids_filter
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.questions.search import build_filter
-from claude_exam.api.schemas import GameCardList
+from claude_exam.api.schemas.game import GameCardList
 
 
 class CardSearch:

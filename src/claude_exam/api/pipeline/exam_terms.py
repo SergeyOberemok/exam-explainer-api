@@ -7,10 +7,32 @@ import re
 
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
 
+# Words that state a number: a text written from the question may give it as digits
+# ("wrong about half the time" became "about 50% wrong", and the gate refused the
+# decomposition on every retry, since the model's reply repeats).
+NUMBER_WORDS: dict[str, tuple[str, ...]] = {
+    "one": ("1",), "two": ("2",), "three": ("3",), "four": ("4",), "five": ("5",),
+    "six": ("6",), "seven": ("7",), "eight": ("8",), "nine": ("9",), "ten": ("10",),
+    "eleven": ("11",), "twelve": ("12",), "dozen": ("12",), "twenty": ("20",),
+    "hundred": ("100",), "thousand": ("1000", "1,000"),
+    "half": ("50",), "quarter": ("25",),
+    "twice": ("2",), "double": ("2",), "triple": ("3",),
+}
+_NUMBER_WORD = re.compile(r"\b(" + "|".join(NUMBER_WORDS) + r")\b", re.IGNORECASE)
+
+
+def _numbers(text: str) -> set[str]:
+    """The numbers `text` states, as digits: its digits and its number words."""
+    found = set(_NUMBER.findall(text))
+    for word in _NUMBER_WORD.findall(text):
+        found.update(NUMBER_WORDS[word.lower()])
+    return found
+
 
 def lost_numbers(original: str, rewrite: str) -> list[str]:
-    """The numbers of `original` (as digits) that `rewrite` does not contain."""
-    have = set(_NUMBER.findall(rewrite))
+    """The numbers `original` gives as digits that `rewrite` does not state, as digits
+    or as a number word (`NUMBER_WORDS`)."""
+    have = _numbers(rewrite)
     return [n for n in dict.fromkeys(_NUMBER.findall(original)) if n not in have]
 
 

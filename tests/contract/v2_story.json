@@ -176,6 +176,41 @@
           "count": 0
         }
       ]
+    },
+    {
+      "key": "extraction",
+      "title": "Read the Paperwork",
+      "district": "The Records Room",
+      "intro": "The finance team wants a system that pulls invoices, contracts and forms into structured records, checks every record against a JSON schema, and hands clean data to the billing system without hand fixes.",
+      "outro": "Invoices file themselves, and the records that reach billing are ones nobody has to check twice.",
+      "count": 0,
+      "stages": [
+        {
+          "key": "design",
+          "title": "Design",
+          "count": 0
+        },
+        {
+          "key": "build",
+          "title": "Build",
+          "count": 0
+        },
+        {
+          "key": "team",
+          "title": "Team",
+          "count": 0
+        },
+        {
+          "key": "incident",
+          "title": "Incident",
+          "count": 0
+        },
+        {
+          "key": "scale",
+          "title": "Scale",
+          "count": 0
+        }
+      ]
     }
   ]
 }

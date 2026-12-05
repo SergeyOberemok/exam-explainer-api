@@ -15,7 +15,7 @@ import logging
 from claude_exam.api.llm.errors import ReplyRejected
 from claude_exam.api.pipeline.question_view import KeyFreeQuestion
 from claude_exam.api.text import normalize
-from claude_exam.api.schemas import (
+from claude_exam.api.schemas.decomposition import (
     AnswerEntities,
     PromptEntities,
     QuestionDecomposition,

@@ -46,7 +46,7 @@ from claude_exam.api.scenario_catalog import (
     split_scenario,
     text_hash,
 )
-from claude_exam.api.schemas import GameFlow
+from claude_exam.api.schemas.game import GameFlow
 from claude_exam.html_clean import clean_plain
 from claude_exam.section_map import folder_for_section
 

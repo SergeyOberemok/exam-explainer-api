@@ -109,7 +109,8 @@ Titles, tags, problem groups or hub synthesis changed to make the questions read
 1. Find the material with the search index. The `claude-exam-vault` MCP server
    (`.mcp.json`; needs Ollama running for meaning search, keywords work without it)
    has the same commands as tools: `search`, `similar`, `groups`, plus `get_note` (a
-   note whole, or only some `sections`), `catalog` (chapters, stages, objectives with
+   note whole, or only some `sections`), `get_raw` (a question's export as JSON, or only
+   some `fields`), `catalog` (chapters, stages, objectives with
    counts: the filter values) and `index_status`. This vault's server may write: reads
    bring the index up to date first, `reindex` does it explicitly (also after a model
    change), and `update_note` records a `rating`, `status` or note the user stated.

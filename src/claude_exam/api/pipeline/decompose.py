@@ -49,7 +49,7 @@ from claude_exam.api.pipeline.question_view import (
 from claude_exam.api.pipeline.records import DecompositionRepository, matches
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
 from claude_exam.api.scenario_catalog import text_hash
-from claude_exam.api.schemas import (
+from claude_exam.api.schemas.decomposition import (
     DecompositionRecord,
     QuestionDecomposition,
     SemanticPart,

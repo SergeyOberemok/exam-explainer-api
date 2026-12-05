@@ -11,7 +11,7 @@ from collections import Counter
 from claude_exam.api.game.domain import is_playable
 from claude_exam.api.objective_catalog import for_section, normalize_section
 from claude_exam.api.scenario_catalog import scenario_of, unknown_paragraph
-from claude_exam.api.schemas import ImportCount
+from claude_exam.api.schemas.questions import ImportCount
 from claude_exam.api.text import squash, truncate
 
 # How much of an unknown scenario paragraph the report shows.

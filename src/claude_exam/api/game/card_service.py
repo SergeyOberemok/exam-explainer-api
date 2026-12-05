@@ -31,7 +31,7 @@ from claude_exam.api.game.service import (
 from claude_exam.api.objective_catalog import OBJECTIVES
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.scenario_catalog import COMPANY, COMPANY_INTRO, SCENARIOS, STAGES
-from claude_exam.api.schemas import (
+from claude_exam.api.schemas.game import (
     GameCard,
     GameCardAnswerResult,
     GameCardBatch,

@@ -27,7 +27,8 @@ from claude_exam.api.errors import ApiError
 from claude_exam.api.pipeline import batch, compose, flow
 from claude_exam.api.pipeline.stages import is_current
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas import GameCard, GameCardKey, QuestionDecomposition
+from claude_exam.api.schemas.decomposition import QuestionDecomposition
+from claude_exam.api.schemas.game import GameCard, GameCardKey
 
 pytestmark = pytest.mark.anyio
 

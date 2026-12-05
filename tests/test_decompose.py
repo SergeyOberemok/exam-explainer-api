@@ -45,10 +45,7 @@ from claude_exam.api.pipeline.flow import (
 from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.pipeline.stages import is_current
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas import (
-    DecisionFlow,
-    QuestionDecomposition,
-)
+from claude_exam.api.schemas.decomposition import DecisionFlow, FlowEdge, FlowNode, QuestionDecomposition
 from claude_exam.api.text import normalize
 
 pytestmark = pytest.mark.anyio
@@ -718,6 +715,43 @@ def test_a_resolution_may_not_keep_the_old_branch_next_to_its_fix():
     before = _branching_flow()
     errors = replaced_errors(before, DecisionFlow.model_validate(_resolved(keep_old=True)["flow"]))
     assert len(errors) == 1 and "decision n2" in errors[0] and "n2->n3" in errors[0]
+
+
+def _one_added_branch(old_edges, old_nodes):
+    flow = DecisionFlow.model_validate(_resolved(keep_old=False)["flow"])
+    flow.edges = [e for e in flow.edges if (e.source, e.target) not in {("n2", "n7"), ("n7", "n8")}]
+    flow.nodes = [n for n in flow.nodes if n.id not in {"n3", "n4", "n7"}]
+    flow.edges += [FlowEdge.model_validate(e) for e in old_edges]
+    flow.nodes += [FlowNode.model_validate(n) for n in old_nodes]
+    return flow
+
+
+def test_a_decision_continued_by_one_added_branch_keeps_a_dead_end_branch():
+    from claude_exam.api.pipeline.flow import replaced_errors
+
+    # "Not covered" goes straight to an end (a case outside the question): the fix
+    # continues where the edge to the question was, with one added branch, and the dead
+    # end stays. Dropping it would leave n2 with one branch, which the graph rules refuse.
+    before = _branching_flow()
+    before.edges = [e for e in before.edges if e.source != "n3" and e.target != "n3"]
+    before.nodes = [n for n in before.nodes if n.id != "n3"]
+    before.edges.append(FlowEdge.model_validate(_edge("n2", "n4", type="no", label="Not covered")))
+    after = _one_added_branch([_edge("n2", "n4", type="no", label="Not covered")],
+                              [_node("n4", "end", "Not this case")])
+    assert replaced_errors(before, after) == []
+
+
+def test_one_added_branch_still_may_not_sit_next_to_the_problem_path():
+    from claude_exam.api.pipeline.flow import replaced_errors
+
+    # "Not covered" leads through "Posted anyway" to "Developers contest it": the problem
+    # path, which may not stay next to its fix even when the fix adds one branch.
+    after = _one_added_branch(
+        [_edge("n2", "n3", type="no", label="Not covered"), _edge("n3", "n4")],
+        [_node("n3", "process", "Posted anyway"), _node("n4", "end", "Developers contest it")],
+    )
+    errors = replaced_errors(_branching_flow(), after)
+    assert len(errors) == 1 and "n2->n3" in errors[0]
 
 
 def test_the_path_the_fix_replaced_is_pruned_in_code():

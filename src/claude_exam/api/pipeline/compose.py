@@ -5,7 +5,7 @@ from what the earlier steps stored, so the rules for what is usable (a decomposi
 written for the question's text as it is, a usable story record, icons still in the
 catalog, ...) live here and not in the game's request handlers.
 
-The document is shaped for how a player meets the question (`schemas.GameCard`):
+The document is shaped for how a player meets the question (`schemas.game.GameCard`):
 
 1. `briefing`: the question's semantic parts in the order context, current state,
    constraint, problem, consequence, goal, shown one by one, then the `ask`.
@@ -73,7 +73,13 @@ from claude_exam.api.pipeline.question_view import key_free, the_ask
 from claude_exam.api.pipeline.records import GameQuestionRepository
 from claude_exam.api.pipeline.step_key import step_key
 from claude_exam.api.scenario_catalog import text_hash
-from claude_exam.api.schemas import (
+from claude_exam.api.schemas.decomposition import (
+    OptionPlayout,
+    Playout,
+    QuestionIcons,
+    Resolution,
+)
+from claude_exam.api.schemas.game import (
     GameAction,
     GameAsk,
     GameCard,
@@ -81,10 +87,6 @@ from claude_exam.api.schemas import (
     GameCastMember,
     GameOutcome,
     GameTool,
-    OptionPlayout,
-    Playout,
-    QuestionIcons,
-    Resolution,
 )
 
 # Bump when the same records compose into a different document.

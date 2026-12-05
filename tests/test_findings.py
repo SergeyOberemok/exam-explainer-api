@@ -21,7 +21,7 @@ from claude_exam.api.main import app
 from claude_exam.api.objective_catalog import OBJECTIVES
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.scenario_catalog import SCENARIOS
-from claude_exam.api.schemas import VaultIteration
+from claude_exam.api.schemas.findings import VaultIteration
 
 pytestmark = pytest.mark.anyio
 

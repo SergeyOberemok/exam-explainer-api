@@ -22,14 +22,12 @@ from claude_exam.api.scenario_catalog import (
     stem_of,
     text_hash,
 )
-from claude_exam.api.schemas import (
+from claude_exam.api.schemas.decomposition import (
     AnswerEntities,
     DecisionFlow,
-    GameFlow,
-    GamePart,
-    GameReview,
     PromptEntities,
 )
+from claude_exam.api.schemas.game import GameFlow, GamePart, GameReview
 
 logger = logging.getLogger(__name__)
 

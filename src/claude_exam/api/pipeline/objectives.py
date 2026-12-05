@@ -31,7 +31,7 @@ from claude_exam.api.objective_catalog import (
 from claude_exam.api.pipeline.errors import NotProcessable
 from claude_exam.api.pipeline.records import ObjectivesRepository
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
-from claude_exam.api.schemas import QuestionObjectives
+from claude_exam.api.schemas.records import QuestionObjectives
 
 logger = logging.getLogger(__name__)
 

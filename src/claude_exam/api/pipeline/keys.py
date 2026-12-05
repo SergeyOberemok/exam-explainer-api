@@ -25,7 +25,8 @@ from claude_exam.api.pipeline import (
     story,
 )
 from claude_exam.api.pipeline.question_view import key_free
-from claude_exam.api.schemas import DecisionFlow, JobStage
+from claude_exam.api.schemas.decomposition import DecisionFlow
+from claude_exam.api.schemas.jobs import JobStage
 
 State = Literal["current", "outdated", "missing"]
 

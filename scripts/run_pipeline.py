@@ -56,7 +56,7 @@ from claude_exam.api.pipeline.service import PipelineService
 from claude_exam.api.pipeline.stages import STAGES
 from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.questions.normalization import clean_plain, clean_question
-from claude_exam.api.schemas import JobMode, JobStage
+from claude_exam.api.schemas.jobs import JobMode, JobStage
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:

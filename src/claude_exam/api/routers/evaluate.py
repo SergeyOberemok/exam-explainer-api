@@ -27,7 +27,7 @@ from claude_exam.api.pipeline.evaluation_service import (
     EvaluationService,
     EvaluationView,
 )
-from claude_exam.api.schemas import HeldQuestionList, HoldState
+from claude_exam.api.schemas.jobs import HeldQuestionList, HoldState
 from claude_exam.api.security import require_api_key
 
 router = APIRouter(

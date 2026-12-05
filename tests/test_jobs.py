@@ -37,10 +37,7 @@ from claude_exam.api.main import app
 from claude_exam.api.pipeline import batch
 from claude_exam.api.pipeline.story import ICA_ORDER as STORY_ORDER
 from claude_exam.api.scenario_catalog import text_hash
-from claude_exam.api.schemas import (
-    DecompositionRecord,
-    PromptEntities,
-)
+from claude_exam.api.schemas.decomposition import DecompositionRecord, PromptEntities
 
 pytestmark = pytest.mark.anyio
 MONGO_URL = os.environ.get("TEST_MONGO_URL")

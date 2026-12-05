@@ -27,7 +27,7 @@ from claude_exam.api.pipeline.stages import (
 )
 from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.pipeline.story import story_and_store
-from claude_exam.api.schemas import JobMode, JobStage
+from claude_exam.api.schemas.jobs import JobMode, JobStage
 
 logger = logging.getLogger(__name__)
 

@@ -21,9 +21,8 @@ from claude_exam.api.dependencies import (
     CardServiceDep,
     RoundObjectIdDep,
 )
-from claude_exam.api.schemas import (
+from claude_exam.api.schemas.game import (
     OBJECT_ID_PATTERN,
-    SEARCH_TEXT_MAX,
     GameAnswerRequest,
     GameCard,
     GameCardAnswerResult,
@@ -42,8 +41,8 @@ from claude_exam.api.schemas import (
     GameSectionList,
     GameStory,
     GameTagList,
-    SearchRequest,
 )
+from claude_exam.api.schemas.questions import SEARCH_TEXT_MAX, SearchRequest
 from claude_exam.api.security import round_rate_limit, search_rate_limit
 
 router = APIRouter(prefix="/game", tags=["game v2"])

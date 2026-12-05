@@ -10,7 +10,7 @@ deriving them from a decomposition, with no model call."""
 from claude_exam.api.errors import ApiError
 from claude_exam.api.pipeline.entities import derive_entities, parse_entities
 from claude_exam.api.pipeline.question_view import key_free
-from claude_exam.api.schemas import PromptEntities, QuestionDecomposition
+from claude_exam.api.schemas.decomposition import PromptEntities, QuestionDecomposition
 
 pytestmark = pytest.mark.anyio
 

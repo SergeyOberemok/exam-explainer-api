@@ -9,7 +9,7 @@ question's `tags`. A problem's `summary`, `synthesis` and `see` pages and a ques
 from dataclasses import dataclass, field
 
 from claude_exam.api.findings.repository import ProblemRepository, QuestionFindingsRepository
-from claude_exam.api.schemas import GameCard, GameProblemRef
+from claude_exam.api.schemas.game import GameCard, GameProblemRef
 
 
 @dataclass

@@ -5,7 +5,11 @@ groups, and each question's title, tags and problems. Read-only: a pass is pushe
 from fastapi import APIRouter, Depends
 
 from claude_exam.api.dependencies import FindingsServiceDep
-from claude_exam.api.schemas import ProblemGroup, ProblemGroupList, QuestionFindings
+from claude_exam.api.schemas.findings import (
+    ProblemGroup,
+    ProblemGroupList,
+    QuestionFindings,
+)
 from claude_exam.api.security import require_api_key
 
 # Problems list question ids next to synthesis that names the answers, so the routes need

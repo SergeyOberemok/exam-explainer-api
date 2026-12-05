@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 
 from claude_exam.api.dependencies import IcaClientDep, SettingsDep
 from claude_exam.api.llm.errors import NoAssistant
-from claude_exam.api.schemas import (
+from claude_exam.api.schemas.ica import (
     IcaAgentList,
     IcaAssistant,
     IcaChatRequest,

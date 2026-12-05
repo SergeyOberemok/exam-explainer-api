@@ -5,7 +5,7 @@ The query runs in `QuestionRepository.ranked`; the study search is
 import re
 
 from claude_exam.api.game.domain import answers_of, correct_indices
-from claude_exam.api.schemas import SearchHit
+from claude_exam.api.schemas.questions import SearchHit
 from claude_exam.api.text import squash
 
 # Ranking is done by MongoDB: a weighted text index (`TEXT_INDEX_*`, created in the

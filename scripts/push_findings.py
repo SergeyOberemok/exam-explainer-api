@@ -42,7 +42,7 @@ from claude_exam.api.findings.errors import FindingInvalid, TitleTaken
 from claude_exam.api.findings.repository import ProblemRepository, QuestionFindingsRepository
 from claude_exam.api.findings.service import FindingsService
 from claude_exam.api.questions.repository import QuestionRepository
-from claude_exam.api.schemas import PushReport, VaultIteration
+from claude_exam.api.schemas.findings import PushReport, VaultIteration
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qlib  # noqa: E402

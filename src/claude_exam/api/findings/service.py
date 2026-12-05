@@ -16,7 +16,7 @@ from claude_exam.api.findings.errors import FindingInvalid, ProblemNotFound, Tit
 from claude_exam.api.findings.repository import ProblemRepository, QuestionFindingsRepository
 from claude_exam.api.questions.errors import QuestionNotFound
 from claude_exam.api.questions.repository import QuestionRepository
-from claude_exam.api.schemas import (
+from claude_exam.api.schemas.findings import (
     FindingChange,
     ProblemGroup,
     ProblemGroupList,

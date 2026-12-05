@@ -1,0 +1,388 @@
+"""The game (`/v2/game`): requests, rounds, the composed question and its answer key."""
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field
+
+from claude_exam.api.schemas.decomposition import (
+    FlowEdge,
+    FlowNode,
+    Impact,
+    PlayoutBeat,
+)
+
+# Game models are flat and null-free so Unity's JsonUtility can parse them. Nothing a
+# game client can read says which answer is correct: it learns that, with the
+# feedback and explanation, only by answering inside a round (`/v2/game/rounds`).
+
+# Examination ids are ObjectId hex strings; the pattern also keeps them safe to use
+# as keys in a round document's field paths.
+OBJECT_ID_PATTERN = r"^[0-9a-f]{24}$"
+GameQuestionId = Annotated[str, Field(pattern=OBJECT_ID_PATTERN)]
+
+
+GameBatchSize = Annotated[int, Field(ge=1, le=50)]
+
+
+class GameRoundRequest(BaseModel):
+    count: GameBatchSize = 10
+    # Empty means any: JsonUtility writes "" for an unset string, never null.
+    section: str = Field(default="", max_length=200)
+    assessment_type: str = Field(default="", max_length=100)
+    # An objective key: only questions tagged with it (as main or secondary objective).
+    objective: str = Field(default="", max_length=100)
+    # A chapter key and a stage key: only questions whose story record has them.
+    scenario: str = Field(default="", max_length=100)
+    stage: str = Field(default="", max_length=100)
+    # With `scenario` or `stage`: serve the questions in story order instead of at random.
+    ordered: bool = False
+    # A problem key (`GET /v2/game/problems`) or a vault tag (`GET /v2/game/tags`): only
+    # the questions the vault's last pushed pass lists under it.
+    problem: str = Field(default="", max_length=100)
+    tag: str = Field(default="", max_length=100)
+
+
+class GameRoundBatchRequest(BaseModel):
+    """Ask for the round's next batch. `batch_index` is the batch wanted (the start is batch 0,
+    so the first call sends 1); sending the same index again returns that batch again."""
+
+    batch_index: int = Field(ge=1)
+    count: GameBatchSize = 10
+
+
+class GameAnswerRequest(BaseModel):
+    question_id: GameQuestionId
+    answer_index: int = Field(ge=0)
+
+
+class GameReview(BaseModel):
+    """What one version of a question shows once it is answered."""
+
+    explanation: str = ""
+    # One per answer, index-aligned with the question's answers.
+    feedbacks: list[str] = []
+
+
+class GameFiftyFiftyRequest(BaseModel):
+    question_id: GameQuestionId
+
+
+class GameFiftyFiftyResult(BaseModel):
+    question_id: str
+    eliminated_indices: list[int]
+    fifty_fifty_remaining: int
+
+
+class GameRoundQuestionRequest(BaseModel):
+    question_id: GameQuestionId
+
+
+class GameSectionList(BaseModel):
+    items: list[str]
+
+
+class GameObjective(BaseModel):
+    key: str
+    # Section name without its "Domain N: " prefix.
+    section: str
+    title: str
+    statement: str
+    # Playable questions tagged with it (as main or secondary objective).
+    count: int
+
+
+class GameObjectiveList(BaseModel):
+    items: list[GameObjective]
+
+
+class GameProblemRef(BaseModel):
+    """A problem the question poses, as the game may show it before answering: only its
+    key, title and place in the vault's list. A problem's summary, synthesis and `see`
+    pages name the fix, so they never reach `/v2/game`."""
+
+    key: str
+    title: str
+    order: int = 0
+
+
+class GameProblem(GameProblemRef):
+    # Served questions listed under the problem.
+    count: int = 0
+
+
+class GameProblemList(BaseModel):
+    items: list[GameProblem]
+
+
+class GameTag(BaseModel):
+    key: str
+    count: int = 0
+
+
+class GameTagList(BaseModel):
+    items: list[GameTag]
+
+
+class GameStage(BaseModel):
+    key: str
+    title: str
+    # Playable questions of the chapter in this stage.
+    count: int
+
+
+class GameChapter(BaseModel):
+    key: str
+    title: str
+    # The chapter's place on the game's map.
+    district: str
+    # Shown when the player enters the chapter, and when it is finished.
+    intro: str
+    outro: str
+    # Playable questions with a story record.
+    count: int
+    stages: list[GameStage]
+
+
+class GameStory(BaseModel):
+    """The game's main scenario: one company, chapters in play order, the same stages
+    in each. Send a chapter and stage key as `scenario` and `stage` to start a round."""
+
+    company: str
+    intro: str
+    chapters: list[GameChapter]
+
+
+class GamePart(BaseModel):
+    role: str
+    text: str
+    entity_ids: list[str] = []
+
+
+class GameFlow(BaseModel):
+    """A flow for the game, flat and null-free (`DecisionFlow` with its visualization
+    spread out). All lists are empty when the question has no flow."""
+
+    primary: str = ""
+    secondary: list[str] = []
+    reason: str = ""
+    trigger: str = ""
+    nodes: list[FlowNode] = []
+    edges: list[FlowEdge] = []
+
+
+# ---------- /v2/game: the composed question (`compose.py`, collection `game_question`) ----------
+# One document per question, built once by the pipeline's last step and served as it is.
+# `GameCard` is everything shown before answering; `GameCardKey` is the answer key, kept
+# in the round entry and sent only in the answer result. Flat and null-free (JsonUtility).
+
+
+class GameCastMember(BaseModel):
+    """One entity of the question's decomposition (concepts included), referenced by
+    `ref` from the briefing, the ask, the tools and the map."""
+
+    ref: str
+    name: str
+    # The decomposition type: actor, system, object, knowledge_source, artifact,
+    # external_service or concept.
+    type: str
+    aliases: list[str] = []
+    # Icon key from `icon_catalog.ICONS`; "" when the client should draw its default.
+    icon: str = ""
+    # Whether the scenario or the stem names it (False: only an answer does, so a client
+    # should show it only on that answer's tool).
+    scene: bool = True
+
+
+class GameAction(BaseModel):
+    """One event of the scenario, in the order it happened: who (`actor`) does what
+    (`name`) to what (`target`), with what it reads and makes. The refs are cast refs
+    ("" or empty when none)."""
+
+    ref: str
+    name: str
+    sequence: int = 0
+    actor: str = ""
+    target: str = ""
+    inputs: list[str] = []
+    outputs: list[str] = []
+    icon: str = ""
+
+
+class GameAsk(BaseModel):
+    text: str
+    entity_ids: list[str] = []
+
+
+class GameTool(BaseModel):
+    """One answer as a tool the player can use: its text, what it proposes in a few
+    words (`label`, unjudged) and the cast members it is made of."""
+
+    index: int
+    text: str
+    label: str = ""
+    icon: str = ""
+    components: list[str] = []
+
+
+class GameCard(BaseModel):
+    """What the game shows before the question is answered, in the order a player meets
+    it: the beat, the briefing item by item, the ask, the tools, and the map."""
+
+    id: str
+    section: str
+    assessment_type: str
+    scenario: str = ""
+    stage: str = ""
+    objectives: list[str] = []
+    difficulty: int = 0
+    # What a correct answer has to achieve (the same texts the key's outcomes list as
+    # `supported_requirements`; which answer meets which stays in the key).
+    requirements: list[str] = []
+    icon: str = ""
+    beat: str = ""
+    # The full original text (a fallback); `stem` is it without the scenario paragraph.
+    question: str
+    stem: str = ""
+    # How many cards answer it: 1, or the number of correct answers of a multi-select
+    # question ("Select TWO"), which is played one pick at a time.
+    pick_count: int = 1
+    # The question's semantic parts without the ask: context, current state, constraint,
+    # problem, consequence and goal, in that order.
+    briefing: list[GamePart] = []
+    ask: GameAsk
+    cast: list[GameCastMember] = []
+    # What happened in the scenario, step by step (the decomposition's events).
+    actions: list[GameAction] = []
+    tools: list[GameTool] = []
+    map: GameFlow = Field(default_factory=lambda: GameFlow())
+    # From the vault's last pushed pass (`findings/`): the problems listing the question
+    # (vault order) and its tags. Never the question's vault title, which names the answer.
+    problems: list[GameProblemRef] = []
+    tags: list[str] = []
+
+
+class GameOutcome(BaseModel):
+    """What one answer leads to. Part of the answer key."""
+
+    index: int
+    verdict: Literal["correct", "incorrect"]
+    impact: Impact
+    # One line of story: what happens if the player uses this tool.
+    consequence: str = ""
+    # What picking it suggests the player got wrong ("" for the correct answer).
+    misconception: str = ""
+    reason: str = ""
+    gaps: list[str] = []
+    # The `answer_requirements` this answer meets, by their text.
+    supported_requirements: list[str] = []
+    # The strategy played out when the player tries this answer (`playout.py`): its
+    # steps, what the attempt taught and what to look for next. Empty before that step.
+    beats: list[PlayoutBeat] = []
+    finding: str = ""
+    next_move: str = ""
+
+
+class GameCardKey(BaseModel):
+    """The answer key of a composed question (never sent before answering)."""
+
+    # The first correct answer; `correct_indices` has them all (one, or several on a
+    # multi-select question). Keys composed before it existed have only `correct`.
+    correct: int
+    correct_indices: list[int] = []
+    review: GameReview
+    outcomes: list[GameOutcome]
+    rule: str = ""
+    answer_requirements: list[str] = []
+    # The chapter's story lines after a correct / wrong answer ("" without them).
+    win: str = ""
+    fail: str = ""
+    # The map continued with the correct mechanism (nodes and edges marked `added`).
+    resolution_flow: GameFlow = Field(default_factory=lambda: GameFlow())
+
+
+class GameCardList(BaseModel):
+    items: list[GameCard]
+    total: int
+
+
+class GameCardRound(BaseModel):
+    round_id: str
+    items: list[GameCard]
+    total: int
+    fifty_fifty_charges: int
+
+
+class GameCardBatch(BaseModel):
+    batch_index: int
+    items: list[GameCard]
+    remaining: int
+
+
+class GameCardRoundQuestion(BaseModel):
+    item: GameCard
+
+
+class GameCardAnswerResult(BaseModel):
+    """The result of one answer. A multi-select question (`GameCard.pick_count` > 1) is
+    answered one pick per call; the first `needed` picks are scored, all or nothing.
+    Before the scoring pick (`scored` false) the key stays back: `is_correct` says only
+    whether this card is one of the correct ones, `correct_index` is -1,
+    `correct_indices` is [], `outcomes` hold the picked cards only, and each outcome
+    keeps `index`, `verdict`, `impact`, `beats`, `finding` and `next_move`; the rest is
+    empty. From the scoring pick on it is the whole key, as for a single answer."""
+
+    question_id: str
+    answer_index: int
+    # The question's result: on a multi-select question, once scored, true only when the
+    # scored picks are exactly the correct answers.
+    is_correct: bool
+    correct_index: int
+    correct_indices: list[int] = []
+    # The picks so far, in order (just `[answer_index]` for a single answer), the correct
+    # ones among them, and how many picks are scored.
+    picked: list[int] = []
+    found: list[int] = []
+    needed: int = 1
+    scored: bool = True
+    # Every correct answer has been picked (scored or not).
+    solved: bool = False
+    # The round after this answer: its 50/50 charges, and the correct answers in a row
+    # towards the next one.
+    fifty_fifty_remaining: int
+    correct_streak: int
+    # The outcome of the answer given, and the story line that follows it.
+    outcome: GameOutcome
+    # Every answer's outcome, by index (the key is out once the question is answered), so a
+    # client can show what each tool would have led to.
+    outcomes: list[GameOutcome] = []
+    story_line: str = ""
+    review: GameReview
+    rule: str = ""
+    answer_requirements: list[str] = []
+    resolution_flow: GameFlow = Field(default_factory=lambda: GameFlow())
+
+
+class GameRoundEliminated(BaseModel):
+    """What the 50/50 removed from one question of a round."""
+
+    question_id: str
+    eliminated_indices: list[int]
+
+
+class GameRoundState(BaseModel):
+    """A round read back to be played on: its cards in the order added, the results of the
+    answered questions only (so no key of an open one), and the round's counters."""
+
+    round_id: str
+    items: list[GameCard]
+    answers: list[GameCardAnswerResult]
+    # Multi-select questions picked but not scored yet: the result of the last pick
+    # (partial, key held back).
+    picks: list[GameCardAnswerResult] = []
+    eliminated: list[GameRoundEliminated]
+    fifty_fifty_remaining: int
+    correct_streak: int
+    # How many batches the round has; the next one to ask for.
+    batch_count: int
+    # Playable questions the round doesn't have yet.
+    remaining: int

@@ -11,14 +11,10 @@ from claude_exam.api.dependencies import (
     QuestionRecordsDep,
 )
 from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
-from claude_exam.api.schemas import (
-    DecompositionRecord,
-    EntitiesBackfill,
-    ImportResult,
-    QuestionObjectives,
-    QuestionStory,
-    SimplificationJob,
-)
+from claude_exam.api.schemas.decomposition import DecompositionRecord
+from claude_exam.api.schemas.jobs import EntitiesBackfill, SimplificationJob
+from claude_exam.api.schemas.questions import ImportResult
+from claude_exam.api.schemas.records import QuestionObjectives, QuestionStory
 from claude_exam.api.security import require_api_key
 
 # Study/admin routes: they need the API key when one is configured. Each route is one

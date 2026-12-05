@@ -48,7 +48,7 @@ from claude_exam.api.pipeline.step_key import key_or_none, step_key
 from claude_exam.api.pipeline.story import people
 from claude_exam.api.questions.normalization import clean_plain
 from claude_exam.api.scenario_catalog import BY_KEY, COMPANY, COMPANY_INTRO, STAGES
-from claude_exam.api.schemas import (
+from claude_exam.api.schemas.decomposition import (
     DecisionFlow,
     DecompositionRecord,
     QuestionDecomposition,
@@ -614,12 +614,19 @@ def prune_after_question(parsed: dict) -> dict:
 def replaced_errors(before: DecisionFlow, after: DecisionFlow) -> list[str]:
     """What a resolved flow must do with the pre-answer flow it continues: keep the
     start and the nodes the learner chose after, and replace, not double, a decision
-    the correct mechanism changes (a pre-answer decision that gets an added branch keeps
-    no branch of its own; the old path would otherwise sit next to its fix)."""
+    the correct mechanism changes (a pre-answer decision that gets added branches keeps
+    no branch of its own; the old path would otherwise sit next to its fix). A decision
+    the learner chose after that gets only one added branch, and whose other branches
+    each go straight to an end node (a case outside the question, such as "not routine:
+    not this scenario"), is continued, not changed: that branch takes the place of its
+    edge to the question node, and the dead ends stay as the learner saw them (dropping
+    them would leave a decision of one branch). An old branch that leads through any
+    step, the problem path, is still refused."""
     errors = []
     questions = {n.id for n in before.nodes if n.is_question}
     kept = {n.id for n in after.nodes}
     needed = [n.id for n in before.nodes if n.type == "start"]
+    chose_after = {e.source for e in before.edges if e.target in questions}
     needed += [e.source for e in before.edges if e.target in questions]
     missing = [i for i in dict.fromkeys(needed) if i not in kept]
     if missing:
@@ -627,10 +634,14 @@ def replaced_errors(before: DecisionFlow, after: DecisionFlow) -> list[str]:
             f"keep the start and the nodes the learner chose after: {', '.join(missing)}"
         )
     decisions = {n.id for n in before.nodes if n.type == "decision" and not n.is_question}
+    ends = {n.id for n in after.nodes if n.type == "end" and not n.added}
     for node_id in sorted(decisions & kept):
         branches = [e for e in after.edges if e.source == node_id]
         old = [e for e in branches if not e.added]
-        if old and any(e.added for e in branches):
+        added = [e for e in branches if e.added]
+        if node_id in chose_after and len(added) == 1 and all(e.target in ends for e in old):
+            continue
+        if old and added:
             errors.append(
                 f"decision {node_id} gets new branches from the correct answer, so it "
                 f"keeps none of its old ones: remove {', '.join(f'{e.source}->{e.target}' for e in old)} "

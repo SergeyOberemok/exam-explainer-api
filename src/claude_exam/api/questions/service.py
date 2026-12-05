@@ -15,7 +15,7 @@ from claude_exam.api.questions.import_plan import plan_import
 from claude_exam.api.questions.normalization import normalize_result
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.questions.search import build_filter, to_hit
-from claude_exam.api.schemas import (
+from claude_exam.api.schemas.questions import (
     Question,
     QuestionCreate,
     QuestionPage,

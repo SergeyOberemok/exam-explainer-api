@@ -84,6 +84,13 @@ class NoteOut(BaseModel):
     )
 
 
+class RawOut(BaseModel):
+    id: str
+    path: str = Field(description="Vault path of the export.")
+    keys: list[str] = Field(description="Every top-level field of the export.")
+    data: dict[str, Any] = Field(description="The export, or only the asked fields.")
+
+
 class ChapterOut(BaseModel):
     key: str = ""
     title: str

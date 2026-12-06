@@ -580,6 +580,27 @@ def test_scenario_facts_may_not_name_what_only_an_answer_proposes_even_when_infe
     assert decomposition_errors(q, explicit()) == []
 
 
+def test_a_leaking_inferred_fact_is_dropped_before_the_gate_and_an_explicit_one_is_refused():
+    import copy
+
+    q = review_question()
+    d = human_reviewer(explicit())
+    kept = {"text": "Uncovered cases are handled", "source_status": "inferred", "evidence": ""}
+    d["context"]["desired_state"] = [
+        {"text": "A human reviewer judges uncovered cases", "source_status": "inferred", "evidence": ""},
+        kept,
+    ]
+    repaired = decompose.drop_leaking_inferred(q, copy.deepcopy(d))
+    assert repaired["context"]["desired_state"] == [kept]
+    assert decomposition_errors(q, repaired) == []
+    # A reply with nothing to drop comes back as it was.
+    clean = human_reviewer(explicit())
+    assert decompose.drop_leaking_inferred(q, copy.deepcopy(clean)) == clean
+    # An explicit fact that leaks is not dropped: the gate still names it.
+    d["context"]["desired_state"][0]["source_status"] = "explicit"
+    assert decompose.drop_leaking_inferred(q, copy.deepcopy(d))["context"]["desired_state"][0]["text"].startswith("A human")
+
+
 def test_the_view_drops_open_questions_that_name_an_answer_only_entity():
     q = review_question()
     d = human_reviewer(explicit())

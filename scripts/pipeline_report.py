@@ -29,7 +29,7 @@ from collections import Counter
 from pymongo import MongoClient
 
 from claude_exam.api.config import database_url
-from claude_exam.api.game.domain import has_playable_key, is_playable
+from claude_exam.api.game.domain import has_valid_key, is_playable
 from claude_exam.api.objective_catalog import for_section, normalize_section
 from claude_exam.api.pipeline import compose, decompose, hold
 from claude_exam.api.pipeline import keys as pipeline_keys
@@ -106,7 +106,7 @@ def main() -> int:
                 warning = leak_warning(doc, flow)
                 if warning:
                     leaks.append((question_id, warning))
-        if decompose.matches(record, doc) and record.get("playout") and has_playable_key(doc):
+        if decompose.matches(record, doc) and record.get("playout") and has_valid_key(doc):
             try:
                 playout = Playout.model_validate(record["playout"])
             except ValueError:
@@ -115,7 +115,8 @@ def main() -> int:
                 spoilers += [(question_id, w) for w in playout_warnings(doc, playout)]
         held += hold.is_held(doc)
         unplayable += not is_playable(doc) and not hold.is_held(doc)
-        if is_playable(doc) and question_id not in games:
+        # Composed whatever its number of answers; the game serves at most 4 of them.
+        if has_valid_key(doc) and not hold.is_held(doc) and question_id not in games:
             not_composed += 1
             for part in compose.missing(doc, tags.get(question_id), stories.get(question_id), record):
                 uncomposed[part] += 1

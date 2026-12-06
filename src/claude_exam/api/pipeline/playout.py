@@ -26,7 +26,7 @@ from collections.abc import Iterable
 
 from pydantic import ValidationError
 
-from claude_exam.api.game.domain import answers_of, correct_indices, has_playable_key
+from claude_exam.api.game.domain import answers_of, correct_indices, has_valid_key
 from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
@@ -146,7 +146,7 @@ def playout_messages(
     correct = correct_indices(doc)
     # As in `flow.resolve_messages`: a single-answer question is played out whatever its
     # number of answers, as before multi-select.
-    if len(correct) != 1 and not has_playable_key(doc):
+    if len(correct) != 1 and not has_valid_key(doc):
         raise NotProcessable(
             "the play-out needs exactly one correct answer, or several on a multi-select question"
         )

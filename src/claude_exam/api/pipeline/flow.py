@@ -26,7 +26,7 @@ from collections import defaultdict
 
 from pydantic import ValidationError
 
-from claude_exam.api.game.domain import correct_indices, has_playable_key
+from claude_exam.api.game.domain import correct_indices, has_valid_key
 from claude_exam.api.icon_catalog import ICON_KEYS, ICONS
 from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.prompting import schema_skeleton
@@ -491,7 +491,7 @@ def resolution_errors(
         words = len(o.consequence.split())
         if not words:
             errors.append(f"option {letter}: consequence must be one line of the story")
-        elif words > MAX_CONSEQUENCE_WORDS:
+        elif words > CONSEQUENCE_WORDS_ALLOWED:
             errors.append(
                 f"option {letter}: consequence has {words} words, at most {MAX_CONSEQUENCE_WORDS}"
             )
@@ -707,8 +707,12 @@ def with_question_label(flow: DecisionFlow, doc: dict) -> DecisionFlow:
 # stored from the same reply (the prompts are in the input keys, `step_key.py`).
 FLOW_CODE_VERSION = "3"
 RESOLVE_CODE_VERSION = "5"
-# A consequence is one line of the story, like the story's own lines (`story.py`).
+# A consequence is one line of the story, like the story's own lines (`story.py`). The
+# prompt asks for at most MAX_CONSEQUENCE_WORDS (a change to it outdates every
+# resolution); the gate allows CONSEQUENCE_WORDS_ALLOWED, since a model asked for 25
+# writes up to the line and now and then a word past it.
 MAX_CONSEQUENCE_WORDS = 25
+CONSEQUENCE_WORDS_ALLOWED = 30
 
 
 def story_block(place: dict | None) -> str:
@@ -751,10 +755,10 @@ def resolve_messages(
     several on a multi-select question; a job does not retry it). A multi-select
     question gets `MULTI_RESOLVE_NOTE` appended; a single-answer question's messages
     are the same as before multi-select existed, so their input keys did not change."""
-    # Not just `has_playable_key`: a single-answer question is resolved whatever its
-    # number of answers, as before multi-select (compose still refuses more than
-    # MAX_ANSWERS), so no stored resolution became unprocessable.
-    if len(correct_indices(doc)) != 1 and not has_playable_key(doc):
+    # Not just `has_valid_key`: a single-answer question is resolved whatever its
+    # number of answers, as before multi-select (the game serves at most
+    # GAME_MAX_ANSWERS), so no stored resolution became unprocessable.
+    if len(correct_indices(doc)) != 1 and not has_valid_key(doc):
         raise NotProcessable(
             "the resolution needs exactly one correct answer, or several on a multi-select question"
         )
@@ -831,7 +835,7 @@ async def resolve_item(
     *,
     place: dict | None,
 ) -> tuple[Resolution, CallMeta]:
-    """The resolution of one question: needs a playable key (`has_playable_key`; 422
+    """The resolution of one question: needs a playable key (`has_valid_key`; 422
     otherwise, which a job does not retry). `place` sets its consequences in the story."""
     system, user = resolve_messages(doc, decomposition, flow, place)
     parsed, meta = await ask_validated(

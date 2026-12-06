@@ -1,0 +1,54 @@
+{
+ "about": "Developer-7 near-duplicate fix (2026-12-07): question 6b16684bc90c0f86db00570b repeated developer-5's 'A system message mid-conversation keeps the cached prefix' (0.905); rewritten in place to teach turn-scoped system messages (clear_at). Apply with scripts/correct_questions.py --file data/question_corrections_2026-12-dev7.json.",
+ "items": [
+  {
+   "id": "6b16684bc90c0f86db00570b",
+   "old_text_hash": "0b871284bd4e5a64",
+   "title": "Turn-scoped reminders with clear_at instead of deleting old ones",
+   "reason": "near-duplicate of 6b1591e7b39adb1f793edeed; rewritten to an untaught fact of the same page",
+   "evidence": "https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages",
+   "edits": [
+    {
+     "field": "question",
+     "set": "A coding agent on Claude Opus 5.5 runs a long tool loop with a cached history. After each batch of tool results, the harness adds a reminder as a role: \"system\" message, such as \"12 tool calls left; summarise before you stop\". To make Claude see only the newest reminder, the harness deletes the previous reminder from messages before each request. Since then, cache reads have fallen sharply. How should the harness send the reminders?"
+    },
+    {
+     "field": "explanation",
+     "set": "Mid-conversation system messages add an instruction at the end of the history instead of editing earlier content, so the cached prefix still matches. Editing or removing an earlier message invalidates the cache from that point forward. That is what the harness does each time it deletes the previous reminder. A turn-scoped system message solves the per-turn case. With clear_at: \"next_user_message\" , its text renders only while no user message comes after it. Once a later user message exists, it is cleared: it stays in the array but renders nothing and costs no input tokens. The docs name a per-turn reminder in a tool loop as the main use. The feature is in beta and needs the mid-conversation-system-clear-at-2026-08-21 header. Cleared messages must be resent verbatim. Rebuilding one from current state, dropping it as redundant or changing its clear_at value is an edit to an earlier message, and on models that keep thinking it also breaks the thinking blocks produced after it. A turn-scoped message holds only text: output_config , tool changes and cache_control are rejected on it."
+    },
+    {
+     "field": "answers.0",
+     "set": "Keep deleting the previous reminder, and put a \"cache_control\" breakpoint on the newest reminder, so that the cache is written after it."
+    },
+    {
+     "field": "answers.1",
+     "set": "Rewrite the earlier reminders to the current count instead of deleting them, so that every copy in the history agrees."
+    },
+    {
+     "field": "answers.2",
+     "set": "Move the reminder into the top-level \"system\" field and update it before each request, so that only one copy ever exists."
+    },
+    {
+     "field": "answers.3",
+     "set": "Send each reminder with clear_at: \"next_user_message\" and keep earlier ones in \"messages\" unchanged, so old ones render nothing."
+    },
+    {
+     "field": "feedbacks.0",
+     "set": "Deleting an earlier message is an edit to the history, so everything after that point no longer matches the cache, whatever breakpoint the new request carries. A breakpoint on a turn-scoped system message is also rejected, because a cleared message is never part of a cache key."
+    },
+    {
+     "field": "feedbacks.1",
+     "set": "Rebuilding an earlier message from current state is an edit to an earlier message, just like deleting it. The prefix changes at the first rewritten reminder, so the cache misses from there on."
+    },
+    {
+     "field": "feedbacks.2",
+     "set": "The top-level system prompt comes before every message, so changing it on each request changes the start of the prefix. The whole conversation then misses the cache, which is worse than the deletions."
+    },
+    {
+     "field": "feedbacks.3",
+     "set": "A turn-scoped system message renders only until a later user message exists; after that it stays in the array but renders nothing and costs no input tokens. The history is never edited, so the cached prefix keeps matching. The docs name a per-turn reminder in a tool loop as the main use, and require the \"mid-conversation-system-clear-at-2026-08-21\" beta header."
+    }
+   ]
+  }
+ ]
+}

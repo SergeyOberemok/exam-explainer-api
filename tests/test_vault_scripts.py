@@ -195,6 +195,23 @@ def test_new_notes_then_wiki_is_idempotent_and_keeps_synthesis(vault):
     assert rerender.returncode == 0 and "matched=2" in rerender.stdout, rerender.stdout + rerender.stderr
 
 
+def test_import_raw_only_rerenders_the_named_notes(vault):
+    first, second = record(), record("6b0da10b0812eafe54e025c1", minimal=True)
+    write_raw(vault, first, second)
+    assert run("new_from_raw.py", vault).returncode == 0
+    notes = sorted((vault / "Questions").rglob("*.md"))
+    for note in notes:  # hand markup a full re-render would drop
+        note.write_text(note.read_text(encoding="utf-8") + "\nhand-made line\n", encoding="utf-8")
+
+    result = run("import_raw.py", vault, "--only", first["id"])
+    assert result.returncode == 0 and "matched=1" in result.stdout, result.stdout + result.stderr
+    kept = [n for n in notes if "hand-made line" in n.read_text(encoding="utf-8")]
+    assert len(kept) == 1  # only the other note was left alone
+
+    missing = run("import_raw.py", vault, "--only", f"{first['id']},6b0da10b0812eafe54e02599")
+    assert missing.returncode != 0 and "no raw file for" in missing.stderr
+
+
 def test_build_wiki_refreshes_the_counts_in_an_existing_pages_frontmatter(vault):
     write_raw(vault, record())
     assert run("new_from_raw.py", vault).returncode == 0

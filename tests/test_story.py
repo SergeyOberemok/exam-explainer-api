@@ -234,3 +234,68 @@ def test_seed_updates_order_items_inside_a_stage_and_report_problems():
     for seed in (wrong_chapter, bad_line):
         updates, problems = loader().seed_updates(seed, [first])
         assert updates == [] and len(problems) == 1
+
+
+def _stores(docs, stories=()):
+    from fakes import FakeStore
+
+    from claude_exam.api import collections
+    from claude_exam.api.pipeline.stores import Stores
+
+    db = {
+        collections.EXAMINATION: FakeStore(docs),
+        collections.OBJECTIVES: FakeStore(),
+        collections.STORY: FakeStore(stories),
+        collections.DECOMPOSITION: FakeStore(),
+        collections.GAME_QUESTION: FakeStore(),
+    }
+    return Stores.from_db(db), db[collections.STORY]
+
+
+async def test_loading_the_seed_keeps_an_existing_record_unless_forced():
+    second = {**with_question(f"SCENARIO: {PARAGRAPH} QUESTION: Another one?"), "_id": ObjectId()}
+    live = {"question_id": str(DOC["_id"]), "origin": "ica", "beat": "Live beat.", "win": "Live win.", "fail": "Live fail."}
+    items = [{**SEED, "hash": text_hash(d), "scenario": "support"} for d in (DOC, second)]
+
+    stores, story = _stores([DOC, second], [live])
+    assert await loader().load(stores, items, dry_run=False) == 0
+    kept = await story.find_one({"question_id": str(DOC["_id"])})
+    assert kept["origin"] == "ica" and kept["beat"] == "Live beat."
+    assert (await story.find_one({"question_id": str(second["_id"])}))["origin"] == "seed"
+
+    assert await loader().load(stores, items, dry_run=False, force=True) == 0
+    assert (await story.find_one({"question_id": str(DOC["_id"])}))["beat"] == SEED["beat"]
+
+
+def sync_module():
+    spec = importlib.util.spec_from_file_location("sync_story_seed", ROOT / "scripts" / "sync_story_seed.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_seed_file_renders_as_it_is_laid_out():
+    path = ROOT / "data" / "story_seed.json"
+    text = path.read_text(encoding="utf-8")
+    seed = json.loads(text)
+    assert sync_module().render(seed["about"], seed["items"]) == text
+
+
+def test_syncing_the_seed_takes_the_live_lines_and_order():
+    second = {**with_question(f"SCENARIO: {PARAGRAPH} QUESTION: Another one?"), "_id": ObjectId()}
+    third = {**with_question(f"SCENARIO: {PARAGRAPH} QUESTION: A third one?"), "_id": ObjectId()}
+    items = [{**SEED, "hash": text_hash(d), "scenario": "support"} for d in (DOC, second, third)]
+    live = {
+        str(DOC["_id"]): {"stage": "incident", "beat": "B1.", "win": "W1.", "fail": "F1.", "order": 1002},
+        str(second["_id"]): {"stage": "design", "beat": "B2.", "win": "W2.", "fail": "F2.", "order": 1001},
+        str(third["_id"]): {"stage": "incident", "beat": "", "win": "W3.", "fail": "F3.", "order": 1000},
+    }
+    synced, changes = sync_module().synced_items(items, [DOC, second, third], live)
+    # design before incident; the third has no live beat and keeps its seed lines.
+    assert [(i["hash"], i["stage"], i["beat"]) for i in synced] == [
+        (text_hash(second), "design", "B2."),
+        (text_hash(DOC), "incident", "B1."),
+        (text_hash(third), "incident", SEED["beat"]),
+    ]
+    assert len(changes) == 3 and "kept" in changes[2]
+    assert sync_module().render("about", synced).count("\n\n") == 1

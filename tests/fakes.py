@@ -107,6 +107,9 @@ def matches(doc, query):
             elif op == "$lt":
                 if value is MISSING or not value < arg:
                     return False
+            elif op == "$lte":
+                if value is MISSING or not value <= arg:
+                    return False
             elif op == "$ne":
                 if value == arg or arg in _values(value) or (arg is None and value is MISSING):
                     return False

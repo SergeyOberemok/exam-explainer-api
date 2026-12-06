@@ -9,7 +9,7 @@ import json
 from claude_exam.api.llm.types import ModelId
 from claude_exam.api.pipeline.service import PipelineService
 from claude_exam.api.questions.errors import InvalidImport
-from claude_exam.api.questions.normalization import normalize_result
+from claude_exam.api.questions.mappers import to_documents
 from claude_exam.api.questions.service import QuestionService
 from claude_exam.api.schemas.questions import ImportResult
 
@@ -49,15 +49,22 @@ class IngestService:
         """Import the file's questions. `dry_run` stores nothing and only reports;
         `manual` stores them held and starts no job; otherwise, unless `simplify` is
         false, a "full" job runs for the new questions."""
-        documents = [normalize_result(item, source) for item in read_results(raw)]
+        documents, unmapped = to_documents(read_results(raw), source)
         if dry_run:
             report = await self.questions.plan(documents)
-            return ImportResult(source=source, inserted=0, dry_run=True, **report)
+            return ImportResult(
+                source=source, inserted=0, dry_run=True, unmapped=unmapped, **report
+            )
 
         inserted_ids, report = await self.questions.import_documents(documents, manual)
         job_id = None
         if simplify and not manual:
             job_id = await self.pipeline.start_job(source, inserted_ids, model_id, "full")
         return ImportResult(
-            source=source, inserted=len(inserted_ids), job_id=job_id, manual=manual, **report
+            source=source,
+            inserted=len(inserted_ids),
+            job_id=job_id,
+            manual=manual,
+            unmapped=unmapped,
+            **report,
         )

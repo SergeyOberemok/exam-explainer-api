@@ -12,6 +12,7 @@ from pydantic import ValidationError
 
 from claude_exam.api.icon_catalog import known as known_icon
 from claude_exam.api.ids import object_id_or_none
+from claude_exam.api.kinds import has_chapters
 from claude_exam.api.objective_catalog import known as known_objective
 from claude_exam.api.pipeline import decompose, hold
 from claude_exam.api.scenario_catalog import (
@@ -38,8 +39,13 @@ FIFTY_FIFTY_CHARGES = 3
 # This many correct answers in a row give one spent charge back.
 STREAK_FOR_CHARGE = 3
 FIFTY_FIFTY_ELIMINATES = 2
-# The game has one card and one key per answer.
-MAX_ANSWERS = 4
+# The pipeline takes a question with up to this many answers (as `QuestionCreate`): it
+# decomposes, resolves, plays out and composes each answer, whatever their number.
+MAX_STORED_ANSWERS = 10
+# The game has one card and one key per answer, and serves at most this many (the
+# client's layout). A composed question with more is stored but not served
+# (`card_repository.SERVED`) until the client takes them.
+GAME_MAX_ANSWERS = 4
 # Upper bound on questions in one round (start, batches and search adds together). Keeps
 # a round document far below MongoDB's 16 MB limit (an entry is a few KB at most).
 MAX_ROUND_QUESTIONS = 500
@@ -86,17 +92,29 @@ def picks_needed(doc: dict) -> int:
     return len(correct_indices(doc))
 
 
-def has_playable_key(doc: dict) -> bool:
-    """2..MAX_ANSWERS answers and either exactly one correct answer, or a multi-select
-    question with several correct ones and at least `MIN_WRONG_FOR_MULTI` wrong ones (so
-    the discovery and the 50/50 still mean something)."""
+def has_valid_key(doc: dict) -> bool:
+    """2..MAX_STORED_ANSWERS answers and either exactly one correct answer, or a
+    multi-select question with several correct ones and at least `MIN_WRONG_FOR_MULTI`
+    wrong ones (so the discovery and the 50/50 still mean something). What the pipeline
+    needs to resolve, play out and compose a question; the game serves fewer answers
+    (`fits_game`)."""
     count = len(answers_of(doc))
     correct = len(correct_indices(doc))
-    if not 2 <= count <= MAX_ANSWERS:
+    if not 2 <= count <= MAX_STORED_ANSWERS:
         return False
     if correct == 1:
         return True
     return is_multi_select(doc) and correct >= 2 and count - correct >= MIN_WRONG_FOR_MULTI
+
+
+def fits_game(doc: dict) -> bool:
+    """At most `GAME_MAX_ANSWERS` answers: the game has a card for each."""
+    return len(answers_of(doc)) <= GAME_MAX_ANSWERS
+
+
+def has_playable_key(doc: dict) -> bool:
+    """`has_valid_key`, with no more answers than the game serves (`fits_game`)."""
+    return has_valid_key(doc) and fits_game(doc)
 
 
 def is_playable(doc: dict) -> bool:
@@ -167,7 +185,9 @@ def chapter_of(original: dict, record: dict | None) -> str:
     """The key of the question's chapter, "" when it has none. A scenario paragraph
     decides it; a question without a paragraph belongs to the chapter its (usable)
     story record names, which the model picked. A paragraph no chapter claims gives
-    none, whatever a record says."""
+    none, whatever a record says, and so does a kind without chapters (`kinds.py`)."""
+    if not has_chapters(original):
+        return ""
     scenario = scenario_of(original)
     if scenario is not None:
         return scenario.key
@@ -176,12 +196,18 @@ def chapter_of(original: dict, record: dict | None) -> str:
     return known_scenario((usable_story(original, record) or {}).get("scenario")) or ""
 
 
+def _placed(original: dict, chapter: str) -> bool:
+    """Whether the question has its place in the story: a chapter, or, for a kind
+    without chapters (a developer question), its stage alone."""
+    return bool(chapter) or not has_chapters(original)
+
+
 def story_of(original: dict, record: dict | None) -> dict:
     """What a question shows of the story before it is answered. For a question with a
     scenario paragraph the chapter and the stem come from its text, so they are there
     without a story record; the stage and the beat need one."""
     chapter = chapter_of(original, record)
-    record = usable_story(original, record) if chapter else None
+    record = usable_story(original, record) if _placed(original, chapter) else None
     return {
         "scenario": chapter,
         "stem": stem_of(original),
@@ -193,7 +219,7 @@ def story_of(original: dict, record: dict | None) -> dict:
 def outcomes_of(original: dict, record: dict | None) -> dict:
     """The story line for a correct and for a wrong answer ("" without a record). Part
     of what a round keeps back until the question is answered."""
-    record = usable_story(original, record) if chapter_of(original, record) else None
+    record = usable_story(original, record) if _placed(original, chapter_of(original, record)) else None
     return {
         "win": (record.get("win") or "") if record else "",
         "fail": (record.get("fail") or "") if record else "",

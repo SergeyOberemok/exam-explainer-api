@@ -15,6 +15,7 @@ from pymongo.errors import DuplicateKeyError, OperationFailure
 from claude_exam.api import collections
 from claude_exam.api.clock import utc_now
 from claude_exam.api.game.domain import ROUND_TTL_SECONDS
+from claude_exam.api.kinds import DEFAULT_KIND
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.questions.search import (
     TEXT_INDEX_KEYS,
@@ -50,6 +51,16 @@ async def ensure_text_hashes(db: AsyncDatabase) -> int:
     return filled
 
 
+async def ensure_kinds(db: AsyncDatabase) -> int:
+    """Store `kind` on every question imported before the discriminator existed
+    (`kinds.py`): all of them are architect questions, which is also what a missing
+    field reads as, so this only makes the stored data say so. Returns how many."""
+    filled = await QuestionRepository(db[collections.EXAMINATION]).set_missing_kinds(DEFAULT_KIND)
+    if filled:
+        logger.info("kind %r added to %d stored questions", DEFAULT_KIND, filled)
+    return filled
+
+
 async def retire_round_creation_ttl(db: AsyncDatabase) -> None:
     """Rounds used to expire a fixed time after `created_at`. They now expire after
     `touched_at`: give older rounds one, and drop the old index, which would otherwise
@@ -68,6 +79,7 @@ async def retire_round_creation_ttl(db: AsyncDatabase) -> None:
 
 async def ensure_indexes(db: AsyncDatabase) -> None:
     await ensure_text_hashes(db)
+    await ensure_kinds(db)
     await retire_round_creation_ttl(db)
     specs = [
         # One stored question per text: the import's duplicate check, made race-safe.

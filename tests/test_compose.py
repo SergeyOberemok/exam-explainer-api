@@ -188,8 +188,11 @@ def test_the_resolution_gives_each_option_a_consequence_and_an_impact():
     assert any("impact" in e for e in _resolution_errors(o0={"impact": "success"}))
     assert any("impact" in e for e in _resolution_errors(o1={"impact": "partial"}))
     assert any("consequence" in e for e in _resolution_errors(o0={"consequence": " "}))
-    long_line = " ".join(["word"] * (flow.MAX_CONSEQUENCE_WORDS + 1))
+    long_line = " ".join(["word"] * (flow.CONSEQUENCE_WORDS_ALLOWED + 1))
     assert any("at most" in e for e in _resolution_errors(o1={"consequence": long_line}))
+    # The prompt asks for MAX_CONSEQUENCE_WORDS; a word or two past it still passes.
+    near_line = " ".join(["word"] * (flow.MAX_CONSEQUENCE_WORDS + 1))
+    assert _resolution_errors(o1={"consequence": near_line}) == []
 
 
 def test_supported_requirements_come_from_the_list_and_the_correct_option_has_them_all():

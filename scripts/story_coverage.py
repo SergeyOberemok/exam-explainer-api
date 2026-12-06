@@ -14,10 +14,12 @@ Without DATABASE_URL the one from the environment or `.env` is used.
 
 import sys
 from collections import Counter
+from types import SimpleNamespace
 
 from pymongo import MongoClient
 
 from claude_exam.api.config import database_url
+from claude_exam.api.kinds import has_chapters
 from claude_exam.api.game.domain import (
     chapter_of,
     is_playable,
@@ -31,6 +33,9 @@ from claude_exam.api.scenario_catalog import (
     STAGES,
     unknown_paragraph,
 )
+
+# The row of the questions of a kind without chapters (`kinds.py`: developer questions).
+NO_CHAPTER = SimpleNamespace(key="(none)")
 
 
 def main() -> int:
@@ -51,7 +56,7 @@ def main() -> int:
 
     nodes: Counter = Counter()
     origins: Counter = Counter()
-    objectives: dict[str, Counter] = {s.key: Counter() for s in SCENARIOS}
+    objectives: dict[str, Counter] = {s.key: Counter() for s in [*SCENARIOS, NO_CHAPTER]}
     unclaimed: Counter = Counter()
     no_story: list[str] = []
     outdated: list[str] = []
@@ -67,9 +72,11 @@ def main() -> int:
         # without a scenario paragraph (it has none until its story is written).
         chapter = chapter_of(doc, records.get(question_id))
         record = usable_story(doc, records.get(question_id))
-        if not chapter or record is None:
+        if (not chapter and has_chapters(doc)) or record is None:
             no_story.append(question_id)
             continue
+        # A kind without chapters (a developer question) is placed by stage alone.
+        chapter = chapter or NO_CHAPTER.key
         keys = objectives_of(tags.get(question_id))
         if keys:
             objectives[chapter][keys[0]] += 1
@@ -91,9 +98,12 @@ def main() -> int:
     )
     print(f"  {'chapter':<12}" + "".join(f"{s.key:>10}" for s in STAGES) + f"{'total':>8}")
     thin: list[str] = []
-    for scenario in SCENARIOS:
+    for scenario in [*SCENARIOS, NO_CHAPTER]:
         counts = [nodes[(scenario.key, s.key)] for s in STAGES]
-        thin += [f"{scenario.key}/{s.key}" for s, c in zip(STAGES, counts) if c < minimum]
+        if scenario is NO_CHAPTER and not any(counts):
+            continue
+        if scenario is not NO_CHAPTER:
+            thin += [f"{scenario.key}/{s.key}" for s, c in zip(STAGES, counts) if c < minimum]
         cells = "".join(f"{c:>9}{'<' if c < minimum else ' '}" for c in counts)
         print(f"  {scenario.key:<12}{cells}{sum(counts):>8}")
 

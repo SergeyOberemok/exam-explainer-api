@@ -23,10 +23,12 @@ import asyncio
 
 from pymongo.asynchronous.collection import AsyncCollection
 
-from claude_exam.api.game.domain import ASSESSMENT_ANY, MULTI_SELECT
+from claude_exam.api.game.domain import ASSESSMENT_ANY, GAME_MAX_ANSWERS, MULTI_SELECT
 from claude_exam.api.scenario_catalog import BY_KEY, STAGE_KEYS
 
-SERVED: dict = {"held": False}
+# What every read of a card asks for, by id too: not held, and no more answers than the
+# game has cards for (a composed question with more waits for the client to take them).
+SERVED: dict = {"held": False, "count": {"$lte": GAME_MAX_ANSWERS}}
 
 
 def served_query(assessment_type: str = "") -> dict:

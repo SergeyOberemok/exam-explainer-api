@@ -1,8 +1,71 @@
 """The question bank: import reports, questions and the study search."""
 
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Discriminator,
+    Field,
+    Tag,
+    TypeAdapter,
+    model_validator,
+)
+
+from claude_exam.api.kinds import ARCHITECT, DEVELOPER, QuestionKind, kind_of
+
+# The stored `examination` document (`questions/repository.py` has the layout), as one
+# model per kind of question (`kinds.py`). `questions/mappers.py` brings every imported
+# item to it, and the import validates each document with `EXAM_QUESTION` before
+# storing anything. The discriminator is a callable (`kinds.kind_of`), so a document
+# stored before `kind` existed reads as an architect question. Fields the pipeline adds
+# later (`text_hash`, `source`, a hold) are allowed through.
+
+
+class StoredPrompt(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    question: str
+    answers: list[str] = Field(min_length=2)
+    # One per answer ("" where the source gives none).
+    feedbacks: list[str] = []
+    explanation: str = ""
+
+    @model_validator(mode="after")
+    def _aligned(self) -> "StoredPrompt":
+        if self.feedbacks and len(self.feedbacks) != len(self.answers):
+            raise ValueError("feedbacks must have one entry per answer, or none")
+        return self
+
+
+class _StoredQuestion(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    section: str
+    assessment_type: str
+    prompt: StoredPrompt
+    # Answer letters ("a" is the first answer).
+    correct_response: list[str] = Field(min_length=1)
+    related_lectures: list[Any] = []
+
+
+class ArchitectQuestion(_StoredQuestion):
+    """`SCENARIO: <chapter paragraph> QUESTION: <stem>`; its chapter is read from the text."""
+
+    kind: Literal["architect"] = ARCHITECT
+
+
+class DeveloperQuestion(_StoredQuestion):
+    """A bare stem: no chapter, placed in the story by stage alone."""
+
+    kind: Literal["developer"] = DEVELOPER
+
+
+ExamQuestion = Annotated[
+    Annotated[ArchitectQuestion, Tag(ARCHITECT)] | Annotated[DeveloperQuestion, Tag(DEVELOPER)],
+    Discriminator(kind_of),
+]
+EXAM_QUESTION: TypeAdapter = TypeAdapter(ExamQuestion)
 
 
 class ImportCount(BaseModel):
@@ -25,8 +88,9 @@ class ImportResult(BaseModel):
     # Left out: the same question and answers are already stored, or occur earlier in
     # the file.
     duplicates: int = 0
-    # New questions the game cannot play (not pick-one with 2-4 answers). They are
-    # stored and processed, for the study routes.
+    # New questions the game cannot play (not pick-one with 2-4 answers, or held). They
+    # are stored and processed, for the study routes; one with more answers than the game
+    # serves is composed and waits for the client (`game.domain.GAME_MAX_ANSWERS`).
     unplayable: int = 0
     # New questions per chapter the text names, and how many have no scenario
     # paragraph (the story step picks their chapter).
@@ -37,10 +101,18 @@ class ImportResult(BaseModel):
     unknown_scenarios: list[ImportCount] = []
     # Sections without objectives in `objective_catalog.py`: not tagged until added.
     unknown_sections: list[ImportCount] = []
+    # New questions per kind (`kinds.py`); a kind without chapters is not counted in
+    # `without_scenario`.
+    kinds: list[ImportCount] = []
+    # Items of the file whose structure the mapper could not bring to the stored one
+    # (`questions/mappers.py`: an explanation that does not split per answer). They are
+    # stored as they came, with empty feedbacks.
+    unmapped: int = 0
 
 
 class QuestionSummary(BaseModel):
     id: str
+    kind: QuestionKind = ARCHITECT
     section: str
     assessment_type: str
     source: str
@@ -63,6 +135,7 @@ class QuestionCreate(BaseModel):
     section: str = Field(min_length=1, max_length=200)
     assessment_type: str = Field(default="multiple-choice", max_length=100)
     source: str = Field(default="api", min_length=1, max_length=300)
+    kind: QuestionKind = ARCHITECT
     question: str = Field(min_length=1, max_length=20_000)
     answers: list[Annotated[str, Field(min_length=1, max_length=5_000)]] = Field(
         min_length=2, max_length=10
@@ -88,6 +161,7 @@ class QuestionCreate(BaseModel):
     def as_item(self) -> dict:
         """The question as an item of an imported file (`normalize_result` reads it)."""
         return {
+            "kind": self.kind,
             "section": self.section,
             "assessment_type": self.assessment_type,
             "prompt": {

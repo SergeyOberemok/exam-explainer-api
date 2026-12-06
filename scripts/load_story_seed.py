@@ -3,10 +3,14 @@
 Each seed item names a question by `hash` (`scenario_catalog.text_hash`, so it survives
 a new import under new ids) and gives its stage and story lines; the order of the items
 inside a chapter's stage is the play order. Items are checked with the same parser as
-the model's replies. A question's record is replaced, whoever wrote it; questions
-without a seed item are not touched (the story backfill writes those).
+the model's replies. Only questions without a story record are written (after
+`reset_db.py`, which empties `question_story`): a record that exists, model-written or
+seeded, is kept unless `--force`, which replaces it (and freezes it as a seed record,
+which a backfill leaves alone). Questions without a seed item are not touched (the
+story backfill writes those). `scripts/sync_story_seed.py` brings the file in line with
+the live records.
 
-Usage: uv run python scripts/load_story_seed.py [DATABASE_URL] [--dry-run]
+Usage: uv run python scripts/load_story_seed.py [DATABASE_URL] [--dry-run] [--force]
 Without DATABASE_URL the one from the environment or `.env` is used. Exits with
 status 1 when an item is invalid or matches no question; nothing is written then.
 """
@@ -82,9 +86,10 @@ def seed_updates(
     return updates, problems
 
 
-async def load(stores: Stores, items: list[dict], dry_run: bool) -> int:
+async def load(stores: Stores, items: list[dict], dry_run: bool, force: bool = False) -> int:
     """Check the seed against the stored questions and, unless `dry_run`, write it
-    (`StoryRepository.upsert`, as the story step writes its records)."""
+    (`StoryRepository.upsert`, as the story step writes its records) for the questions
+    that have no story record yet, or for all of them with `force`."""
     docs = [doc async for doc in stores.examination.find({})]
     decompositions = {d["question_id"]: d async for d in stores.decomposition.find()}
     updates, problems = seed_updates(items, docs, decompositions)
@@ -93,11 +98,16 @@ async def load(stores: Stores, items: list[dict], dry_run: bool) -> int:
     if problems:
         print(f"{len(problems)} problem(s); nothing written")
         return 1
+    existing = {qid async for qid in stores.story.question_ids()}
+    chosen = [(qid, f) for qid, f in updates if force or qid not in existing]
     if not dry_run:
-        for question_id, fields in updates:
+        for question_id, fields in chosen:
             await stores.story.upsert(question_id, {**fields, "ica": None})
+    kept = len(updates) - len(chosen)
     print(
-        f"{len(updates)} of {len(docs)} questions have a seed record"
+        f"{len(updates)} of {len(docs)} questions have a seed item: "
+        f"{len(chosen)} {'to write' if dry_run else 'written'}, {kept} kept"
+        + (" (have a record; --force overwrites)" if kept else "")
         + (" (dry run, nothing written)" if dry_run else "")
     )
     return 0
@@ -109,7 +119,9 @@ async def main() -> int:
     mongo: AsyncMongoClient = AsyncMongoClient(database_url(args[0] if args else None))
     try:
         items = json.loads(SEED.read_text(encoding="utf-8"))["items"]
-        return await load(Stores.from_db(mongo.get_default_database()), items, "--dry-run" in argv)
+        return await load(
+            Stores.from_db(mongo.get_default_database()), items, "--dry-run" in argv, "--force" in argv
+        )
     finally:
         await mongo.close()
 

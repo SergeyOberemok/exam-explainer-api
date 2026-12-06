@@ -2,7 +2,8 @@
 before and after it (a model call of its own, or the hand-written seed).
 
 The chapter comes from the question's text (`scenario_catalog.scenario_of`); for a
-question without a scenario paragraph the model picks one of the chapters. This step
+question without a scenario paragraph the model picks one of the chapters, and a kind
+without chapters (`kinds.py`: a developer question) gets none, only a stage. This step
 adds the `stage` of the chapter and the `win` / `fail` line shown after the answer; it
 reads the key, which those lines need. The `beat` shown before the question is written
 by its own key-free step (`beat.py`) onto the same record, and writing the story clears
@@ -10,7 +11,9 @@ it. The question and its answers are never changed. Records live in `question_st
 one per question.
 
 A record has an `origin`. "seed" records come from `data/story_seed.json`
-(`scripts/load_story_seed.py`) and a backfill leaves them alone; "ica" records are
+(`scripts/load_story_seed.py`, which fills only questions without a record unless
+`--force`; `scripts/sync_story_seed.py` keeps the file in line with the live records)
+and a backfill leaves them alone; "ica" records are
 written here and are redone when the prompt or their chapter's key, marker or the stage
 list changes.
 """
@@ -21,6 +24,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from claude_exam.api.game.domain import answers_of, correct_indices
+from claude_exam.api.kinds import has_chapters
 from claude_exam.api.llm.ask import ask_json, parse_keeping_reply
 from claude_exam.api.llm.errors import ReplyRejected
 from claude_exam.api.llm.service import InterrogationService
@@ -144,13 +148,23 @@ def person_rule(has_cast: bool) -> str:
 
 def needs_chapter_pick(doc: dict) -> bool:
     """True for a question without a scenario paragraph: the model then picks the
-    chapter. A paragraph no chapter claims is not that case (it needs a new chapter)."""
-    return not split_scenario((doc.get("prompt") or {}).get("question"))[0]
+    chapter. A paragraph no chapter claims is not that case (it needs a new chapter),
+    nor is a kind without chapters (`kinds.py`: placed by stage alone)."""
+    return has_chapters(doc) and not split_scenario((doc.get("prompt") or {}).get("question"))[0]
+
+
+# For a kind without chapters (a developer question): the company is the whole setting.
+_NO_CHAPTER = (
+    "THIS QUESTION'S PLACE - no chapter: it comes up somewhere in "
+    f"{COMPANY}'s work with Claude. Take the team and the system from the question itself."
+)
 
 
 def _build_system_message(doc: dict) -> str:
     scenario = scenario_of(doc)
-    if scenario is not None:
+    if not has_chapters(doc):
+        chapter, has_cast, pick, field = _NO_CHAPTER, False, "- ", ""
+    elif scenario is not None:
         chapter = (
             f'THIS QUESTION\'S CHAPTER - "{scenario.title}"\n{scenario.intro}'
             f"{people_line(scenario)}"
@@ -254,13 +268,17 @@ def record_fields(doc: dict, fields: dict, origin: str, order: int) -> dict:
     picked = fields.pop("scenario", None)
     scenario = scenario_of(doc)
     key = scenario.key if scenario else picked
+    if not has_chapters(doc):
+        key, scenario_origin = "", "none"
+    else:
+        scenario_origin = "text" if scenario else "model"
     return {
         **fields,
         "text_hash": text_hash(doc),
         "scenario": key,
         # "text": read from the scenario paragraph; "model": picked for a question
-        # without one.
-        "scenario_origin": "text" if scenario else "model",
+        # without one; "none": a kind without chapters, placed by stage alone.
+        "scenario_origin": scenario_origin,
         "order": order,
         "origin": origin,
     }

@@ -26,6 +26,7 @@ import hashlib
 import re
 from typing import NamedTuple
 
+from claude_exam.api.kinds import has_chapters
 from claude_exam.api.text import squash
 
 
@@ -171,7 +172,10 @@ def split_scenario(question: object) -> tuple[str, str]:
 
 def scenario_of(doc: dict) -> ScenarioDef | None:
     """The chapter an `examination` question belongs to, or None when its scenario
-    paragraph is missing or no chapter claims it."""
+    paragraph is missing or no chapter claims it, or its kind has no chapters
+    (`kinds.py`)."""
+    if not has_chapters(doc):
+        return None
     paragraph = _squash(split_scenario((doc.get("prompt") or {}).get("question"))[0])
     if not paragraph:
         return None
@@ -180,14 +184,20 @@ def scenario_of(doc: dict) -> ScenarioDef | None:
 
 def unknown_paragraph(doc: dict) -> str:
     """The question's scenario paragraph when no chapter claims it, else "". Such a
-    question needs a new chapter in this file before it can get a story."""
+    question needs a new chapter in this file before it can get a story. A kind without
+    chapters has none to claim it."""
+    if not has_chapters(doc):
+        return ""
     paragraph = split_scenario((doc.get("prompt") or {}).get("question"))[0]
     return paragraph if paragraph and scenario_of(doc) is None else ""
 
 
 def stem_of(doc: dict) -> str:
     """The question without its scenario paragraph; "" when it has no known chapter (the
-    paragraph is then the only context the player gets, so it must stay)."""
+    paragraph is then the only context the player gets, so it must stay). A kind without
+    chapters (`kinds.py`: a developer question) is all stem: the whole question."""
+    if not has_chapters(doc):
+        return split_scenario((doc.get("prompt") or {}).get("question"))[1]
     if scenario_of(doc) is None:
         return ""
     return split_scenario((doc.get("prompt") or {}).get("question"))[1]

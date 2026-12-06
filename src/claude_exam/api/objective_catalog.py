@@ -18,6 +18,8 @@ when served.
 import re
 from typing import NamedTuple
 
+from claude_exam.api.kinds import DEVELOPER
+
 
 class ObjectiveDef(NamedTuple):
     key: str
@@ -35,6 +37,16 @@ TOOLS = "Tool Design & MCP Integration"
 CLAUDE_CODE = "Claude Code Configuration & Workflows"
 PROMPTS = "Prompt Engineering & Structured Output"
 CONTEXT = "Context Management & Reliability"
+# Developer exam sections (`kinds.py`: developer questions), kept apart from the
+# architect ones so adding them re-tags no architect question.
+DEV_APPS = "Applications and Integration"
+DEV_MODELS = "Model Selection and Optimization"
+DEV_AGENTS = "Agents and Workflows"
+DEV_PROMPTS = "Prompt and Context Engineering"
+DEV_TOOLS = "Tools and MCPs"
+DEV_SECURITY = "Security and Safety"
+DEV_CLAUDE_CODE = "Claude Code"
+DEV_EVAL = "Eval, Testing, and Debugging"
 
 OBJECTIVES: tuple[ObjectiveDef, ...] = (
     # --- Agentic Architecture & Orchestration ---
@@ -182,9 +194,134 @@ OBJECTIVES: tuple[ObjectiveDef, ...] = (
         "Keep where each claim came from through synthesis, and show conflicting sources "
         "instead of silently picking one",
     ),
+    # --- Applications and Integration (developer) ---
+    ObjectiveDef(
+        "dev-apps-requirements", DEV_APPS, "Testable requirements",
+        "Turn a product brief into testable requirements: separate functional behavior "
+        "from operational constraints and give each a measurable acceptance criterion",
+    ),
+    ObjectiveDef(
+        "dev-apps-messages", DEV_APPS, "Messages API requests",
+        "Build Messages API requests and read their responses correctly: the system "
+        "prompt, image and document content blocks, tool_use and tool_result pairing, "
+        "streamed deltas, and the official SDK",
+    ),
+    ObjectiveDef(
+        "dev-apps-data-contracts", DEV_APPS, "Data contracts",
+        "Enforce the data shape a system needs with schemas, enums, required fields and "
+        "validation after parsing, instead of trusting the payload",
+    ),
+    ObjectiveDef(
+        "dev-apps-release", DEV_APPS, "Safe release and change",
+        "Change a Claude integration safely: staged rollout with rollback thresholds, "
+        "versioned prompts and pinned models, contract and regression tests",
+    ),
+    ObjectiveDef(
+        "dev-apps-runtime", DEV_APPS, "Production runtime",
+        "Keep a service correct in production: bounded concurrency, conversation state "
+        "isolated per user, and third-party components reviewed before use",
+    ),
+    # --- Model Selection and Optimization (developer) ---
+    ObjectiveDef(
+        "dev-models-api-behavior", DEV_MODELS, "Reading API behavior",
+        "Explain what the API did before changing settings: sampling variation, "
+        "stop_reason, token counts, awaited SDK calls and which errors are worth a retry",
+    ),
+    ObjectiveDef(
+        "dev-models-choice", DEV_MODELS, "Model choice",
+        "Choose models by evaluation on representative tasks, route work by what it "
+        "needs, and retest before changing a model",
+    ),
+    ObjectiveDef(
+        "dev-models-cost", DEV_MODELS, "Cost and throughput",
+        "Lower cost and latency from measured usage: prompt caching of a stable prefix, "
+        "Message Batches for work that can wait, usage tracked per workload",
+    ),
+    # --- Agents and Workflows (developer) ---
+    ObjectiveDef(
+        "dev-agents-architecture", DEV_AGENTS, "Workflow or agent",
+        "Pick a predefined workflow, a supervised agent, a state graph or a managed agent "
+        "by what the task needs, using model discretion only where it adds value",
+    ),
+    ObjectiveDef(
+        "dev-agents-controls", DEV_AGENTS, "Agent controls",
+        "Bound and guard what an agent does: deterministic checks on its proposals, hooks "
+        "that really deny, turn or tool-call budgets with a controlled stop",
+    ),
+    ObjectiveDef(
+        "dev-agents-memory", DEV_AGENTS, "Agent memory",
+        "Keep what an agent must remember across sessions as scoped, validated memory "
+        "instead of carrying raw transcripts",
+    ),
+    # --- Prompt and Context Engineering (developer) ---
+    ObjectiveDef(
+        "dev-prompts-context", DEV_PROMPTS, "Context over time",
+        "Keep long or growing context useful: compaction that keeps key state, clearing "
+        "stale tool results, isolated subtasks, documents before the question",
+    ),
+    ObjectiveDef(
+        "dev-prompts-iteration", DEV_PROMPTS, "Prompt iteration",
+        "Improve a prompt with representative examples, and choose between revisions by "
+        "evaluation on held-out cases against fixed criteria",
+    ),
+    ObjectiveDef(
+        "dev-prompts-output-checks", DEV_PROMPTS, "Check before acting",
+        "Check that a reply is complete and its content valid before an application acts "
+        "on it, even when it matches the schema",
+    ),
+    # --- Tools and MCPs (developer) ---
+    ObjectiveDef(
+        "dev-tools-use-loop", DEV_TOOLS, "Tool use loop",
+        "Define tool input schemas correctly and run the tool-use loop: execute the "
+        "named tool and return a tool_result that references its tool_use_id",
+    ),
+    ObjectiveDef(
+        "dev-tools-primitives", DEV_TOOLS, "The right primitive",
+        "Choose the primitive that fits: an MCP resource or tool, a Skill, a built-in "
+        "server tool or a client tool the application runs",
+    ),
+    # --- Security and Safety (developer) ---
+    ObjectiveDef(
+        "dev-security-controls", DEV_SECURITY, "Controls outside the model",
+        "Keep safety and authorization outside the model: retrieved content treated as "
+        "data, deterministic approval before consequential actions, thresholds on risky "
+        "slices",
+    ),
+    ObjectiveDef(
+        "dev-security-data", DEV_SECURITY, "Data and secrets",
+        "Minimize and protect data and credentials: send only the fields a task needs, "
+        "redact identifiers, revoke and replace a leaked key, keep keys in secret storage",
+    ),
+    # --- Claude Code (developer) ---
+    ObjectiveDef(
+        "dev-claude-code-setup", DEV_CLAUDE_CODE, "Claude Code setup",
+        "Set Claude Code up for a team and for automation: a shared project CLAUDE.md, "
+        "non-interactive runs with machine-readable output",
+    ),
+    # --- Eval, Testing, and Debugging (developer) ---
+    ObjectiveDef(
+        "dev-eval-debugging", DEV_EVAL, "Debugging API errors",
+        "Diagnose a failing request from its status and error type (authentication or "
+        "permission, invalid request or transient) before changing code",
+    ),
 )
 
 BY_KEY: dict[str, ObjectiveDef] = {o.key: o for o in OBJECTIVES}
+
+DEVELOPER_SECTIONS: frozenset[str] = frozenset(
+    {DEV_APPS, DEV_MODELS, DEV_AGENTS, DEV_PROMPTS, DEV_TOOLS, DEV_SECURITY, DEV_CLAUDE_CODE, DEV_EVAL}
+)
+
+
+def catalog_for(kind: str) -> tuple[ObjectiveDef, ...]:
+    """The objectives a question of `kind` (`kinds.py`) is tagged from. An architect
+    question reads only the architect exam's objectives: the tagging prompt lists the
+    other sections' objectives too, so the developer ones would otherwise change every
+    architect question's input key. A developer question may test either exam's
+    objectives (the exams overlap), so it reads them all."""
+    if kind == DEVELOPER:
+        return OBJECTIVES
+    return tuple(o for o in OBJECTIVES if o.section not in DEVELOPER_SECTIONS)
 
 assert len(BY_KEY) == len(OBJECTIVES), "objective keys must be unique"
 assert all(KEY_PATTERN.match(o.key) for o in OBJECTIVES), "objective keys are kebab-case"

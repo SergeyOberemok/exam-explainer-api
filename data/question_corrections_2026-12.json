@@ -1,0 +1,569 @@
+{
+ "about": "Corrections from docs/question_review_2026-12.md, applied in place by scripts/correct_questions.py. Each edit replaces `old` (must occur exactly once) or sets the whole field; fields are question, explanation, answers.N, feedbacks.N. `title` is the new vault note name (null: unchanged).",
+ "items": [
+  {
+   "id": "6b129afc55aaf8c7ed8e510b",
+   "old_text_hash": "fc2143ac1f803b90",
+   "title": null,
+   "reason": "wrong-key: a slash-free paths pattern matches anywhere; only a pattern with a directory part is folder-bound",
+   "evidence": "https://code.claude.com/docs/en/memory#path-specific-rules",
+   "edits": [
+    {
+     "field": "question",
+     "old": "sets its \"paths\" field to \"*.test.tsx\"",
+     "new": "sets its \"paths\" field to \"src/*.test.tsx\""
+    },
+    {
+     "field": "feedbacks.3",
+     "old": "The bare pattern *.test.tsx matches only files in the project root, so a test file under src/components never triggers the rule.",
+     "new": "The pattern src/*.test.tsx has a directory part, so it matches only test files directly inside src, and a test file under src/components never triggers the rule."
+    },
+    {
+     "field": "explanation",
+     "old": "A bare pattern such as *.test.tsx matches only in the project root, in the same way that the example *.md in the documentation matches Markdown files in the root. The recursive form **/*.test.tsx matches the extension in any directory, like the **/*.ts example in the documentation.",
+     "new": "A pattern with a directory part, such as src/*.test.tsx, matches only files directly in that folder, in the same way that the documentation's src/components/*.tsx matches files directly in src/components/ and not in its subfolders. The recursive form **/*.test.tsx matches the extension in any directory. A pattern with no slash at all, such as *.md, also matches anywhere under the project; only a leading slash, as in /*.md, limits a pattern to the root."
+    },
+    {
+     "field": "explanation",
+     "old": "So the root-only pattern never matches, and nothing warns about it.",
+     "new": "So the folder-bound pattern never matches the nested test files, and nothing warns about it."
+    }
+   ]
+  },
+  {
+   "id": "6b0da10b0812eafe54e025c7",
+   "old_text_hash": "6a9bedd614f8b526",
+   "title": null,
+   "reason": "outdated-fact: the subagent tool is named Agent in tool_use blocks (Task before Claude Code v2.1.63)",
+   "evidence": "https://code.claude.com/docs/en/agent-sdk/subagents",
+   "edits": [
+    {
+     "field": "answers.2",
+     "old": "on the Task tool",
+     "new": "on the Agent tool"
+    },
+    {
+     "field": "answers.3",
+     "old": "on the Task tool",
+     "new": "on the Agent tool"
+    },
+    {
+     "field": "explanation",
+     "old": "a PreToolUse hook can inspect a Task tool invocation (the mechanism the coordinator uses to spawn subagents)",
+     "new": "a PreToolUse hook can inspect an Agent tool invocation (the mechanism the coordinator uses to spawn subagents; named Task before Claude Code v2.1.63)"
+    }
+   ]
+  },
+  {
+   "id": "6b13e3c349144dd929f95db2",
+   "old_text_hash": "f6e9b61b87ffe964",
+   "title": null,
+   "reason": "outdated-fact: the subagent tool is named Agent in tool_use blocks (Task before Claude Code v2.1.63)",
+   "evidence": "https://code.claude.com/docs/en/agent-sdk/subagents",
+   "edits": [
+    {
+     "field": "answers.2",
+     "old": "rejects \"Task\" calls",
+     "new": "rejects \"Agent\" calls"
+    },
+    {
+     "field": "feedbacks.2",
+     "old": "blocks the Task tool call",
+     "new": "blocks the Agent tool call"
+    },
+    {
+     "field": "explanation",
+     "old": "Subagents are spawned through the Task tool, and",
+     "new": "Subagents are spawned through the Agent tool (named Task before Claude Code v2.1.63), and"
+    }
+   ]
+  },
+  {
+   "id": "6b14020a46f82fd1330e7da9",
+   "old_text_hash": "d94857505c69e9cf",
+   "title": "Customer and order details go in the billing subagent's Agent prompt",
+   "reason": "outdated-fact: the subagent tool is named Agent (Task before Claude Code v2.1.63)",
+   "evidence": "https://code.claude.com/docs/en/agent-sdk/subagents",
+   "edits": [
+    {
+     "field": "question",
+     "old": "whose Task prompt says",
+     "new": "whose Agent tool prompt says"
+    },
+    {
+     "field": "answers.0",
+     "old": "subagent's Task prompt.",
+     "new": "subagent's Agent tool prompt."
+    },
+    {
+     "field": "feedbacks.0",
+     "old": "The Task prompt string",
+     "new": "The Agent tool prompt string"
+    },
+    {
+     "field": "explanation",
+     "old": "spawned through the Task tool is",
+     "new": "spawned through the Agent tool is"
+    },
+    {
+     "field": "explanation",
+     "old": "A standard Task delegation does not fork.",
+     "new": "A standard delegation does not fork."
+    }
+   ]
+  },
+  {
+   "id": "6b14020a46f82fd1330e7daa",
+   "old_text_hash": "6426ebf445bb52fe",
+   "title": "Both Agent calls in one response, both results in one message",
+   "reason": "outdated-fact: the subagent tool is named Agent (Task before Claude Code v2.1.63)",
+   "evidence": "https://code.claude.com/docs/en/agent-sdk/subagents",
+   "edits": [
+    {
+     "field": "answers.0",
+     "old": "each Task invocation",
+     "new": "each Agent invocation"
+    },
+    {
+     "field": "answers.2",
+     "old": "both Task tool calls",
+     "new": "both Agent tool calls"
+    }
+   ]
+  },
+  {
+   "id": "6b129afc55aaf8c7ed8e512a",
+   "old_text_hash": "9fef42f937287db7",
+   "title": "Coordinator needs the Agent tool in allowedTools to delegate",
+   "reason": "wording: allowedTools takes \"Agent\"; Task is the older name",
+   "evidence": "https://code.claude.com/docs/en/agent-sdk/subagents",
+   "edits": [
+    {
+     "field": "answers.1",
+     "old": "Add \"Task\" (named \"Agent\" in current SDK versions)",
+     "new": "Add \"Agent\" (named \"Task\" in older SDK versions)"
+    },
+    {
+     "field": "answers.2",
+     "old": "Add \"Task\" to each",
+     "new": "Add \"Agent\" to each"
+    },
+    {
+     "field": "feedbacks.1",
+     "old": "Subagents are spawned through the Task tool, which is shown as Agent in current SDK releases.",
+     "new": "Subagents are spawned through the Agent tool, which older SDK releases named Task."
+    }
+   ]
+  },
+  {
+   "id": "6b0da10b0812eafe54e025e5",
+   "old_text_hash": "230c1c9f3036b297",
+   "title": null,
+   "reason": "outdated-fact: the frontmatter name sets the command a skill answers to; it is not a display label",
+   "evidence": "https://code.claude.com/docs/en/skills",
+   "edits": [
+    {
+     "field": "feedbacks.0",
+     "set": "The project skill already resolves to /triage-refund, so setting its name field to the same name changes nothing. The name field sets the command a skill answers to, not its precedence: when two locations define the same name, the personal skill in ~/.claude/skills/ still wins."
+    },
+    {
+     "field": "explanation",
+     "old": "The frontmatter name field is only a display label for personal and project skills; the invokable command name comes from the skill's directory name, so frontmatter cannot win a conflict.",
+     "new": "Setting the frontmatter name does not change precedence either: name only sets the command a skill answers to (the directory name by default), and a same-named personal skill still outranks the project one."
+    }
+   ]
+  },
+  {
+   "id": "6b0da10b0812eafe54e025d5",
+   "old_text_hash": "4225adfa93b08370",
+   "title": null,
+   "reason": "outdated-fact: MCP tool search is on by default and defers tool schemas; the symptom needs it off",
+   "evidence": "https://code.claude.com/docs/en/mcp",
+   "edits": [
+    {
+     "field": "question",
+     "old": "Since then, the main agent's context is consumed by the server's tool descriptions on every request,",
+     "new": "The team runs with MCP tool search disabled (ENABLE_TOOL_SEARCH=false), so since then the main agent's context is consumed by the server's tool descriptions on every request,"
+    },
+    {
+     "field": "explanation",
+     "old": "As the tool count grows, selection reliability among all tools, including unrelated built-in tools, degrades.",
+     "new": "As the tool count grows, selection reliability among all tools, including unrelated built-in tools, degrades. By default, MCP tool search defers these schemas until a tool is needed, which lowers the context cost; with tool search disabled, as here, every schema loads on every request. Either way the tools remain part of the main agent's tool set."
+    }
+   ]
+  },
+  {
+   "id": "6b129afc55aaf8c7ed8e5140",
+   "old_text_hash": "668507e9f97ea968",
+   "title": null,
+   "reason": "outdated-fact: input validation errors are tool execution errors (isError), not protocol errors",
+   "evidence": "https://modelcontextprotocol.io/specification/latest/server/tools#error-handling",
+   "edits": [
+    {
+     "field": "explanation",
+     "old": "They are reserved for problems with the call itself: an unknown tool name, arguments that fail the input schema, or an internal server fault. Tool execution errors are anything that goes wrong inside the tool's own logic, such as an upstream API failure, bad input data, or a business-rule rejection.",
+     "new": "They are reserved for problems with the request itself: an unknown tool name, a request that does not match the CallToolRequest schema, or an internal server fault. Tool execution errors are anything that goes wrong inside the tool's own handling, such as an upstream API failure, input that fails validation (a wrong format or an out-of-range value), or a business-rule rejection."
+    }
+   ]
+  },
+  {
+   "id": "6b129afc55aaf8c7ed8e5124",
+   "old_text_hash": "5ecc31c9c55e5c9c",
+   "title": null,
+   "reason": "outdated-fact: prefill is rejected with a 400 on Claude Opus 4.6 and later",
+   "evidence": "https://platform.claude.com/docs/en/build-with-claude/working-with-messages",
+   "edits": [
+    {
+     "field": "explanation",
+     "old": "Next is prefilling the assistant turn with an opening brace. Next is describing the schema in the prompt.",
+     "new": "Next is describing the schema in the prompt. (Prefilling the assistant turn with an opening brace used to sit between these two, but Claude Opus 4.6 and later models reject a prefill with a 400 error.)"
+    }
+   ]
+  },
+  {
+   "id": "6b14020a46f82fd1330e7d96",
+   "old_text_hash": "b27edd562b800e1d",
+   "title": "Strict extraction tool instead of parsing JSON from the response text",
+   "reason": "outdated-fact: prefill is rejected with a 400 on Claude Opus 4.6 and later",
+   "evidence": "https://platform.claude.com/docs/en/build-with-claude/working-with-messages",
+   "edits": [
+    {
+     "field": "question",
+     "old": "The pipeline currently prefills the assistant turn with an opening brace to get JSON from the model. Downstream parsing still breaks",
+     "new": "The pipeline currently asks for JSON in the response text and parses it. Downstream parsing breaks"
+    },
+    {
+     "field": "explanation",
+     "old": "From least to most reliable: a plain instruction to return JSON, an assistant prefill that starts with a brace, a schema described in the prompt, and finally a tool definition with a JSON schema . The scenario already uses prefill and still fails. This is expected. Prefill controls the first characters of a free-text response, but it does not constrain anything after them.",
+     "new": "From least to most reliable: a plain instruction to return JSON, a schema described in the prompt, and finally a tool definition with a JSON schema . The scenario relies on a plain instruction and still fails. This is expected. An instruction asks for a format, but it constrains nothing in a free-text response. (Prefilling an opening brace was the older workaround, but Claude Opus 4.6 and later models reject a prefill with a 400 error, and it never constrained anything after the first characters.)"
+    }
+   ]
+  },
+  {
+   "id": "6b140b9946f82fd1330e7ded",
+   "old_text_hash": "0c4966cea5614fc6",
+   "title": null,
+   "reason": "model-dependent: forced tool_choice returns a 400 on the newest models",
+   "evidence": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#forcing-tool-use",
+   "edits": [
+    {
+     "field": "question",
+     "old": "but with \"tool_choice\" set to the \"any\" type the note never appears",
+     "new": "but with \"tool_choice\" set to the \"any\" type, on a model that supports forced tool use, the note never appears"
+    },
+    {
+     "field": "explanation",
+     "old": "See Define tools for the forcing behavior of each tool_choice mode",
+     "new": "Note also that the newest models (Claude Opus 5.5, Sonnet 5.5, Fable 5.x and Mythos 5.x) reject the \"any\" and \"tool\" settings with a 400 error; there, \"auto\" with a prompt instruction, plus strict: true for schema-valid input, is the documented pattern. On models that accept forced tool use, a forced call also skips thinking. See Define tools for the forcing behavior of each tool_choice mode"
+    }
+   ]
+  },
+  {
+   "id": "6b140b9946f82fd1330e7dd4",
+   "old_text_hash": "54bc701e05170a0e",
+   "title": null,
+   "reason": "outdated-fact: a subagent given the SendMessage tool can message other named agents",
+   "evidence": "https://code.claude.com/docs/en/agent-sdk/subagents#what-subagents-inherit",
+   "edits": [
+    {
+     "field": "feedbacks.0",
+     "set": "This is incorrect for this design. In hub-and-spoke, every result returns to the coordinator, which reconciles overlapping findings after both reports come back. A subagent given the SendMessage tool can message other named agents, but peer messaging bypasses the hub's central view of the case, so reconciliation stays with the coordinator."
+    },
+    {
+     "field": "explanation",
+     "old": "Subagents also cannot talk to each other. Direct messaging between peers, with a shared task list, belongs to the experimental agent teams feature. That is a different collaboration mode: it gives up the hub's central observability in exchange for decentralized coordination. Treating default subagents as if they could message peers or read the parent's history",
+     "new": "In this design the subagents also do not talk to each other. Peer messaging (a subagent given the SendMessage tool, or agent teams with a shared task list) is a different collaboration mode: it gives up the hub's central observability in exchange for decentralized coordination. Treating hub-and-spoke subagents as if they reconciled with peers or read the parent's history"
+    }
+   ]
+  },
+  {
+   "id": "6b155951a8302afcf90d0ff8",
+   "old_text_hash": "546447960623b3e2",
+   "title": null,
+   "reason": "outdated-fact: --bare still reads settings files; it skips hook, skill, MCP server and CLAUDE.md discovery",
+   "evidence": "https://code.claude.com/docs/en/headless#start-faster-with-bare-mode",
+   "edits": [
+    {
+     "field": "answers.3",
+     "old": "so the repository's settings files are never loaded.",
+     "new": "so Claude Code skips hook, skill and MCP server discovery."
+    },
+    {
+     "field": "feedbacks.3",
+     "set": "Bare mode skips the auto-discovery of hooks, skills, subagents, MCP servers and CLAUDE.md, so hooks committed in the repository's .claude/settings.json never run. It still reads settings files and their permission rules. It is the recommended mode for scripted and SDK invocations over code you did not write."
+    },
+    {
+     "field": "explanation",
+     "old": "Starting the run with --bare keeps Claude Code from reading project settings, hooks, and MCP configurations at all, giving reproducible behavior regardless of what the repository contains.",
+     "new": "Starting the run with --bare skips the discovery of hooks, skills, subagents, MCP servers and CLAUDE.md (settings files and their permission rules are still read), so no repository hook runs and behavior is reproducible regardless of what the repository contains."
+    }
+   ]
+  },
+  {
+   "id": "6b1566cfa8302afcf90d1036",
+   "old_text_hash": "e60f438aec36555f",
+   "title": "Token counting endpoint for a cost estimate before sending PDFs",
+   "reason": "outdated-fact: token counting returns an estimate; images and PDFs must be base64",
+   "evidence": "https://platform.claude.com/docs/en/build-with-claude/token-counting",
+   "edits": [
+    {
+     "field": "question",
+     "old": "they want to know each request's exact input token count",
+     "new": "they want an accurate estimate of each request's input token count"
+    },
+    {
+     "field": "feedbacks.2",
+     "old": "This gives an accurate count before any billable message request is sent.",
+     "new": "This gives an accurate estimate before any billable message request is sent. The PDFs must be sent as base64, since the endpoint does not accept url or file document sources."
+    },
+    {
+     "field": "explanation",
+     "old": "without running inference or generating output.",
+     "new": "without running inference or generating output. The count is an estimate and can differ slightly from the tokens billed when the message is created, and images and PDFs must be sent as base64 to be counted."
+    }
+   ]
+  },
+  {
+   "id": "6b1566cfa8302afcf90d1048",
+   "old_text_hash": "b6be1be146bb1949",
+   "title": "Opus 5.5 migration drops prefill and sampling parameters",
+   "reason": "outdated-fact: Sonnet 4.5 is retired, Opus 5.5 is the latest Opus, API version 2026-10-21 rejects the sampling parameters on every model",
+   "evidence": "https://platform.claude.com/docs/en/api/versioning",
+   "edits": [
+    {
+     "field": "question",
+     "old": "from Claude Sonnet 4.5 to Claude Opus 5. Its current requests include an assistant response prefill and non-default temperature and top_p values.",
+     "new": "from Claude Opus 4.5 to Claude Opus 5.5. Its current requests include an assistant response prefill and non-default temperature and top_p values."
+    },
+    {
+     "field": "answers.1",
+     "old": "Omit non-default temperature, top_p, and top_k values, which the target model rejects with a 400 error.",
+     "new": "Omit the temperature, top_p, and top_k parameters, which the target model rejects with a 400 error."
+    },
+    {
+     "field": "feedbacks.1",
+     "old": "including Claude Opus 5, and setting them to non-default values causes the request to fail.",
+     "new": "including Claude Opus 5.5: non-default values fail on earlier API versions, and API version 2026-10-21 rejects the parameters on every model."
+    },
+    {
+     "field": "explanation",
+     "old": "on Claude 4.7 and later models, which includes Claude Opus 5;",
+     "new": "on Claude 4.7 and later models, which includes Claude Opus 5.5, and API version 2026-10-21 removes them for every model;"
+    }
+   ]
+  },
+  {
+   "id": "6b1566cfa8302afcf90d1044",
+   "old_text_hash": "a840cc48b99267ff",
+   "title": "Effort guides thinking depth, not a fixed thinking spend",
+   "reason": "approach-dated: budget_tokens is deprecated on 4.6 and a 400 on 4.7+; current models use adaptive thinking steered by effort",
+   "evidence": "https://platform.claude.com/docs/en/build-with-claude/effort",
+   "edits": [
+    {
+     "field": "question",
+     "set": "A developer runs Claude Opus 5.5 with adaptive thinking and sets output_config.effort to \"high\". Monitoring shows that on many requests Claude thinks only briefly, and on some it writes no thinking at all. What is the accurate understanding of this behavior?"
+    },
+    {
+     "field": "answers.0",
+     "set": "Add a system prompt instruction requiring Claude to reach a minimum number of thinking tokens before producing its final answer."
+    },
+    {
+     "field": "answers.1",
+     "set": "Treat effort as guidance on reasoning depth: Claude may think little on easy requests, with max_tokens capping total output."
+    },
+    {
+     "field": "answers.2",
+     "set": "Assume a configuration error, since a request at high effort always produces a long thinking block before the answer."
+    },
+    {
+     "field": "answers.3",
+     "set": "Expect billing at a fixed thinking allowance for the high effort level, regardless of how many thinking tokens Claude generated."
+    },
+    {
+     "field": "feedbacks.0",
+     "set": "This is incorrect. Prompt instructions cannot force a specific token count, and making the model pad its reasoning wastes tokens and adds latency without improving quality. Variable thinking under adaptive thinking is the intended design."
+    },
+    {
+     "field": "feedbacks.1",
+     "set": "This is correct. With adaptive thinking, Claude decides per request how much to think, and effort guides how much it invests; on an easy request it may think briefly or skip thinking. Only the thinking tokens actually generated are billed, and max_tokens remains the hard ceiling on the request's total output."
+    },
+    {
+     "field": "feedbacks.2",
+     "set": "This is incorrect. Short or missing thinking on easy requests is expected behavior, not a misconfiguration. Effort raises how much Claude is willing to reason; it does not force a long thinking block on every request."
+    },
+    {
+     "field": "feedbacks.3",
+     "set": "This is incorrect. Thinking tokens are billed as output tokens based on what Claude actually generates. There is no fixed allowance per effort level, and the usage field in the response reports the real consumption."
+    },
+    {
+     "field": "explanation",
+     "set": "On current models, thinking is adaptive : Claude decides on each request whether and how much to think, and the effort parameter ( output_config.effort ) tells it how much to invest in reasoning overall. The key mental model is that effort guides depth, it does not fix a spend . At high effort Claude is willing to reason at length, but on an easy request it may think briefly, and adaptive thinking may skip the thinking block altogether, so parsers must treat the thinking block as optional. That is the system working as designed, not a bug. The hard ceiling on the turn's total output, thinking plus response text, is always max_tokens . Billing follows the same logic: thinking tokens are billed as output tokens as they are generated, and the response's usage reports exactly what was used. Nothing is charged for reasoning Claude did not do. The distractors reflect common misreadings. Assuming a misconfiguration treats effort as a quota, when variable thinking is intended. Expecting billing at a fixed allowance confuses a behavioral setting with metered usage. And prompting the model to reach a minimum thinking length is an anti-pattern: it cannot guarantee a token count and only inflates cost and latency. The same principle held for the older manual mode, thinking: {type: \"enabled\", budget_tokens: N} , where the budget was an upper bound and not a quota. That mode is deprecated on Claude 4.6 models and rejected with a 400 error on Claude 4.7 and later, including Claude Opus 5.5, which uses adaptive thinking steered by effort. See Effort, Adaptive thinking and Extended thinking for details."
+    }
+   ]
+  },
+  {
+   "id": "6b1566cfa8302afcf90d1045",
+   "old_text_hash": "d489a9410a8e02ae",
+   "title": "Per-message effort keeps the prompt cache, top-level effort changes break it",
+   "reason": "approach-dated: Opus 5.5 and other recent models change effort per message without breaking the cache",
+   "evidence": "https://platform.claude.com/docs/en/build-with-claude/effort-per-message",
+   "edits": [
+    {
+     "field": "question",
+     "old": "A team runs a multi-turn assistant with prompt caching on a stable conversation prefix. To save tokens, the application changes the output_config.effort value on each request",
+     "new": "A team runs a multi-turn assistant on Claude Opus 5.5 with prompt caching on a stable conversation prefix. To save tokens, the application changes the top-level output_config.effort value on each request"
+    },
+    {
+     "field": "answers.3",
+     "set": "Hold the top-level effort constant and send each turn's effort change as a per-message setting in a system message inside messages."
+    },
+    {
+     "field": "feedbacks.3",
+     "set": "A top-level effort change can invalidate the cached prefix, because the effort value is rendered into the prompt. A per-message change, a role \"system\" message inside messages that carries its own output_config, leaves everything before it unchanged, so the cached prefix still matches while each turn gets the effort it needs."
+    },
+    {
+     "field": "explanation",
+     "old": "A conversation that varies effort per turn therefore pays the 1.25x cache-write premium on every request and never collects the 0.1x read discount, which is worse than not caching at all. The documented pattern is to pick one effort level per cached conversation and hold it. When individual turns genuinely need more or less reasoning, append natural-language steering to the newest user message (for example, encouraging deeper thinking on a planning step or a direct answer on a routine confirmation). Because that guidance sits after the cached prefix, it leaves earlier breakpoints intact while still influencing how much the model thinks on that turn.",
+     "new": "A conversation that varies the top-level effort per turn therefore pays the cache-write premium on every request and never collects the read discount, which is worse than not caching at all. The documented pattern is to hold the top-level effort constant within a cached conversation. On models with per-message effort, such as Claude Opus 5.5, a turn that needs more or less reasoning gets a role \"system\" message inside messages that carries its own output_config.effort (a beta feature, header mid-conversation-output-config-2026-07-01). Because that message comes after the cached prefix, the prefix still matches and the change takes effect without touching earlier breakpoints. On models without per-message effort, appending natural-language steering to the newest user message is the fallback."
+    },
+    {
+     "field": "explanation",
+     "old": "See Effort and Prompt caching",
+     "new": "See Effort, Effort per message and Prompt caching"
+    }
+   ]
+  },
+  {
+   "id": "6b1591e7b39adb1f793edef1",
+   "old_text_hash": "ebaf8603fc6eaedd",
+   "title": null,
+   "reason": "approach-dated: the spend-cap 429 carries details.error_code \"enforced_spend_limit_reached\"",
+   "evidence": "https://platform.claude.com/docs/en/api/errors",
+   "edits": [
+    {
+     "field": "answers.2",
+     "old": "Recognize a 429 with no \"retry-after\" header as a spend-cap error,",
+     "new": "Recognize a 429 whose error details carry \"enforced_spend_limit_reached\" as a spend-cap error,"
+    },
+    {
+     "field": "feedbacks.2",
+     "old": "A 429 caused by the monthly spend cap has no retry-after header, and it keeps failing until access resumes.",
+     "new": "A 429 caused by the monthly spend cap carries the error code enforced_spend_limit_reached (EnforcedSpendLimitReachedError in the SDKs) and no retry-after header, and it keeps failing until access resumes."
+    },
+    {
+     "field": "explanation",
+     "old": "A spend-cap 429 has no retry-after header, and it keeps failing until access resumes.",
+     "new": "A spend-cap 429 has no retry-after header, carries details.error_code \"enforced_spend_limit_reached\", and keeps failing until access resumes."
+    },
+    {
+     "field": "explanation",
+     "old": "When a 429 arrives without a retry-after header, the worker should stop sending requests,",
+     "new": "When a 429 carries the error code enforced_spend_limit_reached (the SDKs raise EnforcedSpendLimitReachedError), the worker should stop sending requests,"
+    }
+   ]
+  },
+  {
+   "id": "6b1591e7b39adb1f793edef2",
+   "old_text_hash": "ecd2ba9f79daa4b2",
+   "title": "Structured outputs instead of asking for bare JSON in the text",
+   "reason": "approach-dated: output_config.format is the documented control; forced tool_choice is a 400 on the newest models",
+   "evidence": "https://platform.claude.com/docs/en/build-with-claude/structured-outputs",
+   "edits": [
+    {
+     "field": "answers.2",
+     "set": "Set \"output_config.format\" to a JSON schema for the recipe, so that the reply text is constrained to a JSON object that the handler can parse."
+    },
+    {
+     "field": "feedbacks.2",
+     "set": "The failure is format drift in the model output: the data is complete and correct, but extra text surrounds it. With structured outputs, the response text is constrained to JSON that matches the schema, so no sentence or code fence can surround it and JSON.parse succeeds. The handler should still read the stop reason, because a response that is cut off at the output limit, or a refusal, may not match the schema."
+    },
+    {
+     "field": "explanation",
+     "old": "A forced tool call moves the recipe out of free-form text. The request defines a tool whose input_schema is a JSON Schema for the recipe, and it sets tool_choice to that tool. The model must then call the tool, and it writes the recipe as the tool arguments. The API returns those arguments as a JSON object in the input field of the tool_use block. The handler reads the object from that field and no longer parses a text block. The format no longer depends on the model following a written instruction. Adding strict: true to the tool definition also makes the arguments match the schema. Two limits remain. First, a normal response now stops with tool_use . A response that stops with max_tokens can hold an incomplete tool_use block and needs a retry with a higher limit.",
+     "new": "Structured outputs enforce the format. The request sets output_config.format to a JSON schema for the recipe, and the API constrains the response text to JSON that matches it. No introductory sentence or code fence can appear, so JSON.parse receives a valid object, and the format no longer depends on the model following a written instruction. A strict tool (strict: true, with the handler reading the object from the tool_use block) gives the same guarantee when the data should arrive as a tool call; forcing that tool with tool_choice works only on models that accept forced tool use, since the newest models reject it with a 400 error. Two limits remain. First, a response that stops with max_tokens can hold an incomplete object and needs a retry with a higher limit."
+    },
+    {
+     "field": "explanation",
+     "old": "A forced tool call with a schema is the stronger control when code needs a JSON object from every response.",
+     "new": "A schema enforced by structured outputs is the stronger control when code needs a JSON object from every response."
+    }
+   ]
+  },
+  {
+   "id": "6b13e3c349144dd929f95dc3",
+   "old_text_hash": "cb5f9182a9cc321d",
+   "title": null,
+   "reason": "model-dependent: forced tool_choice returns a 400 on the newest models",
+   "evidence": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#forcing-tool-use",
+   "edits": [
+    {
+     "field": "question",
+     "old": "QUESTION: This team sets \"tool_choice\" to force",
+     "new": "QUESTION: On a model that supports forced tool use, this team sets \"tool_choice\" to force"
+    },
+    {
+     "field": "explanation",
+     "old": "See Define tools and control tool choice",
+     "new": "Note that the newest models (Claude Opus 5.5, Sonnet 5.5, Fable 5.x and Mythos 5.x) reject forced tool_choice with a 400 error; on them the documented pattern is \"auto\" with a prompt instruction and strict tools, so a required first call has to be checked by the harness. See Define tools and control tool choice"
+    }
+   ]
+  },
+  {
+   "id": "6b13edc649144dd929f95dd6",
+   "old_text_hash": "ee10ee7e1b7dbc57",
+   "title": null,
+   "reason": "model-dependent: forced tool_choice returns a 400 on the newest models",
+   "evidence": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#forcing-tool-use",
+   "edits": [
+    {
+     "field": "question",
+     "old": "Which configuration guarantees the parser always receives a single review-findings call?",
+     "new": "On a model that supports forced tool use, which configuration guarantees the parser always receives a single review-findings call?"
+    },
+    {
+     "field": "explanation",
+     "old": "See Define tools for the full tool_choice behavior",
+     "new": "The newest models (Claude Opus 5.5, Sonnet 5.5, Fable 5.x and Mythos 5.x) reject the \"any\" and \"tool\" settings with a 400 error, so this pattern applies only to models that accept forced tool use. See Define tools for the full tool_choice behavior"
+    }
+   ]
+  },
+  {
+   "id": "6b13edc649144dd929f95df0",
+   "old_text_hash": "35999be8ba4a741f",
+   "title": null,
+   "reason": "model-dependent: forced tool_choice returns a 400 on the newest models",
+   "evidence": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#forcing-tool-use",
+   "edits": [
+    {
+     "field": "question",
+     "old": "An agent endpoint uses \"tool_choice\" of type \"any\" to guarantee a tool call,",
+     "new": "An agent endpoint on a model that supports forced tool use sets \"tool_choice\" to type \"any\" to guarantee a tool call,"
+    },
+    {
+     "field": "explanation",
+     "old": "See Parallel tool use ,",
+     "new": "Forced tool_choice (any or tool) is rejected with a 400 error on the newest models (Claude Opus 5.5, Sonnet 5.5, Fable 5.x and Mythos 5.x); there, auto with disable_parallel_tool_use set to true gives at most one call per response. See Parallel tool use ,"
+    }
+   ]
+  },
+  {
+   "id": "6b15a1a994684b7d341a1777",
+   "old_text_hash": "6cf36e752bdf3c12",
+   "title": null,
+   "reason": "model-dependent: forced tool_choice returns a 400 on the newest models",
+   "evidence": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#forcing-tool-use",
+   "edits": [
+    {
+     "field": "question",
+     "old": "runs a custom harness on the Messages API for warranty claims.",
+     "new": "runs a custom harness on the Messages API for warranty claims, on a Claude model that supports forced tool use."
+    },
+    {
+     "field": "explanation",
+     "old": "The same principle applies in the Agent SDK, where hooks run required checks in code and do not leave them to the model.",
+     "new": "The same principle applies in the Agent SDK, where hooks run required checks in code and do not leave them to the model. On the newest models (Claude Opus 5.5, Sonnet 5.5, Fable 5.x and Mythos 5.x) forced tool_choice returns a 400 error; there, strict tool use with \"auto\" and a prompt instruction, or structured outputs, is the documented pattern, and the harness must check that the call happened."
+    }
+   ]
+  }
+ ]
+}

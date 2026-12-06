@@ -15,7 +15,11 @@ A reply must pass `decomposition_errors` before it is stored. These are the spec
 validation checklist, made into code: ids are unique and every reference resolves, every
 `explicit` item quotes its evidence from the question word for word, no number appears
 that the question does not have, and there is one answer option per answer. A failing
-reply is sent back with its faults (`llm.ask.ask_validated`).
+reply is sent back with its faults (`llm.ask.ask_validated`). Before the gate,
+`drop_leaking_inferred` removes the scenario facts the model only inferred that give an
+answer away (an explicit one quotes the question, so it is still refused): a model that
+knows the fix tends to write it into an inferred desired state, and that item is not
+needed.
 
 Stored in `question_decomposition` (`semantic`, `parts`, `entities`, `semantic_ica`,
 `text_hash`, `input_key`), one record per question. Writing it clears what was built
@@ -343,6 +347,7 @@ def decomposition_errors(doc: dict, parsed: dict) -> list[str]:
 
     # The scenario may not name what only an answer proposes, whatever its source
     # status: an inferred desired state "use a separate review instance" is the answer.
+    # (`drop_leaking_inferred` removes such inferred facts before this gate runs.)
     # (Only entities an answer names: one no text names at all is the model's own word.)
     terms = answer_only(doc, d).narrow()
     scenario_texts = [
@@ -364,6 +369,51 @@ def decomposition_errors(doc: dict, parsed: dict) -> list[str]:
             f"these numbers are not in the question; remove them: {', '.join(numbers)}"
         )
     return errors
+
+
+# The fact lists `drop_leaking_inferred` may thin out, as (object, field) paths in the
+# reply. Not root causes: an inferred one is refused outright (`decomposition_errors`).
+_DROPPABLE_FACTS = (
+    ("context", "current_state"),
+    ("context", "desired_state"),
+    ("problem", "symptoms"),
+    ("problem", "consequences"),
+    ("goals_and_requirements", "business_goals"),
+    ("goals_and_requirements", "behavioral_requirements"),
+    ("goals_and_requirements", "quality_requirements"),
+    ("goals_and_requirements", "constraints"),
+)
+
+
+def drop_leaking_inferred(doc: dict, parsed: dict) -> dict:
+    """The reply without the inferred (not `explicit`) facts that give an answer away
+    (`leaks.leak`, the narrow terms the gate uses), as `parts_from` drops a leaking part.
+    A reply that does not validate is returned as it is, for the gate to name its faults.
+    Pure: a reply with nothing to drop comes back unchanged, so what is stored from an
+    accepted reply is the same as before this repair existed."""
+    try:
+        d = QuestionDecomposition.model_validate(parsed)
+    except ValidationError:
+        return parsed
+    terms = answer_only(doc, d).narrow()
+    for group, field in _DROPPABLE_FACTS:
+        holder = parsed.get(group)
+        facts = holder.get(field) if isinstance(holder, dict) else None
+        if not isinstance(facts, list):
+            continue
+        kept = []
+        for fact in facts:
+            if (
+                isinstance(fact, dict)
+                and fact.get("source_status") != "explicit"
+                and leak(str(fact.get("text") or ""), terms)
+            ):
+                logger.info("dropped inferred %s.%s %r: it gives an answer away", group, field, fact.get("text"))
+                continue
+            kept.append(fact)
+        if len(kept) != len(facts):
+            holder[field] = kept
+    return parsed
 
 
 def messages(q: KeyFreeQuestion) -> tuple[str, str]:
@@ -399,6 +449,7 @@ async def decompose_item(
         max_tokens=max_tokens,
         schema=QuestionDecomposition,
         label=doc.get("_id"),
+        transform=lambda parsed: drop_leaking_inferred(doc, parsed),
     )
     return QuestionDecomposition.model_validate(parsed), meta
 

@@ -9,10 +9,11 @@ from dataclasses import dataclass
 from bson import ObjectId
 
 from claude_exam.api.ids import object_id
+from claude_exam.api.kinds import kind_of
 from claude_exam.api.pipeline import hold
 from claude_exam.api.questions.errors import DuplicateQuestion, QuestionNotFound
 from claude_exam.api.questions.import_plan import plan_import
-from claude_exam.api.questions.normalization import normalize_result
+from claude_exam.api.questions.mappers import to_documents
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.questions.search import build_filter, to_hit
 from claude_exam.api.schemas.questions import (
@@ -50,6 +51,7 @@ class QuestionFilters:
 def to_summary(doc: dict) -> QuestionSummary:
     return QuestionSummary(
         id=str(doc["_id"]),
+        kind=kind_of(doc),
         section=doc.get("section", ""),
         assessment_type=doc.get("assessment_type", ""),
         source=doc.get("source", ""),
@@ -117,7 +119,7 @@ class QuestionService:
     async def create(self, body: QuestionCreate, manual: bool = False) -> Question:
         """Store one question, as an import of it would; `DuplicateQuestion` when the bank
         holds one with the same text and answers. No pipeline job starts."""
-        doc = normalize_result(body.as_item(), body.source)
+        doc = to_documents([body.as_item()], body.source)[0][0]
         inserted, _ = await self.import_documents([doc], manual)
         if not inserted:
             raise DuplicateQuestion()

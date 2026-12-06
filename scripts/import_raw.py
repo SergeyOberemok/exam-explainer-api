@@ -1,6 +1,6 @@
 """Regenerate EXISTING Obsidian question notes from raw DB JSON (new ones: new_from_raw.py).
 
-Usage: python -I scripts/import_raw.py [vault_dir] [--dry-run] [--force]
+Usage: python -I scripts/import_raw.py [vault_dir] [--dry-run] [--force] [--only ID[,ID...]]...
 (vault_dir defaults to VAULT_PATH, else ../claude-exam-questions)
 
 - Matches each raw record to an existing note by id (frontmatter) or normalised stem text.
@@ -10,6 +10,9 @@ Usage: python -I scripts/import_raw.py [vault_dir] [--dry-run] [--force]
 - Notes that were already reviewed (status other than "new") or that have a "##### Notes"
   section are SKIPPED unless --force is given. With --force, status and the Notes section are kept.
 - Notes with no raw source are left untouched.
+- --only (repeatable, or comma-separated ids) re-renders just those questions' notes; an id
+  without a raw file aborts the run. Re-rendering replaces hand markup in the body (e.g.
+  ==highlight==), so limit it to the notes whose question changed.
 - Prints PUSH for a note whose file name or tags differ from the title and tags the last
   pushed improvement pass stored (raw `title`, `tags`): the vault is ahead of the database,
   so run push_findings.py. The note keeps its own.
@@ -43,14 +46,21 @@ def notes_section(text):
 
 
 def main():
-    args, flags = parse_flags(sys.argv[1:], {"--dry-run", "--force"})
+    args, flags = parse_flags(sys.argv[1:], {"--dry-run", "--force"}, valued={"--only"})
     dry, force = "--dry-run" in flags, "--force" in flags
     if len(args) > 1:
         sys.exit(__doc__)
     vault = resolve_vault(args[0] if args else None)
     tpl = load_template(vault)
     raws, problems = [], []
-    for f in raw_paths(vault):
+    only = {i.strip() for v in flags.get("--only", []) for i in v.split(",") if i.strip()}
+    paths = raw_paths(vault)
+    if only:
+        paths = [p for p in paths if os.path.splitext(os.path.basename(p))[0] in only]
+        missing = only - {os.path.splitext(os.path.basename(p))[0] for p in paths}
+        if missing:
+            sys.exit(f"no raw file for: {', '.join(sorted(missing))}")
+    for f in paths:
         try:
             raws.append(json.loads(read(f)))
         except (OSError, ValueError) as e:

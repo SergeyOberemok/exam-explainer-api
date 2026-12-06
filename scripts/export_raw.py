@@ -35,6 +35,7 @@ from pymongo import MongoClient
 from claude_exam.api import collections
 from claude_exam.api.config import database_url
 from claude_exam.api.game.domain import chapter_of, correct_indices, usable_story
+from claude_exam.api.kinds import kind_of
 from claude_exam.api.objective_catalog import BY_KEY as OBJECTIVE_BY_KEY, OBJECTIVES
 from claude_exam.api.pipeline.flow import mermaid
 from claude_exam.api.scenario_catalog import (
@@ -242,6 +243,7 @@ def build_export(
     usable = usable_story(doc, story)
     return {
         "id": str(doc["_id"]),
+        "kind": kind_of(doc),
         "source": doc.get("source"),
         "section": section,
         "assessment_type": doc.get("assessment_type"),

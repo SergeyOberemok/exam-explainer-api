@@ -1,0 +1,264 @@
+{
+ "applied": [
+  {
+   "id": "6b129afc55aaf8c7ed8e510b",
+   "old_hash": "fc2143ac1f803b90",
+   "new_hash": "6dec944ca82ef89d",
+   "fields": [
+    "explanation",
+    "feedbacks.3",
+    "question"
+   ],
+   "title": null
+  },
+  {
+   "id": "6b0da10b0812eafe54e025c7",
+   "old_hash": "6a9bedd614f8b526",
+   "new_hash": "225b8d56a6d89dd4",
+   "fields": [
+    "answers.2",
+    "answers.3",
+    "explanation"
+   ],
+   "title": null
+  },
+  {
+   "id": "6b13e3c349144dd929f95db2",
+   "old_hash": "f6e9b61b87ffe964",
+   "new_hash": "11b739d7031538a0",
+   "fields": [
+    "answers.2",
+    "explanation",
+    "feedbacks.2"
+   ],
+   "title": null
+  },
+  {
+   "id": "6b14020a46f82fd1330e7da9",
+   "old_hash": "d94857505c69e9cf",
+   "new_hash": "6dbe0281c5eaedfb",
+   "fields": [
+    "answers.0",
+    "explanation",
+    "feedbacks.0",
+    "question"
+   ],
+   "title": "Customer and order details go in the billing subagent's Agent prompt"
+  },
+  {
+   "id": "6b14020a46f82fd1330e7daa",
+   "old_hash": "6426ebf445bb52fe",
+   "new_hash": "527c5f8350856911",
+   "fields": [
+    "answers.0",
+    "answers.2"
+   ],
+   "title": "Both Agent calls in one response, both results in one message"
+  },
+  {
+   "id": "6b129afc55aaf8c7ed8e512a",
+   "old_hash": "9fef42f937287db7",
+   "new_hash": "c6619ad4b92be0d3",
+   "fields": [
+    "answers.1",
+    "answers.2",
+    "feedbacks.1"
+   ],
+   "title": "Coordinator needs the Agent tool in allowedTools to delegate"
+  },
+  {
+   "id": "6b0da10b0812eafe54e025e5",
+   "old_hash": "230c1c9f3036b297",
+   "new_hash": "230c1c9f3036b297",
+   "fields": [
+    "explanation",
+    "feedbacks.0"
+   ],
+   "title": null
+  },
+  {
+   "id": "6b0da10b0812eafe54e025d5",
+   "old_hash": "4225adfa93b08370",
+   "new_hash": "2523b441fecce71d",
+   "fields": [
+    "explanation",
+    "question"
+   ],
+   "title": null
+  },
+  {
+   "id": "6b129afc55aaf8c7ed8e5140",
+   "old_hash": "668507e9f97ea968",
+   "new_hash": "668507e9f97ea968",
+   "fields": [
+    "explanation"
+   ],
+   "title": null
+  },
+  {
+   "id": "6b129afc55aaf8c7ed8e5124",
+   "old_hash": "5ecc31c9c55e5c9c",
+   "new_hash": "5ecc31c9c55e5c9c",
+   "fields": [
+    "explanation"
+   ],
+   "title": null
+  },
+  {
+   "id": "6b14020a46f82fd1330e7d96",
+   "old_hash": "b27edd562b800e1d",
+   "new_hash": "f7ec895c226564d1",
+   "fields": [
+    "explanation",
+    "question"
+   ],
+   "title": "Strict extraction tool instead of parsing JSON from the response text"
+  },
+  {
+   "id": "6b140b9946f82fd1330e7ded",
+   "old_hash": "0c4966cea5614fc6",
+   "new_hash": "1a514a3b7fb63942",
+   "fields": [
+    "explanation",
+    "question"
+   ],
+   "title": null
+  },
+  {
+   "id": "6b140b9946f82fd1330e7dd4",
+   "old_hash": "54bc701e05170a0e",
+   "new_hash": "54bc701e05170a0e",
+   "fields": [
+    "explanation",
+    "feedbacks.0"
+   ],
+   "title": null
+  },
+  {
+   "id": "6b155951a8302afcf90d0ff8",
+   "old_hash": "546447960623b3e2",
+   "new_hash": "8461c9a23f27f1a2",
+   "fields": [
+    "answers.3",
+    "explanation",
+    "feedbacks.3"
+   ],
+   "title": null
+  },
+  {
+   "id": "6b1566cfa8302afcf90d1036",
+   "old_hash": "e60f438aec36555f",
+   "new_hash": "fb535e365e054a3d",
+   "fields": [
+    "explanation",
+    "feedbacks.2",
+    "question"
+   ],
+   "title": "Token counting endpoint for a cost estimate before sending PDFs"
+  },
+  {
+   "id": "6b1566cfa8302afcf90d1048",
+   "old_hash": "b6be1be146bb1949",
+   "new_hash": "eb9ae9eebea03811",
+   "fields": [
+    "answers.1",
+    "explanation",
+    "feedbacks.1",
+    "question"
+   ],
+   "title": "Opus 5.5 migration drops prefill and sampling parameters"
+  },
+  {
+   "id": "6b1566cfa8302afcf90d1044",
+   "old_hash": "a840cc48b99267ff",
+   "new_hash": "35c1415f60ff2177",
+   "fields": [
+    "answers.0",
+    "answers.1",
+    "answers.2",
+    "answers.3",
+    "explanation",
+    "feedbacks.0",
+    "feedbacks.1",
+    "feedbacks.2",
+    "feedbacks.3",
+    "question"
+   ],
+   "title": "Effort guides thinking depth, not a fixed thinking spend"
+  },
+  {
+   "id": "6b1566cfa8302afcf90d1045",
+   "old_hash": "d489a9410a8e02ae",
+   "new_hash": "5770d0bb0e3c4a8e",
+   "fields": [
+    "answers.3",
+    "explanation",
+    "feedbacks.3",
+    "question"
+   ],
+   "title": "Per-message effort keeps the prompt cache, top-level effort changes break it"
+  },
+  {
+   "id": "6b1591e7b39adb1f793edef1",
+   "old_hash": "ebaf8603fc6eaedd",
+   "new_hash": "05cbca35a13382de",
+   "fields": [
+    "answers.2",
+    "explanation",
+    "feedbacks.2"
+   ],
+   "title": null
+  },
+  {
+   "id": "6b1591e7b39adb1f793edef2",
+   "old_hash": "ecd2ba9f79daa4b2",
+   "new_hash": "7f8ffcbaf4d97bba",
+   "fields": [
+    "answers.2",
+    "explanation",
+    "feedbacks.2"
+   ],
+   "title": "Structured outputs instead of asking for bare JSON in the text"
+  },
+  {
+   "id": "6b13e3c349144dd929f95dc3",
+   "old_hash": "cb5f9182a9cc321d",
+   "new_hash": "a8b45c874addf67c",
+   "fields": [
+    "explanation",
+    "question"
+   ],
+   "title": null
+  },
+  {
+   "id": "6b13edc649144dd929f95dd6",
+   "old_hash": "ee10ee7e1b7dbc57",
+   "new_hash": "89b7eb90acbd6785",
+   "fields": [
+    "explanation",
+    "question"
+   ],
+   "title": null
+  },
+  {
+   "id": "6b13edc649144dd929f95df0",
+   "old_hash": "35999be8ba4a741f",
+   "new_hash": "afe574d43501139d",
+   "fields": [
+    "explanation",
+    "question"
+   ],
+   "title": null
+  },
+  {
+   "id": "6b15a1a994684b7d341a1777",
+   "old_hash": "6cf36e752bdf3c12",
+   "new_hash": "b7484a6aad38a44d",
+   "fields": [
+    "explanation",
+    "question"
+   ],
+   "title": null
+  }
+ ]
+}

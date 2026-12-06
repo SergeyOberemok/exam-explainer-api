@@ -77,6 +77,14 @@ def test_bad_answer_pick_falls_back_to_the_least_shared_entity():
     assert result.question_icon == "terminal"  # the question's first entity
 
 
+def test_a_reply_without_answer_or_question_picks_falls_back_for_each():
+    shared = entities(answers=((CODE, EDITS), (CODE, PLAN)))
+    reply_ = {"entities": GOOD_ICONS["entities"]}
+    result = parse_icons(reply_, shared, 2)
+    assert [a.icon for a in result.answers] == ["write", "plan"]
+    assert result.question_icon == "terminal"
+
+
 def test_question_without_entities_still_gets_icons():
     result = parse_icons({"entities": {}, "question": "mode", "answers": ["write", "plan"]}, PromptEntities(), 2)
     assert icons(result) == ("mode", [], [("write", []), ("plan", [])])

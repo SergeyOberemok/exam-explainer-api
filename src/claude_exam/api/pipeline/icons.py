@@ -207,7 +207,8 @@ def parse_picks(
     """
     Validate the model's reply and return `entities` with the icons filled in, and the
     picks by id (`QuestionIcons`: every entity of `decomposition`, and with `q` every
-    action). A reply of the wrong shape raises 502. A single bad pick does not: a
+    action). A reply of the wrong shape raises 502 (a missing `answers` list counts as
+    one unknown pick per answer, not as a wrong shape). A single bad pick does not: a
     decomposition entity without a known key gets the icon of its type
     (`TYPE_FALLBACK`), an action "action", a visual entity its decomposition entity's
     icon (by `ref`), else its pick by name, else the icon of its kind; an answer
@@ -228,6 +229,10 @@ def parse_picks(
     if not isinstance(raw_actions, dict):
         raise bad("'actions' must be an object of action id -> key")
     raw_answers = parsed.get("answers")
+    if raw_answers is None:
+        # Left out altogether: every answer takes its fallback, as a single bad pick does.
+        logger.info("no answer icons picked; using each answer's least shared entity")
+        raw_answers = [None] * n_answers
     if not isinstance(raw_answers, list) or len(raw_answers) != n_answers:
         got = len(raw_answers) if isinstance(raw_answers, list) else type(raw_answers).__name__
         raise bad(f"'answers' must be a list of {n_answers} keys, got {got}")

@@ -9,6 +9,7 @@ the check to run before every upload.
 from collections import Counter
 
 from claude_exam.api.game.domain import is_playable
+from claude_exam.api.kinds import has_chapters, kind_of
 from claude_exam.api.objective_catalog import for_section, normalize_section
 from claude_exam.api.scenario_catalog import scenario_of, unknown_paragraph
 from claude_exam.api.schemas.questions import ImportCount
@@ -40,14 +41,16 @@ def plan_import(documents: list[dict], stored_hashes: set[str]) -> tuple[list[di
     paragraphs: Counter = Counter()
     sections: Counter = Counter()
     without_scenario = 0
+    kinds: Counter = Counter()
     for doc in new:
+        kinds[kind_of(doc)] += 1
         scenario = scenario_of(doc)
         paragraph = unknown_paragraph(doc)
         if scenario is not None:
             chapters[scenario.key] += 1
         elif paragraph:
             paragraphs[truncate(squash(paragraph), PARAGRAPH_PREVIEW_CHARS)] += 1
-        else:
+        elif has_chapters(doc):
             without_scenario += 1
         if not for_section(doc.get("section") or ""):
             sections[normalize_section(doc.get("section")) or "(no section)"] += 1
@@ -60,4 +63,5 @@ def plan_import(documents: list[dict], stored_hashes: set[str]) -> tuple[list[di
         "without_scenario": without_scenario,
         "unknown_scenarios": _counts(paragraphs),
         "unknown_sections": _counts(sections),
+        "kinds": _counts(kinds),
     }

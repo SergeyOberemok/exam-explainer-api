@@ -105,9 +105,12 @@ class Wiki:
         lines += ["", "## Chapters"]
         for s in c["scenarios"]:
             lines.append(f"1. {qlib.link(s['title'])} ({s['district']}): {by_chapter.get(s['key'], 0)} questions")
-        missing = by_chapter.get(None, 0)
-        if missing:
-            lines += ["", f"{missing} questions belong to no chapter (a scenario paragraph no chapter claims)."]
+        unclaimed = sum(1 for d in self.records if not (d.get("scenario") or {}).get("key") and d.get("kind") != "developer")
+        developer = sum(1 for d in self.records if d.get("kind") == "developer")
+        if developer:
+            lines += ["", f"{developer} developer-exam questions have no chapter by design: they play in a stage only."]
+        if unclaimed:
+            lines += ["", f"{unclaimed} questions belong to no chapter (a scenario paragraph no chapter claims)."]
         self.add(f"Wiki/Story/{qlib.page_name(c['company'])}.md", {"type": "story"}, c["company"], lines)
 
     def chapters(self):

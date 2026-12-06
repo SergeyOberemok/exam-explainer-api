@@ -1,0 +1,22 @@
+{
+ "applied": [
+  {
+   "id": "6b16684bc90c0f86db00570b",
+   "old_hash": "0b871284bd4e5a64",
+   "new_hash": "fd844f5e1d9b40db",
+   "fields": [
+    "answers.0",
+    "answers.1",
+    "answers.2",
+    "answers.3",
+    "explanation",
+    "feedbacks.0",
+    "feedbacks.1",
+    "feedbacks.2",
+    "feedbacks.3",
+    "question"
+   ],
+   "title": "Turn-scoped reminders with clear_at instead of deleting old ones"
+  }
+ ]
+}

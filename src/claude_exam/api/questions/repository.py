@@ -1,9 +1,12 @@
 """MongoDB access to the question bank, the `examination` collection.
 
-A question document (as `normalization.normalize_result` stores an imported item):
+A question document (as `mappers.to_documents` stores an imported item; validated as
+`schemas.questions.ExamQuestion`):
 
     {
       "_id": ObjectId,
+      "kind": "architect" | "developer",      # the discriminator (`kinds.py`); absent on
+                                              # documents older than it: "architect"
       "source": str,                          # the imported file, or "api"
       "section", "assessment_type": str,
       "prompt": {"question": str, "answers": [str], "feedbacks": [str], "explanation": str},
@@ -99,6 +102,28 @@ class QuestionRepository:
     async def set_text_hash(self, object_id: ObjectId, value: str) -> None:
         """`DuplicateKeyError` when another stored question has the same hash."""
         await self.examination.update_one({"_id": object_id}, {"$set": {"text_hash": value}})
+
+    async def correct_prompt(
+        self, object_id: ObjectId, prompt: dict, text_hash: str, expected_hash: str
+    ) -> bool:
+        """Replace a question's `prompt` (and its `text_hash`) after a reviewed correction
+        (`scripts/correct_questions.py`, the one caller): the only change to a stored
+        question's text. Conditional on the stored hash still being `expected_hash`, so a
+        correction applies once; False when it did not apply. `DuplicateKeyError` when
+        another question has the new hash. A changed hash outdates every record written
+        for the old text; the pipeline writes them again."""
+        before = await self.examination.find_one_and_update(
+            {"_id": object_id, "text_hash": expected_hash},
+            {"$set": {"prompt": prompt, "text_hash": text_hash}},
+        )
+        return before is not None
+
+    async def set_missing_kinds(self, kind: str) -> int:
+        """Give `kind` to every question stored before the field existed; how many."""
+        result = await self.examination.update_many(
+            {"kind": {"$exists": False}}, {"$set": {"kind": kind}}
+        )
+        return result.modified_count
 
     async def set_hold(self, object_id: ObjectId, held: bool) -> None:
         """Hold a question for manual processing, or release it (`pipeline/hold.py`)."""

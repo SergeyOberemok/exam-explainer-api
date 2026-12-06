@@ -38,14 +38,14 @@ from pydantic import ValidationError
 
 from claude_exam.api.clock import utc_now
 from claude_exam.api.game.domain import (
-    MAX_ANSWERS,
+    MAX_STORED_ANSWERS,
     answers_of,
     correct_indices,
     difficulty_of,
-    has_playable_key,
     entities_of,
     flow_of,
     game_flow,
+    has_valid_key,
     misconceptions_of,
     objectives_of,
     outcomes_of,
@@ -143,9 +143,9 @@ def missing(
 ) -> list[str]:
     """What the question still lacks before it can be composed ([] when nothing)."""
     lacks = []
-    if not has_playable_key(doc):
+    if not has_valid_key(doc):
         lacks.append(
-            f"a playable question (2 to {MAX_ANSWERS} answers, one correct, "
+            f"a playable question (2 to {MAX_STORED_ANSWERS} answers, one correct, "
             "or several on a multi-select question)"
         )
     semantic = read_decomposition(decomposition, doc)

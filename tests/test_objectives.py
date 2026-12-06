@@ -9,7 +9,9 @@ from test_entities import FakeIca, reply
 from claude_exam.api.errors import ApiError
 from claude_exam.api.objective_catalog import (
     BY_KEY,
+    DEVELOPER_SECTIONS,
     OBJECTIVES,
+    catalog_for,
     for_section,
     known,
     normalize_section,
@@ -148,7 +150,12 @@ def test_system_message_separates_the_sections_objectives_from_the_rest():
     own, others = message.split("OBJECTIVES OF OTHER SECTIONS")
     assert "- claude-code-planning: " in own and "- tools-errors: " not in own
     assert "- tools-errors: " in others
-    assert all(f"- {o.key}: {o.statement}" in message for o in OBJECTIVES)
+    # An architect question is tagged from the architect objectives only; a developer
+    # question from all of them (`objective_catalog.catalog_for`).
+    assert all(f"- {o.key}: {o.statement}" in message for o in catalog_for("architect"))
+    assert not any(f"- {o.key}: " in message for o in OBJECTIVES if o.section in DEVELOPER_SECTIONS)
+    developer = _build_system_message(SECTION, 3, [1], "developer")
+    assert all(f"- {o.key}: {o.statement}" in developer for o in OBJECTIVES)
     assert "exactly these keys: A, C." in message
     # The schema has no entry for the correct answer.
     assert '"<for A>"' in message and '"<for B>"' not in message and '"<for C>"' in message

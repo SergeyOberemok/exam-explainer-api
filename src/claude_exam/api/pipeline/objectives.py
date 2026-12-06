@@ -18,12 +18,13 @@ from typing import Literal
 from pydantic import BaseModel, create_model
 
 from claude_exam.api.game.domain import answers_of, correct_indices, letter_to_index
+from claude_exam.api.kinds import ARCHITECT, kind_of
 from claude_exam.api.llm.ask import ask_json, parse_keeping_reply
 from claude_exam.api.llm.errors import ReplyRejected
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
 from claude_exam.api.objective_catalog import (
-    OBJECTIVES,
+    catalog_for,
     for_section,
     known,
     normalize_section,
@@ -121,9 +122,11 @@ def _listing(objectives) -> str:
     return "\n".join(f"- {o.key}: {o.statement}" for o in objectives) or "(none)"
 
 
-def _build_system_message(section: str, n_answers: int, correct: list[int]) -> str:
+def _build_system_message(
+    section: str, n_answers: int, correct: list[int], kind: str = ARCHITECT
+) -> str:
     own = for_section(section)
-    others = [o for o in OBJECTIVES if o not in own]
+    others = [o for o in catalog_for(kind) if o not in own]
     wrong = [chr(65 + i) for i in range(n_answers) if i not in correct]
     items = ", ".join(
         f'"{letter}": {{"misconception": "<for {letter}>", "confused_with": "<key>" | null}}'
@@ -251,9 +254,9 @@ def reply_schema(doc: dict) -> type[BaseModel]:
     """The shape of the model's reply for `doc`, as a Pydantic model for the provider's
     structured output (`ChatRequest.schema`). It is built per question because the
     distractors are keyed by the WRONG answers' letters. The enums are what
-    `parse_objectives` accepts (every catalog key, so no stricter than the gate); the
+    `parse_objectives` accepts (the catalog of the question's kind); the
     parser stays the gate, since a provider may follow the schema only as best effort."""
-    keys = Literal[tuple(o.key for o in OBJECTIVES)]
+    keys = Literal[tuple(o.key for o in catalog_for(kind_of(doc)))]
     correct = correct_indices(doc)
     wrong = [chr(65 + i) for i in range(len(answers_of(doc))) if i not in correct]
     distractor = create_model(
@@ -280,7 +283,8 @@ def messages(doc: dict) -> tuple[str, str]:
     if not for_section(section):
         raise NotProcessable(f"no objectives for section {normalize_section(section)!r}; "
             "add them to objective_catalog.py")
-    return _build_system_message(section, n_answers, correct), _build_user_message(doc, correct)
+    system = _build_system_message(section, n_answers, correct, kind_of(doc))
+    return system, _build_user_message(doc, correct)
 
 
 def input_key(doc: dict) -> str | None:

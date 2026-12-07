@@ -7,7 +7,12 @@ A `game_rounds` document:
       "touched_at": datetime,                 # last write or resume; TTL index: dropped
                                               # ROUND_TTL_SECONDS after it
       "filters": {"section": str, "assessment_type": str, "objective": str,
-                  "scenario": str, "stage": str, "ordered": bool},
+                  "scenario": str, "stage": str, "ordered": bool, "problem": str,
+                  "tag": str, "kind": str, "max_answers": int,
+                  "ids": [question_id, ...]},     # only with `problem` or `tag`
+                                              # an empty round (freeflow) has only
+                                              # {"empty": true, "kind": "", "max_answers"};
+                                              # older rounds lack the later fields
       "questions": {question_id: {correct, correct_indices, count, key, text_hash}},
                                               # never sent before answering; `text_hash`:
                                               # the text the key belongs to (rounds made

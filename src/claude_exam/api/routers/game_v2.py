@@ -65,8 +65,11 @@ MaxAnswers = Annotated[int, Query(ge=2, le=6)]
 
 @router.post("/rounds", status_code=201, dependencies=[Depends(round_rate_limit)])
 async def create_round(body: GameRoundRequest, service: CardServiceDep) -> GameCardRound:
-    """Start a round of composed questions (the same filters as `/v1/game/rounds`). 404
-    `no_questions` when nothing matches."""
+    """Start a round of composed questions (random, or in story order with `ordered`). 404
+    `no_questions` when nothing matches. With `empty` the round starts with no questions
+    and serves no batches: the client adds each one with `/questions`."""
+    if body.empty:
+        return await service.create_empty_round(body.max_answers)
     return await service.create_round(
         body.count,
         body.section,

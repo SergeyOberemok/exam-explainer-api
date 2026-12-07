@@ -330,7 +330,7 @@
     },
     "/v2/game/rounds": {
       "post": {
-        "description": "Start a round of composed questions (the same filters as `/v1/game/rounds`). 404\n`no_questions` when nothing matches.",
+        "description": "Start a round of composed questions (random, or in story order with `ordered`). 404\n`no_questions` when nothing matches. With `empty` the round starts with no questions\nand serves no batches: the client adds each one with `/questions`.",
         "operationId": "create_round_v2_game_rounds_post",
         "requestBody": {
           "content": {
@@ -2123,6 +2123,11 @@
           "minimum": 1.0,
           "title": "Count",
           "type": "integer"
+        },
+        "empty": {
+          "default": false,
+          "title": "Empty",
+          "type": "boolean"
         },
         "kind": {
           "default": "",

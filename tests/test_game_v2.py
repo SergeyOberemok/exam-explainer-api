@@ -509,6 +509,54 @@ def test_round_is_capped(many, monkeypatch):
     assert client.post(f"{base}/questions", json={"question_id": in_round[0]}).status_code == 200
 
 
+def _empty_round(client, **body):
+    resp = client.post("/v2/game/rounds", json={"empty": True, **body})
+    assert resp.status_code == 201
+    assert resp.json()["items"] == [] and resp.json()["total"] == 0
+    return f"/v2/game/rounds/{resp.json()['round_id']}"
+
+
+def test_an_empty_round_draws_no_questions_of_its_own(many):
+    ids, client, _ = many
+    base = _empty_round(client)
+    assert client.post(f"{base}/questions", json={"question_id": ids[0]}).status_code == 200
+    nothing = {"batch_index": 1, "items": [], "remaining": 0}
+    for _ in range(2):  # Nothing is stored, so batch 1 stays the next one.
+        assert client.post(f"{base}/batches", json={"batch_index": 1}).json() == nothing
+    late = client.post(f"{base}/batches", json={"batch_index": 2})
+    assert (late.status_code, late.json()["code"]) == (409, "batch_out_of_order")
+    state = client.get(base).json()
+    assert [c["id"] for c in state["items"]] == [ids[0]]
+    assert (state["batch_count"], state["remaining"]) == (1, 0)  # Four more are served.
+
+
+@pytest.mark.parametrize("filters", [{"section": "nope"}, {"problem": "no-such"}, {"tag": "no-such"}])
+def test_an_empty_round_ignores_the_filters(many, filters):
+    _, client, _ = many
+    assert client.post("/v2/game/rounds", json=filters).status_code == 404
+    _empty_round(client, **filters)
+
+
+def test_an_empty_round_takes_no_question_with_more_answers_than_the_client_lays_out(many):
+    ids, client, _ = many
+    base = _empty_round(client, max_answers=3)
+    resp = client.post(f"{base}/questions", json={"question_id": ids[0]})
+    assert (resp.status_code, resp.json()["code"]) == (422, "question_not_playable")
+
+
+def test_an_empty_round_is_capped_too(many, monkeypatch):
+    from claude_exam.api.game import card_service, repository
+
+    monkeypatch.setattr(repository, "MAX_ROUND_QUESTIONS", 2)
+    monkeypatch.setattr(card_service, "MAX_ROUND_QUESTIONS", 2)
+    ids, client, _ = many
+    base = _empty_round(client)
+    for question_id in ids[:2]:
+        assert client.post(f"{base}/questions", json={"question_id": question_id}).status_code == 200
+    full = client.post(f"{base}/questions", json={"question_id": ids[2]})
+    assert (full.status_code, full.json()["code"]) == (409, "round_full")
+
+
 def test_a_round_nothing_matches_is_404_and_not_stored(many):
     _, client, rounds = many
     r = client.post("/v2/game/rounds", json={"count": 10, "objective": "no-such-objective"})

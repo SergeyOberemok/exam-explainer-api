@@ -105,7 +105,8 @@ def story_order(doc: dict) -> tuple:
 
 def card_query(filters: dict, exclude: list[str] = ()) -> dict:
     """The served documents a round's filters allow (empty strings mean "any"; `ids`, when
-    present, is the only question ids allowed), leaving out the question ids in `exclude`."""
+    present, is the only question ids allowed), leaving out the question ids in `exclude`.
+    An `empty` round's filters allow none: its questions are only the ones added."""
     query = served_query(
         filters.get("assessment_type") or "",
         filters.get("kind") or "",
@@ -118,7 +119,9 @@ def card_query(filters: dict, exclude: list[str] = ()) -> dict:
         query["objectives"] = filters["objective"]
     ids: dict = {}
     # A problem or tag round stores the question ids it resolved to (`CardService`).
-    if filters.get("ids") is not None:
+    if filters.get("empty"):
+        ids["$in"] = []
+    elif filters.get("ids") is not None:
         ids["$in"] = list(filters["ids"])
     if exclude:
         ids["$nin"] = list(exclude)

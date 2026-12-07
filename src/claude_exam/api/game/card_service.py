@@ -256,6 +256,15 @@ class CardService(RoundRules):
             fifty_fifty_charges=FIFTY_FIFTY_CHARGES,
         )
 
+    async def create_empty_round(self, max_answers: int = GAME_MAX_ANSWERS) -> GameCardRound:
+        """A round with no questions (the game's freeflow): the client adds each one it
+        plays with `add_question`, from either exam. It serves no batches."""
+        filters = {"empty": True, "kind": "", "max_answers": game_max_answers(max_answers)}
+        round_id = await self.rounds.create(filters, {})
+        return GameCardRound(
+            round_id=round_id, items=[], total=0, fifty_fifty_charges=FIFTY_FIFTY_CHARGES
+        )
+
     async def next_batch(self, round_id: ObjectId, batch_index: int, count: int) -> GameCardBatch:
         layout = await self.rounds.get_layout(round_id)
         if layout is None:

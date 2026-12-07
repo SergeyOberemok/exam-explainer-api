@@ -50,6 +50,10 @@ class GameRoundRequest(BaseModel):
     # One exam's questions ("" for both); kept with the round for its batches.
     kind: GameKind = ""
     max_answers: GameMaxAnswers = 4
+    # A round with no questions yet (the game's freeflow): the client adds each one it
+    # plays with `/questions`, from either exam. `count` and the filters are then ignored,
+    # and the round serves no batches.
+    empty: bool = False
 
 
 class GameSearchRequest(SearchRequest):

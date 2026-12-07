@@ -441,6 +441,30 @@ def test_game_v2_developer_responses(client_developer):
     check("v2_sections_developer.json", client.get("/v2/game/sections", params=lists).json())
 
 
+def test_game_v2_empty_round_responses(client_developer):
+    """The game's freeflow: a round with no questions, then search results of both exams
+    added one by one."""
+    client = client_developer
+    started = client.post(
+        "/v2/game/rounds", json={"count": 1, "assessment_type": "any", "max_answers": 6, "empty": True}
+    ).json()
+    assert started["items"] == [] and started["total"] == 0
+    check("v2_round_empty.json", {**started, "round_id": ROUND_ID})
+    base = f"/v2/game/rounds/{started['round_id']}"
+    assert client.post(f"{base}/batches", json={"batch_index": 1}).json() == {
+        "batch_index": 1, "items": [], "remaining": 0
+    }
+    for added in (Q5, Q1):
+        assert client.post(f"{base}/questions", json={"question_id": str(added)}).status_code == 200
+    client.post(f"{base}/answers", json={"question_id": str(Q1), "answer_index": 1})
+    state = client.get(base).json()
+    assert [c["id"] for c in state["items"]] == [str(Q5), str(Q1)]
+    assert [c["kind"] for c in state["items"]] == ["developer", "architect"]
+    assert [a["question_id"] for a in state["answers"]] == [str(Q1)]
+    assert (state["batch_count"], state["remaining"]) == (1, 0)
+    check("v2_round_state_empty.json", {**state, "round_id": ROUND_ID})
+
+
 def test_validation_error_response(client_v2):
     check("error_validation.json", client_v2.post("/v2/game/rounds", json={"count": 0}).json())
 

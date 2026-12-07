@@ -199,8 +199,8 @@ async def list_problems(
     max_answers: MaxAnswers = 4,
 ) -> GameProblemList:
     """The vault's problem groups in its order, with how many served questions each lists:
-    key, title and order only (a problem's summary and synthesis name the fix). Send a key
-    as `problem` to start a round of them."""
+    key, title, order and crate colour only (a problem's summary and synthesis name the
+    fix). Send a key as `problem` to start a round of them."""
     return await service.problems(scope_of(assessment_type, kind, max_answers))
 
 

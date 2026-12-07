@@ -10,7 +10,11 @@ from pymongo.asynchronous.collection import AsyncCollection
 from claude_exam.api import collections
 from claude_exam.api.collections import database
 from claude_exam.api.config import Settings, get_settings
-from claude_exam.api.findings.repository import ProblemRepository, QuestionFindingsRepository
+from claude_exam.api.findings.repository import (
+    ProblemColourRepository,
+    ProblemRepository,
+    QuestionFindingsRepository,
+)
 from claude_exam.api.findings.service import FindingsService
 from claude_exam.api.game.card_repository import CardRepository
 from claude_exam.api.game.card_search import CardSearch
@@ -333,6 +337,25 @@ def get_problem_repository(collection: AsyncProblemsCollectionDep) -> ProblemRep
 ProblemRepoDep = Annotated[ProblemRepository, Depends(get_problem_repository)]
 
 
+def get_async_problem_colours_collection(request: Request) -> AsyncCollection:
+    """Each problem's permanent crate colour (`findings/`)."""
+    return database(request)[collections.PROBLEM_COLOURS]
+
+
+AsyncProblemColoursCollectionDep = Annotated[
+    AsyncCollection, Depends(get_async_problem_colours_collection)
+]
+
+
+def get_problem_colour_repository(
+    collection: AsyncProblemColoursCollectionDep,
+) -> ProblemColourRepository:
+    return ProblemColourRepository(collection)
+
+
+ProblemColourRepoDep = Annotated[ProblemColourRepository, Depends(get_problem_colour_repository)]
+
+
 def get_question_findings_repository(
     collection: AsyncQuestionFindingsCollectionDep,
 ) -> QuestionFindingsRepository:
@@ -348,9 +371,10 @@ def get_findings_service(
     questions: QuestionRepositoryDep,
     problems: ProblemRepoDep,
     findings: QuestionFindingsRepoDep,
+    colours: ProblemColourRepoDep,
 ) -> FindingsService:
     """The vault's findings: read them (`findings/service.py`)."""
-    return FindingsService(questions, problems, findings)
+    return FindingsService(questions, problems, findings, colours)
 
 
 FindingsServiceDep = Annotated[FindingsService, Depends(get_findings_service)]
@@ -380,10 +404,10 @@ RoundRepositoryDep = Annotated[RoundRepository, Depends(get_round_repository)]
 
 
 def get_card_findings(
-    problems: ProblemRepoDep, findings: QuestionFindingsRepoDep
+    problems: ProblemRepoDep, findings: QuestionFindingsRepoDep, colours: ProblemColourRepoDep
 ) -> CardFindings:
     """What the game may see of the vault's findings (`game/card_findings.py`)."""
-    return CardFindings(problems, findings)
+    return CardFindings(problems, findings, colours)
 
 
 CardFindingsDep = Annotated[CardFindings, Depends(get_card_findings)]

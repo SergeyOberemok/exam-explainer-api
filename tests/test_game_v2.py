@@ -24,6 +24,7 @@ from test_jobs import (
 from claude_exam.api.dependencies import (
     get_async_collection,
     get_async_game_question_collection,
+    get_async_problem_colours_collection,
     get_async_problems_collection,
     get_async_question_findings_collection,
     get_async_rounds_collection,
@@ -562,7 +563,10 @@ def _with_findings(bank_ids):
         {"question_id": c, "title": "FIX-TITLE c", "tags": ["support"]},
         {"question_id": held, "title": "FIX-TITLE held", "tags": ["support"]},
     ]
+    # A colour of its own for the first problem (not its order); none yet for the second.
+    colours = [{"key": "first-problem", "colour": 7}]
     app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection(problems)
+    app.dependency_overrides[get_async_problem_colours_collection] = lambda: FakeCollection(colours)
     app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection(findings)
 
 
@@ -584,7 +588,10 @@ def test_cards_carry_their_problems_and_tags_but_nothing_that_names_the_fix(foun
     ids, client = found
     items = _no_leak(client.post("/v2/game/rounds", json={"count": 10}).json())["items"]
     by_id = {c["id"]: c for c in items}
-    assert by_id[ids[0]]["problems"] == [{"key": "first-problem", "title": "First problem", "order": 0}]
+    assert by_id[ids[0]]["problems"] == [
+        {"key": "first-problem", "title": "First problem", "order": 0, "colour": 7}
+    ]
+    assert by_id[ids[2]]["problems"][0]["colour"] == -1
     assert by_id[ids[0]]["tags"] == ["support", "domain-1"]
     assert by_id[ids[2]]["problems"][0]["key"] == "second-problem"
     assert by_id[ids[1]]["tags"] == []
@@ -620,8 +627,8 @@ def test_problem_and_tag_lists_count_served_questions(found):
     ids, client = found
     problems = _no_leak(client.get("/v2/game/problems").json())["items"]
     assert problems == [
-        {"key": "first-problem", "title": "First problem", "order": 0, "count": 2},
-        {"key": "second-problem", "title": "Second problem", "order": 1, "count": 1},
+        {"key": "first-problem", "title": "First problem", "order": 0, "colour": 7, "count": 2},
+        {"key": "second-problem", "title": "Second problem", "order": 1, "colour": -1, "count": 1},
     ]
     tags = client.get("/v2/game/tags").json()["items"]
     assert tags == [{"key": "domain-1", "count": 1}, {"key": "support", "count": 2}]

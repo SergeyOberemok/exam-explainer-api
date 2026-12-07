@@ -115,12 +115,15 @@ class GameObjectiveList(BaseModel):
 
 class GameProblemRef(BaseModel):
     """A problem the question poses, as the game may show it before answering: only its
-    key, title and place in the vault's list. A problem's summary, synthesis and `see`
-    pages name the fix, so they never reach `/v2/game`."""
+    key, title, place in the vault's list and crate colour. A problem's summary, synthesis
+    and `see` pages name the fix, so they never reach `/v2/game`."""
 
     key: str
     title: str
     order: int = 0
+    # The problem's permanent crate colour, a slot from 0 (`problem_colours`); -1 before
+    # the push that gives it one. An int, not null: the game's JsonUtility can't read null.
+    colour: int = -1
 
 
 class GameProblem(GameProblemRef):

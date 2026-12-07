@@ -13,7 +13,11 @@ from pymongo.errors import DuplicateKeyError
 
 from claude_exam.api.findings import rules
 from claude_exam.api.findings.errors import FindingInvalid, ProblemNotFound, TitleTaken
-from claude_exam.api.findings.repository import ProblemRepository, QuestionFindingsRepository
+from claude_exam.api.findings.repository import (
+    ProblemColourRepository,
+    ProblemRepository,
+    QuestionFindingsRepository,
+)
 from claude_exam.api.questions.errors import QuestionNotFound
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.schemas.findings import (
@@ -61,10 +65,14 @@ class FindingsService:
         questions: QuestionRepository,
         problems: ProblemRepository,
         findings: QuestionFindingsRepository,
+        colours: ProblemColourRepository | None = None,
     ) -> None:
         self.questions = questions
         self.problems = problems
         self.findings = findings
+        # Each problem's crate colour in the game; None leaves colours alone (tests that
+        # don't look at them).
+        self.colours = colours
 
     # --- reads ------------------------------------------------------------------------
 
@@ -145,6 +153,10 @@ class FindingsService:
             elif stored.get("order") != order:
                 reorders.append((key, order))
         removed = [k for k in stored_problems if k not in set(keys)]
+        # A problem new to the colours gets the next slot, in the vault's order (the first
+        # push after colours came in gives every problem its `order`, the colour it had).
+        given = await self.colours.all() if self.colours is not None else None
+        new_colours = {} if given is None else ProblemColourRepository.plan(keys, given)
         problem_changes += [
             FindingChange(ref=k, title=stored_problems[k].get("title", ""), change="removed")
             for k in removed
@@ -168,6 +180,8 @@ class FindingsService:
                     await self.findings.upsert(question_id, fields)
             except DuplicateKeyError as exc:
                 raise TitleTaken() from exc
+            if new_colours:
+                await self.colours.assign(keys)
 
         return PushReport(
             dry_run=dry_run,
@@ -176,6 +190,7 @@ class FindingsService:
             unchanged_questions=len(iteration.questions) - len(question_writes),
             unchanged_problems=len(iteration.problems) - len(problem_writes),
             moved=len(reorders),
+            colours_assigned=len(new_colours),
             keys={p.title: key for key, p in zip(keys, iteration.problems)},
         )
 

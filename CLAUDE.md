@@ -100,7 +100,11 @@ The study vault is where questions are improved: normalization and adjustment pa
 - **Collections** (`findings/repository.py`, the only code touching them; layout in its docstring):
   - `problems` (`ProblemRepository`): `key` (stable slug, unique, never changed), `title` (unique without case), `order`, `summary`, `question_ids`, `see`, `synthesis`.
   - `question_findings` (`QuestionFindingsRepository(RecordRepository)`): `title` (unique without case, partial), `tags`.
-  - Both are curated, not derived, so `scripts/reset_db.py` keeps them (`CURATED`).
+  - `problem_colours` (`ProblemColourRepository`): `key`, `colour` (both unique). This is each problem's permanent crate colour in the game, a slot from 0:
+    - A push gives every problem without one the next slot after the highest ever given, in the vault's order. The first push gave each its `order`, which were the colours the game had used.
+    - The collection is append-only. A rename or reorder keeps the slot, and a removed problem keeps its entry, so its slot is never reused and it gets the same colour if it comes back.
+    - A dry run only counts the slots it would give (`PushReport.colours_assigned`).
+  - All three are curated, not derived, so `scripts/reset_db.py` keeps them (`CURATED`).
 - **Rules** (`findings/rules.py`, pure):
   - a title is a valid vault page name (`qlib.page_name`'s characters; no trailing `.` or `.md`; `tests/test_findings.py` pins the agreement);
   - a question title is not a catalog page's name (`reserved_titles`: company, chapters, objectives, `index`, `log`, `Misconceptions`, `CLAUDE`), nor a problem's, nor another question's;
@@ -122,7 +126,7 @@ The study vault is where questions are improved: normalization and adjustment pa
   - It refuses before asking the database when the vault is not consistent: problems.json errors, a `MISSING` hub (run `build_wiki.py`), a `STALE` hub. `UNGROUPED` is only listed.
   - It prints the diff. Without `--dry-run` it stores the pass, writes new keys into `Wiki/problems.json` (`qlib.write_problems_file`) and appends a `push` entry to the vault's `log.md`. After a push that changed something it prints `next: ... export_raw.py`, the step that closes the loop. A problem listing a question `raw/` lacks (held, or gone) is refused by it and by `build_wiki.py` with what to do.
   - The vault's `CLAUDE.md` (source `scripts/vault_skeleton/CLAUDE.md`) has the **Improve** workflow, and the `problem-linker` skill ends with the push.
-- **The game's view** (`game/card_findings.py` `CardFindings`, read through the findings repositories): only a whitelist reaches `/v2/game`. A problem's `key`, `title`, `order` (+ served `count` in `GET /v2/game/problems`) and a question's `tags` (`GET /v2/game/tags` with counts). Never a problem's `summary`, `synthesis` or `see`, nor a question's vault `title`: they name the fix, and the game gets cards before answering (`tests/test_game_v2.py` checks none leaks).
+- **The game's view** (`game/card_findings.py` `CardFindings`, read through the findings repositories): only a whitelist reaches `/v2/game`. A problem's `key`, `title`, `order`, `colour` (its slot, -1 before the push that gives it one; an int, since the game's `JsonUtility` can't read null) (+ served `count` in `GET /v2/game/problems`) and a question's `tags` (`GET /v2/game/tags` with counts). Never a problem's `summary`, `synthesis` or `see`, nor a question's vault `title`: they name the fix, and the game gets cards before answering (`tests/test_game_v2.py` checks none leaks).
   - Every `GameCard` the game gets (round, batches, replayed batches, added question, browse, search) carries `problems: [{key, title, order}]` (vault order; a question may be in several) and `tags` (`FindingsIndex.enrich`).
   - `GameRoundRequest.problem` / `tag` resolve to question ids once, in `create_round`; the round keeps them in `filters.ids`, and `card_query` matches `question_id: {$in: ids, $nin: in_round}`, so batches stay inside the set. An unknown problem key or a tag no question has is 404 `no_questions`.
 

@@ -82,5 +82,7 @@ class PushReport(BaseModel):
     unchanged_problems: int
     # Unchanged problems only moved in Wiki/problems.json (their `order`; not a change).
     moved: int = 0
+    # Problems given a crate colour for the first time (a dry run: would be given).
+    colours_assigned: int = 0
     # Every pushed problem's key, by title (new ones included).
     keys: dict[str, str]

@@ -165,6 +165,9 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
             },
         ),
         (collections.PROBLEMS, "question_ids", {}),
+        # A slot is one problem's, and a problem has one.
+        (collections.PROBLEM_COLOURS, "key", {"unique": True}),
+        (collections.PROBLEM_COLOURS, "colour", {"unique": True}),
         # Rounds are kept while a game may be resumed; Mongo drops one left untouched.
         (collections.ROUNDS, "touched_at", {"expireAfterSeconds": ROUND_TTL_SECONDS}),
     ]

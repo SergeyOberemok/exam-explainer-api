@@ -22,6 +22,9 @@ JOBS = "simplification_jobs"
 # (`findings/repository.py`): curated, not derived, so `scripts/reset_db.py` keeps them.
 PROBLEMS = "problems"
 QUESTION_FINDINGS = "question_findings"
+# Each problem's permanent crate colour in the game, given at its first push and never
+# changed or reused (append-only: a removed problem keeps its slot, should it come back).
+PROBLEM_COLOURS = "problem_colours"
 
 
 def database(request: Request) -> AsyncDatabase:

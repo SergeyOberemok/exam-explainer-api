@@ -15,7 +15,11 @@ from claude_exam.api.dependencies import (
 )
 from claude_exam.api.findings import rules
 from claude_exam.api.findings.errors import FindingInvalid
-from claude_exam.api.findings.repository import ProblemRepository, QuestionFindingsRepository
+from claude_exam.api.findings.repository import (
+    ProblemColourRepository,
+    ProblemRepository,
+    QuestionFindingsRepository,
+)
 from claude_exam.api.findings.service import FindingsService
 from claude_exam.api.main import app
 from claude_exam.api.objective_catalog import OBJECTIVES
@@ -46,13 +50,18 @@ class Db:
         self.examination = FakeCollection([{"_id": ObjectId(i)} for i in ids])
         self.problems = FakeStore(unique=("title",))
         self.findings = FakeStore(unique=("title",))
+        self.colours = FakeStore()
 
     def service(self):
         return FindingsService(
             QuestionRepository(self.examination),
             ProblemRepository(self.problems),
             QuestionFindingsRepository(self.findings),
+            ProblemColourRepository(self.colours),
         )
+
+    def colour_of(self):
+        return {d["key"]: d["colour"] for d in self.colours.docs}
 
 
 def iteration(questions=None, problems=None):
@@ -260,6 +269,61 @@ async def test_a_reorder_is_reported_as_moved():
     report = await service.push(reversed_)
     assert report.moved == 2 and report.unchanged_problems == 2
     assert (await service.push(reversed_)).moved == 0
+
+
+# --- crate colours ----------------------------------------------------------------------
+
+GRADING, SUBAGENT = "a-model-grading-its-own-work", "a-subagent-knows-only-what-it-is-given"
+
+
+async def test_the_first_push_gives_each_problem_its_order_as_colour():
+    db = Db()
+    report = await db.service().push(iteration())
+    assert report.colours_assigned == 2
+    assert db.colour_of() == {GRADING: 0, SUBAGENT: 1}
+    again = await db.service().push(iteration())
+    assert again.colours_assigned == 0 and len(db.colours.docs) == 2
+
+
+async def test_a_dry_run_gives_no_colour():
+    db = Db()
+    report = await db.service().push(iteration(), dry_run=True)
+    assert report.colours_assigned == 2 and db.colours.docs == []
+
+
+async def test_a_colour_survives_a_reorder_and_a_rename():
+    db = Db()
+    service = db.service()
+    pushed = iteration()
+    keys = (await service.push(pushed)).keys
+    moved = [{**p.model_dump(), "key": keys[p.title]} for p in reversed(pushed.problems)]
+    moved[0]["title"] = "Renamed subagent problem"
+    await service.push(iteration(problems=moved))
+    assert db.colour_of() == {GRADING: 0, SUBAGENT: 1}
+
+
+async def test_a_new_problem_takes_the_next_colour_and_a_removed_one_keeps_its_own():
+    db = Db()
+    service = db.service()
+    keys = (await service.push(iteration())).keys
+    # The first problem goes; a new one comes in first in the list.
+    after = [
+        {"title": "A brand new problem", "question_ids": [C]},
+        {"key": keys["A subagent knows only what it is given"], "title": "A subagent knows only what it is given",
+         "question_ids": [B, A]},
+    ]
+    report = await service.push(iteration(problems=after))
+    assert report.colours_assigned == 1
+    assert db.colour_of() == {GRADING: 0, SUBAGENT: 1, "a-brand-new-problem": 2}
+    # It comes back: its colour again, nobody else's.
+    back = await service.push(iteration(problems=[*after, {"key": GRADING, "title": "A model grading its own work",
+                                                            "question_ids": [A]}]))
+    assert back.colours_assigned == 0 and db.colour_of()[GRADING] == 0
+
+
+def test_colour_plan_continues_after_the_highest_slot_ever_given():
+    assert ProblemColourRepository.plan(["a", "b", "c", "b"], {"b": 4}) == {"a": 5, "c": 6}
+    assert ProblemColourRepository.plan([], {}) == {}
 
 
 class ReadOnly:

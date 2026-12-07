@@ -32,6 +32,7 @@ from test_jobs import decomposition_reply, flow_reply, playout_reply, resolution
 from claude_exam.api.dependencies import (
     get_async_collection,
     get_async_game_question_collection,
+    get_async_problem_colours_collection,
     get_async_problems_collection,
     get_async_question_findings_collection,
     get_async_rounds_collection,
@@ -218,13 +219,18 @@ def client_v2():
     app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(v2_cards())
     app.dependency_overrides[get_async_collection] = lambda: FakeCollection(EXAM)
     app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
-    # The vault's pushed findings; the game sees only a problem's key, title and order and
-    # a question's tags.
+    # The vault's pushed findings; the game sees only a problem's key, title, order and
+    # colour and a question's tags.
     app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection([
         {"key": "api-keys-leak", "title": "API keys leak into requests", "order": 0,
          "summary": "s", "question_ids": [str(Q1)], "see": [], "synthesis": "s"},
         {"key": "empty-problem", "title": "A problem with no served question", "order": 1,
          "summary": "", "question_ids": [str(Q2)], "see": [], "synthesis": ""},
+    ])
+    # Each problem's crate colour: a slot of its own, not its order.
+    app.dependency_overrides[get_async_problem_colours_collection] = lambda: FakeCollection([
+        {"key": "api-keys-leak", "colour": 3},
+        {"key": "empty-problem", "colour": 30},
     ])
     app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection([
         {"question_id": str(Q1), "title": "Send the key in a header", "tags": ["tools-and-mcps", "domain-2"]},

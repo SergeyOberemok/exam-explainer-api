@@ -9,7 +9,9 @@ this after a pass, once the vault is built and consistent: it reads
 - Wiki/problems.json, and the `## Synthesis` of each hub page Wiki/Problems/<Title>.md,
 
 and stores them through `FindingsService.push` (`problems`, `question_findings`), which
-checks the whole pass first and writes nothing when something breaks a rule. Then run
+checks the whole pass first and writes nothing when something breaks a rule. A problem
+pushed for the first time also gets its permanent crate colour in the game
+(`problem_colours`). Then run
 `export_raw.py`, so `raw/` carries the pass (a vault rebuilt from it starts from there).
 
 It refuses before asking the database when the vault is not consistent: Wiki/problems.json
@@ -39,7 +41,11 @@ from pymongo import AsyncMongoClient
 from claude_exam.api import collections
 from claude_exam.api.config import database_url
 from claude_exam.api.findings.errors import FindingInvalid, TitleTaken
-from claude_exam.api.findings.repository import ProblemRepository, QuestionFindingsRepository
+from claude_exam.api.findings.repository import (
+    ProblemColourRepository,
+    ProblemRepository,
+    QuestionFindingsRepository,
+)
 from claude_exam.api.findings.service import FindingsService
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.schemas.findings import PushReport, VaultIteration
@@ -129,8 +135,9 @@ def summary(report: PushReport) -> str:
         return ", ".join(f"{n} {k}" for k, n in by.items() if n) + (", " if any(by.values()) else "") + f"{unchanged} unchanged"
 
     moved = f", {report.moved} moved" if report.moved else ""
+    colours = f", {report.colours_assigned} new colour(s)" if report.colours_assigned else ""
     return (f"questions: {counts(report.questions, report.unchanged_questions)}; "
-            f"problems: {counts(report.problems, report.unchanged_problems)}{moved}")
+            f"problems: {counts(report.problems, report.unchanged_problems)}{moved}{colours}")
 
 
 def log_push(vault: str, report: PushReport) -> None:
@@ -143,6 +150,7 @@ def service_for(db) -> FindingsService:
         QuestionRepository(db[collections.EXAMINATION]),
         ProblemRepository(db[collections.PROBLEMS]),
         QuestionFindingsRepository(db[collections.QUESTION_FINDINGS]),
+        ProblemColourRepository(db[collections.PROBLEM_COLOURS]),
     )
 
 

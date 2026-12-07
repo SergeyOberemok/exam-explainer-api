@@ -80,7 +80,7 @@
     },
     "/v2/game/problems": {
       "get": {
-        "description": "The vault's problem groups in its order, with how many served questions each lists:\nkey, title and order only (a problem's summary and synthesis name the fix). Send a key\nas `problem` to start a round of them.",
+        "description": "The vault's problem groups in its order, with how many served questions each lists:\nkey, title, order and crate colour only (a problem's summary and synthesis name the\nfix). Send a key as `problem` to start a round of them.",
         "operationId": "list_problems_v2_game_problems_get",
         "parameters": [
           {
@@ -1955,6 +1955,11 @@
     },
     "GameProblem": {
       "properties": {
+        "colour": {
+          "default": -1,
+          "title": "Colour",
+          "type": "integer"
+        },
         "count": {
           "default": 0,
           "title": "Count",
@@ -1998,8 +2003,13 @@
       "type": "object"
     },
     "GameProblemRef": {
-      "description": "A problem the question poses, as the game may show it before answering: only its\nkey, title and place in the vault's list. A problem's summary, synthesis and `see`\npages name the fix, so they never reach `/v2/game`.",
+      "description": "A problem the question poses, as the game may show it before answering: only its\nkey, title, place in the vault's list and crate colour. A problem's summary, synthesis\nand `see` pages name the fix, so they never reach `/v2/game`.",
       "properties": {
+        "colour": {
+          "default": -1,
+          "title": "Colour",
+          "type": "integer"
+        },
         "key": {
           "title": "Key",
           "type": "string"

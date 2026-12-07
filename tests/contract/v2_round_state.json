@@ -169,7 +169,8 @@
         {
           "key": "api-keys-leak",
           "title": "API keys leak into requests",
-          "order": 0
+          "order": 0,
+          "colour": 3
         }
       ],
       "tags": [

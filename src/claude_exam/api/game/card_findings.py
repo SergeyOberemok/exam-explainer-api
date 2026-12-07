@@ -1,14 +1,18 @@
 """What the game may see of the vault's findings (`findings/`): each question's problems and
 tags, and the questions under a problem or a tag.
 
-Only a whitelist leaves this module: a problem's `key`, `title` and `order`, and a
-question's `tags`. A problem's `summary`, `synthesis` and `see` pages and a question's vault
+Only a whitelist leaves this module: a problem's `key`, `title`, `order` and `colour`,
+and a question's `tags`. A problem's `summary`, `synthesis` and `see` pages and a question's vault
 `title` name the fix, and the game sends everything it gets before the answer.
 """
 
 from dataclasses import dataclass, field
 
-from claude_exam.api.findings.repository import ProblemRepository, QuestionFindingsRepository
+from claude_exam.api.findings.repository import (
+    ProblemColourRepository,
+    ProblemRepository,
+    QuestionFindingsRepository,
+)
 from claude_exam.api.schemas.game import GameCard, GameProblemRef
 
 
@@ -40,19 +44,26 @@ class CardFindings:
     """Reads the findings through their repositories (the only code touching them)."""
 
     def __init__(
-        self, problems: ProblemRepository | None, findings: QuestionFindingsRepository | None
+        self,
+        problems: ProblemRepository | None,
+        findings: QuestionFindingsRepository | None,
+        colours: ProblemColourRepository | None = None,
     ) -> None:
         self.problems = problems
         self.findings = findings
+        self.colours = colours
 
     async def load(self) -> FindingsIndex:
         index = FindingsIndex()
         if self.problems is not None:
+            colours = await self.colours.all() if self.colours is not None else {}
             for doc in await self.problems.all():
                 key, title = doc.get("key"), doc.get("title")
                 if not isinstance(key, str) or not key or not isinstance(title, str) or not title:
                     continue
-                ref = GameProblemRef(key=key, title=title, order=int(doc.get("order") or 0))
+                ref = GameProblemRef(
+                    key=key, title=title, order=int(doc.get("order") or 0), colour=colours.get(key, -1)
+                )
                 ids = [q for q in doc.get("question_ids") or [] if isinstance(q, str)]
                 index.problems.append(ref)
                 index.question_ids[key] = ids

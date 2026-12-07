@@ -450,6 +450,7 @@ class CardService(RoundRules):
                     key=p.key,
                     title=p.title,
                     order=p.order,
+                    colour=p.colour,
                     count=sum(1 for q in set(index.question_ids.get(p.key, [])) if q in served),
                 )
                 for p in index.problems

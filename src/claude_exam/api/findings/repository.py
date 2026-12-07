@@ -1,5 +1,5 @@
-"""MongoDB access to the vault's findings: the only code that touches `problems` and
-`question_findings`.
+"""MongoDB access to the vault's findings: the only code that touches `problems`,
+`question_findings` and `problem_colours`.
 
 A problem (`problems`, unique `key`, and title where it is a string):
 
@@ -18,6 +18,10 @@ A problem (`problems`, unique `key`, and title where it is a string):
 A question's findings (`question_findings`, one per `question_id`, unique title):
 
     {"question_id": str, "title": str, "tags": [str], "created_at", "updated_at"}
+
+A problem's crate colour (`problem_colours`, unique `key` and `colour`, append-only):
+
+    {"key": str, "colour": int, "created_at": datetime}
 """
 
 from pymongo import ReturnDocument
@@ -81,3 +85,46 @@ class ProblemRepository:
     async def delete(self, keys: list[str]) -> None:
         if keys:
             await self.collection.delete_many({"key": {"$in": keys}})
+
+
+class ProblemColourRepository:
+    """`problem_colours`: each problem's crate colour in the game, a slot from 0.
+
+    Append-only: a problem gets the next slot at its first push and keeps it through
+    renames and moves in the vault's list (its `order` changes, its colour doesn't). A
+    removed problem's entry stays, so its slot is never handed to another problem and a
+    problem that comes back gets its colour again."""
+
+    def __init__(self, collection: AsyncCollection) -> None:
+        self.collection = collection
+
+    async def all(self) -> dict[str, int]:
+        """Every slot given, by problem key."""
+        return {
+            d["key"]: d["colour"]
+            async for d in self.collection.find({})
+            if isinstance(d.get("key"), str) and isinstance(d.get("colour"), int)
+        }
+
+    @staticmethod
+    def plan(keys: list[str], given: dict[str, int]) -> dict[str, int]:
+        """The slots `keys` without one would get, in the order given: the next after the
+        highest ever given."""
+        nxt = max(given.values(), default=-1) + 1
+        new: dict[str, int] = {}
+        for key in keys:
+            if key not in given and key not in new:
+                new[key] = nxt
+                nxt += 1
+        return new
+
+    async def assign(self, keys: list[str]) -> dict[str, int]:
+        """Give each of `keys` without a slot the next one; the slots given now."""
+        new = self.plan(keys, await self.all())
+        for key, colour in new.items():
+            await self.collection.find_one_and_update(
+                {"key": key},
+                {"$setOnInsert": {"colour": colour, "created_at": utc_now()}},
+                upsert=True,
+            )
+        return new

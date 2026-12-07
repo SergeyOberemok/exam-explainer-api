@@ -6,6 +6,8 @@ A `game_question` document:
       "question_id": str,                     # the examination _id as a string (unique)
       "held": bool,                           # held for manual processing: not served
       "section", "assessment_type", "scenario", "stage": str,
+      "kind": str,                            # the exam (`kinds.py`); absent on older
+                                              # documents: "architect"
       "order": int,                           # position inside the chapter's stage
       "objectives": [str], "difficulty": int,
       "count": int,                           # number of answers
@@ -20,30 +22,66 @@ Rounds are the same `game_rounds` documents as v1 (`RoundRepository`); their ent
 """
 
 import asyncio
+from typing import NamedTuple
 
 from pymongo.asynchronous.collection import AsyncCollection
 
-from claude_exam.api.game.domain import ASSESSMENT_ANY, GAME_MAX_ANSWERS, MULTI_SELECT
+from claude_exam.api.game.domain import (
+    ASSESSMENT_ANY,
+    GAME_MAX_ANSWERS,
+    MULTI_SELECT,
+    game_max_answers,
+)
+from claude_exam.api.kinds import DEFAULT_KIND, KINDS
 from claude_exam.api.scenario_catalog import BY_KEY, STAGE_KEYS
 
-# What every read of a card asks for, by id too: not held, and no more answers than the
-# game has cards for (a composed question with more waits for the client to take them).
-SERVED: dict = {"held": False, "count": {"$lte": GAME_MAX_ANSWERS}}
+# What every read of a card asks for, by id too: not held. How many answers it may have
+# depends on the client (`served_query`'s `max_answers`).
+SERVED: dict = {"held": False}
 
 
-def served_query(assessment_type: str = "") -> dict:
-    """The served documents a request may get. Multi-select questions are opt-in: they
-    are left out unless `assessment_type` asks for them, so a client without the
-    discovery play (`GameCard.pick_count` > 1) never meets one by chance. That covers
-    rounds, batches, browsing, the game search and the counts (each takes
-    `assessment_type`); a question added by its
-    id (`GET /v2/game/questions/{id}`, adding to a round) is not filtered.
-    `ASSESSMENT_ANY` ("any") serves every kind, single and multi-select mixed."""
-    query = dict(SERVED)
+class Scope(NamedTuple):
+    """Which served questions a client may get: the `assessment_type` it asks for, the
+    exam (`kind`, "" for every exam) and how many answer cards it lays out."""
+
+    assessment_type: str = ""
+    kind: str = ""
+    max_answers: int = GAME_MAX_ANSWERS
+
+
+def kind_query(kind: str) -> object:
+    """The `kind` match for one exam. A document composed before `kind` was stored is an
+    architect question (`kinds.DEFAULT_KIND`), so that exam also takes a missing field."""
+    if kind == DEFAULT_KIND:
+        return {"$in": [kind, None]}
+    return kind
+
+
+def served_query(assessment_type: str = "", kind: str = "", max_answers: int = GAME_MAX_ANSWERS) -> dict:
+    """The served documents a request may get.
+
+    - Multi-select questions are opt-in: they are left out unless `assessment_type` asks
+      for them, so a client without the discovery play (`GameCard.pick_count` > 1) never
+      meets one by chance. `ASSESSMENT_ANY` ("any") serves single and multi-select mixed.
+    - `kind` keeps one exam (`kinds.py`); empty (and an unknown one: no such exam) as
+      before, every exam.
+    - At most `max_answers` answers (`domain.game_max_answers`; 4 for a client that
+      doesn't say), since the client has a card for each.
+
+    That covers rounds, batches, browsing, the game search and the counts; a question
+    added by its id (adding to a round) is checked against the round's `max_answers`
+    only."""
+    query = {**SERVED, "count": {"$lte": game_max_answers(max_answers)}}
+    if kind in KINDS:
+        query["kind"] = kind_query(kind)
     if assessment_type == ASSESSMENT_ANY:
         return query
     query["assessment_type"] = assessment_type if assessment_type else {"$ne": MULTI_SELECT}
     return query
+
+
+def scope_query(scope: Scope) -> dict:
+    return served_query(scope.assessment_type, scope.kind, scope.max_answers)
 
 
 # What a card query never needs to read back.
@@ -68,7 +106,11 @@ def story_order(doc: dict) -> tuple:
 def card_query(filters: dict, exclude: list[str] = ()) -> dict:
     """The served documents a round's filters allow (empty strings mean "any"; `ids`, when
     present, is the only question ids allowed), leaving out the question ids in `exclude`."""
-    query = served_query(filters.get("assessment_type") or "")
+    query = served_query(
+        filters.get("assessment_type") or "",
+        filters.get("kind") or "",
+        filters.get("max_answers") or GAME_MAX_ANSWERS,
+    )
     for field in ("section", "scenario", "stage"):
         if filters.get(field):
             query[field] = filters[field]
@@ -120,9 +162,10 @@ class CardRepository:
     async def count(self, query: dict) -> int:
         return await self.cards.count_documents(query)
 
-    async def get(self, question_id: str) -> dict | None:
-        """A served document."""
-        return await self.cards.find_one({"question_id": question_id, **SERVED})
+    async def get(self, question_id: str, max_answers: int = GAME_MAX_ANSWERS) -> dict | None:
+        """A served document with at most `max_answers` answers (any exam, any assessment)."""
+        query = {"question_id": question_id, **served_query(ASSESSMENT_ANY, "", max_answers)}
+        return await self.cards.find_one(query)
 
     async def get_many(self, question_ids: list[str]) -> dict[str, dict]:
         """Documents by question id, served or not; the caller decides what to show."""
@@ -136,19 +179,18 @@ class CardRepository:
         query = {"question_id": question_id, "held": True}
         return await self.cards.find_one(query, {"_id": 1}) is not None
 
-    async def served_ids(self, assessment_type: str = "") -> list[str]:
-        """The question ids `served_query(assessment_type)` allows."""
-        query = served_query(assessment_type)
-        return [str(i) for i in await self.cards.distinct("question_id", query)]
+    async def served_ids(self, scope: Scope = Scope()) -> list[str]:
+        """The question ids `scope` allows."""
+        return [str(i) for i in await self.cards.distinct("question_id", scope_query(scope))]
 
-    async def sections(self, assessment_type: str = "") -> list[str]:
-        return await self.cards.distinct("section", served_query(assessment_type))
+    async def sections(self, scope: Scope = Scope()) -> list[str]:
+        return await self.cards.distinct("section", scope_query(scope))
 
-    async def summaries(self, assessment_type: str = "") -> list[dict]:
-        """The filter fields of every document `served_query(assessment_type)` allows
-        (for the objective and story counts)."""
+    async def summaries(self, scope: Scope = Scope()) -> list[dict]:
+        """The filter fields of every document `scope` allows (for the objective and story
+        counts)."""
         cursor = self.cards.find(
-            served_query(assessment_type),
+            scope_query(scope),
             {"question_id": 1, "objectives": 1, "scenario": 1, "stage": 1},
         )
         return await cursor.to_list()

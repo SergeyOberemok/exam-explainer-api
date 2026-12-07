@@ -12,7 +12,7 @@ Flat, null-free responses with lists in `items` (JsonUtility), the answer key on
 answering, once (`game.service.RoundRules`).
 """
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Path, Query
 
@@ -21,6 +21,7 @@ from claude_exam.api.dependencies import (
     CardServiceDep,
     RoundObjectIdDep,
 )
+from claude_exam.api.game.card_repository import Scope
 from claude_exam.api.schemas.game import (
     OBJECT_ID_PATTERN,
     GameAnswerRequest,
@@ -38,11 +39,12 @@ from claude_exam.api.schemas.game import (
     GameRoundQuestionRequest,
     GameRoundRequest,
     GameRoundState,
+    GameSearchRequest,
     GameSectionList,
     GameStory,
     GameTagList,
 )
-from claude_exam.api.schemas.questions import SEARCH_TEXT_MAX, SearchRequest
+from claude_exam.api.schemas.questions import SEARCH_TEXT_MAX
 from claude_exam.api.security import round_rate_limit, search_rate_limit
 
 router = APIRouter(prefix="/game", tags=["game v2"])
@@ -56,6 +58,9 @@ Section = Annotated[str | None, Query(max_length=200)]
 AssessmentType = Annotated[str | None, Query(max_length=100)]
 SearchText = Annotated[str, Query(min_length=2, max_length=SEARCH_TEXT_MAX)]
 Limit = Annotated[int, Query(ge=1, le=50)]
+# One exam ("" for both) and the client's answer limit (`GameRoundRequest`).
+Kind = Annotated[Literal["", "architect", "developer"], Query()]
+MaxAnswers = Annotated[int, Query(ge=2, le=6)]
 
 
 @router.post("/rounds", status_code=201, dependencies=[Depends(round_rate_limit)])
@@ -72,6 +77,8 @@ async def create_round(body: GameRoundRequest, service: CardServiceDep) -> GameC
         body.ordered,
         body.problem,
         body.tag,
+        body.kind,
+        body.max_answers,
     )
 
 
@@ -137,56 +144,88 @@ async def list_questions(
     section: Section = None,
     assessment_type: AssessmentType = None,
     shuffle: bool = True,
+    kind: Kind = "",
+    max_answers: MaxAnswers = 4,
 ) -> GameCardList:
     """Served questions without their answer keys. To play, start a round."""
-    return await service.list_questions(count, section, assessment_type, shuffle)
+    return await service.list_questions(
+        count, section, assessment_type, shuffle, kind, max_answers
+    )
 
 
 @router.get("/questions/{question_id}")
-async def get_question(question_id: QuestionIdPath, service: CardServiceDep) -> GameCard:
-    return await service.get_question(question_id)
+async def get_question(
+    question_id: QuestionIdPath, service: CardServiceDep, max_answers: MaxAnswers = 4
+) -> GameCard:
+    return await service.get_question(question_id, max_answers)
 
 
-# The counts below take the round's `assessment_type`: multi-select questions are counted
-# only when it is "multi-select", as a round serves them only then.
+# The counts below take the round's `assessment_type`, `kind` and `max_answers`: a question
+# is counted only where a round with the same fields would serve it.
+
+
+def scope_of(assessment_type: str | None, kind: str, max_answers: int) -> Scope:
+    return Scope(assessment_type or "", kind, max_answers)
 
 
 @router.get("/sections")
 async def list_sections(
-    service: CardServiceDep, assessment_type: AssessmentType = None
+    service: CardServiceDep,
+    assessment_type: AssessmentType = None,
+    kind: Kind = "",
+    max_answers: MaxAnswers = 4,
 ) -> GameSectionList:
-    return GameSectionList(items=await service.sections(assessment_type or ""))
+    return GameSectionList(
+        items=await service.sections(scope_of(assessment_type, kind, max_answers))
+    )
 
 
 @router.get("/objectives")
 async def list_objectives(
-    service: CardServiceDep, assessment_type: AssessmentType = None
+    service: CardServiceDep,
+    assessment_type: AssessmentType = None,
+    kind: Kind = "",
+    max_answers: MaxAnswers = 4,
 ) -> GameObjectiveList:
     """The objective catalog with how many served questions each objective has."""
-    return await service.objectives(assessment_type or "")
+    return await service.objectives(scope_of(assessment_type, kind, max_answers))
 
 
 @router.get("/problems")
 async def list_problems(
-    service: CardServiceDep, assessment_type: AssessmentType = None
+    service: CardServiceDep,
+    assessment_type: AssessmentType = None,
+    kind: Kind = "",
+    max_answers: MaxAnswers = 4,
 ) -> GameProblemList:
     """The vault's problem groups in its order, with how many served questions each lists:
     key, title and order only (a problem's summary and synthesis name the fix). Send a key
     as `problem` to start a round of them."""
-    return await service.problems(assessment_type or "")
+    return await service.problems(scope_of(assessment_type, kind, max_answers))
 
 
 @router.get("/tags")
-async def list_tags(service: CardServiceDep, assessment_type: AssessmentType = None) -> GameTagList:
+async def list_tags(
+    service: CardServiceDep,
+    assessment_type: AssessmentType = None,
+    kind: Kind = "",
+    max_answers: MaxAnswers = 4,
+) -> GameTagList:
     """The vault's tags of served questions, with counts. Send one as `tag` to start a
     round of them."""
-    return await service.tags(assessment_type or "")
+    return await service.tags(scope_of(assessment_type, kind, max_answers))
 
 
 @router.get("/story")
-async def get_story(service: CardServiceDep, assessment_type: AssessmentType = None) -> GameStory:
-    """The company, its chapters and stages with their served question counts."""
-    return await service.story(assessment_type or "")
+async def get_story(
+    service: CardServiceDep,
+    assessment_type: AssessmentType = None,
+    kind: Kind = "",
+    max_answers: MaxAnswers = 4,
+) -> GameStory:
+    """The company, its chapters and stages with their served question counts. The
+    developer exam has no chapters, so its counts are all 0."""
+    return await service.story(scope_of(assessment_type, kind, max_answers))
 
 
 @search_router.get("/game-questions")
@@ -196,18 +235,29 @@ async def search_cards(
     section: Annotated[str, Query(max_length=200)] = "",
     assessment_type: Annotated[str, Query(max_length=100)] = "",
     limit: Limit = 5,
+    kind: Kind = "",
+    max_answers: MaxAnswers = 4,
 ) -> GameCardList:
     """Served questions matching `q`, best first, without their answer key. To play one,
     add it to a round with `POST /v2/game/rounds/{round_id}/questions`."""
-    return await service.search(q, section=section, assessment_type=assessment_type, limit=limit)
+    return await service.search(
+        q,
+        section=section,
+        assessment_type=assessment_type,
+        limit=limit,
+        kind=kind,
+        max_answers=max_answers,
+    )
 
 
 @search_router.post("/game-questions")
-async def search_cards_by_body(service: CardSearchDep, body: SearchRequest) -> GameCardList:
+async def search_cards_by_body(service: CardSearchDep, body: GameSearchRequest) -> GameCardList:
     """`GET /v2/search/game-questions` with the fields in a JSON body."""
     return await service.search(
         body.q,
         section=body.section,
         assessment_type=body.assessment_type,
         limit=body.limit,
+        kind=body.kind,
+        max_answers=body.max_answers,
     )

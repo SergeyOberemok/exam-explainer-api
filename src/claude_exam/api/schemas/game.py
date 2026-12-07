@@ -10,6 +10,7 @@ from claude_exam.api.schemas.decomposition import (
     Impact,
     PlayoutBeat,
 )
+from claude_exam.api.schemas.questions import SearchRequest
 
 # Game models are flat and null-free so Unity's JsonUtility can parse them. Nothing a
 # game client can read says which answer is correct: it learns that, with the
@@ -22,6 +23,12 @@ GameQuestionId = Annotated[str, Field(pattern=OBJECT_ID_PATTERN)]
 
 
 GameBatchSize = Annotated[int, Field(ge=1, le=50)]
+
+# The exam a client asks for (`kinds.py`); empty means every exam.
+GameKind = Literal["", "architect", "developer"]
+# How many answer cards the client lays out (`game.domain.game_max_answers`): questions
+# with more answers are not served to it. 4 for a client that doesn't say.
+GameMaxAnswers = Annotated[int, Field(ge=2, le=6)]
 
 
 class GameRoundRequest(BaseModel):
@@ -40,6 +47,17 @@ class GameRoundRequest(BaseModel):
     # the questions the vault's last pushed pass lists under it.
     problem: str = Field(default="", max_length=100)
     tag: str = Field(default="", max_length=100)
+    # One exam's questions ("" for both); kept with the round for its batches.
+    kind: GameKind = ""
+    max_answers: GameMaxAnswers = 4
+
+
+class GameSearchRequest(SearchRequest):
+    """The body of `POST /v2/search/game-questions`: the bank's search fields, plus the
+    exam and the client's answer limit, as a round takes them."""
+
+    kind: GameKind = ""
+    max_answers: GameMaxAnswers = 4
 
 
 class GameRoundBatchRequest(BaseModel):
@@ -231,6 +249,8 @@ class GameCard(BaseModel):
     id: str
     section: str
     assessment_type: str
+    # The exam it is from (`kinds.py`): "architect" or "developer".
+    kind: str = "architect"
     scenario: str = ""
     stage: str = ""
     objectives: list[str] = []

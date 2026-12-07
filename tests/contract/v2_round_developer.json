@@ -1,0 +1,149 @@
+{
+  "round_id": "65f000000000000000000001",
+  "items": [
+    {
+      "id": "65f0000000000000000000a5",
+      "section": "Applications and Integration",
+      "assessment_type": "multi-select",
+      "kind": "developer",
+      "scenario": "",
+      "stage": "design",
+      "objectives": [
+        "dev-apps-requirements"
+      ],
+      "difficulty": 2,
+      "requirements": [
+        "No edit before review"
+      ],
+      "icon": "test",
+      "beat": "The first API call of the support agent is refused.",
+      "question": "A team states only that extraction should be accurate and fast. Which TWO additions make the requirement testable?",
+      "stem": "A team states only that extraction should be accurate and fast. Which TWO additions make the requirement testable?",
+      "pick_count": 2,
+      "briefing": [],
+      "ask": {
+        "text": "Which TWO additions make the requirement testable?",
+        "entity_ids": []
+      },
+      "cast": [
+        {
+          "ref": "e1",
+          "name": "Agent",
+          "type": "actor",
+          "aliases": [],
+          "icon": "test",
+          "scene": false
+        },
+        {
+          "ref": "e2",
+          "name": "Ambiguity",
+          "type": "concept",
+          "aliases": [],
+          "icon": "idea",
+          "scene": false
+        }
+      ],
+      "actions": [],
+      "tools": [
+        {
+          "index": 0,
+          "text": "A labeled set with a scoring method and a minimum threshold",
+          "label": "a proposal",
+          "icon": "test",
+          "components": []
+        },
+        {
+          "index": 1,
+          "text": "A latency bound at a stated percentile and load",
+          "label": "a proposal",
+          "icon": "",
+          "components": []
+        },
+        {
+          "index": 2,
+          "text": "The strongest model, trusted as the threshold",
+          "label": "a proposal",
+          "icon": "model",
+          "components": []
+        },
+        {
+          "index": 3,
+          "text": "Informal approval in review sessions",
+          "label": "a proposal",
+          "icon": "user",
+          "components": []
+        },
+        {
+          "index": 4,
+          "text": "One layout only, the rest left out",
+          "label": "a proposal",
+          "icon": "file",
+          "components": []
+        }
+      ],
+      "map": {
+        "primary": "process_flow",
+        "secondary": [],
+        "reason": "No branching.",
+        "trigger": "Work starts",
+        "nodes": [
+          {
+            "id": "n1",
+            "type": "start",
+            "label": "Work starts",
+            "entity_ids": [],
+            "icon": "",
+            "condition_id": "",
+            "source_status": "inferred",
+            "is_question": false,
+            "added": false
+          },
+          {
+            "id": "n2",
+            "type": "process",
+            "label": "Edits happen",
+            "entity_ids": [],
+            "icon": "",
+            "condition_id": "",
+            "source_status": "inferred",
+            "is_question": false,
+            "added": false
+          },
+          {
+            "id": "n3",
+            "type": "decision",
+            "label": "Which mode?",
+            "entity_ids": [],
+            "icon": "",
+            "condition_id": "",
+            "source_status": "inferred",
+            "is_question": true,
+            "added": false
+          }
+        ],
+        "edges": [
+          {
+            "source": "n1",
+            "target": "n2",
+            "type": "next",
+            "label": "",
+            "source_status": "inferred",
+            "added": false
+          },
+          {
+            "source": "n2",
+            "target": "n3",
+            "type": "next",
+            "label": "",
+            "source_status": "inferred",
+            "added": false
+          }
+        ]
+      },
+      "problems": [],
+      "tags": []
+    }
+  ],
+  "total": 1,
+  "fifty_fifty_charges": 3
+}

@@ -13,12 +13,14 @@ from bson import ObjectId
 
 from claude_exam.api.game import errors
 from claude_exam.api.game.card_findings import CardFindings, FindingsIndex
-from claude_exam.api.game.card_repository import CardRepository, card_query
+from claude_exam.api.game.card_repository import CardRepository, Scope, card_query
 from claude_exam.api.game.domain import (
     FIFTY_FIFTY_CHARGES,
+    GAME_MAX_ANSWERS,
     MAX_ROUND_QUESTIONS,
     OVERSAMPLE_FACTOR,
     dedupe,
+    game_max_answers,
 )
 from claude_exam.api.game.repository import RoundRepository
 from claude_exam.api.game.service import (
@@ -28,6 +30,7 @@ from claude_exam.api.game.service import (
     picks_needed,
     picks_of,
 )
+from claude_exam.api.kinds import kind_of
 from claude_exam.api.objective_catalog import OBJECTIVES
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.scenario_catalog import COMPANY, COMPANY_INTRO, SCENARIOS, STAGES
@@ -46,8 +49,8 @@ from claude_exam.api.schemas.game import (
     GameOutcome,
     GameProblem,
     GameProblemList,
-    GameRoundEliminated,
     GameReview,
+    GameRoundEliminated,
     GameRoundState,
     GameStage,
     GameStory,
@@ -57,7 +60,9 @@ from claude_exam.api.schemas.game import (
 
 
 def card_of(doc: dict) -> GameCard:
-    return GameCard.model_validate(doc["public"])
+    """The public card, with the exam the document is filed under (`kind`, which a card
+    composed before the field existed lacks until `indexes.ensure_game_kinds` runs)."""
+    return GameCard.model_validate({**doc["public"], "kind": kind_of(doc)})
 
 
 def card_entry(doc: dict) -> dict:
@@ -210,6 +215,8 @@ class CardService(RoundRules):
         ordered: bool = False,
         problem: str = "",
         tag: str = "",
+        kind: str = "",
+        max_answers: int = GAME_MAX_ANSWERS,
     ) -> GameCardRound:
         filters = {
             "section": section or "",
@@ -220,6 +227,9 @@ class CardService(RoundRules):
             "ordered": bool(ordered),
             "problem": problem or "",
             "tag": tag or "",
+            # Kept with the round, so its batches stay in one exam and fit the client.
+            "kind": kind or "",
+            "max_answers": game_max_answers(max_answers),
         }
         index = await self._findings()
         if problem or tag:
@@ -286,7 +296,12 @@ class CardService(RoundRules):
         """Adds a served question (a search result) to the round; adding one it already
         has changes nothing and returns it again, unless it was edited since: the round
         keeps the old text's key, so the new card must not be played with it."""
-        doc = await self.cards.get(question_id)
+        layout = await self.rounds.get_layout(round_id)
+        if layout is None:
+            raise errors.RoundNotFound()
+        # Any exam, but no more answers than the round's client lays out.
+        max_answers = (layout.get("filters") or {}).get("max_answers") or GAME_MAX_ANSWERS
+        doc = await self.cards.get(question_id, max_answers)
         if doc is None:
             if self.questions is not None and await self.questions.exists(question_id):
                 raise errors.QuestionNotPlayable()
@@ -377,27 +392,39 @@ class CardService(RoundRules):
     # ---------- browsing, without answer keys ----------
 
     async def list_questions(
-        self, count: int, section: str | None, assessment_type: str | None, shuffle: bool
+        self,
+        count: int,
+        section: str | None,
+        assessment_type: str | None,
+        shuffle: bool,
+        kind: str = "",
+        max_answers: int = GAME_MAX_ANSWERS,
     ) -> GameCardList:
-        query = card_query({"section": section, "assessment_type": assessment_type})
+        filters = {
+            "section": section,
+            "assessment_type": assessment_type,
+            "kind": kind,
+            "max_answers": max_answers,
+        }
+        query = card_query(filters)
         docs, total = await self.cards.browse(query, count, shuffle)
         return GameCardList(items=await self._cards(dedupe(docs, "question_id")), total=total)
 
-    async def get_question(self, question_id: str) -> GameCard:
-        doc = await self.cards.get(question_id)
+    async def get_question(self, question_id: str, max_answers: int = GAME_MAX_ANSWERS) -> GameCard:
+        doc = await self.cards.get(question_id, max_answers)
         if doc is None:
             raise errors.QuestionNotFound()
         return (await self._cards([doc]))[0]
 
-    async def sections(self, assessment_type: str = "") -> list[str]:
-        return sorted(s for s in await self.cards.sections(assessment_type) if s)
+    async def sections(self, scope: Scope = Scope()) -> list[str]:
+        return sorted(s for s in await self.cards.sections(scope) if s)
 
-    # The counts below are of the questions a round with the same `assessment_type`
-    # would serve (`card_repository.served_query`: multi-select only when asked for).
+    # The counts below are of the questions a round with the same scope (assessment type,
+    # exam and answer limit) would serve (`card_repository.served_query`).
 
-    async def objectives(self, assessment_type: str = "") -> GameObjectiveList:
+    async def objectives(self, scope: Scope = Scope()) -> GameObjectiveList:
         counts: dict[str, int] = {}
-        for doc in await self.cards.summaries(assessment_type):
+        for doc in await self.cards.summaries(scope):
             for key in set(doc.get("objectives") or []):
                 counts[key] = counts.get(key, 0) + 1
         return GameObjectiveList(
@@ -413,10 +440,10 @@ class CardService(RoundRules):
             ]
         )
 
-    async def problems(self, assessment_type: str = "") -> GameProblemList:
+    async def problems(self, scope: Scope = Scope()) -> GameProblemList:
         """The vault's problems in its order, with how many served questions each lists."""
         index = await self._findings()
-        served = set(await self.cards.served_ids(assessment_type))
+        served = set(await self.cards.served_ids(scope))
         return GameProblemList(
             items=[
                 GameProblem(
@@ -429,10 +456,10 @@ class CardService(RoundRules):
             ]
         )
 
-    async def tags(self, assessment_type: str = "") -> GameTagList:
+    async def tags(self, scope: Scope = Scope()) -> GameTagList:
         """Every vault tag of a served question, with how many served questions have it."""
         index = await self._findings()
-        served = set(await self.cards.served_ids(assessment_type))
+        served = set(await self.cards.served_ids(scope))
         counts: dict[str, int] = {}
         for qid, tags in index.tags.items():
             if qid in served:
@@ -440,9 +467,9 @@ class CardService(RoundRules):
                     counts[t] = counts.get(t, 0) + 1
         return GameTagList(items=[GameTag(key=k, count=counts[k]) for k in sorted(counts)])
 
-    async def story(self, assessment_type: str = "") -> GameStory:
+    async def story(self, scope: Scope = Scope()) -> GameStory:
         counts: dict[tuple, int] = {}
-        for doc in await self.cards.summaries(assessment_type):
+        for doc in await self.cards.summaries(scope):
             key = (doc.get("scenario"), doc.get("stage"))
             counts[key] = counts.get(key, 0) + 1
         chapters = []

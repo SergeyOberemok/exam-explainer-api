@@ -21,6 +21,33 @@
               ],
               "title": "Assessment Type"
             }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "",
+              "enum": [
+                "",
+                "architect",
+                "developer"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_answers",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 6,
+              "minimum": 2,
+              "title": "Max Answers",
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -71,6 +98,33 @@
                 }
               ],
               "title": "Assessment Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "",
+              "enum": [
+                "",
+                "architect",
+                "developer"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_answers",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 6,
+              "minimum": 2,
+              "title": "Max Answers",
+              "type": "integer"
             }
           }
         ],
@@ -162,6 +216,33 @@
               "title": "Shuffle",
               "type": "boolean"
             }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "",
+              "enum": [
+                "",
+                "architect",
+                "developer"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_answers",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 6,
+              "minimum": 2,
+              "title": "Max Answers",
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -204,6 +285,18 @@
               "pattern": "^[0-9a-f]{24}$",
               "title": "Question Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_answers",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 6,
+              "minimum": 2,
+              "title": "Max Answers",
+              "type": "integer"
             }
           }
         ],
@@ -605,6 +698,33 @@
               ],
               "title": "Assessment Type"
             }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "",
+              "enum": [
+                "",
+                "architect",
+                "developer"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_answers",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 6,
+              "minimum": 2,
+              "title": "Max Answers",
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -637,7 +757,7 @@
     },
     "/v2/game/story": {
       "get": {
-        "description": "The company, its chapters and stages with their served question counts.",
+        "description": "The company, its chapters and stages with their served question counts. The\ndeveloper exam has no chapters, so its counts are all 0.",
         "operationId": "get_story_v2_game_story_get",
         "parameters": [
           {
@@ -655,6 +775,33 @@
                 }
               ],
               "title": "Assessment Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "",
+              "enum": [
+                "",
+                "architect",
+                "developer"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_answers",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 6,
+              "minimum": 2,
+              "title": "Max Answers",
+              "type": "integer"
             }
           }
         ],
@@ -706,6 +853,33 @@
                 }
               ],
               "title": "Assessment Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "",
+              "enum": [
+                "",
+                "architect",
+                "developer"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_answers",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 6,
+              "minimum": 2,
+              "title": "Max Answers",
+              "type": "integer"
             }
           }
         ],
@@ -786,6 +960,33 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "",
+              "enum": [
+                "",
+                "architect",
+                "developer"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_answers",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 6,
+              "minimum": 2,
+              "title": "Max Answers",
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -822,7 +1023,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SearchRequest"
+                "$ref": "#/components/schemas/GameSearchRequest"
               }
             }
           },
@@ -1127,6 +1328,11 @@
         },
         "id": {
           "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "default": "architect",
+          "title": "Kind",
           "type": "string"
         },
         "map": {
@@ -1908,6 +2114,23 @@
           "title": "Count",
           "type": "integer"
         },
+        "kind": {
+          "default": "",
+          "enum": [
+            "",
+            "architect",
+            "developer"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "max_answers": {
+          "default": 4,
+          "maximum": 6.0,
+          "minimum": 2.0,
+          "title": "Max Answers",
+          "type": "integer"
+        },
         "objective": {
           "default": "",
           "maxLength": 100,
@@ -2017,6 +2240,58 @@
         "remaining"
       ],
       "title": "GameRoundState",
+      "type": "object"
+    },
+    "GameSearchRequest": {
+      "description": "The body of `POST /v2/search/game-questions`: the bank's search fields, plus the\nexam and the client's answer limit, as a round takes them.",
+      "properties": {
+        "assessment_type": {
+          "default": "",
+          "maxLength": 100,
+          "title": "Assessment Type",
+          "type": "string"
+        },
+        "kind": {
+          "default": "",
+          "enum": [
+            "",
+            "architect",
+            "developer"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "limit": {
+          "default": 5,
+          "maximum": 50.0,
+          "minimum": 1.0,
+          "title": "Limit",
+          "type": "integer"
+        },
+        "max_answers": {
+          "default": 4,
+          "maximum": 6.0,
+          "minimum": 2.0,
+          "title": "Max Answers",
+          "type": "integer"
+        },
+        "q": {
+          "maxLength": 2000,
+          "minLength": 2,
+          "title": "Q",
+          "type": "string"
+        },
+        "section": {
+          "default": "",
+          "maxLength": 200,
+          "title": "Section",
+          "type": "string"
+        }
+      },
+      "required": [
+        "q"
+      ],
+      "title": "GameSearchRequest",
       "type": "object"
     },
     "GameSectionList": {
@@ -2191,41 +2466,6 @@
         "text"
       ],
       "title": "PlayoutBeat",
-      "type": "object"
-    },
-    "SearchRequest": {
-      "description": "The body of `POST /v1/search/...`: the same fields as the GET query, for texts\ntoo long for a URL (a pasted question, percent-encoded, can pass a proxy's limit).",
-      "properties": {
-        "assessment_type": {
-          "default": "",
-          "maxLength": 100,
-          "title": "Assessment Type",
-          "type": "string"
-        },
-        "limit": {
-          "default": 5,
-          "maximum": 50.0,
-          "minimum": 1.0,
-          "title": "Limit",
-          "type": "integer"
-        },
-        "q": {
-          "maxLength": 2000,
-          "minLength": 2,
-          "title": "Q",
-          "type": "string"
-        },
-        "section": {
-          "default": "",
-          "maxLength": 200,
-          "title": "Section",
-          "type": "string"
-        }
-      },
-      "required": [
-        "q"
-      ],
-      "title": "SearchRequest",
       "type": "object"
     },
     "ValidationError": {

@@ -60,6 +60,7 @@ from claude_exam.api.icon_catalog import (
     TYPE_FALLBACK,
     known,
 )
+from claude_exam.api.kinds import kind_of
 from claude_exam.api.pipeline import hold
 from claude_exam.api.pipeline.decompose import (
     has_flow,
@@ -248,6 +249,7 @@ def compose(
         id=str(doc["_id"]),
         section=doc.get("section") or "",
         assessment_type=doc.get("assessment_type") or "",
+        kind=kind_of(doc),
         scenario=place["scenario"],
         stage=place["stage"],
         objectives=objectives_of(objectives),
@@ -299,6 +301,7 @@ def compose(
     return {
         "section": card.section,
         "assessment_type": card.assessment_type,
+        "kind": card.kind,
         "scenario": card.scenario,
         "stage": card.stage,
         "order": record.get("order") if isinstance(record.get("order"), int) else 0,

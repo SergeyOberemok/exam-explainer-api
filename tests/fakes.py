@@ -114,6 +114,9 @@ def matches(doc, query):
                 if value == arg or arg in _values(value) or (arg is None and value is MISSING):
                     return False
             elif op == "$in":
+                # As MongoDB: null in the list matches a missing field.
+                if value is MISSING and None in arg:
+                    continue
                 if not any(v in arg for v in _values(value)):
                     return False
             elif op == "$nin":

@@ -42,10 +42,12 @@ FIFTY_FIFTY_ELIMINATES = 2
 # The pipeline takes a question with up to this many answers (as `QuestionCreate`): it
 # decomposes, resolves, plays out and composes each answer, whatever their number.
 MAX_STORED_ANSWERS = 10
-# The game has one card and one key per answer, and serves at most this many (the
-# client's layout). A composed question with more is stored but not served
-# (`card_repository.SERVED`) until the client takes them.
+# The game has one card and one key per answer. A client says how many cards it can lay
+# out (`max_answers` on a round, the search and the counts, 2..GAME_MAX_ANSWERS_LIMIT);
+# one that doesn't gets this many, and a composed question with more is stored but not
+# served to it (`card_repository.served_query`).
 GAME_MAX_ANSWERS = 4
+GAME_MAX_ANSWERS_LIMIT = 6
 # Upper bound on questions in one round (start, batches and search adds together). Keeps
 # a round document far below MongoDB's 16 MB limit (an entry is a few KB at most).
 MAX_ROUND_QUESTIONS = 500
@@ -107,13 +109,22 @@ def has_valid_key(doc: dict) -> bool:
     return is_multi_select(doc) and correct >= 2 and count - correct >= MIN_WRONG_FOR_MULTI
 
 
-def fits_game(doc: dict) -> bool:
-    """At most `GAME_MAX_ANSWERS` answers: the game has a card for each."""
-    return len(answers_of(doc)) <= GAME_MAX_ANSWERS
+def game_max_answers(max_answers: object = None) -> int:
+    """The answer limit a client asked for, kept within 2..GAME_MAX_ANSWERS_LIMIT
+    (`GAME_MAX_ANSWERS` when it asked for none)."""
+    if not isinstance(max_answers, int) or isinstance(max_answers, bool):
+        return GAME_MAX_ANSWERS
+    return max(2, min(max_answers, GAME_MAX_ANSWERS_LIMIT))
+
+
+def fits_game(doc: dict, max_answers: int = GAME_MAX_ANSWERS_LIMIT) -> bool:
+    """At most `max_answers` answers (by default the most any client lays out): the game
+    has a card for each."""
+    return len(answers_of(doc)) <= game_max_answers(max_answers)
 
 
 def has_playable_key(doc: dict) -> bool:
-    """`has_valid_key`, with no more answers than the game serves (`fits_game`)."""
+    """`has_valid_key`, with no more answers than a game client can take (`fits_game`)."""
     return has_valid_key(doc) and fits_game(doc)
 
 

@@ -1,0 +1,340 @@
+{
+  "items": [
+    {
+      "key": "agents-loop-control",
+      "section": "Agentic Architecture & Orchestration",
+      "title": "Agent loop control",
+      "statement": "Drive and stop an agentic loop from the API's signals (stop_reason, tool results) and sensible turn limits, not from text markers or arbitrary caps",
+      "count": 0
+    },
+    {
+      "key": "agents-orchestration",
+      "section": "Agentic Architecture & Orchestration",
+      "title": "Coordinator and subagents",
+      "statement": "Design a coordinator with subagents: what to delegate, in which order, what can run in parallel and what must wait for an earlier result",
+      "count": 0
+    },
+    {
+      "key": "agents-subagent-context",
+      "section": "Agentic Architecture & Orchestration",
+      "title": "Subagent context",
+      "statement": "Define a subagent (description, prompt, tools) and pass it the context it needs explicitly, because it does not inherit the main conversation",
+      "count": 0
+    },
+    {
+      "key": "agents-hooks",
+      "section": "Agentic Architecture & Orchestration",
+      "title": "Hooks and hard rules",
+      "statement": "Enforce rules that must always hold, and correct tool inputs or results, with hooks or code (PreToolUse, PostToolUse, prerequisite checks) instead of prompt instructions",
+      "count": 0
+    },
+    {
+      "key": "agents-sessions",
+      "section": "Agentic Architecture & Orchestration",
+      "title": "Sessions and state",
+      "statement": "Keep, resume or fork session state across headless runs, steps and machines",
+      "count": 0
+    },
+    {
+      "key": "agents-decomposition",
+      "section": "Agentic Architecture & Orchestration",
+      "title": "Task decomposition",
+      "statement": "Split large or open-ended work into passes or steps (explore first, per-file then cross-file) instead of one pass over everything",
+      "count": 0
+    },
+    {
+      "key": "agents-handoff",
+      "section": "Agentic Architecture & Orchestration",
+      "title": "Handoff to people",
+      "statement": "Hand work over to a person or another agent with a complete, structured summary of the case and what was already tried",
+      "count": 0
+    },
+    {
+      "key": "tools-descriptions",
+      "section": "Tool Design & MCP Integration",
+      "title": "Tool descriptions",
+      "statement": "Write tool names and descriptions (purpose, inputs, when to use, limits) so the model picks the right one among similar tools",
+      "count": 0
+    },
+    {
+      "key": "tools-scoping",
+      "section": "Tool Design & MCP Integration",
+      "title": "Tool sets per agent",
+      "statement": "Keep each agent's tool set small and role-specific, splitting tools across specialized agents and steering choice with tool_choice when needed",
+      "count": 0
+    },
+    {
+      "key": "tools-errors",
+      "section": "Tool Design & MCP Integration",
+      "title": "Tool error responses",
+      "statement": "Return structured tool errors (category, retryable or not, what to do next) so the agent can recover or escalate correctly",
+      "count": 0
+    },
+    {
+      "key": "tools-mcp-config",
+      "section": "Tool Design & MCP Integration",
+      "title": "MCP server setup",
+      "statement": "Configure MCP servers in the right scope (project, user, local), share them with the team and keep secrets out of the repository",
+      "count": 0
+    },
+    {
+      "key": "tools-builtin",
+      "section": "Tool Design & MCP Integration",
+      "title": "Built-in tools",
+      "statement": "Choose the right built-in tool (Read, Grep, Glob, Edit, Write, Bash) for a job, and know when a built-in tool beats an MCP tool",
+      "count": 0
+    },
+    {
+      "key": "claude-code-memory",
+      "section": "Claude Code Configuration & Workflows",
+      "title": "CLAUDE.md hierarchy",
+      "statement": "Put instructions at the right level of the CLAUDE.md hierarchy (user, project, directory) so the right people and directories get them",
+      "count": 0
+    },
+    {
+      "key": "claude-code-rules",
+      "section": "Claude Code Configuration & Workflows",
+      "title": "Path-scoped rules",
+      "statement": "Use .claude/rules files with path patterns for conventions that apply to file types spread across directories",
+      "count": 0
+    },
+    {
+      "key": "claude-code-skills",
+      "section": "Claude Code Configuration & Workflows",
+      "title": "Skills and commands",
+      "statement": "Create and scope skills and slash commands (project or personal) and configure them with frontmatter such as allowed tools and a forked context",
+      "count": 0
+    },
+    {
+      "key": "claude-code-planning",
+      "section": "Claude Code Configuration & Workflows",
+      "title": "Plan or execute",
+      "statement": "Decide between plan mode, direct execution and exploring in a subagent from the size, risk and uncertainty of the change",
+      "count": 0
+    },
+    {
+      "key": "claude-code-ci",
+      "section": "Claude Code Configuration & Workflows",
+      "title": "Claude Code in CI",
+      "statement": "Run Claude Code non-interactively in CI (-p, JSON output and schemas, permissions, the GitHub Action) with the project context it needs",
+      "count": 0
+    },
+    {
+      "key": "prompts-criteria",
+      "section": "Prompt Engineering & Structured Output",
+      "title": "Explicit criteria",
+      "statement": "Replace vague instructions with explicit criteria, categories and thresholds for what to flag, skip or escalate",
+      "count": 0
+    },
+    {
+      "key": "prompts-examples",
+      "section": "Prompt Engineering & Structured Output",
+      "title": "Few-shot examples",
+      "statement": "Choose few-shot examples that are varied and cover the hard cases, so the model generalizes instead of copying one pattern",
+      "count": 0
+    },
+    {
+      "key": "prompts-structured-output",
+      "section": "Prompt Engineering & Structured Output",
+      "title": "Structured output",
+      "statement": "Get schema-valid output with tool use and JSON schemas, designing required, optional and nullable fields so the model does not invent values",
+      "count": 0
+    },
+    {
+      "key": "prompts-validation",
+      "section": "Prompt Engineering & Structured Output",
+      "title": "Validate and retry",
+      "statement": "Validate model output and retry with the specific error, and know which failures a retry cannot fix",
+      "count": 0
+    },
+    {
+      "key": "prompts-batch",
+      "section": "Prompt Engineering & Structured Output",
+      "title": "Batch processing",
+      "statement": "Decide when the Message Batches API fits (no one is waiting) and handle its results, failures and request ids",
+      "count": 0
+    },
+    {
+      "key": "prompts-review",
+      "section": "Prompt Engineering & Structured Output",
+      "title": "Independent review",
+      "statement": "Check output with an independent instance or a focused second pass instead of the generator reviewing itself in the same context",
+      "count": 0
+    },
+    {
+      "key": "context-facts",
+      "section": "Context Management & Reliability",
+      "title": "Keeping key facts",
+      "statement": "Keep exact facts (amounts, ids, dates, decisions) through a long conversation or a summary instead of letting them blur",
+      "count": 0
+    },
+    {
+      "key": "context-long-sessions",
+      "section": "Context Management & Reliability",
+      "title": "Long sessions",
+      "statement": "Keep long explorations reliable with notes on disk, subagents with their own context, compaction and a summary to resume from",
+      "count": 0
+    },
+    {
+      "key": "context-errors",
+      "section": "Context Management & Reliability",
+      "title": "Errors across agents",
+      "statement": "Report failures between agents with what failed, what was tried and partial results, without hiding them or failing the whole run",
+      "count": 0
+    },
+    {
+      "key": "context-human-review",
+      "section": "Context Management & Reliability",
+      "title": "Human review",
+      "statement": "Decide what a person must review from measured accuracy per segment and confidence, not from one overall number",
+      "count": 0
+    },
+    {
+      "key": "context-provenance",
+      "section": "Context Management & Reliability",
+      "title": "Sources and conflicts",
+      "statement": "Keep where each claim came from through synthesis, and show conflicting sources instead of silently picking one",
+      "count": 0
+    },
+    {
+      "key": "dev-apps-requirements",
+      "section": "Applications and Integration",
+      "title": "Testable requirements",
+      "statement": "Turn a product brief into testable requirements: separate functional behavior from operational constraints and give each a measurable acceptance criterion",
+      "count": 1
+    },
+    {
+      "key": "dev-apps-messages",
+      "section": "Applications and Integration",
+      "title": "Messages API requests",
+      "statement": "Build Messages API requests and read their responses correctly: the system prompt, image and document content blocks, tool_use and tool_result pairing, streamed deltas, and the official SDK",
+      "count": 0
+    },
+    {
+      "key": "dev-apps-data-contracts",
+      "section": "Applications and Integration",
+      "title": "Data contracts",
+      "statement": "Enforce the data shape a system needs with schemas, enums, required fields and validation after parsing, instead of trusting the payload",
+      "count": 0
+    },
+    {
+      "key": "dev-apps-release",
+      "section": "Applications and Integration",
+      "title": "Safe release and change",
+      "statement": "Change a Claude integration safely: staged rollout with rollback thresholds, versioned prompts and pinned models, contract and regression tests",
+      "count": 0
+    },
+    {
+      "key": "dev-apps-runtime",
+      "section": "Applications and Integration",
+      "title": "Production runtime",
+      "statement": "Keep a service correct in production: bounded concurrency, conversation state isolated per user, and third-party components reviewed before use",
+      "count": 0
+    },
+    {
+      "key": "dev-models-api-behavior",
+      "section": "Model Selection and Optimization",
+      "title": "Reading API behavior",
+      "statement": "Explain what the API did before changing settings: sampling variation, stop_reason, token counts, awaited SDK calls and which errors are worth a retry",
+      "count": 0
+    },
+    {
+      "key": "dev-models-choice",
+      "section": "Model Selection and Optimization",
+      "title": "Model choice",
+      "statement": "Choose models by evaluation on representative tasks, route work by what it needs, and retest before changing a model",
+      "count": 0
+    },
+    {
+      "key": "dev-models-cost",
+      "section": "Model Selection and Optimization",
+      "title": "Cost and throughput",
+      "statement": "Lower cost and latency from measured usage: prompt caching of a stable prefix, Message Batches for work that can wait, usage tracked per workload",
+      "count": 0
+    },
+    {
+      "key": "dev-agents-architecture",
+      "section": "Agents and Workflows",
+      "title": "Workflow or agent",
+      "statement": "Pick a predefined workflow, a supervised agent, a state graph or a managed agent by what the task needs, using model discretion only where it adds value",
+      "count": 0
+    },
+    {
+      "key": "dev-agents-controls",
+      "section": "Agents and Workflows",
+      "title": "Agent controls",
+      "statement": "Bound and guard what an agent does: deterministic checks on its proposals, hooks that really deny, turn or tool-call budgets with a controlled stop",
+      "count": 0
+    },
+    {
+      "key": "dev-agents-memory",
+      "section": "Agents and Workflows",
+      "title": "Agent memory",
+      "statement": "Keep what an agent must remember across sessions as scoped, validated memory instead of carrying raw transcripts",
+      "count": 0
+    },
+    {
+      "key": "dev-prompts-context",
+      "section": "Prompt and Context Engineering",
+      "title": "Context over time",
+      "statement": "Keep long or growing context useful: compaction that keeps key state, clearing stale tool results, isolated subtasks, documents before the question",
+      "count": 0
+    },
+    {
+      "key": "dev-prompts-iteration",
+      "section": "Prompt and Context Engineering",
+      "title": "Prompt iteration",
+      "statement": "Improve a prompt with representative examples, and choose between revisions by evaluation on held-out cases against fixed criteria",
+      "count": 0
+    },
+    {
+      "key": "dev-prompts-output-checks",
+      "section": "Prompt and Context Engineering",
+      "title": "Check before acting",
+      "statement": "Check that a reply is complete and its content valid before an application acts on it, even when it matches the schema",
+      "count": 0
+    },
+    {
+      "key": "dev-tools-use-loop",
+      "section": "Tools and MCPs",
+      "title": "Tool use loop",
+      "statement": "Define tool input schemas correctly and run the tool-use loop: execute the named tool and return a tool_result that references its tool_use_id",
+      "count": 0
+    },
+    {
+      "key": "dev-tools-primitives",
+      "section": "Tools and MCPs",
+      "title": "The right primitive",
+      "statement": "Choose the primitive that fits: an MCP resource or tool, a Skill, a built-in server tool or a client tool the application runs",
+      "count": 0
+    },
+    {
+      "key": "dev-security-controls",
+      "section": "Security and Safety",
+      "title": "Controls outside the model",
+      "statement": "Keep safety and authorization outside the model: retrieved content treated as data, deterministic approval before consequential actions, thresholds on risky slices",
+      "count": 0
+    },
+    {
+      "key": "dev-security-data",
+      "section": "Security and Safety",
+      "title": "Data and secrets",
+      "statement": "Minimize and protect data and credentials: send only the fields a task needs, redact identifiers, revoke and replace a leaked key, keep keys in secret storage",
+      "count": 0
+    },
+    {
+      "key": "dev-claude-code-setup",
+      "section": "Claude Code",
+      "title": "Claude Code setup",
+      "statement": "Set Claude Code up for a team and for automation: a shared project CLAUDE.md, non-interactive runs with machine-readable output",
+      "count": 0
+    },
+    {
+      "key": "dev-eval-debugging",
+      "section": "Eval, Testing, and Debugging",
+      "title": "Debugging API errors",
+      "statement": "Diagnose a failing request from its status and error type (authentication or permission, invalid request or transient) before changing code",
+      "count": 0
+    }
+  ]
+}

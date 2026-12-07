@@ -280,3 +280,27 @@ async def test_findings_push_swaps_titles_against_the_unique_indexes(db):
     assert problems == {keys["p"]: "Problem two", keys["q"]: "Problem one"}
     again = await service.push(iteration("beta", "Alpha", "Problem two", "Problem one", keys))
     assert again.questions == [] and again.problems == []
+
+
+# --- exams: the kind is backfilled onto older game documents and filters rounds ---------
+
+
+async def test_game_documents_get_their_question_kind_and_rounds_keep_one_exam(db):
+    from claude_exam.api import collections
+    from claude_exam.api.indexes import ensure_game_kinds, ensure_indexes
+
+    architect, developer, orphan = (str(ObjectId()) for _ in range(3))
+    await db[collections.EXAMINATION].insert_many(
+        [{"_id": ObjectId(architect)}, {"_id": ObjectId(developer), "kind": "developer"}]
+    )
+    await db[collections.GAME_QUESTION].insert_many([card(architect), card(developer), card(orphan)])
+    await ensure_indexes(db)
+    stored = {d["question_id"]: d["kind"] async for d in db[collections.GAME_QUESTION].find()}
+    assert stored == {architect: "architect", developer: "developer", orphan: "architect"}
+    assert await ensure_game_kinds(db) == 0  # Safe to run again.
+
+    svc = CardService(CardRepository(db[collections.GAME_QUESTION]), RoundRepository(db[collections.ROUNDS]))
+    dev = await svc.create_round(10, "", "", kind="developer")
+    assert [(c.id, c.kind) for c in dev.items] == [(developer, "developer")]
+    arch = await svc.create_round(10, "", "", kind="architect")
+    assert sorted(c.id for c in arch.items) == sorted([architect, orphan])

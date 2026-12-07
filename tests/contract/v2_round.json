@@ -5,6 +5,7 @@
       "id": "65f0000000000000000000a1",
       "section": "Tools and MCPs",
       "assessment_type": "multiple-choice",
+      "kind": "architect",
       "scenario": "support",
       "stage": "build",
       "objectives": [

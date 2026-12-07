@@ -1,7 +1,8 @@
 """Kinds of question (`kinds.py`): the discriminator, the mapper that brings every
 source file to the stored structure (`questions/mappers.py`), the story and game rules
 of a developer question (no chapter, a stage only, the whole question as its stem), and
-a variable number of answers (any count for the pipeline, at most four served)."""
+a variable number of answers (any count for the pipeline, as many served as the client
+lays out, up to six)."""
 
 import copy
 import json
@@ -329,20 +330,42 @@ def five_answers(**kw):
     return q
 
 
-def test_the_pipeline_takes_any_number_of_answers_the_game_serves_four():
+def test_the_pipeline_takes_any_number_of_answers_the_game_serves_up_to_six():
     q = five_answers()
     assert domain.has_valid_key(q)
-    assert not domain.fits_game(q) and not domain.has_playable_key(q) and not domain.is_playable(q)
+    assert domain.fits_game(q) and domain.has_playable_key(q) and domain.is_playable(q)
+    assert not domain.fits_game(q, 4)
+    seven = {**q, "prompt": {**q["prompt"], "answers": [f"a{i}" for i in range(7)]}}
+    assert domain.has_valid_key(seven) and not domain.fits_game(seven)
     assert not any("playable" in m for m in compose.missing(q, None, None, None))
     too_many = {**q, "prompt": {**q["prompt"], "answers": [f"a{i}" for i in range(11)]}}
     assert not domain.has_valid_key(too_many)
 
 
-def test_a_composed_question_with_more_answers_than_the_game_has_is_not_served():
+def test_a_composed_question_with_more_answers_than_the_client_lays_out_is_not_served():
     composed = {"held": False, "count": 5, "assessment_type": "multi-select"}
-    assert not matches(composed, SERVED)
     assert not matches(composed, served_query("any"))
     assert matches({**composed, "count": 4}, served_query("any"))
+    assert matches(composed, served_query("any", max_answers=6))
+    assert not matches({**composed, "count": 7}, served_query("any", max_answers=6))
+    # Out of range: clamped, never more than the game's limit.
+    assert not matches({**composed, "count": 7}, served_query("any", max_answers=50))
+    assert not matches({**composed, "held": True}, {**SERVED})
+
+
+def test_kind_keeps_one_exam_and_a_missing_kind_is_architect():
+    developer = {"held": False, "count": 4, "assessment_type": "x", "kind": DEVELOPER}
+    architect = {"held": False, "count": 4, "assessment_type": "x", "kind": ARCHITECT}
+    older = {"held": False, "count": 4, "assessment_type": "x"}
+    for doc in (developer, architect, older):
+        assert matches(doc, served_query("any"))
+        assert matches(doc, served_query("any", "unknown-exam"))
+    assert matches(developer, served_query("any", DEVELOPER))
+    assert not matches(architect, served_query("any", DEVELOPER))
+    assert not matches(older, served_query("any", DEVELOPER))
+    assert matches(architect, served_query("any", ARCHITECT))
+    assert matches(older, served_query("any", ARCHITECT))
+    assert not matches(developer, served_query("any", ARCHITECT))
 
 
 def test_architect_questions_are_tagged_from_the_architect_objectives_only():

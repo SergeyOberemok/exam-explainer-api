@@ -9,13 +9,14 @@ the app restarts.
 
 import logging
 
+from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import DuplicateKeyError, OperationFailure
 
 from claude_exam.api import collections
 from claude_exam.api.clock import utc_now
 from claude_exam.api.game.domain import ROUND_TTL_SECONDS
-from claude_exam.api.kinds import DEFAULT_KIND
+from claude_exam.api.kinds import DEFAULT_KIND, kind_of
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.questions.search import (
     TEXT_INDEX_KEYS,
@@ -61,6 +62,31 @@ async def ensure_kinds(db: AsyncDatabase) -> int:
     return filled
 
 
+async def ensure_game_kinds(db: AsyncDatabase) -> int:
+    """Store `kind` on every game document composed before compose wrote it, copied from
+    its question (`/v2/game` filters by it: `card_repository.served_query`). A document
+    whose question is gone, or has no kind, reads as `DEFAULT_KIND`. Returns how many."""
+    cards = db[collections.GAME_QUESTION]
+    ids = [str(i) for i in await cards.distinct("question_id", {"kind": {"$exists": False}})]
+    if not ids:
+        return 0
+    by_kind: dict[str, list[str]] = {}
+    oids = [ObjectId(i) for i in ids if ObjectId.is_valid(i)]
+    async for doc in db[collections.EXAMINATION].find({"_id": {"$in": oids}}, {"kind": 1}):
+        by_kind.setdefault(kind_of(doc), []).append(str(doc["_id"]))
+    known = {i for group in by_kind.values() for i in group}
+    by_kind.setdefault(DEFAULT_KIND, []).extend(i for i in ids if i not in known)
+    filled = 0
+    for kind, group in by_kind.items():
+        result = await cards.update_many(
+            {"question_id": {"$in": group}, "kind": {"$exists": False}}, {"$set": {"kind": kind}}
+        )
+        filled += result.modified_count
+    if filled:
+        logger.info("kind added to %d game documents", filled)
+    return filled
+
+
 async def retire_round_creation_ttl(db: AsyncDatabase) -> None:
     """Rounds used to expire a fixed time after `created_at`. They now expire after
     `touched_at`: give older rounds one, and drop the old index, which would otherwise
@@ -80,6 +106,7 @@ async def retire_round_creation_ttl(db: AsyncDatabase) -> None:
 async def ensure_indexes(db: AsyncDatabase) -> None:
     await ensure_text_hashes(db)
     await ensure_kinds(db)
+    await ensure_game_kinds(db)
     await retire_round_creation_ttl(db)
     specs = [
         # One stored question per text: the import's duplicate check, made race-safe.
@@ -109,6 +136,8 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
         (collections.GAME_QUESTION, [("held", 1), ("section", 1), ("assessment_type", 1)], {}),
         (collections.GAME_QUESTION, [("held", 1), ("scenario", 1), ("stage", 1), ("order", 1)], {}),
         (collections.GAME_QUESTION, "objectives", {}),
+        # /v2/game serves one exam at a time (`kind`).
+        (collections.GAME_QUESTION, [("held", 1), ("kind", 1), ("count", 1)], {}),
         # The vault's findings (`findings/repository.py`): one record per question and a
         # stable key per problem; titles are page names, which Obsidian compares without
         # case, so they are unique without case too.

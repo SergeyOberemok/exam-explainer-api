@@ -329,6 +329,112 @@ def test_game_v2_multi_select_responses(client_multi):
     check("v2_answer_multi_solved.json", client.post(f"{base}/answers", json={**pick, "answer_index": 0}).json())
 
 
+# Q5: a developer question (no chapter, a stage only) with five answers, "Select TWO"
+# (A and B correct). Served only to a client that lays out more than four cards.
+Q5 = ObjectId("65f0000000000000000000a5")
+DEVELOPER = {
+    **question(
+        Q5,
+        "A team states only that extraction should be accurate and fast. "
+        "Which TWO additions make the requirement testable?",
+        [
+            "A labeled set with a scoring method and a minimum threshold",
+            "A latency bound at a stated percentile and load",
+            "The strongest model, trusted as the threshold",
+            "Informal approval in review sessions",
+            "One layout only, the rest left out",
+        ],
+        "a",
+    ),
+    "section": "Applications and Integration",
+    "kind": "developer",
+    "assessment_type": "multi-select",
+    "correct_response": ["a", "b"],
+}
+DEVELOPER_STORY = {
+    **STORY[0],
+    "_id": ObjectId("65f0000000000000000000d5"),
+    "question_id": str(Q5),
+    "text_hash": text_hash(DEVELOPER),
+    "scenario": "",
+    "stage": "design",
+}
+DEVELOPER_TAGS = {
+    "_id": ObjectId("65f0000000000000000000c5"),
+    "question_id": str(Q5),
+    "objectives": ["dev-apps-requirements"],
+    "difficulty": 2,
+    "distractors": [None, None, {"confused_with": None, "misconception": "A strong model is a requirement."},
+                    {"confused_with": None, "misconception": "Reviewers agree by themselves."},
+                    {"confused_with": None, "misconception": "A narrow set still measures the workload."}],
+}
+DEVELOPER_DECOMPOSITION = {
+    "_id": ObjectId("65f0000000000000000000e5"),
+    "question_id": str(Q5),
+    "text_hash": text_hash(DEVELOPER),
+    "parts": [{"role": "ask", "text": "Which TWO additions make the requirement testable?", "entity_ids": []}],
+    "entities": {"question_icon": "test", "question": [], "answers": []},
+    "semantic": decomposition_reply(5),
+    "icons": {"question": "test", "answers": ["test", "clock", "model", "user", "file"],
+              "entities": {"e1": "test", "e2": "idea"}, "actions": {}},
+    "flow": flow_reply(),
+    "resolution": resolution_reply(5, (0, 1)),
+    "playout": playout_reply(5),
+}
+
+
+@pytest.fixture
+def client_developer():
+    composed, lacks = compose.compose(DEVELOPER, DEVELOPER_TAGS, DEVELOPER_STORY, DEVELOPER_DECOMPOSITION)
+    assert lacks == []
+    cards = [
+        {**composed, "_id": ObjectId("65f0000000000000000000f5"), "question_id": str(Q5), "held": False},
+        *v2_cards(),
+    ]
+    rounds = FakeRounds()
+    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(cards)
+    app.dependency_overrides[get_async_collection] = lambda: FakeCollection([DEVELOPER, *EXAM])
+    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
+    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection([])
+    app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection([])
+    return TestClient(app)
+
+
+def test_game_v2_developer_responses(client_developer):
+    client = client_developer
+    asks = {"assessment_type": "any", "kind": "developer"}
+    # A client that doesn't say how many cards it lays out never gets five.
+    assert client.post("/v2/game/rounds", json={"count": 5, **asks}).status_code == 404
+    game_round = client.post("/v2/game/rounds", json={"count": 5, **asks, "max_answers": 6}).json()
+    assert [c["kind"] for c in game_round["items"]] == ["developer"]
+    check("v2_round_developer.json", {**game_round, "round_id": ROUND_ID})
+    base = f"/v2/game/rounds/{game_round['round_id']}"
+    pick = {"question_id": str(Q5)}
+    client.post(f"{base}/answers", json={**pick, "answer_index": 0})
+    check("v2_answer_developer_scored.json", client.post(f"{base}/answers", json={**pick, "answer_index": 1}).json())
+    architect = client.post(
+        "/v2/game/rounds", json={"count": 5, "assessment_type": "any", "kind": "architect", "max_answers": 6}
+    ).json()
+    assert [c["kind"] for c in architect["items"]] == ["architect"]
+    architect_base = f"/v2/game/rounds/{architect['round_id']}"
+    # Its batches stay in the exam: the developer card is never drawn into it.
+    assert client.post(f"{architect_base}/batches", json={"batch_index": 1}).json()["items"] == []
+    # Search adds across exams, within the round's answer limit.
+    assert client.post(f"{architect_base}/questions", json=pick).status_code == 200
+    four = client.post("/v2/game/rounds", json={"count": 1, "assessment_type": "any"}).json()["round_id"]
+    refused = client.post(f"/v2/game/rounds/{four}/questions", json=pick)
+    assert refused.status_code == 422 and refused.json()["code"] == "question_not_playable"
+    found = client.post("/v2/search/game-questions", json={"q": "testable", "assessment_type": "any"}).json()
+    assert str(Q5) not in [c["id"] for c in found["items"]]
+    found = client.post(
+        "/v2/search/game-questions", json={"q": "testable", "assessment_type": "any", "max_answers": 6}
+    ).json()
+    assert str(Q5) in [c["id"] for c in found["items"]]
+    lists = {"assessment_type": "any", "kind": "developer", "max_answers": 6}
+    check("v2_objectives_developer.json", client.get("/v2/game/objectives", params=lists).json())
+    check("v2_sections_developer.json", client.get("/v2/game/sections", params=lists).json())
+
+
 def test_validation_error_response(client_v2):
     check("error_validation.json", client_v2.post("/v2/game/rounds", json={"count": 0}).json())
 

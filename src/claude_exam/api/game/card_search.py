@@ -4,9 +4,9 @@ document, not held), and the hits come back as their composed cards, best first,
 without the key."""
 
 from claude_exam.api.game.card_findings import CardFindings
-from claude_exam.api.game.card_repository import CardRepository
+from claude_exam.api.game.card_repository import CardRepository, Scope
 from claude_exam.api.game.card_service import card_of
-from claude_exam.api.game.domain import ASSESSMENT_ANY, ids_filter
+from claude_exam.api.game.domain import ASSESSMENT_ANY, GAME_MAX_ANSWERS, ids_filter
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.questions.search import build_filter
 from claude_exam.api.schemas.game import GameCardList
@@ -24,9 +24,16 @@ class CardSearch:
         self.findings = findings
 
     async def search(
-        self, q: str, *, section: str = "", assessment_type: str = "", limit: int = 5
+        self,
+        q: str,
+        *,
+        section: str = "",
+        assessment_type: str = "",
+        limit: int = 5,
+        kind: str = "",
+        max_answers: int = GAME_MAX_ANSWERS,
     ) -> GameCardList:
-        served = await self.cards.served_ids(assessment_type)
+        served = await self.cards.served_ids(Scope(assessment_type, kind, max_answers))
         # `served` already applies the kind ("any" is no filter at all on the bank's side).
         kind = "" if assessment_type == ASSESSMENT_ANY else assessment_type
         flt = {**build_filter(q, section, kind), "_id": ids_filter(served)}

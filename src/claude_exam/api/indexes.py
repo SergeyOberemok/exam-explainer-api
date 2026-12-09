@@ -168,6 +168,10 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
         # A slot is one problem's, and a problem has one.
         (collections.PROBLEM_COLOURS, "key", {"unique": True}),
         (collections.PROBLEM_COLOURS, "colour", {"unique": True}),
+        # One record per player and question; makes marking a question learned race-safe.
+        (collections.LEARNED, [("player_id", 1), ("question_id", 1)], {"unique": True}),
+        # One reset time per player and exam.
+        (collections.LEARNED_RESETS, [("player_id", 1), ("kind", 1)], {"unique": True}),
         # Rounds are kept while a game may be resumed; Mongo drops one left untouched.
         (collections.ROUNDS, "touched_at", {"expireAfterSeconds": ROUND_TTL_SECONDS}),
     ]

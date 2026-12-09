@@ -24,6 +24,7 @@ from claude_exam.api.dependencies import (
 from claude_exam.api.game.card_repository import Scope
 from claude_exam.api.schemas.game import (
     OBJECT_ID_PATTERN,
+    PLAYER_ID_PATTERN,
     GameAnswerRequest,
     GameCard,
     GameCardAnswerResult,
@@ -33,6 +34,8 @@ from claude_exam.api.schemas.game import (
     GameCardRoundQuestion,
     GameFiftyFiftyRequest,
     GameFiftyFiftyResult,
+    GameLearned,
+    GameLearnedResetRequest,
     GameObjectiveList,
     GameProblemList,
     GameRoundBatchRequest,
@@ -61,6 +64,10 @@ Limit = Annotated[int, Query(ge=1, le=50)]
 # One exam ("" for both) and the client's answer limit (`GameRoundRequest`).
 Kind = Annotated[Literal["", "architect", "developer"], Query()]
 MaxAnswers = Annotated[int, Query(ge=2, le=6)]
+# The game's anonymous player id ("" for none), and whether counts leave out what they
+# learned (`GameRoundRequest.new_only`).
+PlayerIdQuery = Annotated[str, Query(pattern=r"^$|" + PLAYER_ID_PATTERN)]
+PlayerIdPath = Annotated[str, Path(pattern=PLAYER_ID_PATTERN)]
 
 
 @router.post("/rounds", status_code=201, dependencies=[Depends(round_rate_limit)])
@@ -69,7 +76,7 @@ async def create_round(body: GameRoundRequest, service: CardServiceDep) -> GameC
     `no_questions` when nothing matches. With `empty` the round starts with no questions
     and serves no batches: the client adds each one with `/questions`."""
     if body.empty:
-        return await service.create_empty_round(body.max_answers)
+        return await service.create_empty_round(body.max_answers, body.player_id)
     return await service.create_round(
         body.count,
         body.section,
@@ -82,6 +89,8 @@ async def create_round(body: GameRoundRequest, service: CardServiceDep) -> GameC
         body.tag,
         body.kind,
         body.max_answers,
+        body.player_id,
+        body.new_only,
     )
 
 
@@ -163,12 +172,21 @@ async def get_question(
     return await service.get_question(question_id, max_answers)
 
 
-# The counts below take the round's `assessment_type`, `kind` and `max_answers`: a question
-# is counted only where a round with the same fields would serve it.
+# The counts below take the round's `assessment_type`, `kind`, `max_answers`, `player_id`
+# and `new_only`: a question is counted only where a round with the same fields would
+# serve it.
 
 
-def scope_of(assessment_type: str | None, kind: str, max_answers: int) -> Scope:
-    return Scope(assessment_type or "", kind, max_answers)
+async def scope_of(
+    service: CardServiceDep,
+    assessment_type: str | None,
+    kind: str,
+    max_answers: int,
+    player_id: str = "",
+    new_only: bool = False,
+) -> Scope:
+    scope = Scope(assessment_type or "", kind, max_answers)
+    return await service.scope_for(scope, player_id, new_only)
 
 
 @router.get("/sections")
@@ -177,10 +195,11 @@ async def list_sections(
     assessment_type: AssessmentType = None,
     kind: Kind = "",
     max_answers: MaxAnswers = 4,
+    player_id: PlayerIdQuery = "",
+    new_only: bool = False,
 ) -> GameSectionList:
-    return GameSectionList(
-        items=await service.sections(scope_of(assessment_type, kind, max_answers))
-    )
+    scope = await scope_of(service, assessment_type, kind, max_answers, player_id, new_only)
+    return GameSectionList(items=await service.sections(scope))
 
 
 @router.get("/objectives")
@@ -189,9 +208,12 @@ async def list_objectives(
     assessment_type: AssessmentType = None,
     kind: Kind = "",
     max_answers: MaxAnswers = 4,
+    player_id: PlayerIdQuery = "",
+    new_only: bool = False,
 ) -> GameObjectiveList:
     """The objective catalog with how many served questions each objective has."""
-    return await service.objectives(scope_of(assessment_type, kind, max_answers))
+    scope = await scope_of(service, assessment_type, kind, max_answers, player_id, new_only)
+    return await service.objectives(scope)
 
 
 @router.get("/problems")
@@ -200,11 +222,14 @@ async def list_problems(
     assessment_type: AssessmentType = None,
     kind: Kind = "",
     max_answers: MaxAnswers = 4,
+    player_id: PlayerIdQuery = "",
+    new_only: bool = False,
 ) -> GameProblemList:
     """The vault's problem groups in its order, with how many served questions each lists:
     key, title, order and crate colour only (a problem's summary and synthesis name the
     fix). Send a key as `problem` to start a round of them."""
-    return await service.problems(scope_of(assessment_type, kind, max_answers))
+    scope = await scope_of(service, assessment_type, kind, max_answers, player_id, new_only)
+    return await service.problems(scope)
 
 
 @router.get("/tags")
@@ -213,10 +238,13 @@ async def list_tags(
     assessment_type: AssessmentType = None,
     kind: Kind = "",
     max_answers: MaxAnswers = 4,
+    player_id: PlayerIdQuery = "",
+    new_only: bool = False,
 ) -> GameTagList:
     """The vault's tags of served questions, with counts. Send one as `tag` to start a
     round of them."""
-    return await service.tags(scope_of(assessment_type, kind, max_answers))
+    scope = await scope_of(service, assessment_type, kind, max_answers, player_id, new_only)
+    return await service.tags(scope)
 
 
 @router.get("/story")
@@ -225,10 +253,29 @@ async def get_story(
     assessment_type: AssessmentType = None,
     kind: Kind = "",
     max_answers: MaxAnswers = 4,
+    player_id: PlayerIdQuery = "",
+    new_only: bool = False,
 ) -> GameStory:
     """The company, its chapters and stages with their served question counts. The
     developer exam has no chapters, so its counts are all 0."""
-    return await service.story(scope_of(assessment_type, kind, max_answers))
+    scope = await scope_of(service, assessment_type, kind, max_answers, player_id, new_only)
+    return await service.story(scope)
+
+
+@router.get("/players/{player_id}/learned", dependencies=[Depends(round_rate_limit)])
+async def get_learned(player_id: PlayerIdPath, service: CardServiceDep) -> GameLearned:
+    """How many questions the player has learned (a correct scored answer in one of their
+    rounds), in all and per exam. A player nobody has seen has learned none."""
+    return await service.learned_counts(player_id)
+
+
+@router.post("/players/{player_id}/learned/reset", dependencies=[Depends(round_rate_limit)])
+async def reset_learned(
+    player_id: PlayerIdPath, body: GameLearnedResetRequest, service: CardServiceDep
+) -> GameLearned:
+    """Forget what the player learned, of one exam (`kind`) or every exam, so "new only"
+    rounds serve those questions again. Returns what is still learned."""
+    return await service.reset_learned(player_id, body.kind)
 
 
 @search_router.get("/game-questions")
@@ -263,4 +310,5 @@ async def search_cards_by_body(service: CardSearchDep, body: GameSearchRequest) 
         limit=body.limit,
         kind=body.kind,
         max_answers=body.max_answers,
+        player_id=body.player_id,
     )

@@ -1,9 +1,11 @@
 import pytest
-from fakes import FakeCollection
+from fakes import FakeCollection, FakeStore
 
 from claude_exam.api.dependencies import (
     get_async_decomposition_collection,
     get_async_game_question_collection,
+    get_async_learned_collection,
+    get_async_learned_resets_collection,
     get_async_objectives_collection,
     get_async_problem_colours_collection,
     get_async_problems_collection,
@@ -29,6 +31,9 @@ def fresh_app_state():
     app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection([])
     app.dependency_overrides[get_async_problem_colours_collection] = lambda: FakeCollection([])
     app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection([])
+    # Nobody has learned anything; a test that plays as a player supplies one store.
+    app.dependency_overrides[get_async_learned_collection] = lambda: FakeStore()
+    app.dependency_overrides[get_async_learned_resets_collection] = lambda: FakeStore()
     yield
     app.state.api_key = None
     app.dependency_overrides.clear()

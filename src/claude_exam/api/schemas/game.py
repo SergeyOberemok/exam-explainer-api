@@ -29,6 +29,10 @@ GameKind = Literal["", "architect", "developer"]
 # How many answer cards the client lays out (`game.domain.game_max_answers`): questions
 # with more answers are not served to it. 4 for a client that doesn't say.
 GameMaxAnswers = Annotated[int, Field(ge=2, le=6)]
+# The game's anonymous player id (`learned_repository.py`): made up on the device, so
+# only letters, digits and hyphens. Empty means no player: nothing is learned or left out.
+PLAYER_ID_PATTERN = r"^[A-Za-z0-9-]{16,64}$"
+GamePlayerId = Annotated[str, Field(pattern=r"^$|" + PLAYER_ID_PATTERN)]
 
 
 class GameRoundRequest(BaseModel):
@@ -54,6 +58,11 @@ class GameRoundRequest(BaseModel):
     # plays with `/questions`, from either exam. `count` and the filters are then ignored,
     # and the round serves no batches.
     empty: bool = False
+    # Whose round it is: a correct scored answer marks the question learned for them.
+    player_id: GamePlayerId = ""
+    # Leave out the questions the player has learned (needs `player_id`), in the round,
+    # its batches and its counts. Ignored by an `empty` round.
+    new_only: bool = False
 
 
 class GameSearchRequest(SearchRequest):
@@ -62,6 +71,22 @@ class GameSearchRequest(SearchRequest):
 
     kind: GameKind = ""
     max_answers: GameMaxAnswers = 4
+    # With a player, the response lists which hits they have learned (`learned_ids`).
+    player_id: GamePlayerId = ""
+
+
+class GameLearned(BaseModel):
+    """How many questions a player has learned, in all and per exam."""
+
+    total: int
+    architect: int
+    developer: int
+
+
+class GameLearnedResetRequest(BaseModel):
+    """Forget what a player learned: one exam's questions, or every exam's ("")."""
+
+    kind: GameKind = ""
 
 
 class GameRoundBatchRequest(BaseModel):
@@ -175,6 +200,9 @@ class GameStory(BaseModel):
     company: str
     intro: str
     chapters: list[GameChapter]
+    # Every playable question the counts cover, with a chapter or without (a developer
+    # question has none): what a board of all questions can hold.
+    total: int = 0
 
 
 class GamePart(BaseModel):
@@ -330,6 +358,8 @@ class GameCardKey(BaseModel):
 class GameCardList(BaseModel):
     items: list[GameCard]
     total: int
+    # A search with a player: the ids of the items they have learned.
+    learned_ids: list[str] = []
 
 
 class GameCardRound(BaseModel):

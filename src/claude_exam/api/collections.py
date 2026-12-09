@@ -16,6 +16,12 @@ DECOMPOSITION = "question_decomposition"
 GAME_QUESTION = "game_question"
 # Game rounds (`RoundRepository`, expire 30 days after they were last played).
 ROUNDS = "game_rounds"
+# The questions each (anonymous) player has learned (`LearnedRepository`): kept until the
+# player resets them.
+LEARNED = "learned_questions"
+# When each player last reset what they learned, per exam ("" for every exam), so a
+# repeat of an answer given before the reset doesn't mark its question again.
+LEARNED_RESETS = "learned_resets"
 # Pipeline jobs (`JobRepository`).
 JOBS = "simplification_jobs"
 # What the study vault's improvement passes found, pushed after each pass

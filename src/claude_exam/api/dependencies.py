@@ -24,6 +24,7 @@ from claude_exam.api.game.errors import (
     QuestionNotFound,
     RoundNotFound,
 )
+from claude_exam.api.game.learned_repository import LearnedRepository
 from claude_exam.api.game.repository import RoundRepository
 from claude_exam.api.ids import object_id
 from claude_exam.api.llm.errors import ProviderNotIca
@@ -122,6 +123,24 @@ def get_async_rounds_collection(request: Request) -> AsyncCollection:
 
 AsyncRoundsCollectionDep = Annotated[
     AsyncCollection, Depends(get_async_rounds_collection)
+]
+
+
+def get_async_learned_collection(request: Request) -> AsyncCollection:
+    """The questions each player has learned."""
+    return database(request)[collections.LEARNED]
+
+
+AsyncLearnedCollectionDep = Annotated[AsyncCollection, Depends(get_async_learned_collection)]
+
+
+def get_async_learned_resets_collection(request: Request) -> AsyncCollection:
+    """When each player last reset what they learned."""
+    return database(request)[collections.LEARNED_RESETS]
+
+
+AsyncLearnedResetsCollectionDep = Annotated[
+    AsyncCollection, Depends(get_async_learned_resets_collection)
 ]
 
 
@@ -403,6 +422,15 @@ def get_round_repository(rounds: AsyncRoundsCollectionDep) -> RoundRepository:
 RoundRepositoryDep = Annotated[RoundRepository, Depends(get_round_repository)]
 
 
+def get_learned_repository(
+    learned: AsyncLearnedCollectionDep, resets: AsyncLearnedResetsCollectionDep
+) -> LearnedRepository:
+    return LearnedRepository(learned, resets)
+
+
+LearnedRepositoryDep = Annotated[LearnedRepository, Depends(get_learned_repository)]
+
+
 def get_card_findings(
     problems: ProblemRepoDep, findings: QuestionFindingsRepoDep, colours: ProblemColourRepoDep
 ) -> CardFindings:
@@ -418,19 +446,23 @@ def get_card_service(
     rounds: RoundRepositoryDep,
     questions: QuestionRepositoryDep,
     findings: CardFindingsDep,
+    learned: LearnedRepositoryDep,
 ) -> CardService:
     """The `/v2/game` service, over the composed `game_question` documents."""
-    return CardService(cards, rounds, questions, findings)
+    return CardService(cards, rounds, questions, findings, learned)
 
 
 CardServiceDep = Annotated[CardService, Depends(get_card_service)]
 
 
 def get_card_search(
-    cards: CardRepositoryDep, questions: QuestionRepositoryDep, findings: CardFindingsDep
+    cards: CardRepositoryDep,
+    questions: QuestionRepositoryDep,
+    findings: CardFindingsDep,
+    learned: LearnedRepositoryDep,
 ) -> CardSearch:
     """The `/v2` game search (`game/card_search.py`)."""
-    return CardSearch(cards, questions, findings)
+    return CardSearch(cards, questions, findings, learned)
 
 
 CardSearchDep = Annotated[CardSearch, Depends(get_card_search)]

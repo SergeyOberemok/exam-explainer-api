@@ -48,6 +48,27 @@
               "title": "Max Answers",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "player_id",
+            "required": false,
+            "schema": {
+              "default": "",
+              "pattern": "^$|^[A-Za-z0-9-]{16,64}$",
+              "title": "Player Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "new_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "New Only",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -73,6 +94,104 @@
           }
         },
         "summary": "List Objectives",
+        "tags": [
+          "game v2"
+        ]
+      }
+    },
+    "/v2/game/players/{player_id}/learned": {
+      "get": {
+        "description": "How many questions the player has learned (a correct scored answer in one of their\nrounds), in all and per exam. A player nobody has seen has learned none.",
+        "operationId": "get_learned_v2_game_players__player_id__learned_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "player_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{16,64}$",
+              "title": "Player Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameLearned"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Learned",
+        "tags": [
+          "game v2"
+        ]
+      }
+    },
+    "/v2/game/players/{player_id}/learned/reset": {
+      "post": {
+        "description": "Forget what the player learned, of one exam (`kind`) or every exam, so \"new only\"\nrounds serve those questions again. Returns what is still learned.",
+        "operationId": "reset_learned_v2_game_players__player_id__learned_reset_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "player_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{16,64}$",
+              "title": "Player Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameLearnedResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameLearned"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Learned",
         "tags": [
           "game v2"
         ]
@@ -125,6 +244,27 @@
               "minimum": 2,
               "title": "Max Answers",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "player_id",
+            "required": false,
+            "schema": {
+              "default": "",
+              "pattern": "^$|^[A-Za-z0-9-]{16,64}$",
+              "title": "Player Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "new_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "New Only",
+              "type": "boolean"
             }
           }
         ],
@@ -725,6 +865,27 @@
               "title": "Max Answers",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "player_id",
+            "required": false,
+            "schema": {
+              "default": "",
+              "pattern": "^$|^[A-Za-z0-9-]{16,64}$",
+              "title": "Player Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "new_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "New Only",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -803,6 +964,27 @@
               "title": "Max Answers",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "player_id",
+            "required": false,
+            "schema": {
+              "default": "",
+              "pattern": "^$|^[A-Za-z0-9-]{16,64}$",
+              "title": "Player Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "new_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "New Only",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -880,6 +1062,27 @@
               "minimum": 2,
               "title": "Max Answers",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "player_id",
+            "required": false,
+            "schema": {
+              "default": "",
+              "pattern": "^$|^[A-Za-z0-9-]{16,64}$",
+              "title": "Player Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "new_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "New Only",
+              "type": "boolean"
             }
           }
         ],
@@ -1567,6 +1770,14 @@
           "title": "Items",
           "type": "array"
         },
+        "learned_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Learned Ids",
+          "type": "array"
+        },
         "total": {
           "title": "Total",
           "type": "integer"
@@ -1794,6 +2005,47 @@
         }
       },
       "title": "GameFlow",
+      "type": "object"
+    },
+    "GameLearned": {
+      "description": "How many questions a player has learned, in all and per exam.",
+      "properties": {
+        "architect": {
+          "title": "Architect",
+          "type": "integer"
+        },
+        "developer": {
+          "title": "Developer",
+          "type": "integer"
+        },
+        "total": {
+          "title": "Total",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total",
+        "architect",
+        "developer"
+      ],
+      "title": "GameLearned",
+      "type": "object"
+    },
+    "GameLearnedResetRequest": {
+      "description": "Forget what a player learned: one exam's questions, or every exam's (\"\").",
+      "properties": {
+        "kind": {
+          "default": "",
+          "enum": [
+            "",
+            "architect",
+            "developer"
+          ],
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "title": "GameLearnedResetRequest",
       "type": "object"
     },
     "GameObjective": {
@@ -2146,6 +2398,11 @@
           "title": "Max Answers",
           "type": "integer"
         },
+        "new_only": {
+          "default": false,
+          "title": "New Only",
+          "type": "boolean"
+        },
         "objective": {
           "default": "",
           "maxLength": 100,
@@ -2156,6 +2413,12 @@
           "default": false,
           "title": "Ordered",
           "type": "boolean"
+        },
+        "player_id": {
+          "default": "",
+          "pattern": "^$|^[A-Za-z0-9-]{16,64}$",
+          "title": "Player Id",
+          "type": "string"
         },
         "problem": {
           "default": "",
@@ -2290,6 +2553,12 @@
           "title": "Max Answers",
           "type": "integer"
         },
+        "player_id": {
+          "default": "",
+          "pattern": "^$|^[A-Za-z0-9-]{16,64}$",
+          "title": "Player Id",
+          "type": "string"
+        },
         "q": {
           "maxLength": 2000,
           "minLength": 2,
@@ -2365,6 +2634,11 @@
         "intro": {
           "title": "Intro",
           "type": "string"
+        },
+        "total": {
+          "default": 0,
+          "title": "Total",
+          "type": "integer"
         }
       },
       "required": [

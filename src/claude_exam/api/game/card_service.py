@@ -7,6 +7,7 @@ complete. Its `public` part is sent; its `key` goes into the
 round entry and comes back, for the answer given, in the answer result.
 """
 
+import logging
 from collections.abc import Callable
 
 from bson import ObjectId
@@ -22,6 +23,7 @@ from claude_exam.api.game.domain import (
     dedupe,
     game_max_answers,
 )
+from claude_exam.api.game.learned_repository import LearnedRepository
 from claude_exam.api.game.repository import RoundRepository
 from claude_exam.api.game.service import (
     RoundRules,
@@ -44,6 +46,7 @@ from claude_exam.api.schemas.game import (
     GameCardRoundQuestion,
     GameChapter,
     GameFiftyFiftyResult,
+    GameLearned,
     GameObjective,
     GameObjectiveList,
     GameOutcome,
@@ -57,6 +60,9 @@ from claude_exam.api.schemas.game import (
     GameTag,
     GameTagList,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 def card_of(doc: dict) -> GameCard:
@@ -166,7 +172,8 @@ def card_answer_result(
 
 class CardService(RoundRules):
     """`questions` (the bank) is only asked whether a question exists, so adding an
-    unknown one is a 404 and an unserved one a 422."""
+    unknown one is a 404 and an unserved one a 422. `learned` keeps what each player has
+    learned (`learned_repository.py`); without it nothing is marked or left out."""
 
     def __init__(
         self,
@@ -174,11 +181,13 @@ class CardService(RoundRules):
         rounds: RoundRepository,
         questions: QuestionRepository | None = None,
         findings: CardFindings | None = None,
+        learned: LearnedRepository | None = None,
     ) -> None:
         self.cards = cards
         self.rounds = rounds
         self.questions = questions
         self.findings = findings
+        self.learned = learned
 
     async def _findings(self) -> FindingsIndex:
         return await self.findings.load() if self.findings is not None else FindingsIndex()
@@ -192,6 +201,77 @@ class CardService(RoundRules):
         self, question_id: str, answer_index: int, entry: dict, round_doc: dict
     ) -> GameCardAnswerResult:
         return card_answer_result(question_id, answer_index, entry, round_doc)
+
+    # ---------- learned questions ----------
+
+    async def learned_ids(self, player_id: str) -> list[str]:
+        """The questions `player_id` has learned ([] without a player or a store)."""
+        if not player_id or self.learned is None:
+            return []
+        return await self.learned.ids(player_id)
+
+    async def _left_out(self, filters: dict, in_round: list[str]) -> list[str]:
+        """What a round's picks and counts leave out: its own questions, and for a "new
+        only" round the ones its player has learned, read afresh each time (so a question
+        learned during the round is never served again)."""
+        if not filters.get("new_only"):
+            return list(in_round)
+        learned = await self.learned_ids(filters.get("player") or "")
+        return list(dict.fromkeys([*in_round, *learned]))
+
+    async def scope_for(self, scope: Scope, player_id: str, new_only: bool) -> Scope:
+        """`scope` without the player's learned questions when the counts are "new only"."""
+        if not new_only:
+            return scope
+        return scope._replace(exclude=tuple(await self.learned_ids(player_id)))
+
+    async def learned_counts(self, player_id: str) -> GameLearned:
+        counts = await self.learned.counts(player_id) if self.learned is not None else {}
+        return GameLearned(
+            total=sum(counts.values()),
+            architect=counts.get("architect", 0),
+            developer=counts.get("developer", 0),
+        )
+
+    async def reset_learned(self, player_id: str, kind: str = "") -> GameLearned:
+        """Forgets what the player learned (one exam, or every exam with `kind` ""), so
+        "new only" rounds serve those questions again. Returns what is still learned."""
+        if self.learned is not None:
+            await self.learned.clear(player_id, kind)
+        return await self.learned_counts(player_id)
+
+    async def _mark_learned(
+        self, round_id: ObjectId, result: GameCardAnswerResult, repeat: bool
+    ) -> None:
+        """A correct scored answer in a player's round: the question is learned. Marking is
+        idempotent, so a `repeat` (a retry's or read-back's result, whose first response or
+        mark may have been lost) marks it too, unless the player reset that exam since the
+        round began: the answer was then given before the reset, which forgot it. A failed
+        mark is logged, never the answer's failure: the round has recorded it."""
+        if self.learned is None or not result.scored or not result.is_correct:
+            return
+        try:
+            layout = await self.rounds.get_layout(round_id) or {}
+            filters = layout.get("filters") or {}
+            player = filters.get("player") or ""
+            if not player:
+                return
+            stored = await self.cards.get_many([result.question_id])
+            doc = stored.get(result.question_id)
+            # The card's exam, else the round's (a card withdrawn meanwhile); without either
+            # the mark would count in no exam and no exam's reset would clear it.
+            kind = (kind_of(doc) if doc else "") or filters.get("kind") or ""
+            if not kind:
+                logger.warning("question %s not marked learned: no exam", result.question_id)
+                return
+            if repeat:
+                reset = await self.learned.last_reset(player, kind)
+                created = layout.get("created_at")
+                if reset is not None and (created is None or created <= reset):
+                    return
+            await self.learned.mark(player, result.question_id, kind)
+        except Exception:
+            logger.exception("question %s not marked learned", result.question_id)
 
     # ---------- rounds ----------
 
@@ -217,6 +297,8 @@ class CardService(RoundRules):
         tag: str = "",
         kind: str = "",
         max_answers: int = GAME_MAX_ANSWERS,
+        player_id: str = "",
+        new_only: bool = False,
     ) -> GameCardRound:
         filters = {
             "section": section or "",
@@ -230,6 +312,10 @@ class CardService(RoundRules):
             # Kept with the round, so its batches stay in one exam and fit the client.
             "kind": kind or "",
             "max_answers": game_max_answers(max_answers),
+            # Whose round it is (their correct answers are learned), and whether it
+            # leaves out what they learned before.
+            "player": player_id or "",
+            "new_only": bool(new_only and player_id),
         }
         index = await self._findings()
         if problem or tag:
@@ -244,10 +330,11 @@ class CardService(RoundRules):
                 tagged = set(index.ids_for_tag(tag))
                 allowed = tagged if allowed is None else allowed & tagged
             filters["ids"] = sorted(allowed or ())
-        docs = await self._pick(filters, [], count)
+        left_out = await self._left_out(filters, [])
+        docs = await self._pick(filters, left_out, count)
         if not docs:
             raise errors.NoQuestions()
-        total = await self.cards.count(card_query(filters))
+        total = await self.cards.count(card_query(filters, left_out))
         round_id = await self.rounds.create(filters, {d["question_id"]: card_entry(d) for d in docs})
         return GameCardRound(
             round_id=round_id,
@@ -256,10 +343,18 @@ class CardService(RoundRules):
             fifty_fifty_charges=FIFTY_FIFTY_CHARGES,
         )
 
-    async def create_empty_round(self, max_answers: int = GAME_MAX_ANSWERS) -> GameCardRound:
+    async def create_empty_round(
+        self, max_answers: int = GAME_MAX_ANSWERS, player_id: str = ""
+    ) -> GameCardRound:
         """A round with no questions (the game's freeflow): the client adds each one it
-        plays with `add_question`, from either exam. It serves no batches."""
-        filters = {"empty": True, "kind": "", "max_answers": game_max_answers(max_answers)}
+        plays with `add_question`, from either exam. It serves no batches. A player's
+        correct answers in it are learned too."""
+        filters = {
+            "empty": True,
+            "kind": "",
+            "max_answers": game_max_answers(max_answers),
+            "player": player_id or "",
+        }
         round_id = await self.rounds.create(filters, {})
         return GameCardRound(
             round_id=round_id, items=[], total=0, fifty_fifty_charges=FIFTY_FIFTY_CHARGES
@@ -281,7 +376,9 @@ class CardService(RoundRules):
             return GameCardBatch(
                 batch_index=batch_index,
                 items=await self._cards([stored[i] for i in kept]),
-                remaining=await self.cards.count(card_query(filters, in_round)),
+                remaining=await self.cards.count(
+                    card_query(filters, await self._left_out(filters, in_round))
+                ),
             )
         if batch_index > len(batches):
             raise errors.BatchOutOfOrder()
@@ -289,7 +386,8 @@ class CardService(RoundRules):
         room = MAX_ROUND_QUESTIONS - len(in_round)
         if room <= 0:
             raise errors.RoundFull()
-        docs = await self._pick(filters, in_round, min(count, room))
+        left_out = await self._left_out(filters, in_round)
+        docs = await self._pick(filters, left_out, min(count, room))
         if not docs:
             return GameCardBatch(batch_index=batch_index, items=[], remaining=0)
         entries = {d["question_id"]: card_entry(d) for d in docs}
@@ -298,7 +396,7 @@ class CardService(RoundRules):
         return GameCardBatch(
             batch_index=batch_index,
             items=await self._cards(docs),
-            remaining=await self.cards.count(card_query(filters, in_round + list(entries))),
+            remaining=await self.cards.count(card_query(filters, left_out + list(entries))),
         )
 
     async def add_question(self, round_id: ObjectId, question_id: str) -> GameCardRoundQuestion:
@@ -358,7 +456,9 @@ class CardService(RoundRules):
             fifty_fifty_remaining=doc.get("fifty_fifty_remaining", 0),
             correct_streak=doc.get("correct_streak", 0),
             batch_count=len(doc.get("batches") or []),
-            remaining=await self.cards.count(card_query(doc.get("filters") or {}, ids)),
+            remaining=await self.cards.count(
+                card_query(doc.get("filters") or {}, await self._left_out(doc.get("filters") or {}, ids))
+            ),
         )
 
     # A question held after it entered a round is not played on: no new answer or 50/50.
@@ -376,7 +476,19 @@ class CardService(RoundRules):
             return question_id in (doc.get("answers") or {})
 
         await self._refuse_held(round_id, question_id, recorded)
-        return await super().answer(round_id, question_id, answer_index)
+        # Scored before this request: its result repeats what the round recorded.
+        before = await self.rounds.get_for_question(round_id, question_id)
+        repeat = question_id in ((before or {}).get("answers") or {})
+        result = await super().answer(round_id, question_id, answer_index)
+        await self._mark_learned(round_id, result, repeat=repeat)
+        return result
+
+    async def recorded_answer(self, round_id: ObjectId, question_id: str) -> GameCardAnswerResult:
+        """The recorded answer, read back by a client whose own answer was refused (409
+        `already_answered`): it marks the question learned too, should the first one not have."""
+        result = await super().recorded_answer(round_id, question_id)
+        await self._mark_learned(round_id, result, repeat=True)
+        return result
 
     async def fifty_fifty(self, round_id: ObjectId, question_id: str) -> GameFiftyFiftyResult:
         await self._refuse_held(
@@ -479,7 +591,8 @@ class CardService(RoundRules):
 
     async def story(self, scope: Scope = Scope()) -> GameStory:
         counts: dict[tuple, int] = {}
-        for doc in await self.cards.summaries(scope):
+        docs = await self.cards.summaries(scope)
+        for doc in docs:
             key = (doc.get("scenario"), doc.get("stage"))
             counts[key] = counts.get(key, 0) + 1
         chapters = []
@@ -499,4 +612,6 @@ class CardService(RoundRules):
                     stages=stages,
                 )
             )
-        return GameStory(company=COMPANY, intro=COMPANY_INTRO, chapters=chapters)
+        return GameStory(
+            company=COMPANY, intro=COMPANY_INTRO, chapters=chapters, total=len(docs)
+        )

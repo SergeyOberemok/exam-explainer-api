@@ -304,3 +304,33 @@ async def test_game_documents_get_their_question_kind_and_rounds_keep_one_exam(d
     assert [(c.id, c.kind) for c in dev.items] == [(developer, "developer")]
     arch = await svc.create_round(10, "", "", kind="architect")
     assert sorted(c.id for c in arch.items) == sorted([architect, orphan])
+
+
+async def test_learned_questions_mark_once_count_and_reset(db):
+    """Marking is an upsert keyed by player and question (the unique index makes it
+    race-safe), counted per exam, and a reset forgets one exam or all."""
+    from claude_exam.api.game.learned_repository import LearnedRepository
+
+    collection = db["learned_questions"]
+    await collection.create_index([("player_id", 1), ("question_id", 1)], unique=True)
+    resets = db["learned_resets"]
+    await resets.create_index([("player_id", 1), ("kind", 1)], unique=True)
+    learned = LearnedRepository(collection, resets)
+    player = "p" * 32
+    assert await learned.last_reset(player, "architect") is None
+    a, b, c = (str(ObjectId()) for _ in range(3))
+    for question_id, kind in ((a, "architect"), (a, "architect"), (b, "architect"), (c, "developer")):
+        await learned.mark(player, question_id, kind)
+    await learned.mark("q" * 32, a, "architect")
+    assert sorted(await learned.ids(player)) == sorted([a, b, c])
+    assert await learned.counts(player) == {"architect": 2, "developer": 1}
+    await learned.clear(player, "developer")
+    assert await learned.counts(player) == {"architect": 2, "developer": 0}
+    assert await learned.last_reset(player, "architect") is None
+    developer = await learned.last_reset(player, "developer")
+    assert developer is not None
+    await learned.clear(player)
+    assert await learned.last_reset(player, "architect") is not None
+    assert await learned.last_reset(player, "developer") >= developer
+    assert await learned.ids(player) == []
+    assert await learned.ids("q" * 32) == [a]

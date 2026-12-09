@@ -25,13 +25,14 @@ from pathlib import Path
 
 import pytest
 from bson import ObjectId
-from fakes import FakeCollection, FakeRounds
+from fakes import FakeCollection, FakeRounds, FakeStore
 from fastapi.testclient import TestClient
 from test_jobs import decomposition_reply, flow_reply, playout_reply, resolution_reply
 
 from claude_exam.api.dependencies import (
     get_async_collection,
     get_async_game_question_collection,
+    get_async_learned_collection,
     get_async_problem_colours_collection,
     get_async_problems_collection,
     get_async_question_findings_collection,
@@ -463,6 +464,31 @@ def test_game_v2_empty_round_responses(client_developer):
     assert [a["question_id"] for a in state["answers"]] == [str(Q1)]
     assert (state["batch_count"], state["remaining"]) == (1, 0)
     check("v2_round_state_empty.json", {**state, "round_id": ROUND_ID})
+
+
+PLAYER = "0123456789abcdef0123456789abcdef"
+
+
+def test_game_v2_learned_responses(client_v2):
+    """A player's correct answer is learned: their counts, a search that marks it, "new
+    only" rounds and counts without it, and the reset."""
+    learned = FakeStore()
+    app.dependency_overrides[get_async_learned_collection] = lambda: learned
+    client = client_v2
+    rid = client.post("/v2/game/rounds", json={"count": 2, "player_id": PLAYER}).json()["round_id"]
+    client.post(f"/v2/game/rounds/{rid}/answers", json={"question_id": str(Q1), "answer_index": 1})
+    check("v2_learned.json", client.get(f"/v2/game/players/{PLAYER}/learned").json())
+    found = client.post("/v2/search/game-questions", json={"q": "key", "player_id": PLAYER}).json()
+    assert found["learned_ids"] == [str(Q1)]
+    check("v2_search_learned.json", found)
+    # The bank's only question is learned: a "new only" round has nothing left.
+    fresh = client.post("/v2/game/rounds", json={"count": 2, "player_id": PLAYER, "new_only": True})
+    assert (fresh.status_code, fresh.json()["code"]) == (404, "no_questions")
+    counts = client.get("/v2/game/story", params={"player_id": PLAYER, "new_only": True}).json()
+    assert sum(c["count"] for c in counts["chapters"]) == 0
+    check("v2_learned_reset.json", client.post(
+        f"/v2/game/players/{PLAYER}/learned/reset", json={"kind": ""}
+    ).json())
 
 
 def test_validation_error_response(client_v2):

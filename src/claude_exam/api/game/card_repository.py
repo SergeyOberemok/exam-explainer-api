@@ -47,6 +47,8 @@ class Scope(NamedTuple):
     assessment_type: str = ""
     kind: str = ""
     max_answers: int = GAME_MAX_ANSWERS
+    # Question ids left out (a player's learned questions, for "new only" counts).
+    exclude: tuple[str, ...] = ()
 
 
 def kind_query(kind: str) -> object:
@@ -81,7 +83,10 @@ def served_query(assessment_type: str = "", kind: str = "", max_answers: int = G
 
 
 def scope_query(scope: Scope) -> dict:
-    return served_query(scope.assessment_type, scope.kind, scope.max_answers)
+    query = served_query(scope.assessment_type, scope.kind, scope.max_answers)
+    if scope.exclude:
+        query["question_id"] = {"$nin": list(scope.exclude)}
+    return query
 
 
 # What a card query never needs to read back.

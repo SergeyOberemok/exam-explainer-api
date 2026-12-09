@@ -12,7 +12,10 @@ A `game_rounds` document:
                   "ids": [question_id, ...]},     # only with `problem` or `tag`
                                               # an empty round (freeflow) has only
                                               # {"empty": true, "kind": "", "max_answers"};
-                                              # older rounds lack the later fields
+                                              # older rounds lack the later fields;
+                                              # "player" (the anonymous player id, "" for
+                                              # none) and "new_only" (leave out what the
+                                              # player learned) too
       "questions": {question_id: {correct, correct_indices, count, key, text_hash}},
                                               # never sent before answering; `text_hash`:
                                               # the text the key belongs to (rounds made
@@ -103,9 +106,10 @@ class RoundRepository:
         )
 
     async def get_layout(self, round_id: ObjectId) -> dict | None:
-        """Which questions the round holds, its batches and filters, without the answer keys."""
+        """Which questions the round holds, its batches, filters and creation time, without
+        the answer keys."""
         return await self.rounds.find_one(
-            {"_id": round_id}, {"question_ids": 1, "batches": 1, "filters": 1}
+            {"_id": round_id}, {"question_ids": 1, "batches": 1, "filters": 1, "created_at": 1}
         )
 
     async def get_entries(self, round_id: ObjectId, question_ids: list[str]) -> dict | None:

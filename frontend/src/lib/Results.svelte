@@ -162,6 +162,16 @@
     {/snippet}
   </Panel>
 
+  <!-- `OptionFlows`: key-free and unjudged, shown on the answer cards before answering. -->
+  <Panel id="option_flows" title="Answer steps (before answering)" {source} value={r.option_flows}>
+    {#snippet children(x)}
+      {#each x.options as o, i}
+        <h3>{LETTER(o.index)} <span class="font-normal">{o.trigger}</span> <Chip>{o.nodes.length} nodes</Chip></h3>
+        <div class="my-2"><Diagram source={m.options?.[i]} /></div>
+      {/each}
+    {/snippet}
+  </Panel>
+
   <Panel id="resolution" title="Resolution" {source} value={r.resolution}>
     {#snippet children(x)}
       <p><strong>Rule: </strong>{x.rule}</p>

@@ -10,8 +10,10 @@ The document is shaped for how a player meets the question (`schemas.game.GameCa
 1. `briefing`: the question's semantic parts in the order context, current state,
    constraint, problem, consequence, goal, shown one by one, then the `ask`.
 2. `tools`: one per answer: its text, what it proposes (`label`, the decomposition's
-   unjudged `answer_options[].mechanism`) and the `cast` members it is made of
-   (`components`: concepts included, which tell the answers apart).
+   unjudged `answer_options[].mechanism`), the `cast` members it is made of
+   (`components`: concepts included, which tell the answers apart) and the steps it
+   performs (`steps`, from `option_flows.py`: drawn key-free and gated to describe,
+   never judge; empty without them).
 3. `map`: the pre-answer flow, unchanged.
 4. After answering, `key.outcomes[answer]`: the answer's verdict, `impact` and
    `consequence` (written by the resolve step), its misconception and its gaps, and
@@ -19,11 +21,13 @@ The document is shaped for how a player meets the question (`schemas.game.GameCa
 
 `public` is everything sent before answering; `key` stays in the round entry. Nothing
 in `public` comes from the answer key: the parts, cast, tools and map are built from
-the key-free steps, and `tests/test_compose.py` checks it with sentinel strings.
+the key-free steps (the answer steps included), and `tests/test_compose.py` checks it
+with sentinel strings.
 
 A question is composed only when everything is there: a playable question, a current
 decomposition with icons, flow and a resolution with consequences, a usable story
-record and objectives (a play-out is used when there, not required). Otherwise the step answers 422 with what is missing, and an
+record and objectives (a play-out and the answer steps are used when there, not
+required). Otherwise the step answers 422 with what is missing, and an
 older document of the question is deleted (the game stops serving it).
 
 The input key is a hash of the composed document itself, so the stored one is current
@@ -70,6 +74,7 @@ from claude_exam.api.pipeline.decompose import (
 from claude_exam.api.pipeline.errors import NotProcessable
 from claude_exam.api.pipeline.icons import listed_actions
 from claude_exam.api.pipeline.leaks import answer_only_entities
+from claude_exam.api.pipeline.option_flows import as_flow, read_option_flows
 from claude_exam.api.pipeline.question_view import key_free, the_ask
 from claude_exam.api.pipeline.records import GameQuestionRepository
 from claude_exam.api.pipeline.step_key import step_key
@@ -86,6 +91,7 @@ from claude_exam.api.schemas.game import (
     GameCard,
     GameCardKey,
     GameCastMember,
+    GameFlow,
     GameOutcome,
     GameTool,
 )
@@ -230,6 +236,7 @@ def compose(
     )
 
     proposals = {o.index: o for o in semantic.answer_options}
+    steps = read_option_flows(decomposition, count)
     tools = []
     for i, text in enumerate(answers):
         option = proposals.get(i)
@@ -242,6 +249,7 @@ def compose(
                 or entities.answers[i].icon
                 or "",
                 components=[r for r in (option.entity_ids if option else []) if r in refs],
+                steps=game_flow(as_flow(steps[i]).model_dump()) if steps else GameFlow(),
             )
         )
 

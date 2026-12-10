@@ -330,6 +330,23 @@ class Playout(BaseModel):
     options: list[OptionPlayout]
 
 
+class OptionFlow(BaseModel):
+    """The steps one answer's strategy performs, drawn as a small flow
+    (`pipeline/option_flows.py`). Key-free and unjudged: it shows what the team would
+    do and what that produces, never whether it solves the problem."""
+
+    index: int
+    trigger: str
+    nodes: list[FlowNode]
+    edges: list[FlowEdge]
+
+
+class OptionFlows(BaseModel):
+    """One step diagram per answer of a question, shown before answering."""
+
+    options: list[OptionFlow]
+
+
 class QuestionIcons(BaseModel):
     """The icon step's picks by decomposition id (`icons.py`): every entity of the
     decomposition (concepts included) and every scenario event (an action), plus the
@@ -374,10 +391,15 @@ class DecompositionRecord(BaseModel):
     playout: Playout | None = None
     playout_ica: CallMeta | None = None
     playout_input_key: str | None = None
+    # The steps of each answer drawn as a flow (`option_flows.py`; key-free, built on
+    # the decomposition only).
+    option_flows: OptionFlows | None = None
+    option_flows_ica: CallMeta | None = None
+    option_flows_input_key: str | None = None
     created_at: datetime
     updated_at: datetime
 
-    @field_validator("flow", "resolution", "playout", mode="wrap")
+    @field_validator("flow", "resolution", "playout", "option_flows", mode="wrap")
     @classmethod
     def _outdated_part_reads_as_none(cls, value, handler):
         # A flow or resolution of an older shape (edges once said from/to) is outdated
@@ -385,5 +407,5 @@ class DecompositionRecord(BaseModel):
         try:
             return handler(value)
         except ValidationError as exc:
-            logger.warning("ignoring a malformed stored flow, resolution or play-out: %s", exc)
+            logger.warning("ignoring a malformed stored flow, resolution, play-out or answer steps: %s", exc)
             return None

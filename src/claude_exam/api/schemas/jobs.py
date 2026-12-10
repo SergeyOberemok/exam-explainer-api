@@ -16,13 +16,16 @@ class EntitiesBackfill(BaseModel):
 
 # Job modes (`stages.STAGES` lists the steps of each):
 # "full": everything the game needs for a question, in the order objectives -> story ->
-# decompose (with its parts and entities) -> beat -> icons -> flow -> resolve -> compose
+# decompose (with its parts and entities) -> beat -> icons -> flow -> option_flows ->
+# resolve -> playout -> compose
 # (the `game_question` document the game serves, `compose.py`). This is what an import
 # starts. With `only_missing` each step is skipped where its result is current, so the
 # same job resumes a broken one.
-# "decompose": the decomposition and what is built on it (icons, flow, resolution).
+# "decompose": the decomposition and what is built on it (icons, flow, answer steps,
+# resolution, play-out).
 # "icons", "flow", "resolve": one step of those (the flow also redoes its resolution).
 # "playout": the play-out of the strategies, then the game document.
+# "option_flows": the step diagram of each answer, then the game document.
 # "compose": only the game document, from the stored records.
 # "objectives", "story": tag questions with learning objectives, or place them in their
 # chapter's stages; each writes its own collection and needs its catalog first.
@@ -36,6 +39,7 @@ JobMode = Literal[
     "flow",
     "resolve",
     "playout",
+    "option_flows",
     "compose",
 ]
 # Which step a per-question job error comes from.
@@ -48,6 +52,7 @@ JobStage = Literal[
     "flow",
     "resolve",
     "playout",
+    "option_flows",
     "compose",
 ]
 

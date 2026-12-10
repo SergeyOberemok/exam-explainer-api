@@ -146,9 +146,12 @@ def _game(game: dict | None) -> dict | None:
                 "next_move": _text(item.get("next_move")),
             }
         )
-    labels = {t.get("index"): _text(t.get("label")) for t in public.get("tools") or [] if isinstance(t, dict)}
+    tools = {t.get("index"): t for t in public.get("tools") or [] if isinstance(t, dict)}
     for o in outcomes:
-        o["label"] = labels.get(ord(o["answer"]) - ord("a"), "")
+        tool = tools.get(ord(o["answer"]) - ord("a")) or {}
+        o["label"] = _text(tool.get("label"))
+        # The steps of the answer, as shown before answering (`option_flows.py`).
+        o["steps_mermaid"] = _mermaid(tool.get("steps"))
     return {
         "briefing": [
             {"role": p.get("role") or "", "text": _text(p.get("text"))}

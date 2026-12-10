@@ -50,35 +50,75 @@
           "text": "A labeled set with a scoring method and a minimum threshold",
           "label": "a proposal",
           "icon": "test",
-          "components": []
+          "components": [],
+          "steps": {
+            "primary": "",
+            "secondary": [],
+            "reason": "",
+            "trigger": "",
+            "nodes": [],
+            "edges": []
+          }
         },
         {
           "index": 1,
           "text": "A latency bound at a stated percentile and load",
           "label": "a proposal",
           "icon": "",
-          "components": []
+          "components": [],
+          "steps": {
+            "primary": "",
+            "secondary": [],
+            "reason": "",
+            "trigger": "",
+            "nodes": [],
+            "edges": []
+          }
         },
         {
           "index": 2,
           "text": "The strongest model, trusted as the threshold",
           "label": "a proposal",
           "icon": "model",
-          "components": []
+          "components": [],
+          "steps": {
+            "primary": "",
+            "secondary": [],
+            "reason": "",
+            "trigger": "",
+            "nodes": [],
+            "edges": []
+          }
         },
         {
           "index": 3,
           "text": "Informal approval in review sessions",
           "label": "a proposal",
           "icon": "user",
-          "components": []
+          "components": [],
+          "steps": {
+            "primary": "",
+            "secondary": [],
+            "reason": "",
+            "trigger": "",
+            "nodes": [],
+            "edges": []
+          }
         },
         {
           "index": 4,
           "text": "One layout only, the rest left out",
           "label": "a proposal",
           "icon": "file",
-          "components": []
+          "components": [],
+          "steps": {
+            "primary": "",
+            "secondary": [],
+            "reason": "",
+            "trigger": "",
+            "nodes": [],
+            "edges": []
+          }
         }
       ],
       "map": {

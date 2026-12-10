@@ -487,7 +487,7 @@ async def test_decompose_job_stores_flow_and_resolution_and_resumes():
     q = review_question()
     mongo, ica = FakeMongo([q]), ScriptedIca(flow=[ApiError("x")])
     job = await run_job(mongo, ica, [q["_id"]], "decompose")
-    assert ica.calls == ["decompose", "icons", "flow"] and job.stages_failed == {"flow": 1}
+    assert ica.calls == ["decompose", "icons", "flow", "option_flows"] and job.stages_failed == {"flow": 1}
     db = mongo.get_default_database()
     record = await db["question_decomposition"].find_one({"question_id": str(q["_id"])})
     assert record["semantic"]["question_intent"]["question_task"] and record["flow"] is None
@@ -509,12 +509,12 @@ async def test_decompose_job_stores_flow_and_resolution_and_resumes():
     class Spy(ScriptedIca):
         async def chat_model(self, model_id, prompt, system=None, **kwargs):
             system = system or ""
-            kind = "decompose" if "decomposition engine" in system else "flow" if "draw the flow" in system else "icons" if "icon catalog" in system else "resolve"
+            kind = "decompose" if "decomposition engine" in system else "flow" if "draw the flow" in system else "steps" if "draw the steps of each answer" in system else "icons" if "icon catalog" in system else "resolve"
             seen.setdefault(kind, prompt)
             return await super().chat_model(model_id, prompt, system=system, **kwargs)
 
     await run_job(FakeMongo([q]), Spy(), [q["_id"]], "decompose")
-    pre_answer = seen["decompose"] + seen["flow"] + seen["icons"]
+    pre_answer = seen["decompose"] + seen["flow"] + seen["icons"] + seen["steps"]
     assert "[CORRECT]" not in pre_answer and "Correct. b" not in pre_answer
     assert "[CORRECT]" in seen["resolve"]
 
@@ -536,7 +536,7 @@ async def test_a_new_decomposition_replaces_its_parts_and_clears_what_was_built_
     ica.calls.clear()
     await run_job(mongo, ica, [q["_id"]], "full", only_missing=True)
     # (The story step, which keeps failing for this question, is left out.)
-    assert [c for c in ica.calls if c != "story"] == ["decompose", "icons", "flow", "resolve", "playout"]
+    assert [c for c in ica.calls if c != "story"] == ["decompose", "icons", "flow", "option_flows", "resolve", "playout"]
     record = await db["question_decomposition"].find_one({"question_id": str(q["_id"])})
     assert record["parts"][0]["text"] == "Another reading."
 

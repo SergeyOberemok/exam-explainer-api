@@ -15,7 +15,8 @@ from claude_exam.api.schemas.jobs import JobMode, JobStage
 # (with its parts and entities, built in code) comes before what is built on it: the
 # icons of its entities, the pre-answer flow and the resolution that continues it. The
 # beat (key-free, the line before the question) needs the story's stage and comes after
-# the decomposition, whose answer-only entities its leak check uses. The resolution sets
+# the decomposition, whose answer-only entities its leak check uses. The answer steps
+# (key-free, one diagram per answer) read only the decomposition. The resolution sets
 # its per-answer consequences in the story, so it comes after the story; the play-out of
 # the strategies continues it. The last step
 # composes the game document (`compose.py`) from all of them.
@@ -27,18 +28,21 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
         "beat",
         "icons",
         "flow",
+        "option_flows",
         "resolve",
         "playout",
         "compose",
     ),
     "compose": ("compose",),
-    "decompose": ("decompose", "icons", "flow", "resolve", "playout"),
+    "decompose": ("decompose", "icons", "flow", "option_flows", "resolve", "playout"),
     "icons": ("icons",),
     "flow": ("flow", "resolve", "playout"),
     "resolve": ("resolve", "playout"),
     # Unlike the other step modes this one composes (no model call), so a backfill of
     # play-outs reaches the game without asking any upstream step again.
     "playout": ("playout", "compose"),
+    # The same for the answer steps: drawn from the stored decomposition, then composed.
+    "option_flows": ("option_flows", "compose"),
     "objectives": ("objectives",),
     "story": ("story", "beat"),
     "beat": ("beat",),

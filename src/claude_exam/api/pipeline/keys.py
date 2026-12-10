@@ -21,6 +21,7 @@ from claude_exam.api.pipeline import (
     flow,
     icons,
     objectives,
+    option_flows,
     playout,
     story,
 )
@@ -57,6 +58,7 @@ KEY_FIELD: dict[str, tuple[str, str]] = {
     "decompose": ("decomposition", "input_key"),
     "icons": ("decomposition", "icons_input_key"),
     "flow": ("decomposition", "flow_input_key"),
+    "option_flows": ("decomposition", "option_flows_input_key"),
     "resolve": ("decomposition", "resolution_input_key"),
     "playout": ("decomposition", "playout_input_key"),
     "compose": ("game_question", "input_key"),
@@ -73,6 +75,7 @@ def _has_result(stage: JobStage, records: Records) -> bool:
             "decompose": records.decomposition,
             "icons": decomposition.get("icons_ica"),
             "flow": decomposition.get("flow"),
+            "option_flows": decomposition.get("option_flows"),
             "resolve": decomposition.get("resolution"),
             "playout": decomposition.get("playout"),
             "compose": records.game_question,
@@ -111,6 +114,8 @@ def expected_key(stage: JobStage, doc: dict, records: Records) -> str | None:
         return icons.input_key(key_free(doc), icons.stored_entities(records.decomposition), found)
     if stage == "flow":
         return flow.flow_input_key(doc, found)
+    if stage == "option_flows":
+        return option_flows.input_key(doc, found)
     if stage == "resolve":
         drawn = _flow(records)
         if drawn is None or not is_current("flow", doc, records):

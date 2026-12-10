@@ -50,28 +50,60 @@
           "text": "Redact headers",
           "label": "a proposal",
           "icon": "permission",
-          "components": []
+          "components": [],
+          "steps": {
+            "primary": "",
+            "secondary": [],
+            "reason": "",
+            "trigger": "",
+            "nodes": [],
+            "edges": []
+          }
         },
         {
           "index": 1,
           "text": "Log everything",
           "label": "a proposal",
           "icon": "file",
-          "components": []
+          "components": [],
+          "steps": {
+            "primary": "",
+            "secondary": [],
+            "reason": "",
+            "trigger": "",
+            "nodes": [],
+            "edges": []
+          }
         },
         {
           "index": 2,
           "text": "Use a secret store",
           "label": "a proposal",
           "icon": "credential",
-          "components": []
+          "components": [],
+          "steps": {
+            "primary": "",
+            "secondary": [],
+            "reason": "",
+            "trigger": "",
+            "nodes": [],
+            "edges": []
+          }
         },
         {
           "index": 3,
           "text": "Print the key",
           "label": "a proposal",
           "icon": "terminal",
-          "components": []
+          "components": [],
+          "steps": {
+            "primary": "",
+            "secondary": [],
+            "reason": "",
+            "trigger": "",
+            "nodes": [],
+            "edges": []
+          }
         }
       ],
       "map": {

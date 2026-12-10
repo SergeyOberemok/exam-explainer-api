@@ -198,6 +198,53 @@ async def draw_question_flow(
     return await pipeline.run_step("flow", doc, model_id, max_tokens)
 
 
+@router.post("/{question_id}/option-flows")
+async def draw_option_flows(
+    doc: ExaminationDocDep,
+    pipeline: PipelineServiceDep,
+    _exclusive: ExclusiveRunDep,
+    model_id: ModelIdQuery = DEFAULT_MODEL,
+    max_tokens: MaxTokensQuery = None,
+) -> DecompositionRecord:
+    """(Re)write the step diagram of each answer of a decomposed question (key-free and
+    unjudged, `option_flows.py`; shown before answering on the answer cards). 404
+    without a current decomposition, 409 while a job runs. The game document
+    (`compose`) is outdated until the next full, option_flows or compose job."""
+    return await pipeline.run_step("option_flows", doc, model_id, max_tokens)
+
+
+@router.post("/option-flows/backfill", status_code=202)
+async def backfill_option_flows(
+    pipeline: PipelineServiceDep,
+    model_id: ModelIdQuery = DEFAULT_MODEL,
+    only_missing: Annotated[
+        bool, Query(description="Skip questions whose answer steps and game document are current")
+    ] = True,
+    source: Annotated[
+        str | None, Query(max_length=300, description="Only questions imported from this file")
+    ] = None,
+    limit: Annotated[
+        int | None, Query(ge=1, description="Process at most this many questions")
+    ] = None,
+    include_manual: IncludeManualQuery = False,
+) -> EntitiesBackfill:
+    """
+    Start a background job (mode "option_flows") that draws the steps of each answer of
+    decomposed questions and composes their game documents; no other step is asked
+    again. Track it via `GET /examination/jobs/{job_id}`.
+    """
+    return await pipeline.backfill(
+        "option_flows",
+        model_id,
+        label="option-flows-backfill",
+        only_missing=only_missing,
+        include_manual=include_manual,
+        query={"source": source} if source else None,
+        limit=limit,
+        decomposed_only=True,
+    )
+
+
 @router.post("/{question_id}/resolve")
 async def resolve_question(
     doc: ExaminationDocDep,

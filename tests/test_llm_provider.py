@@ -54,7 +54,7 @@ async def test_another_provider_drives_a_full_job_to_a_game_document():
     assert isinstance(llm, InterrogationService)
     job = await run_job(mongo, llm, [q["_id"]], "full")
     assert (job.status, job.succeeded, job.failed) == ("completed", 1, 0)
-    assert llm.script.calls == ["objectives", "story", "decompose", "beat", "icons", "flow", "resolve", "playout"]
+    assert llm.script.calls == ["objectives", "story", "decompose", "beat", "icons", "flow", "option_flows", "resolve", "playout"]
     # The schema is passed as a type; how to honour it is the provider's business.
     assert any(r.schema is not None for r in llm.requests)
     db = mongo.get_default_database()

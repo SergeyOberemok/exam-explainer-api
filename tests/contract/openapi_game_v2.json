@@ -2684,7 +2684,7 @@
       "type": "object"
     },
     "GameTool": {
-      "description": "One answer as a tool the player can use: its text, what it proposes in a few\nwords (`label`, unjudged) and the cast members it is made of.",
+      "description": "One answer as a tool the player can use: its text, what it proposes in a few\nwords (`label`, unjudged), the cast members it is made of and the steps it performs\n(`steps`, drawn key-free and unjudged by `option_flows.py`; empty lists without).",
       "properties": {
         "components": {
           "default": [],
@@ -2707,6 +2707,17 @@
           "default": "",
           "title": "Label",
           "type": "string"
+        },
+        "steps": {
+          "$ref": "#/components/schemas/GameFlow",
+          "default": {
+            "edges": [],
+            "nodes": [],
+            "primary": "",
+            "reason": "",
+            "secondary": [],
+            "trigger": ""
+          }
         },
         "text": {
           "title": "Text",

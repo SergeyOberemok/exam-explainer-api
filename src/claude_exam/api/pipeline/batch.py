@@ -19,6 +19,7 @@ from claude_exam.api.pipeline.hold_service import HoldService
 from claude_exam.api.pipeline.icons import assign_and_store
 from claude_exam.api.pipeline.jobs import JobRepository
 from claude_exam.api.pipeline.objectives import tag_and_store
+from claude_exam.api.pipeline.option_flows import option_flows_and_store
 from claude_exam.api.pipeline.playout import playout_and_store
 from claude_exam.api.pipeline.stages import (
     STAGES,
@@ -51,6 +52,7 @@ _NEEDS: dict[JobStage, JobStage] = {
     "beat": "story",
     "icons": "decompose",
     "flow": "decompose",
+    "option_flows": "decompose",
     "resolve": "flow",
     "playout": "resolve",
 }
@@ -131,6 +133,8 @@ async def run_step(
         return await assign_and_store(llm, stores.decomposition, doc, model_id, max_tokens)
     if stage == "flow":
         return await flow_and_store(llm, stores.decomposition, doc, model_id, max_tokens)
+    if stage == "option_flows":
+        return await option_flows_and_store(llm, stores.decomposition, doc, model_id, max_tokens)
     if stage == "resolve":
         return await resolve_and_store(
             llm, stores.decomposition, doc, model_id, max_tokens, place=await _story(stores, doc)

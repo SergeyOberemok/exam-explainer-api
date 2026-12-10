@@ -27,7 +27,13 @@ import pytest
 from bson import ObjectId
 from fakes import FakeCollection, FakeRounds, FakeStore
 from fastapi.testclient import TestClient
-from test_jobs import decomposition_reply, flow_reply, playout_reply, resolution_reply
+from test_jobs import (
+    decomposition_reply,
+    flow_reply,
+    option_flows_reply,
+    playout_reply,
+    resolution_reply,
+)
 
 from claude_exam.api.dependencies import (
     get_async_collection,
@@ -205,6 +211,9 @@ V2_DECOMPOSITION = {
     "flow": flow_reply(),
     "resolution": V2_RESOLUTION,
     "playout": playout_reply(3),
+    # Q1's tools carry their steps; the multi-select and developer cards have none, as
+    # a question composed before the step ran.
+    "option_flows": option_flows_reply(3),
 }
 
 

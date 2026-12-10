@@ -14,9 +14,9 @@ MANUAL = "manual"
 NOT_HELD: dict = {FIELD: {"$ne": MANUAL}}
 HELD: dict = {FIELD: MANUAL}
 # Steps of the "full" job a held question may still lack when it is released: the
-# play-out, which the game document (`compose.py`, the last step) can do without. It
-# needs every other one.
-OPTIONAL_STAGES: frozenset[str] = frozenset({"playout"})
+# play-out and the answer steps, which the game document (`compose.py`, the last step)
+# can do without. It needs every other one.
+OPTIONAL_STAGES: frozenset[str] = frozenset({"playout", "option_flows"})
 
 
 def is_held(doc: dict) -> bool:

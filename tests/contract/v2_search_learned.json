@@ -83,7 +83,66 @@
           "icon": "credential",
           "components": [
             "e1"
-          ]
+          ],
+          "steps": {
+            "primary": "process_flow",
+            "secondary": [],
+            "reason": "",
+            "trigger": "The team starts",
+            "nodes": [
+              {
+                "id": "n1",
+                "type": "start",
+                "label": "The team starts",
+                "entity_ids": [],
+                "icon": "",
+                "condition_id": "",
+                "source_status": "inferred",
+                "is_question": false,
+                "added": false
+              },
+              {
+                "id": "n2",
+                "type": "process",
+                "label": "The team sets the mode",
+                "entity_ids": [],
+                "icon": "",
+                "condition_id": "",
+                "source_status": "inferred",
+                "is_question": false,
+                "added": false
+              },
+              {
+                "id": "n3",
+                "type": "end",
+                "label": "Mode set for the session",
+                "entity_ids": [],
+                "icon": "",
+                "condition_id": "",
+                "source_status": "inferred",
+                "is_question": false,
+                "added": false
+              }
+            ],
+            "edges": [
+              {
+                "source": "n1",
+                "target": "n2",
+                "type": "next",
+                "label": "",
+                "source_status": "inferred",
+                "added": false
+              },
+              {
+                "source": "n2",
+                "target": "n3",
+                "type": "next",
+                "label": "",
+                "source_status": "inferred",
+                "added": false
+              }
+            ]
+          }
         },
         {
           "index": 1,
@@ -93,7 +152,66 @@
           "components": [
             "e1",
             "e3"
-          ]
+          ],
+          "steps": {
+            "primary": "process_flow",
+            "secondary": [],
+            "reason": "",
+            "trigger": "The team starts",
+            "nodes": [
+              {
+                "id": "n1",
+                "type": "start",
+                "label": "The team starts",
+                "entity_ids": [],
+                "icon": "",
+                "condition_id": "",
+                "source_status": "inferred",
+                "is_question": false,
+                "added": false
+              },
+              {
+                "id": "n2",
+                "type": "process",
+                "label": "The team sets the mode",
+                "entity_ids": [],
+                "icon": "",
+                "condition_id": "",
+                "source_status": "inferred",
+                "is_question": false,
+                "added": false
+              },
+              {
+                "id": "n3",
+                "type": "end",
+                "label": "Mode set for the session",
+                "entity_ids": [],
+                "icon": "",
+                "condition_id": "",
+                "source_status": "inferred",
+                "is_question": false,
+                "added": false
+              }
+            ],
+            "edges": [
+              {
+                "source": "n1",
+                "target": "n2",
+                "type": "next",
+                "label": "",
+                "source_status": "inferred",
+                "added": false
+              },
+              {
+                "source": "n2",
+                "target": "n3",
+                "type": "next",
+                "label": "",
+                "source_status": "inferred",
+                "added": false
+              }
+            ]
+          }
         },
         {
           "index": 2,
@@ -102,7 +220,66 @@
           "icon": "tags",
           "components": [
             "e1"
-          ]
+          ],
+          "steps": {
+            "primary": "process_flow",
+            "secondary": [],
+            "reason": "",
+            "trigger": "The team starts",
+            "nodes": [
+              {
+                "id": "n1",
+                "type": "start",
+                "label": "The team starts",
+                "entity_ids": [],
+                "icon": "",
+                "condition_id": "",
+                "source_status": "inferred",
+                "is_question": false,
+                "added": false
+              },
+              {
+                "id": "n2",
+                "type": "process",
+                "label": "The team sets the mode",
+                "entity_ids": [],
+                "icon": "",
+                "condition_id": "",
+                "source_status": "inferred",
+                "is_question": false,
+                "added": false
+              },
+              {
+                "id": "n3",
+                "type": "end",
+                "label": "Mode set for the session",
+                "entity_ids": [],
+                "icon": "",
+                "condition_id": "",
+                "source_status": "inferred",
+                "is_question": false,
+                "added": false
+              }
+            ],
+            "edges": [
+              {
+                "source": "n1",
+                "target": "n2",
+                "type": "next",
+                "label": "",
+                "source_status": "inferred",
+                "added": false
+              },
+              {
+                "source": "n2",
+                "target": "n3",
+                "type": "next",
+                "label": "",
+                "source_status": "inferred",
+                "added": false
+              }
+            ]
+          }
         }
       ],
       "map": {

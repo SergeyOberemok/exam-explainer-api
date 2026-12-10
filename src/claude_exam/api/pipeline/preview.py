@@ -27,6 +27,11 @@ from claude_exam.api.pipeline.entities import derive_entities
 from claude_exam.api.pipeline.errors import NeedsStep, NoDryRun, NotProcessable
 from claude_exam.api.pipeline.flow import flow_item, leak_warning, mermaid, resolve_item
 from claude_exam.api.pipeline.icons import pick_icons, stored_entities
+from claude_exam.api.pipeline.option_flows import (
+    as_flow,
+    option_flows_item,
+    option_flows_warnings,
+)
 from claude_exam.api.pipeline.playout import playout_item, playout_warnings
 from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.questions.normalization import clean_plain, clean_question
@@ -38,6 +43,7 @@ from claude_exam.api.scenario_catalog import (
 )
 from claude_exam.api.schemas.decomposition import (
     DecisionFlow,
+    OptionFlows,
     Playout,
     PromptEntities,
     QuestionIcons,
@@ -46,7 +52,16 @@ from claude_exam.api.schemas.decomposition import (
 )
 from claude_exam.api.text import squash
 
-DRY_STAGES = ("decompose", "beat", "icons", "flow", "resolve", "playout", "compose")
+DRY_STAGES = (
+    "decompose",
+    "beat",
+    "icons",
+    "flow",
+    "option_flows",
+    "resolve",
+    "playout",
+    "compose",
+)
 
 
 class Result:
@@ -61,6 +76,8 @@ class Result:
         self.flow: DecisionFlow | None = None
         self.resolution: Resolution | None = None
         self.playout: Playout | None = None
+        # The steps of each answer (`option_flows.py`).
+        self.option_flows: OptionFlows | None = None
         # The beat written by a dry run (None: the stored story's beat is used).
         self.beat: str | None = None
         # The game document (`compose.py`): composed by a dry run from the pieces above,
@@ -86,6 +103,9 @@ class Result:
             "flow": self.flow.model_dump() if self.flow is not None else None,
             "resolution": self.resolution.model_dump() if self.resolution is not None else None,
             "playout": self.playout.model_dump() if self.playout is not None else None,
+            "option_flows": (
+                self.option_flows.model_dump() if self.option_flows is not None else None
+            ),
         }
 
     @classmethod
@@ -118,6 +138,11 @@ class Result:
                     result.playout = Playout.model_validate(decomposition["playout"])
                 except ValueError:
                     result.playout = None
+            if decomposition.get("option_flows"):
+                try:
+                    result.option_flows = OptionFlows.model_validate(decomposition["option_flows"])
+                except ValueError:
+                    result.option_flows = None
         return result
 
     def as_json(self, doc: dict | None = None) -> dict:
@@ -132,6 +157,7 @@ class Result:
             "flow": dump(self.flow),
             "resolution": dump(self.resolution),
             "playout": dump(self.playout),
+            "option_flows": dump(self.option_flows),
             "beat": self.beat,
             "game": _plain(self.game),
             "game_missing": self.game_missing,
@@ -141,6 +167,10 @@ class Result:
             out["mermaid"] = {
                 "flow": mermaid(self.flow, answers) if self.flow is not None else "",
                 "resolution": mermaid(self.resolution.flow) if self.resolution is not None else "",
+                "options": [
+                    mermaid(as_flow(o))
+                    for o in (self.option_flows.options if self.option_flows is not None else [])
+                ],
             }
         return out
 
@@ -173,6 +203,7 @@ async def run_dry(
             result.entities = derive_entities(result.decomposition, q)
             result.icons = None
             result.flow = result.resolution = result.playout = None
+            result.option_flows = None
             return meta
         if stage == "beat":
             result.beat, meta = await beat_item(
@@ -193,6 +224,13 @@ async def run_dry(
             warning = leak_warning(doc, result.flow)
             if warning:
                 warnings.append(warning)
+            return meta
+        if stage == "option_flows":
+            need(result.decomposition, "a decomposition")
+            result.option_flows, meta = await option_flows_item(
+                llm, doc, result.decomposition, model
+            )
+            warnings.extend(option_flows_warnings(result.option_flows, correct_indices(doc)))
             return meta
         if stage == "resolve":
             need(result.flow, "a flow")

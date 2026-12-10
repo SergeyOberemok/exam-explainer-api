@@ -1,5 +1,5 @@
 """No answer key in pre-answer content: every step whose output a player sees before
-answering (the decomposition, the icons, the flow, the beat) builds its messages from
+answering (the decomposition, the icons, the flow, the answer steps, the beat) builds its messages from
 `KeyFreeQuestion`, which has no field
 for the key, the feedback or the explanation. Sentinel strings in those fields must
 never reach such a prompt; the steps that may see the key (objectives, story,
@@ -9,7 +9,15 @@ from dataclasses import fields
 
 from test_jobs import decomposition_reply, flow_reply
 
-from claude_exam.api.pipeline import beat, decompose, flow, icons, objectives, story
+from claude_exam.api.pipeline import (
+    beat,
+    decompose,
+    flow,
+    icons,
+    objectives,
+    option_flows,
+    story,
+)
 from claude_exam.api.pipeline.question_view import KeyFreeQuestion, key_free
 from claude_exam.api.schemas.decomposition import (
     DecisionFlow,
@@ -55,6 +63,11 @@ def test_no_pre_answer_prompt_carries_the_key():
     assert leaks(*icons.messages(q, PromptEntities())) == []
     assert leaks(*icons.messages(q, PromptEntities(), d)) == []
     assert leaks(*beat.messages(q, PLACE)) == []
+    assert leaks(*option_flows.messages(q, d)) == []
+    # Built from the view: the same messages whatever the record it came from holds.
+    assert option_flows.input_key(DOC, d) == option_flows.input_key(
+        {**DOC, "correct_response": ["a"]}, d
+    )
 
 
 def test_the_steps_shown_after_answering_do_read_the_key():

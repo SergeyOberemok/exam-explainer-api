@@ -315,6 +315,25 @@ def playout_reply(n_answers=2):
     }
 
 
+def option_flows_reply(n_answers=2):
+    """Answer steps that pass `option_flows_errors` for any question."""
+    return {
+        "options": [
+            {
+                "index": i,
+                "trigger": "The team starts",
+                "nodes": [
+                    _node("n1", "start", "The team starts"),
+                    _node("n2", "process", "The team sets the mode"),
+                    _node("n3", "end", "Mode set for the session"),
+                ],
+                "edges": [_edge("n1", "n2"), _edge("n2", "n3")],
+            }
+            for i in range(n_answers)
+        ]
+    }
+
+
 class ScriptedIca(OverIca):
     """Answers the calls of each pipeline step from separate queues (an
     Exception item is raised); defaults to good replies once a queue is empty. Records
@@ -337,6 +356,7 @@ class ScriptedIca(OverIca):
         flow=(),
         resolve=(),
         playout=(),
+        option_flows=(),
     ):
         self.queues = {
             "icons": list(icons),
@@ -347,6 +367,7 @@ class ScriptedIca(OverIca):
             "flow": list(flow),
             "resolve": list(resolve),
             "playout": list(playout),
+            "option_flows": list(option_flows),
         }
         self.calls = []
         self.prompts = []
@@ -363,6 +384,8 @@ class ScriptedIca(OverIca):
             return resolution_reply(len(letters), correct)
         if kind == "playout":
             return playout_reply(len(letters))
+        if kind == "option_flows":
+            return option_flows_reply(len(letters))
         payload = copy.deepcopy(self.DEFAULTS[kind]())
         if kind == "icons" and letters:
             # One answer icon per answer of the question asked about.
@@ -379,6 +402,7 @@ class ScriptedIca(OverIca):
             else "flow" if "You draw the flow" in system
             else "resolve" if "You explain the resolution" in system
             else "playout" if "You play out the strategies" in system
+            else "option_flows" if "You draw the steps of each answer" in system
             else "icons" if "icon catalog" in system
             else "objectives" if "learning objective" in system
             else "story" if "story of a quiz game" in system
@@ -430,7 +454,7 @@ async def test_decompose_mode_stores_parts_entities_icons_flow_and_resolution():
     q = question()
     mongo, ica = FakeMongo([q]), ScriptedIca(decompose=[reply(decomposition_with_plan_mode())])
     job = await run_job(mongo, ica, [q["_id"]], "decompose")
-    assert ica.calls == ["decompose", "icons", "flow", "resolve", "playout"]
+    assert ica.calls == ["decompose", "icons", "flow", "option_flows", "resolve", "playout"]
     assert (job.mode, job.status, job.succeeded, job.failed) == ("decompose", "completed", 1, 0)
     record = await decomposed(mongo, q)
     # Parts and entities are built in code: no call of their own.
@@ -756,7 +780,7 @@ def upload(client, item=None, **params):
 @pytest.mark.parametrize(
     ("params", "calls"),
     [
-        ({}, ["objectives", "story", "decompose", "beat", "icons", "flow", "resolve", "playout"]),
+        ({}, ["objectives", "story", "decompose", "beat", "icons", "flow", "option_flows", "resolve", "playout"]),
         ({"simplify": "false"}, []),
     ],
 )

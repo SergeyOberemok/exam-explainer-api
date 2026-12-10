@@ -238,8 +238,13 @@ def _rules() -> str:
     rules = _FLOW_RULES.replace("{{MAX_NODES}}", str(MAX_NODES)).replace(
         "{{MAX_LABEL_WORDS}}", str(MAX_LABEL_WORDS)
     )
+    return f"{rules}\n\n{icon_keys()}"
+
+
+def icon_keys() -> str:
+    """The icon catalog as a prompt block: the keys a node's `icon` may take."""
     catalog = "\n".join(f"- {icon.key}: {icon.meaning}" for icon in ICONS)
-    return f"{rules}\n\nICON KEYS (the only values icon may have):\n{catalog}"
+    return f"ICON KEYS (the only values icon may have):\n{catalog}"
 
 
 def compact(model, **dump) -> str:
@@ -277,10 +282,14 @@ def graph_errors(
     source: str,
     *,
     pre_answer: bool,
+    option: bool = False,
 ) -> list[str]:
     """The flow checklist of the spec as sentences the model can act on (empty when the
     flow passes). `pre_answer` adds the question-node rule and forbids `added`; without
-    it the question node must be gone and something must be `added`."""
+    it the question node must be gone and something must be `added`. `option` (the
+    steps of one answer, `option_flows.py`) has neither a question node nor anything
+    `added`, and its decisions are the answer's own checks (no explicit-condition
+    rule); `pre_answer` is then ignored."""
     errors: list[str] = []
     nodes = {}
     for node in flow.nodes:
@@ -309,7 +318,12 @@ def graph_errors(
     if len(starts) != 1:
         errors.append(f"the flow needs exactly one start node, got {len(starts)}")
     questions = [n for n in nodes.values() if n.is_question]
-    if pre_answer:
+    if option:
+        if questions:
+            errors.append("the steps of an answer have no question node: set every is_question to false")
+        if any(n.added for n in nodes.values()) or any(e.added for e in flow.edges):
+            errors.append("the steps of an answer add nothing to another flow: set every added to false")
+    elif pre_answer:
         if len(questions) != 1 or questions[0].type != "decision":
             errors.append(
                 "the flow needs exactly one decision node with is_question true (the "
@@ -369,7 +383,7 @@ def graph_errors(
                 errors.append(f"decision {node.id} needs two or more outgoing branches")
             # Before answering, a branch rests only on what the question states: a test
             # of a cause it leaves open is the answer, worked out by the model.
-            if pre_answer and node.condition_id not in explicit_conditions:
+            if pre_answer and not option and node.condition_id not in explicit_conditions:
                 errors.append(
                     f"decision {node.id} must test a condition the decomposition marks "
                     "explicit (its condition_id); the question does not state this one, "

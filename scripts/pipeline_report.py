@@ -29,16 +29,17 @@ from collections import Counter
 from pymongo import MongoClient
 
 from claude_exam.api.config import database_url
-from claude_exam.api.game.domain import has_valid_key, is_playable
+from claude_exam.api.game.domain import correct_indices, has_valid_key, is_playable
 from claude_exam.api.objective_catalog import for_section, normalize_section
 from claude_exam.api.pipeline import compose, decompose, hold
 from claude_exam.api.pipeline import keys as pipeline_keys
 from claude_exam.api.pipeline.flow import leak_warning
 from claude_exam.api.pipeline.keys import Records
+from claude_exam.api.pipeline.option_flows import option_flows_warnings
 from claude_exam.api.pipeline.playout import playout_warnings
 from claude_exam.api.pipeline.stages import STAGES
 from claude_exam.api.scenario_catalog import unknown_paragraph
-from claude_exam.api.schemas.decomposition import DecisionFlow, Playout
+from claude_exam.api.schemas.decomposition import DecisionFlow, OptionFlows, Playout
 
 
 def stage_states(
@@ -86,6 +87,7 @@ def main() -> int:
     not_composed = 0
     leaks: list[tuple[str, str]] = []
     spoilers: list[tuple[str, str]] = []
+    telling: list[tuple[str, str]] = []
     views: Counter = Counter()
 
     for doc in docs:
@@ -113,6 +115,15 @@ def main() -> int:
                 playout = None
             if playout is not None:
                 spoilers += [(question_id, w) for w in playout_warnings(doc, playout)]
+        if decompose.matches(record, doc) and record.get("option_flows") and has_valid_key(doc):
+            try:
+                steps = OptionFlows.model_validate(record["option_flows"])
+            except ValueError:
+                steps = None
+            if steps is not None:
+                telling += [
+                    (question_id, w) for w in option_flows_warnings(steps, correct_indices(doc))
+                ]
         held += hold.is_held(doc)
         unplayable += not is_playable(doc) and not hold.is_held(doc)
         # Composed whatever its number of answers; the game serves at most 4 of them.
@@ -152,6 +163,10 @@ def main() -> int:
     # For reading only (never fails --check): redo one with `POST /examination/{id}/playout`.
     print(f"  wrong strategies that may point at the correct answer: {len(spoilers)}")
     for question_id, warning in spoilers:
+        print(f"    {question_id}: {warning}")
+    # For reading only: redo one with `POST /examination/{id}/option-flows`.
+    print(f"  answer steps that may single out the correct answer: {len(telling)}")
+    for question_id, warning in telling:
         print(f"    {question_id}: {warning}")
 
     needs_work = bool(todo or sections or paragraphs or leaks)

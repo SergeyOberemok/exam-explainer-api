@@ -51,6 +51,7 @@ from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
 from claude_exam.api.logging_config import configure_logging
 from claude_exam.api.pipeline.flow import mermaid
 from claude_exam.api.pipeline.jobs import JobRepository
+from claude_exam.api.pipeline.option_flows import as_flow
 from claude_exam.api.pipeline.preview import Result, run_dry
 from claude_exam.api.pipeline.service import PipelineService
 from claude_exam.api.pipeline.stages import STAGES
@@ -188,6 +189,15 @@ def show(doc: dict, result: Result) -> None:
     if result.flow is not None:
         v = result.flow.visualization
         print(f"\nFLOW: {v.primary} (+{', '.join(v.secondary) or 'none'}) - {v.reason}")
+    if result.option_flows is not None:
+        print("\nANSWER STEPS (shown before answering)")
+        for o in result.option_flows.options:
+            print(f"  {chr(65 + o.index)}{' *' if o.index in correct else ''}  trigger: {o.trigger}")
+            for node in o.nodes:
+                print(f"      {node.id:<4}{node.type:<13}{node.label}")
+            for edge in o.edges:
+                label = f" [{edge.label}]" if edge.label else ""
+                print(f"      {edge.source} -> {edge.target}{label}")
     if result.resolution is not None:
         r = result.resolution
         print("\nRESOLUTION")
@@ -255,6 +265,9 @@ async def main(argv: list[str]) -> int:
                 print("\nFLOW BEFORE ANSWERING (Mermaid)\n" + mermaid(result.flow, answers))
             if result.resolution is not None:
                 print("\nRESOLVED FLOW (Mermaid)\n" + mermaid(result.resolution.flow))
+            if result.option_flows is not None:
+                for o in result.option_flows.options:
+                    print(f"\nSTEPS OF ANSWER {chr(65 + o.index)} (Mermaid)\n" + mermaid(as_flow(o)))
         if args.out:
             with open(args.out, "w", encoding="utf-8") as handle:
                 json.dump(result.as_json(doc), handle, ensure_ascii=False, indent=1, default=str)

@@ -268,13 +268,15 @@ class GameAsk(BaseModel):
 
 class GameTool(BaseModel):
     """One answer as a tool the player can use: its text, what it proposes in a few
-    words (`label`, unjudged) and the cast members it is made of."""
+    words (`label`, unjudged), the cast members it is made of and the steps it performs
+    (`steps`, drawn key-free and unjudged by `option_flows.py`; empty lists without)."""
 
     index: int
     text: str
     label: str = ""
     icon: str = ""
     components: list[str] = []
+    steps: GameFlow = GameFlow()
 
 
 class GameCard(BaseModel):

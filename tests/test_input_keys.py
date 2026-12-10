@@ -73,7 +73,7 @@ async def test_a_changed_upstream_result_outdates_what_was_built_from_it():
     record = await db["question_decomposition"].find_one(question_id)
     record["semantic"]["entities"][0]["name"] = "Another thing"
     await db["question_decomposition"].update_one(question_id, {"$set": {"semantic": record["semantic"]}})
-    assert await outdated(mongo, q) == ["icons", "resolve", "playout", "compose"]
+    assert await outdated(mongo, q) == ["icons", "option_flows", "resolve", "playout", "compose"]
 
 
 async def test_another_decomposition_outdates_the_flow_and_its_resolution():

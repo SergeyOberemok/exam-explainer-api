@@ -33,7 +33,7 @@ from claude_exam.api.scenario_catalog import BY_KEY
 pytestmark = pytest.mark.anyio
 # The ICA calls of a "full" job (the parts and entities are built from the
 # decomposition in code and the game document is composed in code, so they make no call).
-FULL = ["objectives", "story", "decompose", "beat", "icons", "flow", "resolve", "playout"]
+FULL = ["objectives", "story", "decompose", "beat", "icons", "flow", "option_flows", "resolve", "playout"]
 
 
 @pytest.fixture
@@ -98,7 +98,7 @@ async def test_a_failed_step_does_not_stop_the_steps_that_do_not_need_it():
     q = outsider()
     mongo, ica = FakeMongo([q]), ScriptedIca()
     job = await run_job(mongo, ica, [q["_id"]], "full")
-    assert ica.calls == ["decompose", "icons", "flow", "resolve", "playout"]
+    assert ica.calls == ["decompose", "icons", "flow", "option_flows", "resolve", "playout"]
     assert (job.status, job.failed) == ("completed", 1)
     assert job.stages_failed == {"objectives": 1, "story": 1, "compose": 1}
     assert [e.status_code for e in job.errors] == [422, 422, 422]

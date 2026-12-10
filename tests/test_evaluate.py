@@ -82,7 +82,7 @@ def test_a_dry_run_streams_one_line_per_step_and_writes_nothing():
     assert result["resolution"]["rule"]
     assert result["playout"]["options"][0]["beats"]
     assert result["entities"]["question_icon"] and result["mermaid"]["flow"].startswith("flowchart")
-    assert "code_flow" not in result and set(result["mermaid"]) == {"flow", "resolution"}
+    assert "code_flow" not in result and set(result["mermaid"]) == {"flow", "resolution", "options"}
     assert written(mongo) == before
 
 
@@ -224,6 +224,6 @@ def test_a_persisted_run_that_completes_the_steps_releases_the_question():
     client.post(url, json={"stages": ["objectives", "story", "decompose"], "persist": True})
     assert exam[0]["pipeline_mode"] == "manual"  # beat, icons, flow, resolve still missing
     missing = client.get(f"/evaluate/questions/{held['_id']}").json()["original"]["missing"]
-    assert missing[:4] == ["beat", "icons", "flow", "resolve"]
+    assert missing[:5] == ["beat", "icons", "flow", "option_flows", "resolve"]
     client.post(url, json={"stages": missing, "persist": True})
     assert "pipeline_mode" not in exam[0]

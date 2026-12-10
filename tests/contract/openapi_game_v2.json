@@ -1,5 +1,104 @@
 {
   "paths": {
+    "/v2/game/capability-map": {
+      "get": {
+        "description": "The capability map of the vault: domains, their capabilities with the problems\nunder each (crate colour and served questions, counted like `/problems`), how the\ndomains depend on each other, the principles the problems rest on and the questions two\nproblems share. It places each problem under the capability that fixes it, so show it\noutside play, never while a question it covers is unanswered. Empty lists before the\nfirst push of a map.",
+        "operationId": "get_capability_map_v2_game_capability_map_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "assessment_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assessment Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "",
+              "enum": [
+                "",
+                "architect",
+                "developer"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_answers",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 6,
+              "minimum": 2,
+              "title": "Max Answers",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "player_id",
+            "required": false,
+            "schema": {
+              "default": "",
+              "pattern": "^$|^[A-Za-z0-9-]{16,64}$",
+              "title": "Player Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "new_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "New Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameCapabilityMap"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Capability Map",
+        "tags": [
+          "game v2"
+        ]
+      }
+    },
     "/v2/game/objectives": {
       "get": {
         "description": "The objective catalog with how many served questions each objective has.",
@@ -1480,6 +1579,117 @@
       "title": "GameAsk",
       "type": "object"
     },
+    "GameCapability": {
+      "properties": {
+        "problems": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GameMapProblem"
+          },
+          "title": "Problems",
+          "type": "array"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "title": "GameCapability",
+      "type": "object"
+    },
+    "GameCapabilityDomain": {
+      "properties": {
+        "capabilities": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GameCapability"
+          },
+          "title": "Capabilities",
+          "type": "array"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "order": {
+          "default": 0,
+          "title": "Order",
+          "type": "integer"
+        },
+        "problem_count": {
+          "default": 0,
+          "title": "Problem Count",
+          "type": "integer"
+        },
+        "question_count": {
+          "default": 0,
+          "title": "Question Count",
+          "type": "integer"
+        },
+        "summary": {
+          "default": "",
+          "title": "Summary",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "title"
+      ],
+      "title": "GameCapabilityDomain",
+      "type": "object"
+    },
+    "GameCapabilityMap": {
+      "description": "The capability map: domains, their capabilities and the problems under them, how\nthe domains depend on each other, the principles the problems rest on and the\nquestions two problems share. Empty lists when no map has been pushed.",
+      "properties": {
+        "domains": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GameCapabilityDomain"
+          },
+          "title": "Domains",
+          "type": "array"
+        },
+        "principles": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GamePrincipleLink"
+          },
+          "title": "Principles",
+          "type": "array"
+        },
+        "relations": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GameDomainRelation"
+          },
+          "title": "Relations",
+          "type": "array"
+        },
+        "root": {
+          "default": "Claude",
+          "title": "Root",
+          "type": "string"
+        },
+        "shared": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GameSharedProblems"
+          },
+          "title": "Shared",
+          "type": "array"
+        }
+      },
+      "title": "GameCapabilityMap",
+      "type": "object"
+    },
     "GameCard": {
       "description": "What the game shows before the question is answered, in the order a player meets\nit: the beat, the briefing item by item, the ask, the tools, and the map.",
       "properties": {
@@ -1921,6 +2131,30 @@
       "title": "GameChapter",
       "type": "object"
     },
+    "GameDomainRelation": {
+      "description": "`target` builds on `source` (domain keys).",
+      "properties": {
+        "label": {
+          "default": "",
+          "title": "Label",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "target"
+      ],
+      "title": "GameDomainRelation",
+      "type": "object"
+    },
     "GameFiftyFiftyRequest": {
       "properties": {
         "question_id": {
@@ -2046,6 +2280,48 @@
         }
       },
       "title": "GameLearnedResetRequest",
+      "type": "object"
+    },
+    "GameMapProblem": {
+      "description": "A problem on the map: its crate colour (`colour`, the same slot as everywhere in\n`/v2/game`), its served questions (`count`) and the principles it rests on (the names\nof its `see` pages).",
+      "properties": {
+        "colour": {
+          "default": -1,
+          "title": "Colour",
+          "type": "integer"
+        },
+        "count": {
+          "default": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "order": {
+          "default": 0,
+          "title": "Order",
+          "type": "integer"
+        },
+        "principles": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Principles",
+          "type": "array"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "title"
+      ],
+      "title": "GameMapProblem",
       "type": "object"
     },
     "GameObjective": {
@@ -2203,6 +2479,30 @@
         "text"
       ],
       "title": "GamePart",
+      "type": "object"
+    },
+    "GamePrincipleLink": {
+      "description": "How many of a domain's problems rest on a principle.",
+      "properties": {
+        "count": {
+          "default": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "domain": {
+          "title": "Domain",
+          "type": "string"
+        },
+        "principle": {
+          "title": "Principle",
+          "type": "string"
+        }
+      },
+      "required": [
+        "domain",
+        "principle"
+      ],
+      "title": "GamePrincipleLink",
       "type": "object"
     },
     "GameProblem": {
@@ -2592,6 +2892,30 @@
         "items"
       ],
       "title": "GameSectionList",
+      "type": "object"
+    },
+    "GameSharedProblems": {
+      "description": "Two problems on the map (keys) that list the same questions, and how many.",
+      "properties": {
+        "count": {
+          "default": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "target"
+      ],
+      "title": "GameSharedProblems",
       "type": "object"
     },
     "GameStage": {

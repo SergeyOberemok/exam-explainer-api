@@ -1,0 +1,68 @@
+{
+  "root": "Claude",
+  "domains": [
+    {
+      "key": "security",
+      "title": "Security and data",
+      "summary": "Control outside the model.",
+      "order": 0,
+      "problem_count": 1,
+      "question_count": 1,
+      "capabilities": [
+        {
+          "title": "API keys, workspaces and federation",
+          "problems": [
+            {
+              "key": "api-keys-leak",
+              "title": "API keys leak into requests",
+              "order": 0,
+              "colour": 3,
+              "count": 1,
+              "principles": [
+                "Isolation comes from scoping"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "api",
+      "title": "Messages API",
+      "summary": "One endpoint.",
+      "order": 1,
+      "problem_count": 1,
+      "question_count": 0,
+      "capabilities": [
+        {
+          "title": "Request contract",
+          "problems": [
+            {
+              "key": "empty-problem",
+              "title": "A problem with no served question",
+              "order": 1,
+              "colour": 30,
+              "count": 0,
+              "principles": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "relations": [
+    {
+      "source": "api",
+      "target": "security",
+      "label": "keys authenticate requests"
+    }
+  ],
+  "principles": [
+    {
+      "domain": "security",
+      "principle": "Isolation comes from scoping",
+      "count": 1
+    }
+  ],
+  "shared": []
+}

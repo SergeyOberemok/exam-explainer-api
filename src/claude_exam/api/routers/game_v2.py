@@ -26,6 +26,7 @@ from claude_exam.api.schemas.game import (
     OBJECT_ID_PATTERN,
     PLAYER_ID_PATTERN,
     GameAnswerRequest,
+    GameCapabilityMap,
     GameCard,
     GameCardAnswerResult,
     GameCardBatch,
@@ -177,88 +178,63 @@ async def get_question(
 # serve it.
 
 
-async def scope_of(
+async def get_scope(
     service: CardServiceDep,
-    assessment_type: str | None,
-    kind: str,
-    max_answers: int,
-    player_id: str = "",
+    assessment_type: AssessmentType = None,
+    kind: Kind = "",
+    max_answers: MaxAnswers = 4,
+    player_id: PlayerIdQuery = "",
     new_only: bool = False,
 ) -> Scope:
+    """The served questions a count route counts: the round fields from the query."""
     scope = Scope(assessment_type or "", kind, max_answers)
     return await service.scope_for(scope, player_id, new_only)
 
 
+ScopeDep = Annotated[Scope, Depends(get_scope)]
+
+
 @router.get("/sections")
-async def list_sections(
-    service: CardServiceDep,
-    assessment_type: AssessmentType = None,
-    kind: Kind = "",
-    max_answers: MaxAnswers = 4,
-    player_id: PlayerIdQuery = "",
-    new_only: bool = False,
-) -> GameSectionList:
-    scope = await scope_of(service, assessment_type, kind, max_answers, player_id, new_only)
+async def list_sections(service: CardServiceDep, scope: ScopeDep) -> GameSectionList:
     return GameSectionList(items=await service.sections(scope))
 
 
 @router.get("/objectives")
-async def list_objectives(
-    service: CardServiceDep,
-    assessment_type: AssessmentType = None,
-    kind: Kind = "",
-    max_answers: MaxAnswers = 4,
-    player_id: PlayerIdQuery = "",
-    new_only: bool = False,
-) -> GameObjectiveList:
+async def list_objectives(service: CardServiceDep, scope: ScopeDep) -> GameObjectiveList:
     """The objective catalog with how many served questions each objective has."""
-    scope = await scope_of(service, assessment_type, kind, max_answers, player_id, new_only)
     return await service.objectives(scope)
 
 
 @router.get("/problems")
-async def list_problems(
-    service: CardServiceDep,
-    assessment_type: AssessmentType = None,
-    kind: Kind = "",
-    max_answers: MaxAnswers = 4,
-    player_id: PlayerIdQuery = "",
-    new_only: bool = False,
-) -> GameProblemList:
+async def list_problems(service: CardServiceDep, scope: ScopeDep) -> GameProblemList:
     """The vault's problem groups in its order, with how many served questions each lists:
     key, title, order and crate colour only (a problem's summary and synthesis name the
     fix). Send a key as `problem` to start a round of them."""
-    scope = await scope_of(service, assessment_type, kind, max_answers, player_id, new_only)
     return await service.problems(scope)
 
 
+@router.get("/capability-map")
+async def get_capability_map(service: CardServiceDep, scope: ScopeDep) -> GameCapabilityMap:
+    """The capability map of the vault: domains, their capabilities with the problems
+    under each (crate colour and served questions, counted like `/problems`), how the
+    domains depend on each other, the principles the problems rest on and the questions two
+    problems share. It places each problem under the capability that fixes it, so show it
+    outside play, never while a question it covers is unanswered. Empty lists before the
+    first push of a map."""
+    return await service.capability_map(scope)
+
+
 @router.get("/tags")
-async def list_tags(
-    service: CardServiceDep,
-    assessment_type: AssessmentType = None,
-    kind: Kind = "",
-    max_answers: MaxAnswers = 4,
-    player_id: PlayerIdQuery = "",
-    new_only: bool = False,
-) -> GameTagList:
+async def list_tags(service: CardServiceDep, scope: ScopeDep) -> GameTagList:
     """The vault's tags of served questions, with counts. Send one as `tag` to start a
     round of them."""
-    scope = await scope_of(service, assessment_type, kind, max_answers, player_id, new_only)
     return await service.tags(scope)
 
 
 @router.get("/story")
-async def get_story(
-    service: CardServiceDep,
-    assessment_type: AssessmentType = None,
-    kind: Kind = "",
-    max_answers: MaxAnswers = 4,
-    player_id: PlayerIdQuery = "",
-    new_only: bool = False,
-) -> GameStory:
+async def get_story(service: CardServiceDep, scope: ScopeDep) -> GameStory:
     """The company, its chapters and stages with their served question counts. The
     developer exam has no chapters, so its counts are all 0."""
-    scope = await scope_of(service, assessment_type, kind, max_answers, player_id, new_only)
     return await service.story(scope)
 
 

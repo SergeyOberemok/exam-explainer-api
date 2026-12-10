@@ -39,6 +39,7 @@ from claude_exam.api.dependencies import (
     get_async_collection,
     get_async_game_question_collection,
     get_async_learned_collection,
+    get_async_capability_map_collection,
     get_async_problem_colours_collection,
     get_async_problems_collection,
     get_async_question_findings_collection,
@@ -233,7 +234,7 @@ def client_v2():
     # colour and a question's tags.
     app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection([
         {"key": "api-keys-leak", "title": "API keys leak into requests", "order": 0,
-         "summary": "s", "question_ids": [str(Q1)], "see": [], "synthesis": "s"},
+         "summary": "s", "question_ids": [str(Q1)], "see": ["Isolation comes from scoping"], "synthesis": "s"},
         {"key": "empty-problem", "title": "A problem with no served question", "order": 1,
          "summary": "", "question_ids": [str(Q2)], "see": [], "synthesis": ""},
     ])
@@ -242,6 +243,18 @@ def client_v2():
         {"key": "api-keys-leak", "colour": 3},
         {"key": "empty-problem", "colour": 30},
     ])
+    # The capability map: problems by key under capabilities and domains.
+    app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection([{
+        "key": "claude", "root": "Claude",
+        "domains": [
+            {"key": "security", "title": "Security and data", "summary": "Control outside the model.",
+             "order": 0, "capabilities": [
+                 {"title": "API keys, workspaces and federation", "problem_keys": ["api-keys-leak"]}]},
+            {"key": "api", "title": "Messages API", "summary": "One endpoint.", "order": 1,
+             "capabilities": [{"title": "Request contract", "problem_keys": ["empty-problem"]}]},
+        ],
+        "relations": [{"source": "api", "target": "security", "label": "keys authenticate requests"}],
+    }])
     app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection([
         {"question_id": str(Q1), "title": "Send the key in a header", "tags": ["tools-and-mcps", "domain-2"]},
     ])
@@ -274,6 +287,7 @@ def test_game_v2_flow_responses(client_v2):
     check("v2_search.json", client.post("/v2/search/game-questions", json={"q": "key"}).json())
     check("v2_story.json", client.get("/v2/game/story").json())
     check("v2_problems.json", client.get("/v2/game/problems").json())
+    check("v2_capability_map.json", client.get("/v2/game/capability-map").json())
     check("v2_tags.json", client.get("/v2/game/tags").json())
     check("v2_objectives.json", client.get("/v2/game/objectives").json())
     check("v2_round_problem.json", {

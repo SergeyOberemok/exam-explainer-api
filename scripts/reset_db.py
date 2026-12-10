@@ -29,7 +29,12 @@ from claude_exam.api.pipeline import hold
 
 KEPT = collections.EXAMINATION
 # Kept too: what the vault's improvement passes pushed (`scripts/push_findings.py`).
-CURATED = (collections.PROBLEMS, collections.QUESTION_FINDINGS, collections.PROBLEM_COLOURS)
+CURATED = (
+    collections.PROBLEMS,
+    collections.QUESTION_FINDINGS,
+    collections.PROBLEM_COLOURS,
+    collections.CAPABILITY_MAP,
+)
 
 
 def parse(argv: list[str]) -> tuple[list[str], set[str]]:

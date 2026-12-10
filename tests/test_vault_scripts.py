@@ -328,3 +328,27 @@ def test_problem_named_like_a_question_note_is_refused(vault):
     write_problems(vault, [{"title": note, "questions": [record()["id"]]}])
     result = run("build_wiki.py", vault)
     assert result.returncode != 0 and note in result.stdout
+
+
+@pytest.mark.parametrize(
+    "domains, relations, error",
+    [
+        ([{"key": ["not", "a", "slug"], "title": "X", "capabilities": [{"title": "c", "problems": ["p"]}]}],
+         [], "must be a slug"),
+        ([{"key": "a", "title": "X", "capabilities": [{"title": "c", "problems": ["p"]}]},
+          {"key": "b", "title": "x", "capabilities": [{"title": "c", "problems": ["q"]}]}],
+         [], "title 'x' used twice"),
+        (None, [{"source": "a", "target": "a"}], "cannot build on itself"),
+        (None, [{"source": "a", "target": "b"}, {"source": "a", "target": "b"}], "listed twice"),
+        (None, [{"source": "a", "target": "b"}, {"source": "b", "target": "a"}], "opposite relation"),
+    ],
+)
+def test_a_malformed_capability_map_is_reported_not_raised(tmp_path, domains, relations, error):
+    q = qlib()
+    two = [{"key": "a", "title": "A", "capabilities": [{"title": "c", "problems": ["p"]}]},
+           {"key": "b", "title": "B", "capabilities": [{"title": "c", "problems": ["q"]}]}]
+    (tmp_path / "Wiki").mkdir()
+    (tmp_path / "Wiki" / "capability_map.json").write_text(
+        json.dumps({"domains": domains or two, "relations": relations}), encoding="utf-8")
+    cmap, errors = q.load_capability_map(str(tmp_path))
+    assert cmap is None and any(error in e for e in errors), errors

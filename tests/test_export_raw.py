@@ -36,6 +36,9 @@ class FakeCollection:
             out.append(d)
         return Cursor(out)
 
+    def find_one(self, query):
+        return next((d for d in self.docs if all(d.get(k) == v for k, v in query.items())), None)
+
 
 class FakeDb(dict):
     def __getitem__(self, name):
@@ -204,4 +207,44 @@ def test_findings_of_the_last_push_are_exported(tmp_path):
     problems = json.loads((tmp_path / "_problems.json").read_text(encoding="utf-8"))["problems"]
     assert [p["key"] for p in problems] == ["first", "second"]
     assert problems[0] == {"key": "first", "title": "First", "summary": "S.", "questions": [qid],
-                           "see": ["Page"], "synthesis": "Why it recurs."}
+                           "see": ["Page"], "synthesis": "Why it recurs.", "colour": -1, "hex": ""}
+    assert not (tmp_path / "_capability_map.json").exists()  # none pushed
+
+
+def test_colours_and_the_capability_map_are_exported(tmp_path):
+    from claude_exam.api.problem_palette import hex_of
+
+    mod = script()
+    one = question()
+    qid = str(one["_id"])
+    db = FakeDb(
+        examination=[one],
+        problems=[{"key": "first", "order": 0, "title": "First", "question_ids": [qid]},
+                  {"key": "second", "order": 1, "title": "Second", "question_ids": [qid]}],
+        problem_colours=[{"key": "first", "colour": 7}],
+        capability_map=[{
+            "key": "claude", "root": "Claude",
+            "domains": [
+                {"key": "tools", "title": "Tool use", "summary": "T.", "order": 1,
+                 "capabilities": [{"title": "Errors", "problem_keys": ["second"]}]},
+                {"key": "api", "title": "Messages API", "summary": "", "order": 0,
+                 "capabilities": [{"title": "Requests", "problem_keys": ["first"]}]},
+            ],
+            "relations": [{"source": "api", "target": "tools", "label": "rides on"}],
+        }],
+    )
+    mod.export(db, tmp_path)
+    problems = json.loads((tmp_path / "_problems.json").read_text(encoding="utf-8"))["problems"]
+    assert [(p["colour"], p["hex"]) for p in problems] == [(7, hex_of(7)), (-1, "")]
+    cmap = json.loads((tmp_path / "_capability_map.json").read_text(encoding="utf-8"))
+    assert cmap == {
+        "root": "Claude",
+        "domains": [
+            {"key": "api", "title": "Messages API", "summary": "",
+             "capabilities": [{"title": "Requests", "problems": ["first"]}]},
+            {"key": "tools", "title": "Tool use", "summary": "T.",
+             "capabilities": [{"title": "Errors", "problems": ["second"]}]},
+        ],
+        "relations": [{"source": "api", "target": "tools", "label": "rides on"}],
+    }
+    assert mod.export(db, tmp_path)["written"] == 0

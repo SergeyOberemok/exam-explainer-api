@@ -1,5 +1,5 @@
 """MongoDB access to the vault's findings: the only code that touches `problems`,
-`question_findings` and `problem_colours`.
+`question_findings`, `problem_colours` and `capability_map`.
 
 A problem (`problems`, unique `key`, and title where it is a string):
 
@@ -22,6 +22,22 @@ A question's findings (`question_findings`, one per `question_id`, unique title)
 A problem's crate colour (`problem_colours`, unique `key` and `colour`, append-only):
 
     {"key": str, "colour": int, "created_at": datetime}
+
+The capability map (`capability_map`, one document, unique `key`):
+
+    {
+      "key": "claude",
+      "root": str,              # the mindmap's root
+      "domains": [{
+        "key": str, "title": str, "summary": str, "order": int,
+        "capabilities": [{"title": str, "problem_keys": [str]}],   # problem keys, placed once
+      }],
+      "relations": [{"source": str, "target": str, "label": str}],  # domain keys
+      "created_at", "updated_at": datetime,
+    }
+
+Only the curated structure is stored: counts, colours, principles (the problems' `see`) and
+the questions two problems share are read from `problems` and `problem_colours` when served.
 """
 
 from pymongo import ReturnDocument
@@ -128,3 +144,25 @@ class ProblemColourRepository:
                 upsert=True,
             )
         return new
+
+
+class CapabilityMapRepository:
+    """`capability_map`: the vault's capability map, one document."""
+
+    KEY = "claude"
+    FIELDS = ("root", "domains", "relations")
+
+    def __init__(self, collection: AsyncCollection) -> None:
+        self.collection = collection
+
+    async def get(self) -> dict | None:
+        return await self.collection.find_one({"key": self.KEY})
+
+    async def replace(self, fields: dict) -> dict:
+        """Store the map (`FIELDS`), keeping `created_at`."""
+        return await self.collection.find_one_and_update(
+            {"key": self.KEY},
+            upsert_fields(fields, utc_now()),
+            upsert=True,
+            return_document=ReturnDocument.AFTER,
+        )

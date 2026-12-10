@@ -56,6 +56,7 @@ Who does what:
    - `ERROR` (an unknown id, a bad title, a title used twice) or a name clash means nothing was written. Fix the file and run it again.
    - `STALE Wiki/Problems/<x>.md` means the mapping no longer names that page. Delete the page if the problem is gone. If it was renamed, move its `## Synthesis` text to the new page, then delete it.
    - `UNGROUPED <note>` lists the questions that are in no problem. Fine for one-offs. Mention them in the overview.
+   - `UNMAPPED <title>` lists hubs the capability map (`Wiki/capability_map.json`) places nowhere. Place each new hub under the capability its correct answers use, in one domain (add a capability if none fits), and replace a renamed hub's old title there; a dropped hub must leave the map too, or the build aborts. Run `build_wiki.py` again: the map page's diagrams follow.
 6. **Write the synthesis.** On each new or changed hub, write the `## Synthesis` section below the generated part. Write the decisive distinction across its members, and what makes the wrong answers tempting there. Base it on the members' Answer and "Why not the others" sections. Name objectives, chapters, synthesis pages and other hubs in plain text, without `[[ ]]`, so the hub keeps linking only its questions. Also update `Wiki/Synthesis/Problems across questions.md`, the overview of the hubs: how they were made, the hub links, what is not grouped, and the open issues. Keep what `duplicate-patterns` wrote: each hub's `### What sets each one apart` block, and the overview's "Same core, different twist" and near-duplicate lines.
 7. **Close the step.**
    - Run `build_wiki.py` again; `index.md` lists the synthesis pages.
@@ -65,7 +66,7 @@ Who does what:
    1. Run `uv run python scripts/push_findings.py --dry-run` and read the diff: added, changed and removed problems and questions.
    2. Run `uv run python scripts/push_findings.py`. It stores the pass and gives new problems their key in `Wiki/problems.json`. It also appends a `push` entry to `log.md`.
    3. Run `uv run python scripts/export_raw.py`, so `raw/` carries the pass.
-   - The push refuses, and writes nothing, when the vault is not consistent: `MISSING` (a hub not built), `STALE`, or a rule broken (a title or tag the vault rules forbid, a title used twice, an unknown question). Fix it and push again. `UNGROUPED` is only listed.
+   - The push refuses, and writes nothing, when the vault is not consistent: `MISSING` (a hub not built), `STALE`, or a rule broken (a title or tag the vault rules forbid, a title used twice, an unknown question, a capability map naming a hub the pass lacks or placing one twice). Fix it and push again. `UNGROUPED` and `UNMAPPED` are only listed, but place `UNMAPPED` hubs before pushing: the game draws the map from the push.
 
 ## Graph view
 

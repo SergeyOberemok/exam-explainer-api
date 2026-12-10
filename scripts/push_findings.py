@@ -7,8 +7,11 @@ this after a pass, once the vault is built and consistent: it reads
 
 - every question note's `id`, file name (its title) and `tags`;
 - Wiki/problems.json, and the `## Synthesis` of each hub page Wiki/Problems/<Title>.md,
+- Wiki/capability_map.json, when there is one (the domains and capabilities the problems
+  are placed under; refs by key, or by title for a problem not pushed yet),
 
-and stores them through `FindingsService.push` (`problems`, `question_findings`), which
+and stores them through `FindingsService.push` (`problems`, `question_findings`,
+`capability_map`), which
 checks the whole pass first and writes nothing when something breaks a rule. A problem
 pushed for the first time also gets its permanent crate colour in the game
 (`problem_colours`). Then run
@@ -17,10 +20,13 @@ pushed for the first time also gets its permanent crate colour in the game
 It refuses before asking the database when the vault is not consistent: Wiki/problems.json
 does not read or names a question raw/ does not have, a hub page is missing (run
 build_wiki.py) or a hub page is no longer in Wiki/problems.json (STALE). A question in no
-problem is fine (a one-off) and only listed (UNGROUPED). A problem listing a question raw/
+problem is fine (a one-off) and only listed (UNGROUPED), and so is a problem the capability
+map places nowhere (UNMAPPED), and, for a pass without a map, a problem the stored map still
+places that the pass no longer pushes (STALE MAP). A malformed map, or one naming a problem the pass lacks or
+placing one twice, is refused. A problem listing a question raw/
 lacks (held, or gone from the bank) is refused with what to do. A new problem gets its
-stable key from the push, written back into Wiki/problems.json (the only file it changes
-besides the `push` entry of log.md). After a push that changed something it reminds you to
+stable key from the push, written back into Wiki/problems.json and the map's refs (the only
+files it changes besides the `push` entry of log.md). After a push that changed something it reminds you to
 run export_raw.py, which closes the loop.
 
 Usage: uv run python scripts/push_findings.py [DATABASE_URL] [--vault DIR] [--dry-run]
@@ -42,6 +48,7 @@ from claude_exam.api import collections
 from claude_exam.api.config import database_url
 from claude_exam.api.findings.errors import FindingInvalid, TitleTaken
 from claude_exam.api.findings.repository import (
+    CapabilityMapRepository,
     ProblemColourRepository,
     ProblemRepository,
     QuestionFindingsRepository,
@@ -60,8 +67,9 @@ def hub_rel(name: str) -> str:
 
 
 def read_vault(vault: str) -> tuple[dict, list[dict], list[str], list[str]]:
-    """The pass as `VaultIteration` data, the problems as `qlib.load_problems` read them,
-    why the vault cannot be pushed (empty when it can) and the notes in no problem."""
+    """The pass as `VaultIteration` data (with `capability_map` when the vault has one), the
+    problems as `qlib.load_problems` read them, why the vault cannot be pushed (empty when
+    it can) and the notes in no problem."""
     faults: list[str] = []
     notes = qlib.existing_ids(vault)
     questions = []
@@ -105,7 +113,12 @@ def read_vault(vault: str) -> tuple[dict, list[dict], list[str], list[str]]:
             for i, path in sorted(notes.items(), key=lambda x: x[1])
             if i in raw_ids and i not in grouped
         ]
-    return {"questions": questions, "problems": pushed}, problems, faults, ungrouped
+    data = {"questions": questions, "problems": pushed}
+    cmap, errors = qlib.load_capability_map(vault)
+    faults += errors
+    if cmap is not None:
+        data["capability_map"] = {k: cmap[k] for k in ("root", "domains", "relations")}
+    return data, problems, faults, ungrouped
 
 
 def write_keys(vault: str, problems: list[dict], keys: dict[str, str]) -> bool:
@@ -120,12 +133,31 @@ def write_keys(vault: str, problems: list[dict], keys: dict[str, str]) -> bool:
     return True
 
 
+def write_map_keys(vault: str, keys: dict[str, str]) -> bool:
+    """Replace the title refs of Wiki/capability_map.json with the keys the push gave
+    (`keys` by title), leaving the rest of the file as it is; True when the file changed."""
+    cmap, errors = qlib.load_capability_map(vault)
+    if cmap is None or errors:
+        return False
+    by_ref = {t.lower(): k for t, k in keys.items()}
+    by_ref.update({k: k for k in keys.values()})
+    return qlib.replace_capability_map_refs(
+        os.path.join(vault, qlib.CAPABILITY_MAP_REL),
+        lambda r: qlib.resolve_problem_ref(by_ref, r) or r,
+    )
+
+
 def describe(report: PushReport) -> list[str]:
     lines = []
     for kind, changes in (("question", report.questions), ("problem", report.problems)):
         for c in changes:
             what = f" ({', '.join(c.fields)})" if c.fields else ""
             lines.append(f"{c.change.upper():8} {kind} {c.title}{what}")
+    if report.capability_map in ("added", "changed"):
+        lines.append(f"{report.capability_map.upper():8} capability map")
+    lines += [f"UNMAPPED  {t} (place it in {qlib.CAPABILITY_MAP_REL})" for t in report.unmapped]
+    lines += [f"STALE MAP {k} (the stored map still places it; push with {qlib.CAPABILITY_MAP_REL})"
+              for k in report.map_stale]
     return lines
 
 
@@ -136,8 +168,9 @@ def summary(report: PushReport) -> str:
 
     moved = f", {report.moved} moved" if report.moved else ""
     colours = f", {report.colours_assigned} new colour(s)" if report.colours_assigned else ""
+    cmap = "" if report.capability_map == "none" else f"; capability map: {report.capability_map}"
     return (f"questions: {counts(report.questions, report.unchanged_questions)}; "
-            f"problems: {counts(report.problems, report.unchanged_problems)}{moved}{colours}")
+            f"problems: {counts(report.problems, report.unchanged_problems)}{moved}{colours}{cmap}")
 
 
 def log_push(vault: str, report: PushReport) -> None:
@@ -151,6 +184,7 @@ def service_for(db) -> FindingsService:
         ProblemRepository(db[collections.PROBLEMS]),
         QuestionFindingsRepository(db[collections.QUESTION_FINDINGS]),
         ProblemColourRepository(db[collections.PROBLEM_COLOURS]),
+        CapabilityMapRepository(db[collections.CAPABILITY_MAP]),
     )
 
 
@@ -173,10 +207,13 @@ async def push(service: FindingsService, vault: str, dry_run: bool) -> int:
         print(f"refused: {exc.detail} (a title clashes with a stored one)")
         return 1
     print("\n".join(describe(report)))
-    changed = bool(report.questions or report.problems or report.moved)
+    changed = bool(report.questions or report.problems or report.moved
+                   or report.capability_map in ("added", "changed"))
     if not dry_run:
         if write_keys(vault, problems, report.keys):
             print(f"KEYS     written into {qlib.PROBLEMS_REL}")
+        if write_map_keys(vault, report.keys):
+            print(f"KEYS     written into {qlib.CAPABILITY_MAP_REL}")
         if changed:
             log_push(vault, report)
     print(("DRY RUN: " if dry_run else "") + summary(report))

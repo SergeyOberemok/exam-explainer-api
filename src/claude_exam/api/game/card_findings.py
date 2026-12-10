@@ -4,11 +4,17 @@ tags, and the questions under a problem or a tag.
 Only a whitelist leaves this module: a problem's `key`, `title`, `order` and `colour`,
 and a question's `tags`. A problem's `summary`, `synthesis` and `see` pages and a question's vault
 `title` name the fix, and the game sends everything it gets before the answer.
+
+The one exception is the capability map (`load_map`, served by `/v2/game/capability-map`),
+which the game shows outside play: it places each problem under the capability that fixes it
+and names its principles (the problem's `see` pages, `FindingsIndex.see`), by the user's
+decision. A problem's `summary`, `synthesis` and question ids never leave, not even there.
 """
 
 from dataclasses import dataclass, field
 
 from claude_exam.api.findings.repository import (
+    CapabilityMapRepository,
     ProblemColourRepository,
     ProblemRepository,
     QuestionFindingsRepository,
@@ -24,6 +30,8 @@ class FindingsIndex:
     question_ids: dict[str, list[str]] = field(default_factory=dict)  # problem key -> ids
     by_question: dict[str, list[GameProblemRef]] = field(default_factory=dict)
     tags: dict[str, list[str]] = field(default_factory=dict)  # question id -> tags
+    # problem key -> its `see` pages (principles); only the capability map serves them
+    see: dict[str, list[str]] = field(default_factory=dict)
 
     def enrich(self, card: GameCard) -> GameCard:
         problems = self.by_question.get(card.id, [])
@@ -48,10 +56,16 @@ class CardFindings:
         problems: ProblemRepository | None,
         findings: QuestionFindingsRepository | None,
         colours: ProblemColourRepository | None = None,
+        capability_map: CapabilityMapRepository | None = None,
     ) -> None:
         self.problems = problems
         self.findings = findings
         self.colours = colours
+        self.capability_map = capability_map
+
+    async def load_map(self) -> dict | None:
+        """The stored capability map (`CapabilityMapRepository`), None without one."""
+        return await self.capability_map.get() if self.capability_map is not None else None
 
     async def load(self) -> FindingsIndex:
         index = FindingsIndex()
@@ -67,6 +81,7 @@ class CardFindings:
                 ids = [q for q in doc.get("question_ids") or [] if isinstance(q, str)]
                 index.problems.append(ref)
                 index.question_ids[key] = ids
+                index.see[key] = [s for s in doc.get("see") or [] if isinstance(s, str) and s]
                 for qid in ids:
                     index.by_question.setdefault(qid, []).append(ref)
         if self.findings is not None:

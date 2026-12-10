@@ -36,7 +36,11 @@ from claude_exam.api.kinds import kind_of
 from claude_exam.api.objective_catalog import OBJECTIVES
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.scenario_catalog import COMPANY, COMPANY_INTRO, SCENARIOS, STAGES
+from claude_exam.api.schemas.findings import MAP_ROOT
 from claude_exam.api.schemas.game import (
+    GameCapability,
+    GameCapabilityDomain,
+    GameCapabilityMap,
     GameCard,
     GameCardAnswerResult,
     GameCardBatch,
@@ -45,22 +49,25 @@ from claude_exam.api.schemas.game import (
     GameCardRound,
     GameCardRoundQuestion,
     GameChapter,
+    GameDomainRelation,
     GameFiftyFiftyResult,
     GameLearned,
+    GameMapProblem,
     GameObjective,
     GameObjectiveList,
     GameOutcome,
+    GamePrincipleLink,
     GameProblem,
     GameProblemList,
     GameReview,
     GameRoundEliminated,
     GameRoundState,
+    GameSharedProblems,
     GameStage,
     GameStory,
     GameTag,
     GameTagList,
 )
-
 
 logger = logging.getLogger(__name__)
 
@@ -576,6 +583,79 @@ class CardService(RoundRules):
                 )
                 for p in index.problems
             ]
+        )
+
+    async def capability_map(self, scope: Scope = Scope()) -> GameCapabilityMap:
+        """The vault's capability map with each problem's crate colour, served questions and
+        principles, the principles per domain and the served questions two problems on the
+        map share. A problem the map names that is no longer pushed is left out, and so is a
+        capability, a domain or a relation left empty by it; without a pushed map the lists
+        are empty."""
+        stored = await self.findings.load_map() if self.findings is not None else None
+        if not stored:
+            return GameCapabilityMap()
+        index = await self._findings()
+        served = set(await self.cards.served_ids(scope))
+        refs = {p.key: p for p in index.problems}
+        ids = {k: {q for q in index.question_ids.get(k, []) if q in served} for k in refs}
+
+        domains, principles, on_map = [], [], []
+        for d in sorted(stored.get("domains") or [], key=lambda d: d.get("order", 0)):
+            domain_key = d.get("key", "")
+            capabilities, keys = [], []
+            for c in d.get("capabilities") or []:
+                problems = [
+                    GameMapProblem(
+                        **refs[k].model_dump(), count=len(ids[k]), principles=list(index.see.get(k, []))
+                    )
+                    for k in dict.fromkeys(c.get("problem_keys") or [])
+                    if k in refs and k not in on_map and k not in keys
+                ]
+                if not problems:
+                    continue
+                keys += [p.key for p in problems]
+                capabilities.append(GameCapability(title=c.get("title", ""), problems=problems))
+            if not domain_key or not capabilities:
+                continue
+            per_principle: dict[str, int] = {}
+            for k in keys:
+                for s in index.see.get(k, []):
+                    per_principle[s] = per_principle.get(s, 0) + 1
+            principles += [
+                GamePrincipleLink(domain=domain_key, principle=s, count=n)
+                for s, n in sorted(per_principle.items())
+            ]
+            on_map += keys
+            domains.append(
+                GameCapabilityDomain(
+                    key=domain_key,
+                    title=d.get("title", ""),
+                    summary=d.get("summary", ""),
+                    order=int(d.get("order") or 0),
+                    problem_count=len(keys),
+                    question_count=len(set().union(*(ids[k] for k in keys))),
+                    capabilities=capabilities,
+                )
+            )
+        shown = {d.key for d in domains}
+        shared = []
+        for i, a in enumerate(on_map):
+            for b in on_map[i + 1 :]:
+                n = len(ids[a] & ids[b])
+                if n:
+                    shared.append(GameSharedProblems(source=a, target=b, count=n))
+        return GameCapabilityMap(
+            root=stored.get("root") or MAP_ROOT,
+            domains=domains,
+            relations=[
+                GameDomainRelation(
+                    source=r.get("source", ""), target=r.get("target", ""), label=r.get("label", "")
+                )
+                for r in stored.get("relations") or []
+                if r.get("source") in shown and r.get("target") in shown
+            ],
+            principles=principles,
+            shared=shared,
         )
 
     async def tags(self, scope: Scope = Scope()) -> GameTagList:

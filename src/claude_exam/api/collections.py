@@ -31,6 +31,9 @@ QUESTION_FINDINGS = "question_findings"
 # Each problem's permanent crate colour in the game, given at its first push and never
 # changed or reused (append-only: a removed problem keeps its slot, should it come back).
 PROBLEM_COLOURS = "problem_colours"
+# The capability map: domains and capabilities with the problems placed under them, and how
+# the domains depend on each other (one document, pushed with the pass; curated too).
+CAPABILITY_MAP = "capability_map"
 
 
 def database(request: Request) -> AsyncDatabase:

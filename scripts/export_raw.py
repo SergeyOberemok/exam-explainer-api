@@ -9,7 +9,10 @@ the play-through of the composed game document (briefing, maps as Mermaid, the o
 and play-out of every answer), and what the vault's last pushed improvement pass found
 (`title`, `tags`, `problems`; `scripts/push_findings.py`). A record written for an older text of the question, or a
 held game document, is left out (null). `_catalog.json` holds the story and objective
-catalogs, `_problems.json` the problem groups (with each hub's synthesis). Read-only on the database; a file is rewritten only when its content changed,
+catalogs, `_problems.json` the problem groups (with each hub's synthesis and its crate
+colour in the game: the slot and its hex, so the vault's diagrams paint a problem like its
+crate), `_capability_map.json` the capability map as Wiki/capability_map.json holds it (when
+one was pushed). Read-only on the database; a file is rewritten only when its content changed,
 so a second run writes nothing.
 
 Usage: uv run python scripts/export_raw.py [DATABASE_URL] [--out DIR] [--section TEXT]
@@ -34,10 +37,13 @@ from pymongo import MongoClient
 
 from claude_exam.api import collections
 from claude_exam.api.config import database_url
+from claude_exam.api.findings.repository import CapabilityMapRepository
 from claude_exam.api.game.domain import chapter_of, correct_indices, usable_story
 from claude_exam.api.kinds import kind_of
 from claude_exam.api.objective_catalog import BY_KEY as OBJECTIVE_BY_KEY, OBJECTIVES
 from claude_exam.api.pipeline.flow import mermaid
+from claude_exam.api.problem_palette import hex_of
+from claude_exam.api.schemas.findings import MAP_ROOT
 from claude_exam.api.scenario_catalog import (
     BY_KEY as SCENARIO_BY_KEY,
     COMPANY,
@@ -57,6 +63,7 @@ import qlib  # noqa: E402
 # The catalogs, next to the questions; names starting with "_" are not questions.
 CATALOG_FILE = "_catalog.json"
 PROBLEMS_FILE = "_problems.json"
+CAPABILITY_MAP_FILE = "_capability_map.json"
 
 
 def _text(value: object) -> str:
@@ -210,9 +217,11 @@ def _story(usable: dict | None) -> dict | None:
     }
 
 
-def build_problems(problems: list[dict]) -> dict:
+def build_problems(problems: list[dict], colours: dict[str, int] | None = None) -> dict:
     """The problem groups as raw/_problems.json holds them: Wiki/problems.json's shape
-    (`qlib.load_problems`), with each hub's synthesis."""
+    (`qlib.load_problems`), with each hub's synthesis and crate colour (`colour`, the slot
+    in `problem_colours`, -1 without one; `hex`, its colour in the game, "" without)."""
+    colours = colours or {}
     return {
         "problems": [
             {
@@ -222,9 +231,37 @@ def build_problems(problems: list[dict]) -> dict:
                 "questions": list(p.get("question_ids") or []),
                 "see": list(p.get("see") or []),
                 "synthesis": p.get("synthesis", ""),
+                "colour": colours.get(p["key"], -1),
+                "hex": hex_of(colours.get(p["key"], -1)),
             }
             for p in sorted(problems, key=lambda p: (p.get("order", 0), p["key"]))
         ]
+    }
+
+
+def build_capability_map(doc: dict | None) -> dict | None:
+    """The stored capability map in Wiki/capability_map.json's shape
+    (`qlib.load_capability_map`), refs by key; None when none was pushed."""
+    if not doc:
+        return None
+    return {
+        "root": doc.get("root") or MAP_ROOT,
+        "domains": [
+            {
+                "key": d.get("key", ""),
+                "title": d.get("title", ""),
+                "summary": d.get("summary", ""),
+                "capabilities": [
+                    {"title": c.get("title", ""), "problems": list(c.get("problem_keys") or [])}
+                    for c in d.get("capabilities") or []
+                ],
+            }
+            for d in sorted(doc.get("domains") or [], key=lambda d: d.get("order", 0))
+        ],
+        "relations": [
+            {"source": r.get("source", ""), "target": r.get("target", ""), "label": r.get("label", "")}
+            for r in doc.get("relations") or []
+        ],
     }
 
 
@@ -301,7 +338,11 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
     stories = {r["question_id"]: r for r in db["question_story"].find()}
     games = {r["question_id"]: r for r in db["game_question"].find()}  # held ones: _game drops them
     findings = {r["question_id"]: r for r in db[collections.QUESTION_FINDINGS].find()}
-    problems = build_problems(list(db[collections.PROBLEMS].find()))["problems"]
+    colours = {
+        d["key"]: d["colour"] for d in db[collections.PROBLEM_COLOURS].find()
+        if isinstance(d.get("key"), str) and isinstance(d.get("colour"), int)
+    }
+    problems = build_problems(list(db[collections.PROBLEMS].find()), colours)["problems"]
     by_question: dict[str, list[dict]] = {}
     for p in problems:
         for qid in p["questions"]:
@@ -324,6 +365,9 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
         counts["written"] += write_if_changed(out / f"{qid}.json", render(item))
     write_if_changed(out / CATALOG_FILE, render(build_catalog()))
     write_if_changed(out / PROBLEMS_FILE, render({"problems": problems}))
+    capability_map = build_capability_map(db[collections.CAPABILITY_MAP].find_one({"key": CapabilityMapRepository.KEY}))
+    if capability_map is not None:
+        write_if_changed(out / CAPABILITY_MAP_FILE, render(capability_map))
 
     if clean:
         for path in out.glob("*.json"):

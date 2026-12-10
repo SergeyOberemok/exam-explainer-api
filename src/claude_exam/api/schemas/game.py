@@ -10,6 +10,7 @@ from claude_exam.api.schemas.decomposition import (
     Impact,
     PlayoutBeat,
 )
+from claude_exam.api.schemas.findings import MAP_ROOT
 from claude_exam.api.schemas.questions import SearchRequest
 
 # Game models are flat and null-free so Unity's JsonUtility can parse them. Nothing a
@@ -162,6 +163,72 @@ class GameProblem(GameProblemRef):
 
 class GameProblemList(BaseModel):
     items: list[GameProblem]
+
+
+# --- The capability map (`GET /v2/game/capability-map`) --------------------------------
+# Shown outside play: it places each problem under the capability that fixes it, so the
+# game must not show it while a question it covers is unanswered. Flat and null-free for
+# JsonUtility: no dicts, lists of objects only.
+
+
+class GameMapProblem(GameProblem):
+    """A problem on the map: its crate colour (`colour`, the same slot as everywhere in
+    `/v2/game`), its served questions (`count`) and the principles it rests on (the names
+    of its `see` pages)."""
+
+    principles: list[str] = []
+
+
+class GameCapability(BaseModel):
+    title: str
+    problems: list[GameMapProblem] = []
+
+
+class GameCapabilityDomain(BaseModel):
+    key: str
+    title: str
+    summary: str = ""
+    order: int = 0
+    # Problems on the map under this domain, and their served questions together.
+    problem_count: int = 0
+    question_count: int = 0
+    capabilities: list[GameCapability] = []
+
+
+class GameDomainRelation(BaseModel):
+    """`target` builds on `source` (domain keys)."""
+
+    source: str
+    target: str
+    label: str = ""
+
+
+class GamePrincipleLink(BaseModel):
+    """How many of a domain's problems rest on a principle."""
+
+    domain: str
+    principle: str
+    count: int = 0
+
+
+class GameSharedProblems(BaseModel):
+    """Two problems on the map (keys) that list the same questions, and how many."""
+
+    source: str
+    target: str
+    count: int = 0
+
+
+class GameCapabilityMap(BaseModel):
+    """The capability map: domains, their capabilities and the problems under them, how
+    the domains depend on each other, the principles the problems rest on and the
+    questions two problems share. Empty lists when no map has been pushed."""
+
+    root: str = MAP_ROOT
+    domains: list[GameCapabilityDomain] = []
+    relations: list[GameDomainRelation] = []
+    principles: list[GamePrincipleLink] = []
+    shared: list[GameSharedProblems] = []
 
 
 class GameTag(BaseModel):

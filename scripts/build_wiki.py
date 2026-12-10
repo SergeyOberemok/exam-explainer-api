@@ -11,6 +11,12 @@ Writes, under the vault:
 - Wiki/Misconceptions.md         every misconception by objective, the most frequent confusions
 - Wiki/Problems/<Title>.md       one hub per problem in Wiki/problems.json (curated by Claude with
                                  the problem-linker skill): its questions, objectives and chapters
+- Wiki/Synthesis/Claude capability map.md
+                                 the diagrams of Wiki/capability_map.json (curated by Claude): a
+                                 mindmap of domains, capabilities and problems, how the domains
+                                 relate to the principles, one diagram per domain. Problems wear
+                                 their crate colour in the game (raw/_problems.json `hex`). Only its
+                                 generated region; nothing without the JSON
 - index.md                       the catalog of every page, one line each
 - log.md                         one line appended per run that changed something
 
@@ -19,15 +25,17 @@ anything written around it (Claude's synthesis, your notes) is kept. A page is w
 when it changes, so a second run writes nothing. Question notes are linked by file name, found
 by the `id` in their frontmatter (renaming a note is fine; run this again afterwards).
 When Wiki/problems.json is missing and raw/_problems.json (the problems of the last pushed
-improvement pass, export_raw.py) exists, it is written from there first (RESTORE), and a hub
+improvement pass, export_raw.py) exists, it is written from there first (RESTORE), and so is
+Wiki/capability_map.json from raw/_capability_map.json; a hub
 page without a synthesis gets the pushed one: a vault rebuilt from raw/ starts from the last
 pass. Only a hub page being created gets it (a renamed hub too, matched by key), so a
 synthesis the vault cleared stays cleared. What the vault has is never overwritten.
 
 Exits 1 without writing when a wiki page would share its name with a question note, or when
-Wiki/problems.json is malformed or names a question raw/ does not have. Prints STALE for a
-problem page the mapping no longer names (never deleted) and UNGROUPED for each question
-in no problem.
+Wiki/problems.json is malformed or names a question raw/ does not have, or when
+Wiki/capability_map.json is malformed, names a problem problems.json lacks or places one twice.
+Prints STALE for a problem page the mapping no longer names (never deleted), UNGROUPED for each
+question in no problem and UNMAPPED for each problem the capability map places nowhere.
 """
 import collections
 import datetime
@@ -35,6 +43,7 @@ import json
 import os
 import re
 import sys
+from urllib.parse import quote
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I removes it
 import qlib  # noqa: E402
@@ -48,8 +57,11 @@ def _summary(d, limit=110):
 
 
 class Wiki:
-    def __init__(self, vault, catalog, records, notes, problems=()):
+    def __init__(self, vault, catalog, records, notes, problems=(), capability_map=None, hexes=None):
         self.vault, self.catalog, self.records = vault, catalog, records
+        self.capability_map = capability_map  # qlib.load_capability_map, or None
+        self.hexes = hexes or {}  # problem key -> crate colour (raw/_problems.json)
+        self.unmapped = []  # problems the capability map places nowhere
         self.notes = notes  # id -> note name (file name without .md)
         self.problem_defs = list(problems)  # qlib.load_problems
         self.by_id = {d["id"]: d for d in records}
@@ -230,6 +242,143 @@ class Wiki:
             props = {"type": "problem", "questions": len(members)}
             self.add(os.path.join(qlib.PROBLEMS_DIR, f"{p['title']}.md").replace(os.sep, "/"), props, p["title"], lines)
 
+    # --- the capability map ------------------------------------------------------------
+
+    MAP_DOMAIN_STYLE = "fill:#e8eef7,stroke:#4a6fa5,color:#1b2a41,font-weight:bold"
+    MAP_PRINCIPLE_STYLE = "fill:#fff7e0,stroke:#b8860b,color:#3d2c00"
+
+    def _href(self, page):
+        return "obsidian://open?vault=" + quote(os.path.basename(os.path.normpath(self.vault))) + "&file=" + quote(page, safe="")
+
+    @staticmethod
+    def _quoted(text):
+        return '"' + text.replace('"', "#quot;") + '"'
+
+    @staticmethod
+    def _plain(text):
+        """A mindmap label: no brackets, which mindmap reads as node shapes."""
+        return re.sub(r"[()\[\]{}]", "", text)
+
+    def capability_page(self):
+        """Wiki/Synthesis/Claude capability map.md from Wiki/capability_map.json: the mindmap,
+        the domains with the principles their problems rest on, and one diagram per domain
+        with the questions its problems share with others. A problem node is `p<n>`, n its
+        place in Wiki/problems.json; its fill is its crate colour in the game."""
+        cmap = self.capability_map
+        if cmap is None:
+            return
+        placed, errors, self.unmapped = qlib.capability_map_placement(cmap, self.problem_defs)
+        if errors:
+            self.errors += errors
+            return
+        by_ref, num = {}, {}
+        for n, p in enumerate(self.problem_defs):
+            ident = p["key"] or p["title"]
+            by_ref[ident], num[ident] = p, n
+        resolve = {}
+        for p in self.problem_defs:
+            if p["key"]:
+                resolve[p["key"]] = p["key"]
+            resolve.setdefault(p["title"].lower(), p["key"] or p["title"])
+
+        def ident_of(ref):
+            return qlib.resolve_problem_ref(resolve, ref)
+
+        def count(ident):
+            return sum(1 for i in by_ref[ident]["questions"] if i in self.by_id)
+
+        domains = [{**d, "caps": [(c["title"], [ident_of(r) for r in c["problems"]]) for c in d["capabilities"]]}
+                   for d in cmap["domains"]]
+        dom_of = {i: d["key"] for d in domains for _, ids in d["caps"] for i in ids}
+        principles = sorted({s for i in dom_of for s in by_ref[i]["see"]})
+        sid = {s: f"s{n}" for n, s in enumerate(principles)}
+        members = collections.defaultdict(list)
+        for i in sorted(dom_of, key=lambda i: num[i]):
+            for q in by_ref[i]["questions"]:
+                members[q].append(i)
+        shared = collections.Counter()
+        for idents in members.values():
+            for x, a in enumerate(idents):
+                for b in idents[x + 1:]:
+                    shared[(a, b)] += 1
+
+        def node(i):
+            return f"p{num[i]}"
+
+        def dnode(key):
+            # Domain node ids are prefixed, so no key is a Mermaid keyword (`end`) or
+            # another node's id (`p3`, `s0`).
+            return "d_" + key.replace("-", "_")
+
+        lines = ["## The whole map", "", "```mermaid", "mindmap", f"  root(({self._plain(cmap['root'])}))"]
+        for d in domains:
+            lines.append(f"    {self._plain(d['title'])}")
+            for cap, ids in d["caps"]:
+                lines.append(f"      {self._plain(cap)}")
+                lines += [f"        {self._plain(by_ref[i]['title'])} · {count(i)}" for i in ids]
+        lines += ["```", "", "## How the domains relate", "",
+                  "Solid arrows are dependencies between the domains, drawn by judgement: a domain builds on "
+                  "the one it points from. Dotted arrows run from a domain to a principle; the number on each "
+                  "is how many of the domain's problems rest on that principle (`see` on the hubs). The "
+                  "principles cut across the domains, which is why the same wrong belief turns up in several "
+                  "of them.", "", "```mermaid", "flowchart LR"]
+        lines += [f"  {dnode(d['key'])}[{self._quoted(d['title'])}]" for d in domains]
+        lines += [f"  {sid[s]}([{self._quoted(s)}])" for s in principles]
+        lines += [f"  {dnode(r['source'])} -->|{self._quoted(r['label'])}| {dnode(r['target'])}" if r["label"]
+                  else f"  {dnode(r['source'])} --> {dnode(r['target'])}" for r in cmap["relations"]]
+        per = collections.Counter((dom_of[i], s) for i in dom_of for s in by_ref[i]["see"])
+        lines += [f"  {dnode(d)} -.->|{n}| {sid[s]}" for (d, s), n in sorted(per.items())]
+        lines.append(f"  classDef domain {self.MAP_DOMAIN_STYLE}")
+        lines.append(f"  classDef principle {self.MAP_PRINCIPLE_STYLE}")
+        lines.append(f"  class {','.join(dnode(d['key']) for d in domains)} domain")
+        if principles:
+            lines.append(f"  class {','.join(sid[s] for s in principles)} principle")
+        lines += [f'  click {sid[s]} href "{self._href("Wiki/Synthesis/" + s)}"' for s in principles]
+        lines += ["```", "", "## Domain by domain", ""]
+        for d in domains:
+            ids = [i for _, cids in d["caps"] for i in cids]
+            total = sum(count(i) for i in ids)
+            head = f"{d['summary']} " if d["summary"] else ""
+            lines += [f"### {d['title']}", "",
+                      f"{head}{len(ids)} problem{'s' if len(ids) != 1 else ''}, {total} question placements.", "",
+                      "```mermaid", "flowchart LR"]
+            for c, (cap, cids) in enumerate(d["caps"]):
+                lines.append(f"  subgraph {dnode(d['key'])}_c{c}[{self._quoted(cap)}]")
+                lines += [f"    {node(i)}[{self._quoted(by_ref[i]['title'])}]" for i in cids]
+                lines.append("  end")
+            used = set()
+            for i in ids:
+                for s in by_ref[i]["see"]:
+                    lines.append(f"  {node(i)} -.-> {sid[s]}")
+                    used.add(s)
+            mine = [(a, b, n) for (a, b), n in shared.items() if a in ids or b in ids]
+            ext = sorted({x for a, b, _ in mine for x in (a, b) if x not in ids}, key=lambda i: num[i])
+            for a, b, n in mine:
+                lines.append(f"  {node(a)} <-->|{self._quoted(f'{n} shared question' + ('s' if n > 1 else ''))}| {node(b)}")
+            lines += [f"  {node(x)}[{self._quoted(by_ref[x]['title'])}]" for x in ext]
+            lines += [f"  {sid[s]}([{self._quoted(s)}])" for s in sorted(used)]
+            drawn = sorted(set(ids) | set(ext), key=lambda i: num[i])
+            for i in drawn:
+                hex_ = self.hexes.get(by_ref[i]["key"] or "")
+                if hex_:
+                    lines.append(f"  style {node(i)} fill:#{hex_},stroke:#555,color:#222")
+            if used:
+                lines.append(f"  classDef principle {self.MAP_PRINCIPLE_STYLE}")
+                lines.append(f"  class {','.join(sid[s] for s in sorted(used))} principle")
+            lines += [f'  click {node(i)} href "{self._href(qlib.PROBLEMS_DIR.replace(os.sep, "/") + "/" + by_ref[i]["title"])}"' for i in drawn]
+            lines += [f'  click {sid[s]} href "{self._href("Wiki/Synthesis/" + s)}"' for s in sorted(used)]
+            lines += ["```", ""]
+            for cap, cids in d["caps"]:
+                lines.append(f"- **{cap}:** " + ", ".join(f"[[{by_ref[i]['title']}]] ({count(i)})" for i in cids))
+            if used:
+                lines.append("- **Principles:** " + ", ".join(f"[[{s}]]" for s in sorted(used)))
+            if mine:
+                lines.append("- **Shared with other hubs:** " + "; ".join(
+                    f"[[{by_ref[a]['title']}]] and [[{by_ref[b]['title']}]]" for a, b, _ in mine))
+            lines.append("")
+        props = {"type": "synthesis"}
+        self.add(qlib.CAPABILITY_MAP_PAGE_REL.replace(os.sep, "/"), props, qlib.CAPABILITY_MAP_PAGE, lines)
+
     def ungrouped(self):
         """The questions no problem lists (only meaningful once there are problems)."""
         if not self.problem_defs:
@@ -282,6 +431,7 @@ class Wiki:
         self.objective_pages()
         self.misconceptions()
         self.problems()
+        self.capability_page()
         self.index()
         return self.pages
 
@@ -302,6 +452,36 @@ def restore_problems(vault, dry):
                      "updated": datetime.date.today().isoformat()}
             qlib.write_problems_file(path, raw, extra)
     return raw
+
+
+def restore_capability_map(vault, dry):
+    """Write Wiki/capability_map.json from raw/_capability_map.json when the vault has none.
+    Exits on a malformed raw file."""
+    path = os.path.join(vault, qlib.CAPABILITY_MAP_REL)
+    if os.path.exists(path):
+        return None
+    raw, errors = qlib.load_capability_map(vault, qlib.RAW_CAPABILITY_MAP_REL)
+    if errors:
+        print("\n".join(f"ERROR  {e}" for e in errors))
+        sys.exit("aborted: fix raw/_capability_map.json (run export_raw.py), nothing written")
+    if raw is not None:
+        print(f"RESTORE {qlib.CAPABILITY_MAP_REL} from {qlib.RAW_CAPABILITY_MAP_REL}")
+        if not dry:
+            raw["extra"] = {"updated": datetime.date.today().isoformat()}
+            qlib.write_capability_map_file(path, raw)
+    return raw
+
+
+def raw_hexes(vault):
+    """Each pushed problem's crate colour (raw/_problems.json `hex`, by key)."""
+    path = os.path.join(vault, qlib.RAW_PROBLEMS_REL)
+    try:
+        with open(path, encoding="utf-8-sig") as fh:
+            items = json.load(fh).get("problems") or []
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return {p["key"]: p["hex"] for p in items
+            if isinstance(p, dict) and isinstance(p.get("key"), str) and isinstance(p.get("hex"), str) and p["hex"]}
 
 
 def pushed_synthesis(raw, problem):
@@ -370,16 +550,23 @@ def main():
     if dry and raw_problems and not os.path.exists(os.path.join(vault, qlib.PROBLEMS_REL)):
         problems = raw_problems  # what the restore would write
     hubs = {os.path.join(qlib.PROBLEMS_DIR, f"{p['title']}.md").replace(os.sep, "/"): p for p in problems}
+    raw_map = restore_capability_map(vault, dry)
+    capability_map, map_errors = qlib.load_capability_map(vault)
+    if dry and raw_map is not None and capability_map is None and not map_errors:
+        capability_map = raw_map  # what the restore would write
+    problem_errors += map_errors
 
-    wiki = Wiki(vault, catalog, records, notes, problems)
+    wiki = Wiki(vault, catalog, records, notes, problems, capability_map, raw_hexes(vault))
     pages = wiki.build()
     problem_errors += wiki.errors
     if problem_errors:
         print("\n".join(f"ERROR  {e}" for e in problem_errors))
-        sys.exit("aborted: fix Wiki/problems.json, nothing written")
+        sys.exit("aborted: fix Wiki/problems.json or Wiki/capability_map.json, nothing written")
     names = collections.Counter(os.path.splitext(os.path.basename(rel))[0].lower() for rel in pages)
     synth_dir = os.path.join(vault, "Wiki", "Synthesis")
     synthesis = [os.path.splitext(f)[0] for f in (os.listdir(synth_dir) if os.path.isdir(synth_dir) else []) if f.endswith(".md")]
+    # The capability map page lives with the synthesis pages but its diagrams are built here.
+    synthesis = [n for n in synthesis if n != qlib.CAPABILITY_MAP_PAGE or capability_map is None]
     clash = sorted({n for n in [*notes.values(), *synthesis] if n.lower() in names} | {n for n, c in names.items() if c > 1})
     if clash:
         print("Page names shared by a question note or by two pages (Obsidian links by name):")
@@ -392,6 +579,8 @@ def main():
             print(f"STALE  {rel} (no longer in {qlib.PROBLEMS_REL}; delete it or add it back)")
     for d in wiki.ungrouped():
         print(f"UNGROUPED  {notes.get(d['id'], d['id'])}")
+    for title in wiki.unmapped:
+        print(f"UNMAPPED  {title} (place it in {qlib.CAPABILITY_MAP_REL})")
 
     changed = []
     for rel, (props, title, body) in sorted(pages.items()):

@@ -22,6 +22,7 @@ from test_jobs import (
 )
 
 from claude_exam.api.dependencies import (
+    get_async_capability_map_collection,
     get_async_collection,
     get_async_game_question_collection,
     get_async_problem_colours_collection,
@@ -688,3 +689,98 @@ def test_search_results_carry_problems(found):
     for card in items:
         if card["id"] == ids[0]:
             assert card["problems"][0]["key"] == "first-problem"
+
+
+# ---------- the capability map ----------
+
+
+def _with_map(ids):
+    """The findings above, a third problem that shares a question with the first, and a map
+    placing all three."""
+    a = ids[0]
+    _with_findings(ids)
+    problems = [
+        {"key": "second-problem", "title": "Second problem", "order": 1, "summary": "FIX-SUMMARY",
+         "question_ids": [ids[2], ids[3]], "see": ["Principle B"], "synthesis": "FIX-SYNTHESIS"},
+        {"key": "first-problem", "title": "First problem", "order": 0, "summary": "FIX-SUMMARY",
+         "question_ids": [a, ids[1]], "see": ["Principle A", "Principle B"], "synthesis": "FIX-SYNTHESIS"},
+        {"key": "third-problem", "title": "Third problem", "order": 2, "summary": "FIX-SUMMARY",
+         "question_ids": [a], "see": [], "synthesis": "FIX-SYNTHESIS"},
+    ]
+    cmap = [{
+        "key": "claude", "root": "Claude",
+        "domains": [
+            {"key": "tools", "title": "Tool use", "summary": "The model asks.", "order": 1,
+             "capabilities": [{"title": "Errors", "problem_keys": ["second-problem", "gone-problem"]},
+                              {"title": "Loop", "problem_keys": ["third-problem"]}]},
+            {"key": "api", "title": "Messages API", "summary": "One endpoint.", "order": 0,
+             "capabilities": [{"title": "Requests", "problem_keys": ["first-problem"]}]},
+        ],
+        "relations": [{"source": "api", "target": "tools", "label": "tools ride on the request"}],
+    }]
+    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection(problems)
+    app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(cmap)
+
+
+def test_the_capability_map_carries_crate_colours_and_served_counts(bank):
+    questions, client = bank
+    ids = [str(q["_id"]) for q in questions]
+    _with_map(ids)
+    body = client.get("/v2/game/capability-map").json()
+    text = json.dumps(body)
+    assert "FIX-" not in text and "question_ids" not in text and ids[0] not in text
+    assert body["root"] == "Claude"
+    assert [d["key"] for d in body["domains"]] == ["api", "tools"]
+    api, tools = body["domains"]
+    assert api == {
+        "key": "api", "title": "Messages API", "summary": "One endpoint.", "order": 0,
+        "problem_count": 1, "question_count": 2,
+        "capabilities": [{"title": "Requests", "problems": [
+            {"key": "first-problem", "title": "First problem", "order": 0, "colour": 7, "count": 2,
+             "principles": ["Principle A", "Principle B"]},
+        ]}],
+    }
+    # A key no problem has any more is left out; the held question is not counted.
+    assert [[p["key"] for p in c["problems"]] for c in tools["capabilities"]] == [["second-problem"], ["third-problem"]]
+    assert tools["problem_count"] == 2 and tools["question_count"] == 2
+    # The colours are the crates': the same slot as /v2/game/problems gives each key.
+    crates = {p["key"]: p["colour"] for p in client.get("/v2/game/problems").json()["items"]}
+    on_map = {p["key"]: p["colour"] for d in body["domains"] for c in d["capabilities"] for p in c["problems"]}
+    assert on_map == {k: crates[k] for k in on_map}
+    assert body["relations"] == [{"source": "api", "target": "tools", "label": "tools ride on the request"}]
+    assert body["principles"] == [
+        {"domain": "api", "principle": "Principle A", "count": 1},
+        {"domain": "api", "principle": "Principle B", "count": 1},
+        {"domain": "tools", "principle": "Principle B", "count": 1},
+    ]
+    assert body["shared"] == [{"source": "first-problem", "target": "third-problem", "count": 1}]
+
+
+def test_the_capability_map_is_empty_before_one_is_pushed(found):
+    _, client = found
+    body = client.get("/v2/game/capability-map").json()
+    assert body == {"root": "Claude", "domains": [], "relations": [], "principles": [], "shared": []}
+
+
+def test_the_capability_map_leaves_out_what_only_gone_problems_filled(bank):
+    questions, client = bank
+    ids = [str(q["_id"]) for q in questions]
+    _with_map(ids)
+    cmap = [{
+        "key": "claude", "root": "Claude",
+        "domains": [
+            {"key": "api", "title": "Messages API", "order": 0,
+             "capabilities": [{"title": "Requests", "problem_keys": ["first-problem"]},
+                              {"title": "Gone", "problem_keys": ["gone-problem"]}]},
+            {"key": "old", "title": "Old domain", "order": 1,
+             "capabilities": [{"title": "Gone too", "problem_keys": ["gone-problem", "first-problem"]}]},
+        ],
+        "relations": [{"source": "api", "target": "old", "label": "gone"}],
+    }]
+    app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(cmap)
+    body = client.get("/v2/game/capability-map").json()
+    # The empty capability goes; so does the domain whose only problem is already placed,
+    # and the relation to it.
+    assert [d["key"] for d in body["domains"]] == ["api"]
+    assert [c["title"] for c in body["domains"][0]["capabilities"]] == ["Requests"]
+    assert body["relations"] == [] and body["shared"] == []

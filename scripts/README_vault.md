@@ -30,7 +30,7 @@ Writes one `<question_id>.json` per question into `<vault>/raw/`. Each file hold
 
 Each file also carries what the last pushed improvement pass found: `title` (null before the first push), `tags` and `problems` (`[{key, title}]`).
 
-It also writes `raw/_catalog.json` (company, stages, chapters, objectives) and `raw/_problems.json` (the pushed problems, in `Wiki/problems.json`'s shape with `key` and each hub's `synthesis`). `--clean` keeps the `_*.json` files and cannot be combined with a filter.
+It also writes `raw/_catalog.json` (company, stages, chapters, objectives) and `raw/_problems.json` (the pushed problems, in `Wiki/problems.json`'s shape with `key`, each hub's `synthesis` and its crate colour in the game: `colour`, the slot in `problem_colours`, -1 without one, and `hex`, from `src/claude_exam/api/problem_palette.py`), and `raw/_capability_map.json` once a capability map was pushed (in `Wiki/capability_map.json`'s shape). `--clean` keeps the `_*.json` files and cannot be combined with a filter.
 
 ## New questions
 ```
@@ -68,17 +68,19 @@ It refuses to run when a page name equals a question note's name or a synthesis 
 - `key` is the problem's stable id in the database. The first push writes it in for a new problem; keep it across renames.
 - When the file is missing and `raw/_problems.json` exists, `build_wiki.py` restores it from there (`RESTORE`). A hub page it creates (a vault rebuilt from `raw/`, or a hub renamed: matched by `key`) gets the pushed Synthesis; an existing page is left alone, so a Synthesis you cleared stays cleared.
 
+`Wiki/capability_map.json` places every hub under one capability of one domain and says how the domains depend on each other (`{root, domains: [{key, title, summary, capabilities: [{title, problems: [hub key, or title before its first push]}]}], relations: [{source, target, label}]}`). `build_wiki.py` draws `Wiki/Synthesis/Claude capability map.md` from it, only between its generated markers: a mindmap, the domains with the principles (`see`) their hubs rest on, and one diagram per domain with the questions hubs share. A hub node `p<n>` (its place in `Wiki/problems.json`) is filled with its crate colour from `raw/_problems.json`. A ref no hub has, or a hub placed twice, aborts; `UNMAPPED <title>` lists hubs placed nowhere; without the file the page is left alone; when it is missing and `raw/_capability_map.json` exists, it is restored from there (`RESTORE`).
+
 ## Push an improvement pass into MongoDB
 ```
 uv run python scripts/push_findings.py [DATABASE_URL] [--vault DIR] [--dry-run]
 ```
 The vault is where questions are improved; the database keeps each finished pass (`problems`, `question_findings`, through `FindingsService.push` in `src/claude_exam/api/findings/`).
-- Reads every question note's `id`, file name (its title) and `tags`, `Wiki/problems.json`, and each hub's `## Synthesis`.
+- Reads every question note's `id`, file name (its title) and `tags`, `Wiki/problems.json`, each hub's `## Synthesis`, and `Wiki/capability_map.json` when there is one.
 - Prints the diff (`ADDED`, `CHANGED` with the fields, `REMOVED`). Without `--dry-run` it stores the pass, writes new problems' keys into `Wiki/problems.json` and appends `## [date] push | ...` to `log.md`. Pushing the same pass again writes nothing. Titles may swap or be handed on within one pass. Moving a problem in `Wiki/problems.json` counts as `moved`, not as a change. After a push that changed something it prints `next: ... export_raw.py`: run it, so `raw/` carries the pass (until then `import_raw.py` prints `PUSH` for what was already pushed).
 - Refuses before writing, exit code 1, when:
   - the vault is not consistent: `problems.json` does not read or names an id `raw/` lacks, a hub is `MISSING` (run `build_wiki.py`), or a hub page is `STALE`;
   - a rule is broken: a title that is not a valid page name or is a catalog page's name, a title used twice, non-kebab tags, an unknown question.
-- `UNGROUPED` notes are listed, not refused.
+- `UNGROUPED` notes and `UNMAPPED` hubs (placed nowhere on the capability map) are listed, not refused. A map that does not read, names a problem the pass lacks or places one twice is refused. The keys given to new problems replace their titles in the map's refs too.
 - A stored problem the pass no longer lists is deleted. A question with no note keeps its stored findings.
 
 ## Rebuild existing notes from raw

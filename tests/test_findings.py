@@ -16,6 +16,7 @@ from claude_exam.api.dependencies import (
 from claude_exam.api.findings import rules
 from claude_exam.api.findings.errors import FindingInvalid
 from claude_exam.api.findings.repository import (
+    CapabilityMapRepository,
     ProblemColourRepository,
     ProblemRepository,
     QuestionFindingsRepository,
@@ -51,6 +52,7 @@ class Db:
         self.problems = FakeStore(unique=("title",))
         self.findings = FakeStore(unique=("title",))
         self.colours = FakeStore()
+        self.maps = FakeStore()
 
     def service(self):
         return FindingsService(
@@ -58,15 +60,17 @@ class Db:
             ProblemRepository(self.problems),
             QuestionFindingsRepository(self.findings),
             ProblemColourRepository(self.colours),
+            CapabilityMapRepository(self.maps),
         )
 
     def colour_of(self):
         return {d["key"]: d["colour"] for d in self.colours.docs}
 
 
-def iteration(questions=None, problems=None):
+def iteration(questions=None, problems=None, capability_map=None):
     return VaultIteration.model_validate(
         {
+            "capability_map": capability_map,
             "questions": questions
             if questions is not None
             else [
@@ -423,3 +427,134 @@ def test_findings_need_the_api_key_when_one_is_set(stored, client):
     app.state.api_key = "secret"
     assert client.get("/problems").status_code == 401
     assert client.get("/problems", headers={"X-API-Key": "secret"}).status_code == 200
+
+
+# --- the capability map -------------------------------------------------------------------
+
+GRADING_TITLE, SUBAGENT_TITLE = "A model grading its own work", "A subagent knows only what it is given"
+
+
+def a_map(**over):
+    cmap = {
+        "root": "Claude",
+        "domains": [
+            {"key": "agents", "title": "Agents and orchestration", "summary": "When the model drives.",
+             "capabilities": [{"title": "Coordinator and subagents", "problems": [SUBAGENT_TITLE]}]},
+            {"key": "eval", "title": "Evaluation and release",
+             "capabilities": [{"title": "Independent review", "problems": [GRADING_TITLE]}]},
+        ],
+        "relations": [{"source": "eval", "target": "agents", "label": "outputs need a check"}],
+    }
+    return {**cmap, **over}
+
+
+def resolved(refs):
+    return {r: r for r in refs} | {r.lower(): r for r in refs}
+
+
+@pytest.mark.parametrize(
+    "change, fault",
+    [
+        ({"root": " "}, "the root is empty"),
+        ({"domains": []}, "no domain"),
+        ({"domains": [{"key": "Bad Key", "title": "X", "capabilities": [{"title": "c", "problems": ["p"]}]}]},
+         "not a kebab-case slug"),
+        ({"domains": [{"key": "a", "title": "X", "capabilities": [{"title": "c", "problems": ["p"]}]},
+                      {"key": "a", "title": "Y", "capabilities": [{"title": "c", "problems": ["q"]}]}]},
+         "key used twice"),
+        ({"domains": [{"key": "a", "title": "X", "capabilities": [{"title": "c", "problems": ["p"]}]},
+                      {"key": "b", "title": "x", "capabilities": [{"title": "c", "problems": ["q"]}]}]},
+         "used twice"),
+        ({"domains": [{"key": "a", "title": "X", "capabilities": []}]}, "no capability"),
+        ({"domains": [{"key": "a", "title": "X", "capabilities": [{"title": "c", "problems": []}]}]},
+         "places no problem"),
+        ({"domains": [{"key": "a", "title": "X", "capabilities": [{"title": "c", "problems": ["nope"]}]}]},
+         "no problem 'nope'"),
+        ({"domains": [{"key": "a", "title": "X", "capabilities": [{"title": "c", "problems": ["p"]},
+                                                                   {"title": "d", "problems": ["P"]}]}]},
+         "already placed"),
+        ({"domains": [{"key": "a", "title": "X", "capabilities": [{"title": "c", "problems": ["p"]},
+                                                                   {"title": "C", "problems": ["q"]}]}]},
+         "title used twice in the domain"),
+        ({"relations": [{"source": "eval", "target": "nowhere"}]}, "no domain 'nowhere'"),
+        ({"relations": [{"source": "eval", "target": "eval"}]}, "cannot build on itself"),
+        ({"relations": [{"source": "eval", "target": "agents"}, {"source": "eval", "target": "agents"}]},
+         "listed twice"),
+        ({"relations": [{"source": "eval", "target": "agents"}, {"source": "agents", "target": "eval"}]},
+         "opposite relation"),
+    ],
+)
+def test_capability_map_rules(change, fault):
+    from claude_exam.api.schemas.findings import PushedCapabilityMap
+
+    cmap = PushedCapabilityMap.model_validate(a_map(**change))
+    faults = rules.capability_map_faults(cmap, resolved(["p", "q", GRADING_TITLE, SUBAGENT_TITLE]))
+    assert any(fault in f for f in faults), faults
+
+
+def test_a_good_capability_map_has_no_fault():
+    from claude_exam.api.schemas.findings import PushedCapabilityMap
+
+    assert rules.capability_map_faults(PushedCapabilityMap.model_validate(a_map()), resolved([GRADING_TITLE, SUBAGENT_TITLE])) == []
+
+
+async def test_a_push_stores_the_map_by_key_and_a_second_one_leaves_it():
+    db = Db()
+    service = db.service()
+    report = await service.push(iteration(capability_map=a_map()))
+    assert report.capability_map == "added" and report.unmapped == []
+    stored = db.maps.docs[0]
+    assert stored["key"] == "claude" and stored["root"] == "Claude"
+    assert [d["key"] for d in stored["domains"]] == ["agents", "eval"]
+    assert [d["order"] for d in stored["domains"]] == [0, 1]
+    # Titles in the vault's map are stored as the keys the push gave the problems.
+    assert stored["domains"][1]["capabilities"][0]["problem_keys"] == [report.keys[GRADING_TITLE]]
+    assert stored["relations"] == [{"source": "eval", "target": "agents", "label": "outputs need a check"}]
+    keyed = a_map()
+    keyed["domains"][0]["capabilities"][0]["problems"] = [report.keys[SUBAGENT_TITLE]]
+    again = await service.push(iteration(capability_map=keyed))
+    assert again.capability_map == "unchanged"
+    assert (await service.push(iteration())).capability_map == "none"  # no map: left alone
+    assert len(db.maps.docs) == 1
+    edited = a_map(relations=[])
+    assert (await service.push(iteration(capability_map=edited))).capability_map == "changed"
+    assert db.maps.docs[0]["relations"] == []
+
+
+async def test_a_dry_run_reports_the_map_and_stores_nothing():
+    db = Db()
+    report = await db.service().push(iteration(capability_map=a_map()), dry_run=True)
+    assert report.capability_map == "added" and db.maps.docs == []
+
+
+async def test_a_problem_the_map_does_not_place_is_listed_not_refused():
+    db = Db()
+    cmap = a_map()
+    del cmap["domains"][1]
+    cmap["relations"] = []
+    report = await db.service().push(iteration(capability_map=cmap))
+    assert report.unmapped == [GRADING_TITLE] and report.capability_map == "added"
+
+
+async def test_a_bad_map_writes_nothing_at_all():
+    db = Db()
+    cmap = a_map()
+    cmap["domains"][1]["capabilities"][0]["problems"] = ["No such problem"]
+    with pytest.raises(FindingInvalid) as exc:
+        await db.service().push(iteration(capability_map=cmap))
+    assert any("No such problem" in f for f in exc.value.faults)
+    assert db.problems.docs == [] and db.findings.docs == [] and db.maps.docs == []
+
+
+async def test_a_pass_without_a_map_lists_what_the_stored_map_places_that_is_gone():
+    db = Db()
+    service = db.service()
+    first = await service.push(iteration(capability_map=a_map()))
+    assert first.map_stale == []
+    grading = first.keys[GRADING_TITLE]
+    # The next pass drops the grading problem and carries no map: the stored map is stale.
+    one = iteration()
+    one.problems = [p for p in one.problems if p.title != GRADING_TITLE]
+    report = await service.push(one)
+    assert report.capability_map == "none" and report.map_stale == [grading]
+    assert db.maps.docs[0]["domains"][1]["capabilities"][0]["problem_keys"] == [grading]  # left alone

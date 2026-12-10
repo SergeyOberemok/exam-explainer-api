@@ -10,7 +10,11 @@ from bson import ObjectId
 from fakes import FakeCollection, FakeStore
 from test_vault_scripts import CATALOG, record, run, write_raw
 
-from claude_exam.api.findings.repository import ProblemRepository, QuestionFindingsRepository
+from claude_exam.api.findings.repository import (
+    CapabilityMapRepository,
+    ProblemRepository,
+    QuestionFindingsRepository,
+)
 from claude_exam.api.findings.service import FindingsService
 from claude_exam.api.questions.repository import QuestionRepository
 
@@ -48,12 +52,14 @@ class Db:
         self.examination = FakeCollection([{"_id": ObjectId(FIRST)}, {"_id": ObjectId(SECOND)}])
         self.problems = FakeStore(unique=("title",))
         self.findings = FakeStore(unique=("title",))
+        self.maps = FakeStore()
 
     def service(self):
         return FindingsService(
             QuestionRepository(self.examination),
             ProblemRepository(self.problems),
             QuestionFindingsRepository(self.findings),
+            capability_map=CapabilityMapRepository(self.maps),
         )
 
 
@@ -211,3 +217,132 @@ def test_import_raw_says_when_the_vault_is_ahead_of_the_last_push(vault):
 
     write_raw(vault, raw_with_findings(qid, note.stem, [], minimal=qid == SECOND))
     assert "PUSH" not in run("import_raw.py", vault, "--dry-run").stdout
+
+
+# --- the capability map -------------------------------------------------------------------
+
+OTHER = "A subagent starts with nothing"
+MAP_PAGE = ("Wiki", "Synthesis", "Claude capability map.md")
+
+
+def write_map(vault, cmap):
+    (vault / "Wiki" / "capability_map.json").write_text(json.dumps(cmap), encoding="utf-8")
+
+
+def a_map(*refs):
+    return {
+        "updated": "2026-12-10",
+        "root": "Claude",
+        "domains": [{"key": "eval", "title": "Evaluation and release", "summary": "Evidence before trust.",
+                     "capabilities": [{"title": "Independent review", "problems": list(refs)}]}],
+        "relations": [],
+    }
+
+
+def two_hubs(vault):
+    write_problems(vault, [
+        {"title": HUB, "summary": "A model judging itself.", "questions": [FIRST], "see": ["Self-assessment"]},
+        {"title": OTHER, "summary": "", "questions": [SECOND, FIRST]},
+    ])
+
+
+async def test_the_map_is_pushed_its_titles_become_keys_and_unplaced_hubs_are_listed(vault, capsys):
+    two_hubs(vault)
+    cmap = a_map(HUB)
+    cmap["domains"][0]["note"] = "by hand"
+    cmap["domains"][0]["capabilities"][0]["why"] = "by hand too"
+    write_map(vault, cmap)
+    result = run("build_wiki.py", vault)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert f"UNMAPPED  {OTHER}" in result.stdout
+    db = Db()
+    mod = script()
+    assert await mod.push(db.service(), str(vault), dry_run=False) == 0
+    out = capsys.readouterr().out
+    assert "ADDED    capability map" in out and f"UNMAPPED  {OTHER}" in out and "capability map: added" in out
+    [stored] = db.maps.docs
+    key = "self-review-misses-its-own-mistakes"
+    assert stored["domains"][0]["capabilities"][0]["problem_keys"] == [key]
+    written = json.loads((vault / "Wiki" / "capability_map.json").read_text(encoding="utf-8"))
+    assert written["domains"][0]["capabilities"][0]["problems"] == [key]
+    assert written["updated"] == "2026-12-10"  # other keys are kept
+    assert written["domains"][0]["note"] == "by hand"  # hand-added fields too
+    assert written["domains"][0]["capabilities"][0]["why"] == "by hand too"
+    assert list(written) == list(cmap)  # and the key order
+    assert await mod.push(db.service(), str(vault), dry_run=False) == 0
+    assert "capability map: unchanged" in capsys.readouterr().out
+
+
+async def test_a_map_naming_an_unknown_problem_is_refused(vault, capsys):
+    two_hubs(vault)
+    assert run("build_wiki.py", vault).returncode == 0
+    write_map(vault, a_map("No such hub"))
+    db = Db()
+    assert await script().push(db.service(), str(vault), dry_run=False) == 1
+    assert "No such hub" in capsys.readouterr().out
+    assert db.problems.docs == [] and db.maps.docs == []
+    result = run("build_wiki.py", vault)
+    assert result.returncode == 1 and "No such hub" in result.stdout
+
+
+def test_build_wiki_draws_the_map_in_the_crate_colours_and_keeps_the_hand_text(vault):
+    two_hubs(vault)
+    write_map(vault, a_map(HUB, OTHER))
+    raw = {"problems": [{"key": None, "title": HUB, "summary": "", "questions": [FIRST], "see": [],
+                         "synthesis": "", "colour": 5, "hex": "abcdef"}]}
+    # Colours come from the last push, by key: give the hub its key first.
+    problems = json.loads((vault / "Wiki" / "problems.json").read_text(encoding="utf-8"))
+    problems["problems"][0]["key"] = "self-review"
+    (vault / "Wiki" / "problems.json").write_text(json.dumps(problems), encoding="utf-8")
+    raw["problems"][0]["key"] = "self-review"
+    (vault / "raw" / "_problems.json").write_text(json.dumps(raw), encoding="utf-8")
+    page = vault.joinpath(*MAP_PAGE)
+    page.parent.mkdir(parents=True, exist_ok=True)
+    page.write_text("---\ntype: synthesis\nsummary: \"The map.\"\n---\n\n# Claude capability map\n\n"
+                    "How to read it, by hand.\n\n<!-- generated:start (build_wiki.py rewrites this part; write outside it) -->\n"
+                    "old\n<!-- generated:end -->\n\n## Open issues\n- by hand\n", encoding="utf-8")
+
+    result = run("build_wiki.py", vault)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "UNMAPPED" not in result.stdout
+    text = page.read_text(encoding="utf-8")
+    assert "How to read it, by hand." in text and "## Open issues\n- by hand" in text and "\nold\n" not in text
+    assert 'summary: "The map."' in text
+    assert "mindmap" in text and f"        {HUB} · 1" in text and f"        {OTHER} · 2" in text
+    assert "style p0 fill:#abcdef,stroke:#555,color:#222" in text
+    assert "style p1 " not in text  # no colour pushed yet
+    assert 'p0 <-->|"1 shared question"| p1' in text
+    assert "d_eval -.->|1| s0" in text and "Self-assessment" in text
+    assert "obsidian://open?vault=vault&file=Wiki%2FProblems%2F" in text
+    assert "changed=0" in run("build_wiki.py", vault).stdout
+
+
+def test_build_wiki_restores_the_pushed_map(vault):
+    two_hubs(vault)
+    raw = a_map(HUB, OTHER)
+    del raw["updated"]
+    (vault / "raw" / "_capability_map.json").write_text(json.dumps(raw), encoding="utf-8")
+    dry = run("build_wiki.py", vault, "--dry-run")
+    assert "RESTORE Wiki" in dry.stdout and not (vault / "Wiki" / "capability_map.json").exists()
+    result = run("build_wiki.py", vault)
+    assert result.returncode == 0, result.stdout + result.stderr
+    restored = json.loads((vault / "Wiki" / "capability_map.json").read_text(encoding="utf-8"))
+    assert restored["domains"] == raw["domains"]
+    assert vault.joinpath(*MAP_PAGE).exists()
+    assert "RESTORE Wiki" not in run("build_wiki.py", vault).stdout
+
+
+def test_a_domain_key_is_never_a_mermaid_keyword_or_another_node(vault):
+    two_hubs(vault)
+    cmap = a_map(HUB, OTHER)
+    cmap["domains"][0]["key"] = "end"
+    cmap["domains"].append({"key": "s0", "title": "Another", "summary": "",
+                            "capabilities": [{"title": "None yet", "problems": [OTHER]}]})
+    cmap["domains"][0]["capabilities"][0]["problems"] = [HUB]
+    cmap["relations"] = [{"source": "end", "target": "s0", "label": ""}]
+    write_map(vault, cmap)
+    result = run("build_wiki.py", vault)
+    assert result.returncode == 0, result.stdout + result.stderr
+    text = vault.joinpath(*MAP_PAGE).read_text(encoding="utf-8")
+    assert "  d_end --> d_s0" in text and "subgraph d_end_c0[" in text
+    assert "\n  end[" not in text and "\n  s0[" not in text

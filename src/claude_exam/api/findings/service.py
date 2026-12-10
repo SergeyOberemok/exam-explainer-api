@@ -7,6 +7,12 @@ changed and reports it, so pushing the same pass again writes nothing. The vault
 the pass whole: a stored problem it no longer lists is deleted. Titles may swap or be
 handed on within a pass (renamed documents free their old titles first). A question note it does
 not name keeps its stored findings (a held question has no note).
+
+A pass may carry the capability map (`capability_map`): it is checked with the rest
+(`rules.capability_map_faults`; its problem refs resolved to this pass's keys) and stored
+last. A problem it places under no capability is reported (`unmapped`), not refused, so a
+pass that adds a hub is not blocked; a pass without a map leaves the stored one alone, and
+the keys it places that the pass no longer pushes are reported (`map_stale`).
 """
 
 from pymongo.errors import DuplicateKeyError
@@ -14,6 +20,7 @@ from pymongo.errors import DuplicateKeyError
 from claude_exam.api.findings import rules
 from claude_exam.api.findings.errors import FindingInvalid, ProblemNotFound, TitleTaken
 from claude_exam.api.findings.repository import (
+    CapabilityMapRepository,
     ProblemColourRepository,
     ProblemRepository,
     QuestionFindingsRepository,
@@ -25,6 +32,7 @@ from claude_exam.api.schemas.findings import (
     ProblemGroup,
     ProblemGroupList,
     ProblemRef,
+    PushedCapabilityMap,
     PushReport,
     QuestionFindings,
     VaultIteration,
@@ -44,6 +52,30 @@ def to_problem(doc: dict) -> ProblemGroup:
         synthesis=doc.get("synthesis", ""),
         updated_at=doc.get("updated_at"),
     )
+
+
+def map_fields(cmap: PushedCapabilityMap, key_of_ref: dict[str, str]) -> dict:
+    """The stored shape of a pushed map (`CapabilityMapRepository`), its refs as keys."""
+    return {
+        "root": cmap.root.strip(),
+        "domains": [
+            {
+                "key": d.key,
+                "title": d.title,
+                "summary": d.summary,
+                "order": order,
+                "capabilities": [
+                    {
+                        "title": c.title,
+                        "problem_keys": [rules.resolve_ref(key_of_ref, r) for r in c.problems],
+                    }
+                    for c in d.capabilities
+                ],
+            }
+            for order, d in enumerate(cmap.domains)
+        ],
+        "relations": [{"source": r.source, "target": r.target, "label": r.label} for r in cmap.relations],
+    }
 
 
 def _changed(stored: dict | None, fields: dict, names: tuple[str, ...]) -> list[str]:
@@ -66,6 +98,7 @@ class FindingsService:
         problems: ProblemRepository,
         findings: QuestionFindingsRepository,
         colours: ProblemColourRepository | None = None,
+        capability_map: CapabilityMapRepository | None = None,
     ) -> None:
         self.questions = questions
         self.problems = problems
@@ -73,6 +106,8 @@ class FindingsService:
         # Each problem's crate colour in the game; None leaves colours alone (tests that
         # don't look at them).
         self.colours = colours
+        # None: a pass's map is checked but not stored (tests that don't look at it).
+        self.capability_map = capability_map
 
     # --- reads ------------------------------------------------------------------------
 
@@ -109,9 +144,38 @@ class FindingsService:
         stored_findings = await self.findings.all()
         stored_problems = {p["key"]: p for p in await self.problems.all()}
         faults = await self._faults(iteration, stored_findings)
+        keys = self._keys(iteration, stored_problems)
+        cmap = iteration.capability_map
+        key_of_ref: dict[str, str] = {}
+        for key, p in zip(keys, iteration.problems):
+            key_of_ref[key] = key
+            key_of_ref.setdefault(p.title.lower(), key)
+        if cmap is not None:
+            faults += rules.capability_map_faults(cmap, key_of_ref)
         if faults:
             raise FindingInvalid(faults)
-        keys = self._keys(iteration, stored_problems)
+        map_change, map_write, unmapped, map_stale = "none", None, [], []
+        if cmap is None and self.capability_map is not None:
+            stored_map = await self.capability_map.get()
+            pushed = set(keys)
+            map_stale = [
+                k
+                for d in (stored_map or {}).get("domains") or []
+                for c in d.get("capabilities") or []
+                for k in c.get("problem_keys") or []
+                if k not in pushed
+            ]
+        if cmap is not None:
+            map_write = map_fields(cmap, key_of_ref)
+            placed = {k for d in map_write["domains"] for c in d["capabilities"] for k in c["problem_keys"]}
+            unmapped = [p.title for key, p in zip(keys, iteration.problems) if key not in placed]
+            stored_map = await self.capability_map.get() if self.capability_map is not None else None
+            if stored_map is None:
+                map_change = "added"
+            elif any(stored_map.get(f) != map_write[f] for f in CapabilityMapRepository.FIELDS):
+                map_change = "changed"
+            else:
+                map_change = "unchanged"
 
         question_changes, question_writes = [], []
         for q in iteration.questions:
@@ -182,6 +246,8 @@ class FindingsService:
                 raise TitleTaken() from exc
             if new_colours:
                 await self.colours.assign(keys)
+            if map_change in ("added", "changed") and self.capability_map is not None:
+                await self.capability_map.replace(map_write)
 
         return PushReport(
             dry_run=dry_run,
@@ -192,6 +258,9 @@ class FindingsService:
             moved=len(reorders),
             colours_assigned=len(new_colours),
             keys={p.title: key for key, p in zip(keys, iteration.problems)},
+            capability_map=map_change,
+            unmapped=unmapped,
+            map_stale=map_stale,
         )
 
     async def _faults(self, iteration: VaultIteration, stored: dict[str, dict]) -> list[str]:

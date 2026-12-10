@@ -11,6 +11,7 @@ from claude_exam.api import collections
 from claude_exam.api.collections import database
 from claude_exam.api.config import Settings, get_settings
 from claude_exam.api.findings.repository import (
+    CapabilityMapRepository,
     ProblemColourRepository,
     ProblemRepository,
     QuestionFindingsRepository,
@@ -375,6 +376,25 @@ def get_problem_colour_repository(
 ProblemColourRepoDep = Annotated[ProblemColourRepository, Depends(get_problem_colour_repository)]
 
 
+def get_async_capability_map_collection(request: Request) -> AsyncCollection:
+    """The vault's capability map (`findings/`)."""
+    return database(request)[collections.CAPABILITY_MAP]
+
+
+AsyncCapabilityMapCollectionDep = Annotated[
+    AsyncCollection, Depends(get_async_capability_map_collection)
+]
+
+
+def get_capability_map_repository(
+    collection: AsyncCapabilityMapCollectionDep,
+) -> CapabilityMapRepository:
+    return CapabilityMapRepository(collection)
+
+
+CapabilityMapRepoDep = Annotated[CapabilityMapRepository, Depends(get_capability_map_repository)]
+
+
 def get_question_findings_repository(
     collection: AsyncQuestionFindingsCollectionDep,
 ) -> QuestionFindingsRepository:
@@ -391,9 +411,10 @@ def get_findings_service(
     problems: ProblemRepoDep,
     findings: QuestionFindingsRepoDep,
     colours: ProblemColourRepoDep,
+    capability_map: CapabilityMapRepoDep,
 ) -> FindingsService:
     """The vault's findings: read them (`findings/service.py`)."""
-    return FindingsService(questions, problems, findings, colours)
+    return FindingsService(questions, problems, findings, colours, capability_map)
 
 
 FindingsServiceDep = Annotated[FindingsService, Depends(get_findings_service)]
@@ -432,10 +453,13 @@ LearnedRepositoryDep = Annotated[LearnedRepository, Depends(get_learned_reposito
 
 
 def get_card_findings(
-    problems: ProblemRepoDep, findings: QuestionFindingsRepoDep, colours: ProblemColourRepoDep
+    problems: ProblemRepoDep,
+    findings: QuestionFindingsRepoDep,
+    colours: ProblemColourRepoDep,
+    capability_map: CapabilityMapRepoDep,
 ) -> CardFindings:
     """What the game may see of the vault's findings (`game/card_findings.py`)."""
-    return CardFindings(problems, findings, colours)
+    return CardFindings(problems, findings, colours, capability_map)
 
 
 CardFindingsDep = Annotated[CardFindings, Depends(get_card_findings)]

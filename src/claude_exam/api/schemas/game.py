@@ -52,6 +52,13 @@ class GameRoundRequest(BaseModel):
     # the questions the vault's last pushed pass lists under it.
     problem: str = Field(default="", max_length=100)
     tag: str = Field(default="", max_length=100)
+    # Several problem keys, or a capability-map domain key (`GET /v2/game/capability-map`):
+    # the questions under any of them (with `problem` too), intersected with `tag`. A
+    # domain holds the problems the map places under it. Empty means no filter (the game
+    # always sends the list). Keys nothing knows are skipped; 404 `no_questions` only when
+    # none is left.
+    problems: list[Annotated[str, Field(max_length=100)]] = Field(default_factory=list, max_length=200)
+    domain: str = Field(default="", max_length=100)
     # One exam's questions ("" for both); kept with the round for its batches.
     kind: GameKind = ""
     max_answers: GameMaxAnswers = 4

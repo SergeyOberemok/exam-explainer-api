@@ -784,3 +784,101 @@ def test_the_capability_map_leaves_out_what_only_gone_problems_filled(bank):
     assert [d["key"] for d in body["domains"]] == ["api"]
     assert [c["title"] for c in body["domains"][0]["capabilities"]] == ["Requests"]
     assert body["relations"] == [] and body["shared"] == []
+
+
+# ---------- rounds of several problems or a map domain ----------
+
+
+def _served(client, body):
+    """Every question id a round serves: its first cards and all its batches."""
+    first = client.post("/v2/game/rounds", json=body)
+    assert first.status_code == 201, first.text
+    round_ = first.json()
+    ids = {c["id"] for c in round_["items"]}
+    rid = round_["round_id"]
+    for i in range(1, 10):
+        batch = client.post(f"/v2/game/rounds/{rid}/batches", json={"batch_index": i, "count": 5}).json()
+        if not batch["items"]:
+            break
+        ids |= {c["id"] for c in batch["items"]}
+    return round_["total"], ids
+
+
+def test_a_round_of_several_problems_serves_their_union_in_every_batch(bank):
+    questions, client = bank
+    ids = [str(q["_id"]) for q in questions]
+    _with_map(ids)
+    # first: a, b; second: c (and the held one, never served); third: a, shared with first.
+    total, served = _served(client, {"count": 1, "problems": ["first-problem", "second-problem", "third-problem"]})
+    assert total == 3 and served == {ids[0], ids[1], ids[2]}
+    # The old single field joins the list; a key nothing knows is skipped.
+    total, served = _served(client, {"count": 1, "problem": "second-problem", "problems": ["third-problem", "nope"]})
+    assert total == 2 and served == {ids[0], ids[2]}
+    # An empty list is no filter, as JsonUtility sends it.
+    assert client.post("/v2/game/rounds", json={"count": 10, "problems": []}).json()["total"] == 3
+
+
+def test_several_problems_meet_a_tag_and_only_unknown_keys_are_404(bank):
+    questions, client = bank
+    ids = [str(q["_id"]) for q in questions]
+    _with_map(ids)
+    _, served = _served(client, {"count": 10, "problems": ["first-problem", "second-problem"], "tag": "support"})
+    assert served == {ids[0], ids[2]}  # b has no tag
+    resp = client.post("/v2/game/rounds", json={"count": 10, "problems": ["nope", "gone-problem"]})
+    assert resp.status_code == 404 and resp.json()["code"] == "no_questions"
+
+
+def test_a_domain_round_holds_the_problems_its_map_node_shows(bank):
+    questions, client = bank
+    ids = [str(q["_id"]) for q in questions]
+    _with_map(ids)
+    cmap = client.get("/v2/game/capability-map").json()
+    counts = {d["key"]: d["question_count"] for d in cmap["domains"]}
+    total, served = _served(client, {"count": 1, "domain": "tools"})
+    # second-problem and third-problem (gone-problem is left out, as on the map).
+    assert served == {ids[0], ids[2]} and total == counts["tools"] == 2
+    total, served = _served(client, {"count": 1, "domain": "api"})
+    assert served == {ids[0], ids[1]} and total == counts["api"]
+    # With problems the domain doesn't hold, the round takes them too.
+    _, served = _served(client, {"count": 10, "domain": "api", "problems": ["second-problem"]})
+    assert served == {ids[0], ids[1], ids[2]}
+
+
+def test_a_domain_round_places_a_problem_where_the_map_does(bank):
+    questions, client = bank
+    ids = [str(q["_id"]) for q in questions]
+    _with_map(ids)
+    # first-problem is listed under both domains: the first in map order has it.
+    cmap = [{
+        "key": "claude", "root": "Claude",
+        "domains": [
+            {"key": "api", "title": "Messages API", "order": 0,
+             "capabilities": [{"title": "Requests", "problem_keys": ["first-problem"]}]},
+            {"key": "tools", "title": "Tool use", "order": 1,
+             "capabilities": [{"title": "Again", "problem_keys": ["first-problem", "second-problem"]}]},
+        ],
+    }]
+    app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(cmap)
+    _, served = _served(client, {"count": 10, "domain": "tools"})
+    assert served == {ids[2]}
+
+
+@pytest.mark.parametrize("domain", ["nope", "old"])
+def test_a_domain_round_nothing_fills_is_404(bank, domain):
+    questions, client = bank
+    ids = [str(q["_id"]) for q in questions]
+    _with_map(ids)
+    cmap = [{
+        "key": "claude", "root": "Claude",
+        "domains": [{"key": "old", "title": "Old", "order": 0,
+                     "capabilities": [{"title": "Gone", "problem_keys": ["gone-problem"]}]}],
+    }]
+    app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(cmap)
+    resp = client.post("/v2/game/rounds", json={"count": 10, "domain": domain})
+    assert resp.status_code == 404 and resp.json()["code"] == "no_questions"
+
+
+def test_a_domain_round_without_a_map_is_404(found):
+    _, client = found
+    resp = client.post("/v2/game/rounds", json={"count": 10, "domain": "api"})
+    assert resp.status_code == 404 and resp.json()["code"] == "no_questions"

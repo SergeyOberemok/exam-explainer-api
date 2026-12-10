@@ -8,8 +8,9 @@ A `game_rounds` document:
                                               # ROUND_TTL_SECONDS after it
       "filters": {"section": str, "assessment_type": str, "objective": str,
                   "scenario": str, "stage": str, "ordered": bool, "problem": str,
-                  "tag": str, "kind": str, "max_answers": int,
-                  "ids": [question_id, ...]},     # only with `problem` or `tag`
+                  "problems": [str], "domain": str, "tag": str, "kind": str,
+                  "max_answers": int,
+                  "ids": [question_id, ...]},     # only with a problem, a domain or a tag
                                               # an empty round (freeflow) has only
                                               # {"empty": true, "kind": "", "max_answers"};
                                               # older rounds lack the later fields;

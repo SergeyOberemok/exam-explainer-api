@@ -2676,6 +2676,12 @@
           "title": "Count",
           "type": "integer"
         },
+        "domain": {
+          "default": "",
+          "maxLength": 100,
+          "title": "Domain",
+          "type": "string"
+        },
         "empty": {
           "default": false,
           "title": "Empty",
@@ -2725,6 +2731,15 @@
           "maxLength": 100,
           "title": "Problem",
           "type": "string"
+        },
+        "problems": {
+          "items": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Problems",
+          "type": "array"
         },
         "scenario": {
           "default": "",

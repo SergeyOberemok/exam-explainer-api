@@ -294,6 +294,19 @@ def test_game_v2_flow_responses(client_v2):
         **client.post("/v2/game/rounds", json={"count": 50, "problem": "api-keys-leak"}).json(),
         "round_id": ROUND_ID,
     })
+    # A selection of several problems on the capability map, and a whole map domain, as the
+    # game sends them (every field, the unused ones empty).
+    picked = {"count": 50, "problem": "", "domain": "", "tag": ""}
+    check("v2_round_problems.json", {
+        **client.post("/v2/game/rounds", json={
+            **picked, "problems": ["api-keys-leak", "empty-problem", "unknown-problem"]}).json(),
+        "round_id": ROUND_ID,
+    })
+    check("v2_round_domain.json", {
+        **client.post("/v2/game/rounds", json={**picked, "problems": [], "domain": "security"}).json(),
+        "round_id": ROUND_ID,
+    })
+    assert client.post("/v2/game/rounds", json={**picked, "problems": [], "domain": "api"}).status_code == 404
 
 
 # Q4: a multi-select question ("Select TWO", A and C correct), played one pick per call.

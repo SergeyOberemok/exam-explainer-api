@@ -92,6 +92,8 @@ async def create_round(body: GameRoundRequest, service: CardServiceDep) -> GameC
         body.max_answers,
         body.player_id,
         body.new_only,
+        body.problems,
+        body.domain,
     )
 
 

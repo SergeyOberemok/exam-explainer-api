@@ -72,6 +72,33 @@ from claude_exam.api.schemas.game import (
 logger = logging.getLogger(__name__)
 
 
+def map_placement(
+    stored: dict | None, index: FindingsIndex
+) -> list[tuple[dict, list[tuple[str, list[str]]]]]:
+    """Where the stored capability map places each pushed problem: per stored domain (in
+    map order) its capabilities' titles and problem keys. A problem goes under the first
+    capability that lists it; a key no problem has any more is left out, and so is a
+    capability or a domain left empty. The map route and a `domain` round both use it, so a
+    domain board holds exactly the problems its node shows."""
+    known = {p.key for p in index.problems}
+    placed: set[str] = set()
+    domains = []
+    for d in sorted((stored or {}).get("domains") or [], key=lambda d: d.get("order", 0)):
+        capabilities, here = [], set()
+        for c in d.get("capabilities") or []:
+            keys = [
+                k for k in dict.fromkeys(c.get("problem_keys") or [])
+                if k in known and k not in placed and k not in here
+            ]
+            if keys:
+                here.update(keys)
+                capabilities.append((c.get("title", ""), keys))
+        if d.get("key") and capabilities:
+            placed |= here
+            domains.append((d, capabilities))
+    return domains
+
+
 def card_of(doc: dict) -> GameCard:
     """The public card, with the exam the document is filed under (`kind`, which a card
     composed before the field existed lacks until `indexes.ensure_game_kinds` runs)."""
@@ -306,6 +333,8 @@ class CardService(RoundRules):
         max_answers: int = GAME_MAX_ANSWERS,
         player_id: str = "",
         new_only: bool = False,
+        problems: list[str] | None = None,
+        domain: str = "",
     ) -> GameCardRound:
         filters = {
             "section": section or "",
@@ -315,6 +344,8 @@ class CardService(RoundRules):
             "stage": stage or "",
             "ordered": bool(ordered),
             "problem": problem or "",
+            "problems": [k for k in problems or [] if k],
+            "domain": domain or "",
             "tag": tag or "",
             # Kept with the round, so its batches stay in one exam and fit the client.
             "kind": kind or "",
@@ -325,14 +356,22 @@ class CardService(RoundRules):
             "new_only": bool(new_only and player_id),
         }
         index = await self._findings()
-        if problem or tag:
+        keys = [k for k in dict.fromkeys([problem, *(problems or [])]) if k]
+        if domain:
+            stored = await self.findings.load_map() if self.findings is not None else None
+            placed = next((caps for d, caps in map_placement(stored, index) if d["key"] == domain), None)
+            if not placed:
+                raise errors.NoQuestions()
+            keys += [k for _, ks in placed for k in ks if k not in keys]
+        if keys or tag:
             # Resolved once and kept with the round, so its batches draw from the same set.
             allowed: set[str] | None = None
-            if problem:
-                ids = index.ids_for_problem(problem)
-                if ids is None:
+            if keys:
+                # The union of the problems' questions; a key no problem has is skipped.
+                found = [index.ids_for_problem(k) for k in keys]
+                if all(ids is None for ids in found):
                     raise errors.NoQuestions()
-                allowed = set(ids)
+                allowed = set().union(*(ids or () for ids in found))
             if tag:
                 tagged = set(index.ids_for_tag(tag))
                 allowed = tagged if allowed is None else allowed & tagged
@@ -600,23 +639,21 @@ class CardService(RoundRules):
         ids = {k: {q for q in index.question_ids.get(k, []) if q in served} for k in refs}
 
         domains, principles, on_map = [], [], []
-        for d in sorted(stored.get("domains") or [], key=lambda d: d.get("order", 0)):
-            domain_key = d.get("key", "")
-            capabilities, keys = [], []
-            for c in d.get("capabilities") or []:
-                problems = [
-                    GameMapProblem(
-                        **refs[k].model_dump(), count=len(ids[k]), principles=list(index.see.get(k, []))
-                    )
-                    for k in dict.fromkeys(c.get("problem_keys") or [])
-                    if k in refs and k not in on_map and k not in keys
-                ]
-                if not problems:
-                    continue
-                keys += [p.key for p in problems]
-                capabilities.append(GameCapability(title=c.get("title", ""), problems=problems))
-            if not domain_key or not capabilities:
-                continue
+        for d, placed in map_placement(stored, index):
+            domain_key = d["key"]
+            capabilities = [
+                GameCapability(
+                    title=title,
+                    problems=[
+                        GameMapProblem(
+                            **refs[k].model_dump(), count=len(ids[k]), principles=list(index.see.get(k, []))
+                        )
+                        for k in keys
+                    ],
+                )
+                for title, keys in placed
+            ]
+            keys = [k for _, ks in placed for k in ks]
             per_principle: dict[str, int] = {}
             for k in keys:
                 for s in index.see.get(k, []):

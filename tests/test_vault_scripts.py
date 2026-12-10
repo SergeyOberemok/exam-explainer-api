@@ -77,7 +77,8 @@ def record(qid="6b0da10b0812eafe54e025c0", minimal=False):
             "outcomes": [
                 {"answer": "a", "label": "Confidence gate", "verdict": "wrong", "impact": "failure",
                  "consequence": "Bad refunds pass.", "reason": "", "gaps": ["self-assessed"],
-                 "beats": [{"kind": "action", "text": "Add a score."}], "finding": "Miscalibrated.", "next_move": "Look."},
+                 "beats": [{"kind": "action", "text": "Add a score."}], "finding": "Miscalibrated.", "next_move": "Look.",
+                 "steps_mermaid": 'flowchart TD\n  n1(["Score"])\n  n1 --> n2(["Gate"])'},
                 {"answer": "b", "label": "Fresh reviewer", "verdict": "correct", "impact": "success",
                  "consequence": "Caught.", "reason": "", "gaps": [], "beats": [], "finding": "", "next_move": ""},
             ],
@@ -144,6 +145,10 @@ def test_template_renders_without_leftover_placeholders(minimal):
         assert 'chapter: "[[The Front Desk]]"' in out and '  - "[[Independent review]]"' in out
         assert "```mermaid\nflowchart TD" in out and "> [!failure]- a. Confidence gate (failure)" in out
         assert "confused with [[Human review]]" in out
+        # Each answer's steps open its strategy callout; an answer without steps has none.
+        a = out.index("> [!failure]- a. Confidence gate (failure)\n")
+        assert out[a:].split("\n", 1)[1].startswith('> ```mermaid\n> flowchart TD\n>   n1(["Score"])\n>   n1 --> n2(["Gate"])\n> ```\n>\n> - *action*: Add a score.')
+        assert out.count("```mermaid") == 2  # the map and a's steps; b has none
     assert "oadmap" not in out
 
 

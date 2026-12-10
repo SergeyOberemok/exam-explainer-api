@@ -285,7 +285,7 @@ The player sees the problem's diagram before answering (`public.map`) and the so
   - `POST /examination/option-flows/backfill` (`only_missing`, `source`, `limit`, `include_manual`; mode `option_flows` = `option_flows, compose`).
   - `POST /examination/{id}/option-flows` (404 without a decomposition, 409 while a job runs).
   - The evaluation page's "Answer steps" panel shows them (dry run `mermaid.options`), and `run_pipeline.py --show/--mermaid` prints them.
-  - `export_raw.py` writes each answer's `steps_mermaid` under `game.outcomes`.
+  - `export_raw.py` writes each answer's `steps_mermaid` under `game.outcomes`. The vault's question note draws it first in that answer's collapsed strategy callout (the template's `<!-- steps -->` block, nested per outcome through `qlib` `_blocks`); the search index drops it from the `option` chunk.
 
 Tests: `tests/test_option_flows.py`.
 

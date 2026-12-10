@@ -1,6 +1,6 @@
 {
   "collapse-filter": false,
-  "search": "-path:/^(index|log|CLAUDE|Wiki\\/Misconceptions|Wiki\\/Synthesis\\/Problems across questions)\\.md$/ -path:Templates/",
+  "search": "-path:/^(index|log|CLAUDE|Wiki\\/Misconceptions|Wiki\\/Synthesis\\/(Problems across questions|Claude capability map))\\.md$/ -path:Templates/",
   "showTags": false,
   "showAttachments": false,
   "hideUnresolved": true,

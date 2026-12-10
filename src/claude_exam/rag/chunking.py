@@ -284,7 +284,8 @@ def _question_chunks(note: Note) -> list[Chunk]:
     for _type, title, body in callouts(by_heading.get("strategies", "")):
         head = _STRATEGY_HEAD.match(title)
         if head:
-            strategies[head.group(1)] = body
+            # The answer's steps diagram opens the callout: drawn, not embedded.
+            strategies[head.group(1)] = _MERMAID.sub("", body).strip()
     for letter in sorted(set(options) | set(why) | set(strategies)):
         correct = letter in note.correct
         strategy = strategies.get(letter, "")

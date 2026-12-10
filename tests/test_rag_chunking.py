@@ -122,3 +122,14 @@ def test_clean_and_split():
     assert len(pieces) > 1 and all(len(p) <= 800 for p in pieces)
     one_line = "Sentence here. " * 200
     assert all(len(p) <= 800 for p in split_text(one_line, 800))
+
+
+def test_answer_steps_diagram_in_a_strategy_is_not_embedded():
+    plain = question_note(SUBAGENT)
+    head = "> [!failure]- a. "
+    start = plain.index(head)
+    line_end = plain.index("\n", start) + 1
+    diagram = '> ```mermaid\n> flowchart TD\n>   n1(["Start"])\n>   n1 --> n2(["Done"])\n> ```\n>\n'
+    with_steps = plain[:line_end] + diagram + plain[line_end:]
+    texts = lambda md: [(c.id, c.text) for c in chunk_note(parse_note(QPATH, md))]  # noqa: E731
+    assert texts(with_steps) == texts(plain)

@@ -79,6 +79,12 @@ Chapter {{chapter_link}} · stage {{stage}} · objectives {{objectives_inline}}
 ### Strategies
 <!-- outcomes -->
 > [!{{outcome_kind}}]- {{letter}}. {{label}} ({{impact}})
+<!-- steps -->
+> ```mermaid
+> {{steps_mermaid}}
+> ```
+>
+<!-- /steps -->
 > {{outcome_body}}
 
 <!-- /outcomes -->

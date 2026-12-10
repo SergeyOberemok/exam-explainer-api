@@ -506,6 +506,8 @@ def build_context(d, title, tags, rating):
                 "impact": o.get("impact") or "",
                 "outcome_kind": IMPACT_CALLOUT.get(o.get("impact"), "note"),
                 "outcome_body": _outcome_body(o, (misconceptions.get(o["answer"]) or {}).get("misconception")),
+                # The steps the answer would take, as the game shows them before answering.
+                "_blocks": {"steps": [{"steps_mermaid": o["steps_mermaid"]}] if o.get("steps_mermaid") else []},
             }
             for o in game.get("outcomes") or []
         ],
@@ -561,7 +563,9 @@ def _render(lines, ctx, blocks):
             if end is None:
                 raise ValueError(f"template block '{name}' is not closed")
             for sub_ctx in blocks[name]:
-                out += _render(lines[i + 1:end], {**ctx, **sub_ctx}, blocks)
+                # An item may carry blocks of its own ("_blocks"), rendered per item.
+                inner = {k: v for k, v in sub_ctx.items() if k != "_blocks"}
+                out += _render(lines[i + 1:end], {**ctx, **inner}, {**blocks, **sub_ctx.get("_blocks", {})})
             i = end + 1
             continue
         out += _line(ln, ctx)

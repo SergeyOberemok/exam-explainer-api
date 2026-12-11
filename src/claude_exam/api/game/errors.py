@@ -29,6 +29,10 @@ class NoFiftyFiftyCharges(ApiError):
     status_code, code, detail = 409, "no_fifty_fifty_charges", "no 50/50 charges left"
 
 
+class NoRevealCharges(ApiError):
+    status_code, code, detail = 409, "no_reveal_charges", "no Reveal charges left"
+
+
 class TooFewAnswers(ApiError):
     status_code, code, detail = 409, "too_few_answers", "too few answers for 50/50"
 

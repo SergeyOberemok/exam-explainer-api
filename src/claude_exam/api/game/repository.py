@@ -33,6 +33,11 @@ A `game_rounds` document:
       "eliminated": {question_id: [index, index]},
       "fifty_fifty_remaining": int,
       "correct_streak": int,                  # correct answers in a row, towards the next charge
+      "secrets": [question_id, ...],          # the board's secret crates (none in freeflow);
+                                              # older rounds lack the four Reveal fields
+      "secrets_earned": [question_id, ...],   # secret crates whose skill was earned
+      "reveal_remaining": int,                # Reveal charges (one per skill earned)
+      "revealed": {question_id: index},       # the correct answer a Reveal showed
     }
 
 `question_id` keys are validated ObjectId hex strings (`GameQuestionId`), so they are safe
@@ -51,8 +56,15 @@ from claude_exam.api.game.domain import (
     STREAK_FOR_CHARGE,
 )
 
-# The round's 50/50 charges and streak, as every answer result reports them.
-CHARGE_FIELDS = {"fifty_fifty_remaining": 1, "correct_streak": 1}
+# The round's 50/50 charges and streak, and its Reveal charges and secret crates, as
+# every answer result reports them.
+CHARGE_FIELDS = {
+    "fifty_fifty_remaining": 1,
+    "correct_streak": 1,
+    "reveal_remaining": 1,
+    "secrets": 1,
+    "secrets_earned": 1,
+}
 
 
 class RoundRepository:
@@ -63,7 +75,9 @@ class RoundRepository:
     def __init__(self, rounds: AsyncCollection) -> None:
         self.rounds = rounds
 
-    async def create(self, filters: dict, entries: dict[str, dict]) -> str:
+    async def create(
+        self, filters: dict, entries: dict[str, dict], secrets: list[str] | None = None
+    ) -> str:
         ids = list(entries)
         now = utc_now()
         result = await self.rounds.insert_one(
@@ -79,6 +93,10 @@ class RoundRepository:
                 "eliminated": {},
                 "fifty_fifty_remaining": FIFTY_FIFTY_CHARGES,
                 "correct_streak": 0,
+                "secrets": list(secrets or []),
+                "secrets_earned": [],
+                "reveal_remaining": 0,
+                "revealed": {},
             }
         )
         return str(result.inserted_id)
@@ -102,6 +120,7 @@ class RoundRepository:
                 f"answers.{question_id}": 1,
                 f"picks.{question_id}": 1,
                 f"eliminated.{question_id}": 1,
+                f"revealed.{question_id}": 1,
                 **CHARGE_FIELDS,
             },
         )
@@ -110,7 +129,8 @@ class RoundRepository:
         """Which questions the round holds, its batches, filters and creation time, without
         the answer keys."""
         return await self.rounds.find_one(
-            {"_id": round_id}, {"question_ids": 1, "batches": 1, "filters": 1, "created_at": 1}
+            {"_id": round_id},
+            {"question_ids": 1, "batches": 1, "filters": 1, "created_at": 1, "revealed": 1},
         )
 
     async def get_entries(self, round_id: ObjectId, question_ids: list[str]) -> dict | None:
@@ -121,14 +141,23 @@ class RoundRepository:
         return None if doc is None else (doc.get("questions") or {})
 
     async def record_answer(
-        self, round_id: ObjectId, question_id: str, answer_index: int, correct: bool
+        self,
+        round_id: ObjectId,
+        question_id: str,
+        answer_index: int,
+        correct: bool,
+        counts: bool = True,
     ) -> dict | None:
         """Records the answer if the question is in the round, unanswered, the index is in
         range and not eliminated, and in the same write counts it into the streak (a wrong
-        one restarts it). Returns the question's entry, charges and streak, or None."""
-        streak = (
-            {"$inc": {"correct_streak": 1}} if correct else {"$set": {"correct_streak": 0}}
-        )
+        one restarts it; one that doesn't `counts`, after a Reveal, leaves it). Returns the
+        question's entry, answer, charges and streak, or None."""
+        if not counts:
+            streak: dict = {}
+        elif correct:
+            streak = {"$inc": {"correct_streak": 1}}
+        else:
+            streak = {"$set": {"correct_streak": 0}}
         answer = {f"answers.{question_id}": answer_index}
         return await self.rounds.find_one_and_update(
             {
@@ -136,9 +165,17 @@ class RoundRepository:
                 f"questions.{question_id}.count": {"$gt": answer_index},
                 f"answers.{question_id}": {"$exists": False},
                 f"eliminated.{question_id}": {"$ne": answer_index},
+                # `counts` was decided on whether a Reveal was used: a Reveal since then
+                # makes the write miss (409 `round_changed`, and the retry decides again).
+                f"revealed.{question_id}": {"$exists": not counts},
             },
             {**streak, "$set": {**answer, **streak.get("$set", {}), "touched_at": utc_now()}},
-            projection={f"questions.{question_id}": 1, **CHARGE_FIELDS},
+            projection={
+                f"questions.{question_id}": 1,
+                f"answers.{question_id}": 1,
+                f"revealed.{question_id}": 1,
+                **CHARGE_FIELDS,
+            },
             return_document=ReturnDocument.AFTER,
         )
 
@@ -151,19 +188,21 @@ class RoundRepository:
         *,
         completes: bool,
         correct: bool,
+        counts: bool = True,
     ) -> dict | None:
         """Records one pick on a multi-select question if its picks are still exactly
         `before` (so of two concurrent picks only one applies) and the index is in range
         and not eliminated. When it `completes` the scored picks, the same write sets
         `answers` to the first pick and counts the result into the streak (a wrong one
-        restarts it). Returns the question's entry, picks, charges and streak, or None."""
+        restarts it; one that doesn't `counts`, after a Reveal, leaves it). Returns the
+        question's entry, picks, charges and streak, or None."""
         path = f"picks.{question_id}"
         update: dict = {"$push": {path: answer_index}, "$set": {"touched_at": utc_now()}}
         if completes:
             update["$set"][f"answers.{question_id}"] = (before or [answer_index])[0]
-            if correct:
+            if counts and correct:
                 update["$inc"] = {"correct_streak": 1}
-            else:
+            elif counts:
                 update["$set"]["correct_streak"] = 0
         return await self.rounds.find_one_and_update(
             {
@@ -172,9 +211,17 @@ class RoundRepository:
                 f"eliminated.{question_id}": {"$ne": answer_index},
                 # An equality match on [] would not match a missing field.
                 path: before if before else {"$exists": False},
+                # As in `record_answer`: a Reveal since `counts` was decided misses.
+                f"revealed.{question_id}": {"$exists": not counts},
             },
             update,
-            projection={f"questions.{question_id}": 1, path: 1, **CHARGE_FIELDS},
+            projection={
+                f"questions.{question_id}": 1,
+                path: 1,
+                f"answers.{question_id}": 1,
+                f"revealed.{question_id}": 1,
+                **CHARGE_FIELDS,
+            },
             return_document=ReturnDocument.AFTER,
         )
 
@@ -223,6 +270,52 @@ class RoundRepository:
             return_document=ReturnDocument.AFTER,
         )
         return None if doc is None else doc["fifty_fifty_remaining"]
+
+    async def grant_reveal(self, round_id: ObjectId, question_id: str) -> dict | None:
+        """One Reveal charge for a secret crate answered correctly, once per crate, and
+        never for one a Reveal was used on. Returns the round's Reveal fields, or None if
+        nothing was due."""
+        return await self.rounds.find_one_and_update(
+            {
+                "_id": round_id,
+                "secrets": question_id,
+                "secrets_earned": {"$ne": question_id},
+                f"revealed.{question_id}": {"$exists": False},
+            },
+            {
+                "$inc": {"reveal_remaining": 1},
+                "$push": {"secrets_earned": question_id},
+                "$set": {"touched_at": utc_now()},
+            },
+            projection={"reveal_remaining": 1, "secrets_earned": 1},
+            return_document=ReturnDocument.AFTER,
+        )
+
+    async def spend_reveal(
+        self, round_id: ObjectId, question_id: str, index: int, picks: list[int]
+    ) -> int | None:
+        """Stores the revealed `index` and uses a Reveal charge if the question is not
+        scored, not revealed yet, its picks are still `picks` (so the index stays unpicked)
+        and a charge is left. Unlike the 50/50 it works on a multi-select question already
+        picked. Returns the charges left, or None."""
+        path = f"picks.{question_id}"
+        return_doc = await self.rounds.find_one_and_update(
+            {
+                "_id": round_id,
+                f"questions.{question_id}": {"$exists": True},
+                f"answers.{question_id}": {"$exists": False},
+                f"revealed.{question_id}": {"$exists": False},
+                "reveal_remaining": {"$gt": 0},
+                path: picks if picks else {"$exists": False},
+            },
+            {
+                "$set": {f"revealed.{question_id}": index, "touched_at": utc_now()},
+                "$inc": {"reveal_remaining": -1},
+            },
+            projection={"reveal_remaining": 1},
+            return_document=ReturnDocument.AFTER,
+        )
+        return None if return_doc is None else return_doc["reveal_remaining"]
 
     async def add_question(self, round_id: ObjectId, question_id: str, entry: dict) -> bool:
         """Adds one question if the round doesn't have it and isn't full."""

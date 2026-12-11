@@ -12,7 +12,7 @@ from bson import ObjectId
 from claude_exam.api.game import errors
 from claude_exam.api.game.domain import FIFTY_FIFTY_ELIMINATES, STREAK_FOR_CHARGE
 from claude_exam.api.game.repository import RoundRepository
-from claude_exam.api.schemas.game import GameFiftyFiftyResult
+from claude_exam.api.schemas.game import GameFiftyFiftyResult, GameRevealResult
 
 
 def correct_set(entry: dict) -> list[int]:
@@ -50,6 +50,26 @@ def is_solved(entry: dict, picks: list[int]) -> bool:
     return set(correct_set(entry)) <= set(picks)
 
 
+def revealed_of(round_doc: dict | None, question_id: str) -> int | None:
+    """The correct answer a Reveal showed on a question (None when none was used)."""
+    value = ((round_doc or {}).get("revealed") or {}).get(question_id)
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def scored_correct(round_doc: dict, question_id: str, entry: dict) -> bool:
+    """The question is scored, and its scored answer (or picks) is correct."""
+    needed = picks_needed(entry)
+    if needed > 1:
+        picks = picks_of(round_doc, question_id)
+        return len(picks) >= needed and set(picks[:needed]) == set(correct_set(entry))
+    answer = (round_doc.get("answers") or {}).get(question_id)
+    return answer is not None and answer in correct_set(entry)
+
+
+# The round's Reveal fields an answer result reports, merged after a skill is granted.
+REVEAL_FIELDS = ("reveal_remaining", "secrets_earned")
+
+
 def last_answer(round_doc: dict, question_id: str, entry: dict) -> int | None:
     """The answer a result is read back for: the last pick of a multi-select question,
     else the recorded answer (None when nothing is recorded)."""
@@ -62,8 +82,8 @@ def last_answer(round_doc: dict, question_id: str, entry: dict) -> int | None:
 class RoundRules:
     """What a round does with the entries it stores, whatever the questions look like:
     answering once, reading a recorded answer, the 50/50 and the streak that earns its
-    charges back. An entry has at least `correct` and `count` (and `correct_indices` for
-    a multi-select question, answered one pick per call: `picks` in the round, the first
+    charges back, and the Reveal that secret crates earn. An entry has at least `correct`
+    and `count` (and `correct_indices` for a multi-select question, answered one pick per call: `picks` in the round, the first
     `picks_needed` scored all or nothing); `_result` turns it, with the round's picks,
     charges and streak, into the answer result of the API version."""
 
@@ -128,18 +148,42 @@ class RoundRules:
         if question is not None and picks_needed(question) > 1:
             return await self._answer_pick(round_id, question_id, answer_index, doc, question)
         correct = question is not None and question["correct"] == answer_index
-        doc = await self.rounds.record_answer(round_id, question_id, answer_index, correct)
+        # An answer given after a Reveal on its question leaves the streak as it is.
+        counts = revealed_of(doc, question_id) is None
+        doc = await self.rounds.record_answer(
+            round_id, question_id, answer_index, correct, counts=counts
+        )
         if doc is None:
             doc = await self.rounds.get_for_question(round_id, question_id)
             # The same answer again is a retry after a lost response: repeat the result.
             if (doc or {}).get("answers", {}).get(question_id) != answer_index:
                 self._raise_round_error(doc, question_id, answer_index)
-        elif doc.get("correct_streak", 0) >= STREAK_FOR_CHARGE:
+        elif counts and doc.get("correct_streak", 0) >= STREAK_FOR_CHARGE:
             granted = await self.rounds.grant_charge(round_id)
             if granted is None:  # A concurrent request changed the round: report it as it is.
                 granted = await self.rounds.get_for_question(round_id, question_id)
             doc = {**doc, **(granted or {})}
+        doc = await self._grant_skill(round_id, question_id, doc)
         return self._result(question_id, answer_index, doc["questions"][question_id], doc)
+
+    async def _grant_skill(self, round_id: ObjectId, question_id: str, doc: dict) -> dict:
+        """`doc` after granting the Reveal charge a secret crate earns once it is scored
+        correct without a Reveal on it. Idempotent, so a retry or a read-back grants it
+        should the first response have been lost; `skill_earned` in the result comes from
+        the round (`secrets_earned`), never from this call."""
+        entry = doc["questions"][question_id]
+        due = (
+            question_id in (doc.get("secrets") or [])
+            and question_id not in (doc.get("secrets_earned") or [])
+            and revealed_of(doc, question_id) is None
+            and scored_correct(doc, question_id, entry)
+        )
+        if not due:
+            return doc
+        granted = await self.rounds.grant_reveal(round_id, question_id)
+        if granted is None:  # A concurrent request granted it: report the round as it is.
+            granted = await self.rounds.get_for_question(round_id, question_id)
+        return {**doc, **{k: v for k, v in (granted or {}).items() if k in REVEAL_FIELDS}}
 
     async def _answer_pick(
         self, round_id: ObjectId, question_id: str, answer_index: int, doc: dict, question: dict
@@ -152,6 +196,7 @@ class RoundRules:
         the write is conditional on the picks it was decided on."""
         before = picks_of(doc, question_id)
         if answer_index in before:
+            doc = await self._grant_skill(round_id, question_id, doc)
             return self._result(question_id, answer_index, question, doc)
         if is_solved(question, before):
             raise errors.AlreadyAnswered()
@@ -159,21 +204,30 @@ class RoundRules:
         needed = len(correct)
         completes = len(before) + 1 == needed
         is_correct = completes and set(before + [answer_index]) == set(correct)
+        counts = revealed_of(doc, question_id) is None
         updated = await self.rounds.record_pick(
-            round_id, question_id, answer_index, before, completes=completes, correct=is_correct
+            round_id,
+            question_id,
+            answer_index,
+            before,
+            completes=completes,
+            correct=is_correct,
+            counts=counts,
         )
         if updated is None:
             current = await self.rounds.get_for_question(round_id, question_id)
             # A concurrent retry of the same pick: repeat its result.
             if answer_index in picks_of(current, question_id):
+                current = await self._grant_skill(round_id, question_id, current)
                 return self._result(question_id, answer_index, current["questions"][question_id], current)
             self._raise_pick_error(current, question_id, answer_index)
-        if completes and updated.get("correct_streak", 0) >= STREAK_FOR_CHARGE:
+        if completes and counts and updated.get("correct_streak", 0) >= STREAK_FOR_CHARGE:
             granted = await self.rounds.grant_charge(round_id)
             if granted is None:
                 granted = await self.rounds.get_for_question(round_id, question_id)
             charges = ("fifty_fifty_remaining", "correct_streak")
             updated = {**updated, **{k: v for k, v in (granted or {}).items() if k in charges}}
+        updated = await self._grant_skill(round_id, question_id, updated)
         return self._result(question_id, answer_index, updated["questions"][question_id], updated)
 
     async def recorded_answer(self, round_id: ObjectId, question_id: str):
@@ -188,7 +242,74 @@ class RoundRules:
         answered = last_answer(doc, question_id, entry)
         if answered is None:
             raise errors.QuestionNotAnswered()
+        doc = await self._grant_skill(round_id, question_id, doc)
         return self._result(question_id, answered, entry, doc)
+
+    @staticmethod
+    def _raise_reveal_error(round_doc: dict | None, question_id: str) -> None:
+        """Explain why a Reveal didn't apply."""
+        if round_doc is None:
+            raise errors.RoundNotFound()
+        question = (round_doc.get("questions") or {}).get(question_id)
+        if question is None:
+            raise errors.QuestionNotInRound()
+        if question_id in (round_doc.get("answers") or {}):
+            raise errors.AlreadyAnswered()
+        if is_solved(question, picks_of(round_doc, question_id)):
+            raise errors.AlreadyAnswered()
+        if round_doc.get("reveal_remaining", 0) <= 0:
+            raise errors.NoRevealCharges()
+        # Left: the write missed on a concurrent change. (No correct card left to show
+        # can't happen here: an unscored question with every correct card picked is solved,
+        # and the 50/50 removes only wrong ones.)
+        raise errors.RoundChanged()
+
+    async def reveal(self, round_id: ObjectId, question_id: str) -> GameRevealResult:
+        """Shows one correct answer of a question not scored yet and uses a Reveal charge,
+        once per question (asking again repeats the result). On a multi-select question it
+        is one the player hasn't picked yet; never one the 50/50 removed (it removes only
+        wrong ones)."""
+        doc = await self.rounds.get_for_question(round_id, question_id)
+        question = ((doc or {}).get("questions") or {}).get(question_id)
+        already = revealed_of(doc, question_id)
+        if question is not None and already is not None:
+            # A retry after a lost response: repeat the result without using a charge.
+            return GameRevealResult(
+                question_id=question_id,
+                revealed_index=already,
+                reveal_remaining=doc.get("reveal_remaining", 0),
+            )
+        picks = picks_of(doc, question_id)
+        eliminated = ((doc or {}).get("eliminated") or {}).get(question_id) or []
+        candidates = (
+            [i for i in correct_set(question) if i not in picks and i not in eliminated]
+            if question is not None
+            else []
+        )
+        usable = (
+            question is not None
+            and question_id not in (doc.get("answers") or {})
+            and doc.get("reveal_remaining", 0) > 0
+            and candidates
+        )
+        if not usable:
+            self._raise_reveal_error(doc, question_id)
+
+        index = random.choice(candidates)
+        remaining = await self.rounds.spend_reveal(round_id, question_id, index, picks)
+        if remaining is None:
+            current = await self.rounds.get_for_question(round_id, question_id)
+            again = revealed_of(current, question_id)
+            if again is not None:  # A concurrent retry revealed it: repeat its result.
+                return GameRevealResult(
+                    question_id=question_id,
+                    revealed_index=again,
+                    reveal_remaining=current.get("reveal_remaining", 0),
+                )
+            self._raise_reveal_error(current, question_id)
+        return GameRevealResult(
+            question_id=question_id, revealed_index=index, reveal_remaining=remaining
+        )
 
     async def fifty_fifty(self, round_id: ObjectId, question_id: str) -> GameFiftyFiftyResult:
         """Removes random wrong answers (`eliminates`: two, or half the wrong ones on a

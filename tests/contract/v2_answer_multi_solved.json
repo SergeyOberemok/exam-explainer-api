@@ -21,6 +21,8 @@
   "solved": true,
   "fifty_fifty_remaining": 3,
   "correct_streak": 0,
+  "reveal_remaining": 0,
+  "skill_earned": false,
   "outcome": {
     "index": 0,
     "verdict": "correct",

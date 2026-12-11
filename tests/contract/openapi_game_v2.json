@@ -707,7 +707,7 @@
     },
     "/v2/game/rounds/{round_id}/answers/{question_id}": {
       "get": {
-        "description": "The answer the round recorded for a question (404 `question_not_answered`).",
+        "description": "The answer the round recorded for a question (404 `question_not_answered`). Like\nthe answer itself, it makes up what a lost response may have left undone: it marks the\nquestion learned and grants a secret crate's Reveal charge (both idempotent).",
         "operationId": "get_round_answer_v2_game_rounds__round_id__answers__question_id__get",
         "parameters": [
           {
@@ -912,6 +912,59 @@
           }
         },
         "summary": "Add Round Question",
+        "tags": [
+          "game v2"
+        ]
+      }
+    },
+    "/v2/game/rounds/{round_id}/reveal": {
+      "post": {
+        "description": "Show one correct answer of a question not scored yet (one not picked yet on a\nmulti-select question) and use a Reveal charge, which a correct answer on a secret\ncrate earns. Asking again repeats the result. 409 `no_reveal_charges` without a\ncharge, `already_answered` once scored; 422 `question_not_playable` for one held\nsince it entered the round. A revealed question is never learned and leaves the\nstreak as it is.",
+        "operationId": "use_round_reveal_v2_game_rounds__round_id__reveal_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "round_id",
+            "required": true,
+            "schema": {
+              "title": "Round Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameRevealRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameRevealResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Use Round Reveal",
         "tags": [
           "game v2"
         ]
@@ -1908,6 +1961,11 @@
         "resolution_flow": {
           "$ref": "#/components/schemas/GameFlow"
         },
+        "reveal_remaining": {
+          "default": 0,
+          "title": "Reveal Remaining",
+          "type": "integer"
+        },
         "review": {
           "$ref": "#/components/schemas/GameReview"
         },
@@ -1919,6 +1977,11 @@
         "scored": {
           "default": true,
           "title": "Scored",
+          "type": "boolean"
+        },
+        "skill_earned": {
+          "default": false,
+          "title": "Skill Earned",
           "type": "boolean"
         },
         "solved": {
@@ -2016,6 +2079,14 @@
         "round_id": {
           "title": "Round Id",
           "type": "string"
+        },
+        "secret_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Secret Ids",
+          "type": "array"
         },
         "total": {
           "title": "Total",
@@ -2583,6 +2654,44 @@
       "title": "GameProblemRef",
       "type": "object"
     },
+    "GameRevealRequest": {
+      "properties": {
+        "question_id": {
+          "pattern": "^[0-9a-f]{24}$",
+          "title": "Question Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question_id"
+      ],
+      "title": "GameRevealRequest",
+      "type": "object"
+    },
+    "GameRevealResult": {
+      "description": "The correct answer a Reveal shows (one not picked yet on a multi-select question),\nand the Reveal charges the round has left.",
+      "properties": {
+        "question_id": {
+          "title": "Question Id",
+          "type": "string"
+        },
+        "reveal_remaining": {
+          "title": "Reveal Remaining",
+          "type": "integer"
+        },
+        "revealed_index": {
+          "title": "Revealed Index",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "question_id",
+        "revealed_index",
+        "reveal_remaining"
+      ],
+      "title": "GameRevealResult",
+      "type": "object"
+    },
     "GameReview": {
       "description": "What one version of a question shows once it is answered.",
       "properties": {
@@ -2668,6 +2777,13 @@
           "maxLength": 100,
           "title": "Assessment Type",
           "type": "string"
+        },
+        "board_size": {
+          "default": 0,
+          "maximum": 500.0,
+          "minimum": 0.0,
+          "title": "Board Size",
+          "type": "integer"
         },
         "count": {
           "default": 10,
@@ -2769,6 +2885,25 @@
       "title": "GameRoundRequest",
       "type": "object"
     },
+    "GameRoundRevealed": {
+      "description": "The correct answer a Reveal showed on one question of a round.",
+      "properties": {
+        "question_id": {
+          "title": "Question Id",
+          "type": "string"
+        },
+        "revealed_index": {
+          "title": "Revealed Index",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "question_id",
+        "revealed_index"
+      ],
+      "title": "GameRoundRevealed",
+      "type": "object"
+    },
     "GameRoundState": {
       "description": "A round read back to be played on: its cards in the order added, the results of the\nanswered questions only (so no key of an open one), and the round's counters.",
       "properties": {
@@ -2817,9 +2952,30 @@
           "title": "Remaining",
           "type": "integer"
         },
+        "reveal_remaining": {
+          "default": 0,
+          "title": "Reveal Remaining",
+          "type": "integer"
+        },
+        "revealed": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GameRoundRevealed"
+          },
+          "title": "Revealed",
+          "type": "array"
+        },
         "round_id": {
           "title": "Round Id",
           "type": "string"
+        },
+        "secret_ids": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Secret Ids",
+          "type": "array"
         }
       },
       "required": [

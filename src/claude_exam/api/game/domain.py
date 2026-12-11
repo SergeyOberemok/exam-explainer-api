@@ -6,6 +6,7 @@ Questions come from `examination` (id in `_id`); the pipeline's records name the
 """
 
 import logging
+import random
 from collections.abc import Iterable
 
 from pydantic import ValidationError
@@ -61,6 +62,36 @@ MULTI_SELECT = "multi-select"
 # multi-select mixed); empty leaves multi-select out, any other value is an exact match.
 ASSESSMENT_ANY = "any"
 MIN_WRONG_FOR_MULTI = 2
+# Secret crates: a board gets one per SECRETS_PER_CRATES crates (at least one, at
+# most MAX_SECRETS), among its hardest questions. A correct scored answer on one,
+# without a Reveal on it, earns one Reveal charge; a Reveal shows one correct answer.
+SECRETS_PER_CRATES = 12
+MAX_SECRETS = 4
+
+
+def secret_count(board_size: int) -> int:
+    """How many secret crates a board of `board_size` crates gets (0 for none)."""
+    if board_size <= 0:
+        return 0
+    return max(1, min(MAX_SECRETS, board_size // SECRETS_PER_CRATES))
+
+
+def _stored_difficulty(doc: dict) -> int:
+    value = doc.get("difficulty")
+    return value if not isinstance(value, bool) and value in (1, 2, 3) else 0
+
+
+def pick_secrets(docs: list[dict], board_size: int = 0) -> list[str]:
+    """The question ids of a new board's secret crates: `secret_count` of them (the
+    board's size, else the number of `docs`), drawn at random among the hardest of
+    `docs` (every question as hard as the last one needed counts as one of them)."""
+    wanted = min(len(docs), secret_count(board_size or len(docs)))
+    if wanted == 0:
+        return []
+    ranked = sorted(docs, key=_stored_difficulty, reverse=True)
+    cutoff = _stored_difficulty(ranked[wanted - 1])
+    pool = [d["question_id"] for d in ranked if _stored_difficulty(d) >= cutoff]
+    return random.sample(pool, wanted)
 
 
 def letter_to_index(letter: object) -> int:

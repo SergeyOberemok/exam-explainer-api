@@ -22,6 +22,7 @@ from claude_exam.api.game.domain import (
     OVERSAMPLE_FACTOR,
     dedupe,
     game_max_answers,
+    pick_secrets,
 )
 from claude_exam.api.game.learned_repository import LearnedRepository
 from claude_exam.api.game.repository import RoundRepository
@@ -31,6 +32,7 @@ from claude_exam.api.game.service import (
     last_answer,
     picks_needed,
     picks_of,
+    revealed_of,
 )
 from claude_exam.api.kinds import kind_of
 from claude_exam.api.objective_catalog import OBJECTIVES
@@ -60,7 +62,9 @@ from claude_exam.api.schemas.game import (
     GameProblem,
     GameProblemList,
     GameReview,
+    GameRevealResult,
     GameRoundEliminated,
+    GameRoundRevealed,
     GameRoundState,
     GameSharedProblems,
     GameStage,
@@ -178,6 +182,8 @@ def card_answer_result(
         "solved": set(correct) <= set(picks),
         "fifty_fifty_remaining": round_doc.get("fifty_fifty_remaining", 0),
         "correct_streak": round_doc.get("correct_streak", 0),
+        "reveal_remaining": round_doc.get("reveal_remaining", 0),
+        "skill_earned": question_id in (round_doc.get("secrets_earned") or []),
     }
     if not scored:
         return GameCardAnswerResult(
@@ -288,7 +294,8 @@ class CardService(RoundRules):
             layout = await self.rounds.get_layout(round_id) or {}
             filters = layout.get("filters") or {}
             player = filters.get("player") or ""
-            if not player:
+            # The player was shown the answer: a revealed question is never learned.
+            if not player or revealed_of(layout, result.question_id) is not None:
                 return
             stored = await self.cards.get_many([result.question_id])
             doc = stored.get(result.question_id)
@@ -335,6 +342,7 @@ class CardService(RoundRules):
         new_only: bool = False,
         problems: list[str] | None = None,
         domain: str = "",
+        board_size: int = 0,
     ) -> GameCardRound:
         filters = {
             "section": section or "",
@@ -381,12 +389,18 @@ class CardService(RoundRules):
         if not docs:
             raise errors.NoQuestions()
         total = await self.cards.count(card_query(filters, left_out))
-        round_id = await self.rounds.create(filters, {d["question_id"]: card_entry(d) for d in docs})
+        # The board can't hold more crates than the round can serve, so a client can't
+        # ask for more secrets than its questions earn.
+        secrets = pick_secrets(docs, min(board_size, max(total, len(docs))))
+        round_id = await self.rounds.create(
+            filters, {d["question_id"]: card_entry(d) for d in docs}, secrets
+        )
         return GameCardRound(
             round_id=round_id,
             items=[index.enrich(card_of(d)) for d in docs],
             total=total,
             fifty_fifty_charges=FIFTY_FIFTY_CHARGES,
+            secret_ids=secrets,
         )
 
     async def create_empty_round(
@@ -502,6 +516,13 @@ class CardService(RoundRules):
             fifty_fifty_remaining=doc.get("fifty_fifty_remaining", 0),
             correct_streak=doc.get("correct_streak", 0),
             batch_count=len(doc.get("batches") or []),
+            secret_ids=[i for i in doc.get("secrets") or [] if i in kept],
+            revealed=[
+                GameRoundRevealed(question_id=i, revealed_index=revealed_of(doc, i))
+                for i in kept
+                if revealed_of(doc, i) is not None
+            ],
+            reveal_remaining=doc.get("reveal_remaining", 0),
             remaining=await self.cards.count(
                 card_query(doc.get("filters") or {}, await self._left_out(doc.get("filters") or {}, ids))
             ),
@@ -541,6 +562,12 @@ class CardService(RoundRules):
             round_id, question_id, lambda doc: question_id in (doc.get("eliminated") or {})
         )
         return await super().fifty_fifty(round_id, question_id)
+
+    async def reveal(self, round_id: ObjectId, question_id: str) -> GameRevealResult:
+        await self._refuse_held(
+            round_id, question_id, lambda doc: revealed_of(doc, question_id) is not None
+        )
+        return await super().reveal(round_id, question_id)
 
     async def _refuse_held(
         self, round_id: ObjectId, question_id: str, recorded: Callable[[dict], bool]

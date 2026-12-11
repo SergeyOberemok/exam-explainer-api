@@ -278,6 +278,13 @@ def test_game_v2_flow_responses(client_v2):
     check("v2_answer_wrong.json", client.post(
         f"/v2/game/rounds/{other}/answers", json={"question_id": str(Q1), "answer_index": 2}
     ).json())
+    # A Reveal, with a charge as if a secret crate had earned it.
+    revealing = client.post("/v2/game/rounds", json={"count": 1}).json()["round_id"]
+    rounds = app.dependency_overrides[get_async_rounds_collection]()
+    rounds.docs[ObjectId(revealing)]["reveal_remaining"] = 1
+    check("v2_reveal.json", client.post(
+        f"/v2/game/rounds/{revealing}/reveal", json={"question_id": str(Q1)}
+    ).json())
     check("v2_round_state.json", {**client.get(base).json(), "round_id": ROUND_ID})
     gone = client.get(f"/v2/game/rounds/{'0' * 24}")
     assert gone.status_code == 404

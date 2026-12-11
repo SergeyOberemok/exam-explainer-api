@@ -71,6 +71,10 @@ class GameRoundRequest(BaseModel):
     # Leave out the questions the player has learned (needs `player_id`), in the round,
     # its batches and its counts. Ignored by an `empty` round.
     new_only: bool = False
+    # How many crates the client's board will hold (start and later batches), so the
+    # round's secret crates are counted for the whole board; 0 counts the start's
+    # questions. The secrets are always drawn from the start's questions.
+    board_size: int = Field(default=0, ge=0, le=500)
 
 
 class GameSearchRequest(SearchRequest):
@@ -126,6 +130,19 @@ class GameFiftyFiftyResult(BaseModel):
     question_id: str
     eliminated_indices: list[int]
     fifty_fifty_remaining: int
+
+
+class GameRevealRequest(BaseModel):
+    question_id: GameQuestionId
+
+
+class GameRevealResult(BaseModel):
+    """The correct answer a Reveal shows (one not picked yet on a multi-select question),
+    and the Reveal charges the round has left."""
+
+    question_id: str
+    revealed_index: int
+    reveal_remaining: int
 
 
 class GameRoundQuestionRequest(BaseModel):
@@ -443,6 +460,8 @@ class GameCardRound(BaseModel):
     items: list[GameCard]
     total: int
     fifty_fifty_charges: int
+    # The secret crates: a correct answer on one earns a Reveal charge.
+    secret_ids: list[str] = []
 
 
 class GameCardBatch(BaseModel):
@@ -483,6 +502,10 @@ class GameCardAnswerResult(BaseModel):
     # towards the next one.
     fifty_fifty_remaining: int
     correct_streak: int
+    # The round's Reveal charges after this answer, and whether this question is a secret
+    # crate whose skill has been earned (read from the round, so a retry says it too).
+    reveal_remaining: int = 0
+    skill_earned: bool = False
     # The outcome of the answer given, and the story line that follows it.
     outcome: GameOutcome
     # Every answer's outcome, by index (the key is out once the question is answered), so a
@@ -502,6 +525,13 @@ class GameRoundEliminated(BaseModel):
     eliminated_indices: list[int]
 
 
+class GameRoundRevealed(BaseModel):
+    """The correct answer a Reveal showed on one question of a round."""
+
+    question_id: str
+    revealed_index: int
+
+
 class GameRoundState(BaseModel):
     """A round read back to be played on: its cards in the order added, the results of the
     answered questions only (so no key of an open one), and the round's counters."""
@@ -517,5 +547,9 @@ class GameRoundState(BaseModel):
     correct_streak: int
     # How many batches the round has; the next one to ask for.
     batch_count: int
+    # The secret crates, the Reveals used and the Reveal charges left.
+    secret_ids: list[str] = []
+    revealed: list[GameRoundRevealed] = []
+    reveal_remaining: int = 0
     # Playable questions the round doesn't have yet.
     remaining: int

@@ -39,6 +39,8 @@ from claude_exam.api.schemas.game import (
     GameLearnedResetRequest,
     GameObjectiveList,
     GameProblemList,
+    GameRevealRequest,
+    GameRevealResult,
     GameRoundBatchRequest,
     GameRoundQuestionRequest,
     GameRoundRequest,
@@ -94,6 +96,7 @@ async def create_round(body: GameRoundRequest, service: CardServiceDep) -> GameC
         body.new_only,
         body.problems,
         body.domain,
+        body.board_size,
     )
 
 
@@ -129,7 +132,9 @@ async def answer_round_question(
 async def get_round_answer(
     question_id: QuestionIdPath, round_oid: RoundObjectIdDep, service: CardServiceDep
 ) -> GameCardAnswerResult:
-    """The answer the round recorded for a question (404 `question_not_answered`)."""
+    """The answer the round recorded for a question (404 `question_not_answered`). Like
+    the answer itself, it makes up what a lost response may have left undone: it marks the
+    question learned and grants a secret crate's Reveal charge (both idempotent)."""
     return await service.recorded_answer(round_oid, question_id)
 
 
@@ -140,6 +145,19 @@ async def use_round_fifty_fifty(
     """Remove two random wrong answers (tools) from an unanswered question; 422
     `question_not_playable` for one held since it entered the round."""
     return await service.fifty_fifty(round_oid, body.question_id)
+
+
+@router.post("/rounds/{round_id}/reveal")
+async def use_round_reveal(
+    body: GameRevealRequest, round_oid: RoundObjectIdDep, service: CardServiceDep
+) -> GameRevealResult:
+    """Show one correct answer of a question not scored yet (one not picked yet on a
+    multi-select question) and use a Reveal charge, which a correct answer on a secret
+    crate earns. Asking again repeats the result. 409 `no_reveal_charges` without a
+    charge, `already_answered` once scored; 422 `question_not_playable` for one held
+    since it entered the round. A revealed question is never learned and leaves the
+    streak as it is."""
+    return await service.reveal(round_oid, body.question_id)
 
 
 @router.post("/rounds/{round_id}/questions")

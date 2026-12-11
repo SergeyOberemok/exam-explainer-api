@@ -376,6 +376,8 @@
       "solved": true,
       "fifty_fifty_remaining": 2,
       "correct_streak": 1,
+      "reveal_remaining": 1,
+      "skill_earned": true,
       "outcome": {
         "index": 1,
         "verdict": "correct",
@@ -580,5 +582,10 @@
   "fifty_fifty_remaining": 2,
   "correct_streak": 1,
   "batch_count": 1,
+  "secret_ids": [
+    "65f0000000000000000000a1"
+  ],
+  "revealed": [],
+  "reveal_remaining": 1,
   "remaining": 0
 }

@@ -53,7 +53,7 @@ DIFFICULTY = {1: "Easy", 2: "Medium", 3: "Hard"}
 
 def _summary(d, limit=110):
     text = re.sub(r"\s+", " ", ((d.get("game") or {}).get("ask") or d["stem"]).strip())
-    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…"
+    return qlib.md(text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…")
 
 
 class Wiki:
@@ -171,14 +171,14 @@ class Wiki:
                 lines += ["", "## Misconceptions", "What learners who pick a wrong answer to these questions believe:"]
                 for d, x in wrong:
                     tail = f" · confused with {self.obj_link(x['confused_with'])}" if x.get("confused_with") else ""
-                    lines.append(f"- {x['misconception']} ({self.q(d)}, answer {x['answer']}){tail}")
+                    lines.append(f"- {qlib.md(x['misconception'])} ({self.q(d)}, answer {x['answer']}){tail}")
             confused = [(d, x) for d in self.records for x in (d.get("objectives") or {}).get("distractors") or []
                         if x.get("confused_with") == key]
             if confused:
                 lines += ["", "## Mistaken for this objective",
                           "Wrong answers that would be right if the question were about this objective:"]
                 for d, x in confused:
-                    lines.append(f"- {self.q(d)}, answer {x['answer']}: {x['misconception']}")
+                    lines.append(f"- {self.q(d)}, answer {x['answer']}: {qlib.md(x['misconception'])}")
             props = {"type": "objective", "key": key, "section": o["section"], "questions": len(main)}
             self.add(f"Wiki/Objectives/{qlib.page_name(o['title'])}.md", props, o["title"], lines)
 
@@ -202,7 +202,7 @@ class Wiki:
         for key in sorted(by_obj, key=lambda k: (k is None, (self.objectives.get(k) or {}).get("title", ""))):
             lines += ["", f"### {self.obj_link(key) if key else 'Untagged questions'}"]
             for d, x in by_obj[key]:
-                lines.append(f"- {x['misconception']} ({self.q(d)}, answer {x['answer']})")
+                lines.append(f"- {qlib.md(x['misconception'])} ({self.q(d)}, answer {x['answer']})")
         total = sum(len(v) for v in by_obj.values())
         self.add("Wiki/Misconceptions.md", {"type": "overview", "misconceptions": total}, "Misconceptions", lines)
 

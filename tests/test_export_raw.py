@@ -248,3 +248,13 @@ def test_colours_and_the_capability_map_are_exported(tmp_path):
         "relations": [{"source": "api", "target": "tools", "label": "rides on"}],
     }
     assert mod.export(db, tmp_path)["written"] == 0
+
+
+def test_angle_brackets_in_stored_text_survive():
+    mod = script()
+    doc = question()
+    doc["prompt"]["question"] = "Is a < b > c, given Promise<Response>?"
+    doc["prompt"]["answers"][0] = "Wrap them in <example> tags"
+    item = mod.build_export(doc)
+    assert item["question"] == "Is a < b > c, given Promise<Response>?"
+    assert item["answers"][0]["text"] == "Wrap them in <example> tags"

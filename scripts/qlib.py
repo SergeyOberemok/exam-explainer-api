@@ -441,6 +441,17 @@ def _t(s):
     return (s or "").replace("\r\n", "\n").strip()
 
 
+_CODE = re.compile(r"(```.*?```|`[^`\n]*`)", re.S)
+_TAG_OPEN = re.compile(r"(?<!\\)<(?=[A-Za-z/])")
+
+
+def md(s):
+    """Prose for a note: a `<` that Obsidian would read as the start of an HTML tag (and
+    hide, with what follows) is escaped. Code spans and fences are left as they are."""
+    parts = _CODE.split(_t(s))  # odd items are the code
+    return "".join(p if i % 2 else _TAG_OPEN.sub(r"\\<", p) for i, p in enumerate(parts))
+
+
 def slug(s):
     return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
 
@@ -579,7 +590,7 @@ IMPACT_CALLOUT = {"success": "success", "partial": "warning", "failure": "failur
 
 def _outcome_body(o, misconception):
     """The lines of one strategy's callout (without the leading '> ')."""
-    lines = [f"- *{b['kind']}*: {_t(b['text'])}" for b in o.get("beats") or [] if _t(b.get("text"))]
+    lines = [f"- *{b['kind']}*: {md(b['text'])}" for b in o.get("beats") or [] if _t(b.get("text"))]
     for label, value in (
         ("Consequence", o.get("consequence")),
         ("Finding", o.get("finding")),
@@ -588,8 +599,8 @@ def _outcome_body(o, misconception):
         ("Misconception", misconception),
     ):
         if _t(value):
-            lines += ["", f"**{label}:** {_t(value)}"]
-    gaps = [_t(g) for g in o.get("gaps") or [] if _t(g)]
+            lines += ["", f"**{label}:** {md(value)}"]
+    gaps = [md(g) for g in o.get("gaps") or [] if _t(g)]
     if gaps:
         lines += ["", "**Gaps:**"] + [f"- {g}" for g in gaps]
     return "\n".join(lines).strip("\n")
@@ -622,24 +633,24 @@ def build_context(d, title, tags, rating):
         "objectives_inline": ", ".join(link(t) for t in objective_titles),
         "difficulty": "" if obj.get("difficulty") is None else str(obj["difficulty"]),
         "level": obj.get("level") or "",
-        "story_win": _t(story.get("win")),
-        "story_fail": _t(story.get("fail")),
-        "ask": _t(game.get("ask")),
-        "rule": _t(game.get("rule")),
+        "story_win": md(story.get("win")),
+        "story_fail": md(story.get("fail")),
+        "ask": md(game.get("ask")),
+        "rule": md(game.get("rule")),
         "type": d["assessment_type"],
         "correct": "[" + ", ".join(a["letter"] for a in correct) + "]",
         "source": os.path.splitext(d["source"])[0],
-        "scenario_paragraph": _t(scen.get("paragraph")),
-        "stem": _t(d["stem"]),
-        "answer": "\n".join(f"**{a['letter']}.** {_t(a['text'])}" for a in correct),
-        "explanation": _t(d["explanation"]),
-        "story_beat": _t(story.get("beat")),
+        "scenario_paragraph": md(scen.get("paragraph")),
+        "stem": md(d["stem"]),
+        "answer": "\n".join(f"**{a['letter']}.** {md(a['text'])}" for a in correct),
+        "explanation": md(d["explanation"]),
+        "story_beat": md(story.get("beat")),
     }
     blocks = {
         "scenario": [{}] if ctx["scenario_paragraph"] else [],
         "story": [{}] if ctx["story_beat"] else [],
         "options": [
-            {"letter": a["letter"], "text": _t(a["text"]), "mark": "✅" if a.get("correct") else "❌"}
+            {"letter": a["letter"], "text": md(a["text"]), "mark": "✅" if a.get("correct") else "❌"}
             for a in answers
         ],
         "feedback": [
@@ -647,7 +658,7 @@ def build_context(d, title, tags, rating):
                 "letter": a["letter"],
                 "callout_kind": "success" if a.get("correct") else "failure",
                 "callout_label": f"{a['letter']} — " + ("why correct" if a.get("correct") else "why not"),
-                "feedback": _t(a.get("feedback")),
+                "feedback": md(a.get("feedback")),
             }
             for a in answers
             if _t(a.get("feedback"))
@@ -656,7 +667,7 @@ def build_context(d, title, tags, rating):
         "misconceptions": [
             {
                 "letter": x["answer"],
-                "misconception": _t(x["misconception"]),
+                "misconception": md(x["misconception"]),
                 "confused": f" · confused with {link(x['confused_with_title'])}" if x.get("confused_with_title") else "",
             }
             for x in misconceptions.values()
@@ -665,7 +676,7 @@ def build_context(d, title, tags, rating):
         "outcomes": [
             {
                 "letter": o["answer"],
-                "label": _t(o.get("label")) or "(strategy)",
+                "label": md(o.get("label")) or "(strategy)",
                 "impact": o.get("impact") or "",
                 "outcome_kind": IMPACT_CALLOUT.get(o.get("impact"), "note"),
                 "outcome_body": _outcome_body(o, (misconceptions.get(o["answer"]) or {}).get("misconception")),
@@ -675,10 +686,10 @@ def build_context(d, title, tags, rating):
             for o in game.get("outcomes") or []
         ],
         "playthrough": [{}] if game else [],
-        "briefing": [{"role": p["role"].replace("_", " "), "text": _t(p["text"])} for p in game.get("briefing") or []],
+        "briefing": [{"role": p["role"].replace("_", " "), "text": md(p["text"])} for p in game.get("briefing") or []],
         "map": [{"map_mermaid": game["map_mermaid"]}] if game.get("map_mermaid") else [],
         "resolution": [{"resolution_mermaid": game["resolution_mermaid"]}] if game.get("resolution_mermaid") else [],
-        "requirements": [{"requirement": _t(r)} for r in game.get("answer_requirements") or []],
+        "requirements": [{"requirement": md(r)} for r in game.get("answer_requirements") or []],
         "story_lines": [{}] if story.get("win") or story.get("fail") else [],
     }
     return ctx, blocks

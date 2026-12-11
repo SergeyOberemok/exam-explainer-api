@@ -352,3 +352,26 @@ def test_a_malformed_capability_map_is_reported_not_raised(tmp_path, domains, re
         json.dumps({"domains": domains or two, "relations": relations}), encoding="utf-8")
     cmap, errors = q.load_capability_map(str(tmp_path))
     assert cmap is None and any(error in e for e in errors), errors
+
+
+def test_md_escapes_tags_but_not_comparisons_or_code():
+    q = qlib()
+    assert q.md("Promise<Response> in </a> and a < b") == r"Promise\<Response> in \</a> and a < b"
+    assert q.md("`<x>` and\n```\n<y>\n```\n<z>") == "`<x>` and\n```\n<y>\n```\n\\<z>"
+    assert q.md(q.md("<example>")) == r"\<example>"
+
+
+def test_notes_and_wiki_show_tags_in_prose_and_keep_mermaid(vault):
+    d = record()
+    d["stem"] = "Where do <example> tags go?"
+    d["answers"][0]["text"] = "Inside <examples>"
+    d["game"]["ask"] = ""
+    d["game"]["map_mermaid"] = "flowchart TD\n  a[\"x<br/>y\"]"
+    write_raw(vault, d)
+    assert run("new_from_raw.py", vault).returncode == 0
+    note = next((vault / "Questions").rglob("*.md")).read_text(encoding="utf-8")
+    assert r"Where do \<example> tags go?" in note and r"Inside \<examples>" in note
+    assert "x<br/>y" in note
+    built = run("build_wiki.py", vault)
+    assert built.returncode == 0, built.stdout + built.stderr
+    assert r"Where do \<example> tags go?" in (vault / "index.md").read_text(encoding="utf-8")

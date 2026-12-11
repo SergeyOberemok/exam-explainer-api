@@ -97,7 +97,8 @@ def links_of(markdown: str) -> list[str]:
 
 def clean(markdown: str) -> str:
     """Markdown as plain enough text to embed: no comments (the generated markers), no
-    Mermaid diagrams, callouts as their title and body, wikilinks as their text."""
+    Mermaid diagrams, callouts as their title and body, wikilinks as their text and
+    escaped tags (`\\<example>`) as written."""
     text = _COMMENT.sub("", markdown)
     text = _MERMAID.sub("", text)
     out = []
@@ -114,6 +115,7 @@ def clean(markdown: str) -> str:
         out.append(line)
     text = "\n".join(out)
     text = _WIKILINK.sub(lambda m: (m.group(2) or m.group(1)).strip(), text)
+    text = text.replace("\\<", "<")
     return _BLANKS.sub("\n\n", text).strip()
 
 

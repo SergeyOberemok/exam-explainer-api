@@ -54,7 +54,6 @@ from claude_exam.api.scenario_catalog import (
     text_hash,
 )
 from claude_exam.api.schemas.game import GameFlow
-from claude_exam.html_clean import clean_plain
 from claude_exam.section_map import folder_for_section
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -67,7 +66,9 @@ CAPABILITY_MAP_FILE = "_capability_map.json"
 
 
 def _text(value: object) -> str:
-    return clean_plain(value) if isinstance(value, str) else ""
+    # Stored text is already plain (the import strips HTML), so nothing is stripped here:
+    # `<example>` or `Promise<Response>` is part of the question.
+    return value.strip() if isinstance(value, str) else ""
 
 
 def _folder(section: str) -> str | None:

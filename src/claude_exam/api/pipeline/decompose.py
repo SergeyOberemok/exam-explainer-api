@@ -25,7 +25,8 @@ needed.
 
 Stored in `question_decomposition` (`semantic`, `entities`, `semantic_ica`,
 `text_hash`, `input_key`), one record per question. Writing it clears what was built
-on the previous one (briefing, icons, flow, answer steps, resolution, play-out).
+on the previous one (background, briefing, icons, flow, answer steps, resolution,
+play-out).
 """
 
 import logging
@@ -547,6 +548,11 @@ NO_OPTION_FLOWS: dict = {
 }
 
 
+# What a record holds of the background (`background.py`) once the decomposition it was
+# written from is gone: written with every decomposition (only).
+NO_BACKGROUND: dict = {"background": None, "background_ica": None, "background_input_key": None}
+
+
 async def store_decomposition(
     store: DecompositionRepository,
     doc: dict,
@@ -578,6 +584,7 @@ async def store_decomposition(
             "resolution_input_key": None,
             **NO_PLAYOUT,
             **NO_OPTION_FLOWS,
+            **NO_BACKGROUND,
         },
     )
     return DecompositionRecord(**stored)

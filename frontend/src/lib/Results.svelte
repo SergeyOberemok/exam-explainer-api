@@ -73,6 +73,17 @@
     {/snippet}
   </Panel>
 
+  <!-- `Background`: how the components the question names work (key-free), shown in the briefing. -->
+  <Panel id="background" title="Background (how the named components work)" {source} value={r.background}>
+    {#snippet children(b)}
+      {#if b.facts.length}
+        <Table headers={["fact", "entities"]} cell={chipCell} rows={b.facts.map((x) => [x.text, list(x.entity_ids)])} />
+      {:else}
+        <p>No facts: the question turns on what it states.</p>
+      {/if}
+    {/snippet}
+  </Panel>
+
   <Panel id="entities" title="Actors / entities" {source} value={r.entities}>
     {#snippet children(e)}
       <h3>Question</h3>

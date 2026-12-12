@@ -297,10 +297,12 @@ def test_stated_values_are_names_identifiers_and_numbers_not_code():
 # --- the step -------------------------------------------------------------------------
 
 
-def test_the_step_is_required_and_comes_right_after_the_decomposition():
+def test_the_step_is_required_and_comes_right_after_the_decomposition_and_background():
     assert "briefing" not in OPTIONAL_STAGES
-    assert STAGES["full"].index("briefing") == STAGES["full"].index("decompose") + 1
-    assert STAGES["decompose"][:2] == ("decompose", "briefing")
+    # The background (`background.py`) goes into the briefing, so it comes between.
+    assert STAGES["full"].index("background") == STAGES["full"].index("decompose") + 1
+    assert STAGES["full"].index("briefing") == STAGES["full"].index("background") + 1
+    assert STAGES["decompose"][:3] == ("decompose", "background", "briefing")
     assert STAGES["briefing"] == ("briefing", "compose")
     assert batch._NEEDS["briefing"] == "decompose"
     assert "briefing" in DRY_STAGES

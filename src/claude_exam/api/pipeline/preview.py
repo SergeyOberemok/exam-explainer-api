@@ -6,7 +6,8 @@ Used by `scripts/run_pipeline.py --dry-run` and the prompt evaluation page
 draws the flow of the stored decomposition). The objectives and story steps have no dry
 form: their stored records are used (the beat is written on the stored story's stage).
 A dry decomposition also builds its entities, as storing it would, and clears the
-briefing: the `briefing` step builds it (no model call).
+briefing: the `briefing` step builds it (no model call), with the background a dry
+`background` step wrote (else the stored one).
 """
 
 import time
@@ -15,8 +16,9 @@ from collections.abc import AsyncIterator, Sequence
 from claude_exam.api.errors import ApiError
 from claude_exam.api.game.domain import answers_of, correct_indices, story_of
 from claude_exam.api.llm.service import InterrogationService
+from claude_exam.api.pipeline.background import background_item, background_warnings
 from claude_exam.api.pipeline.beat import beat_item
-from claude_exam.api.pipeline.briefing import briefing_warnings, parts_from
+from claude_exam.api.pipeline.briefing import briefing_warnings, parts_from, read_background
 from claude_exam.api.pipeline.compose import compose as compose_document
 from claude_exam.api.pipeline.decompose import (
     decompose_item,
@@ -43,6 +45,7 @@ from claude_exam.api.scenario_catalog import (
     text_hash,
 )
 from claude_exam.api.schemas.decomposition import (
+    Background,
     DecisionFlow,
     OptionFlows,
     Playout,
@@ -55,6 +58,7 @@ from claude_exam.api.text import squash
 
 DRY_STAGES = (
     "decompose",
+    "background",
     "briefing",
     "beat",
     "icons",
@@ -72,6 +76,8 @@ class Result:
     def __init__(self) -> None:
         self.decomposition = None
         self.parts: list[SemanticPart] = []
+        # How the components the question names work (`background.py`).
+        self.background: Background | None = None
         self.entities: PromptEntities | None = None
         # The icon picks by id (entities and actions), as the icon step stores them.
         self.icons: QuestionIcons | None = None
@@ -99,6 +105,7 @@ class Result:
             "text_hash": text_hash(doc),
             "semantic": self.decomposition.model_dump(),
             "parts": [p.model_dump() for p in self.parts],
+            "background": self.background.model_dump() if self.background is not None else None,
             "entities": entities.model_dump(),
             "icons": self.icons.model_dump() if drawn else None,
             "icons_ica": {"dry": True} if drawn else None,
@@ -127,6 +134,7 @@ class Result:
             except ValueError:
                 result.parts = []
             result.entities = stored_entities(decomposition)
+            result.background = read_background(decomposition)
             try:
                 result.icons = QuestionIcons.model_validate(decomposition["icons"]) if decomposition.get("icons") else None
             except ValueError:
@@ -154,6 +162,7 @@ class Result:
             "steps": self.steps,
             "decomposition": dump(self.decomposition),
             "parts": [p.model_dump(mode="json") for p in self.parts],
+            "background": dump(self.background),
             "entities": dump(self.entities),
             "icons": dump(self.icons),
             "flow": dump(self.flow),
@@ -202,14 +211,20 @@ async def run_dry(
         if stage == "decompose":
             result.decomposition, meta = await decompose_item(llm, doc, model)
             result.parts = []
+            result.background = None
             result.entities = derive_entities(result.decomposition, q)
             result.icons = None
             result.flow = result.resolution = result.playout = None
             result.option_flows = None
             return meta
+        if stage == "background":
+            need(result.decomposition, "a decomposition")
+            result.background, meta = await background_item(llm, doc, result.decomposition, model)
+            warnings.extend(background_warnings(doc, result.background, correct_indices(doc)))
+            return meta
         if stage == "briefing":
             need(result.decomposition, "a decomposition")
-            result.parts = parts_from(result.decomposition, q)
+            result.parts = parts_from(result.decomposition, q, result.background)
             warnings.extend(briefing_warnings(result.decomposition, q))
             return None
         if stage == "beat":

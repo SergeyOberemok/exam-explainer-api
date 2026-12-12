@@ -15,6 +15,7 @@ from pydantic import ValidationError
 
 from claude_exam.api.game.domain import story_of
 from claude_exam.api.pipeline import (
+    background,
     beat,
     briefing,
     compose,
@@ -61,6 +62,7 @@ KEY_FIELD: dict[str, tuple[str, str]] = {
     "flow": ("decomposition", "flow_input_key"),
     "option_flows": ("decomposition", "option_flows_input_key"),
     "briefing": ("decomposition", "briefing_input_key"),
+    "background": ("decomposition", "background_input_key"),
     "resolve": ("decomposition", "resolution_input_key"),
     "playout": ("decomposition", "playout_input_key"),
     "compose": ("game_question", "input_key"),
@@ -79,6 +81,8 @@ def _has_result(stage: JobStage, records: Records) -> bool:
             "flow": decomposition.get("flow"),
             "option_flows": decomposition.get("option_flows"),
             "briefing": decomposition.get("parts"),
+            # A background with no facts is a result too: the step ran.
+            "background": decomposition.get("background_ica"),
             "resolve": decomposition.get("resolution"),
             "playout": decomposition.get("playout"),
             "compose": records.game_question,
@@ -120,7 +124,9 @@ def expected_key(stage: JobStage, doc: dict, records: Records) -> str | None:
     if stage == "option_flows":
         return option_flows.input_key(doc, found)
     if stage == "briefing":
-        return briefing.input_key(doc, found)
+        return briefing.input_key(doc, found, briefing.read_background(records.decomposition))
+    if stage == "background":
+        return background.input_key(doc, found)
     if stage == "resolve":
         drawn = _flow(records)
         if drawn is None or not is_current("flow", doc, records):

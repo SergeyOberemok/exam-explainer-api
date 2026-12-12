@@ -10,6 +10,7 @@ from claude_exam.api.game.domain import difficulty_of, story_of
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import ModelId
 from claude_exam.api.logging_config import bind, clip
+from claude_exam.api.pipeline.background import background_and_store
 from claude_exam.api.pipeline.beat import beat_and_store
 from claude_exam.api.pipeline.briefing import briefing_and_store
 from claude_exam.api.pipeline.compose import compose_and_store
@@ -55,6 +56,7 @@ _NEEDS: dict[JobStage, JobStage] = {
     "icons": "decompose",
     "flow": "decompose",
     "option_flows": "decompose",
+    "background": "decompose",
     "resolve": "flow",
     "playout": "resolve",
 }
@@ -131,6 +133,8 @@ async def run_step(
         )
     if stage == "decompose":
         return await decompose_and_store(llm, stores.decomposition, doc, model_id, max_tokens)
+    if stage == "background":
+        return await background_and_store(llm, stores.decomposition, doc, model_id, max_tokens)
     if stage == "briefing":
         return await briefing_and_store(stores.decomposition, doc)
     if stage == "icons":

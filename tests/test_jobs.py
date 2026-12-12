@@ -362,6 +362,8 @@ class ScriptedIca(OverIca):
         "objectives": objectives_reply,
         "story": lambda: story_reply(),
         "beat": lambda: {"beat": "The team cannot agree on a working mode."},
+        # No facts: always passes the gate, and leaves the briefing as it was.
+        "background": lambda: {"facts": []},
     }
 
     def __init__(
@@ -375,6 +377,7 @@ class ScriptedIca(OverIca):
         resolve=(),
         playout=(),
         option_flows=(),
+        background=(),
     ):
         self.queues = {
             "icons": list(icons),
@@ -386,6 +389,7 @@ class ScriptedIca(OverIca):
             "resolve": list(resolve),
             "playout": list(playout),
             "option_flows": list(option_flows),
+            "background": list(background),
         }
         self.calls = []
         self.prompts = []
@@ -421,6 +425,7 @@ class ScriptedIca(OverIca):
             else "resolve" if "You explain the resolution" in system
             else "playout" if "You play out the strategies" in system
             else "option_flows" if "You draw the steps of each answer" in system
+            else "background" if "You write the background knowledge" in system
             else "icons" if "icon catalog" in system
             else "objectives" if "learning objective" in system
             else "story" if "story of a quiz game" in system
@@ -472,7 +477,7 @@ async def test_decompose_mode_stores_parts_entities_icons_flow_and_resolution():
     q = question()
     mongo, ica = FakeMongo([q]), ScriptedIca(decompose=[reply(decomposition_with_plan_mode())])
     job = await run_job(mongo, ica, [q["_id"]], "decompose")
-    assert ica.calls == ["decompose", "icons", "flow", "option_flows", "resolve", "playout"]
+    assert ica.calls == ["decompose", "background", "icons", "flow", "option_flows", "resolve", "playout"]
     assert (job.mode, job.status, job.succeeded, job.failed) == ("decompose", "completed", 1, 0)
     record = await decomposed(mongo, q)
     # Parts and entities are built in code: no call of their own.
@@ -798,7 +803,7 @@ def upload(client, item=None, **params):
 @pytest.mark.parametrize(
     ("params", "calls"),
     [
-        ({}, ["objectives", "story", "decompose", "beat", "icons", "flow", "option_flows", "resolve", "playout"]),
+        ({}, ["objectives", "story", "decompose", "background", "beat", "icons", "flow", "option_flows", "resolve", "playout"]),
         ({"simplify": "false"}, []),
     ],
 )

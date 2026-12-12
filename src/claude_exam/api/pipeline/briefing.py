@@ -24,6 +24,13 @@ protected in its place, in its own words; otherwise it is checked for repeats ag
 what is shown in the end (a near-copy of a shown part gives way), never against a fact
 that was left out. A stated value only a scenario event carries is shown through that
 event, as a current state.
+
+The question's background (`background.py`: how the components it names work, written
+key-free by a model) follows as `background` parts, after the facts and before the
+goal: they are always shown, outside `FILL_PARTS` and `MAX_PARTS`, so they never push
+out a scenario fact; one that leaks or repeats a part shown is dropped. They enter the
+input key only when there are some, so a question without a background keeps the key it
+had before the step existed.
 """
 
 import json
@@ -41,6 +48,7 @@ from claude_exam.api.pipeline.question_view import (
 from claude_exam.api.pipeline.records import DecompositionRepository
 from claude_exam.api.pipeline.step_key import step_key
 from claude_exam.api.schemas.decomposition import (
+    Background,
     DecompositionRecord,
     QuestionDecomposition,
     SemanticPart,
@@ -88,6 +96,16 @@ def _repeats(text: str, earlier: list[str], spread: bool = True) -> bool:
     shown = set().union(*(_words(t) for t in earlier)) if earlier else set()
     shared = len(a & shown)
     return shared >= 3 and shared >= 0.75 * len(a)
+
+
+def restates(text: str, earlier: list[str]) -> bool:
+    """Whether a background fact says nothing new: three quarters of its own content
+    words, at least three, are in one earlier text. Measured on the fact alone, unlike
+    `_repeats`: a fact names the components a short stem or ask names, and adds how
+    they work, so a short earlier text must not set the bar. Used by the background
+    step's gate (`background.py`) and when its facts join the briefing."""
+    a = _words(text)
+    return any(len(a & _words(one)) >= max(3, 0.75 * len(a)) for one in earlier)
 
 
 class _Fact:
@@ -250,15 +268,61 @@ def _select(
     return chosen, ask, values, left_out
 
 
-def parts_from(decomposition: QuestionDecomposition, question: KeyFreeQuestion) -> list[SemanticPart]:
+def read_background(record: dict | None) -> Background | None:
+    """The stored background of a decomposition record (`background.py`; None without
+    one, or a malformed one)."""
+    stored = (record or {}).get("background")
+    if not stored:
+        return None
+    try:
+        return Background.model_validate(stored)
+    except ValueError:
+        return None
+
+
+def _background_parts(
+    background: Background | None,
+    decomposition: QuestionDecomposition,
+    question: KeyFreeQuestion,
+    shown: list[str],
+) -> list[SemanticPart]:
+    """The background facts a briefing shows after `shown` (the chosen facts and the
+    ask): one that leaks (the wide set, as the background's gate) or repeats a part
+    shown is dropped."""
+    if background is None:
+        return []
+    view = scenario_view(decomposition, question)
+    ids = {e.id for e in view.entities}
+    terms = answer_only(question, decomposition)
+    parts: list[SemanticPart] = []
+    for fact in background.facts:
+        text = fact.text.strip()
+        if not text or leak(text, terms) or restates(text, shown):
+            continue
+        named = [i for i in fact.entity_ids if i in ids]
+        named += [i for i in _mentioned(text, view.entities) if i not in named]
+        parts.append(SemanticPart(role="background", text=text, entity_ids=named))
+        shown = [*shown, text]
+    return parts
+
+
+def parts_from(
+    decomposition: QuestionDecomposition,
+    question: KeyFreeQuestion,
+    background: Background | None = None,
+) -> list[SemanticPart]:
     """The briefing: the chosen facts (see the module doc) as semantic parts, each with
-    the ids of the entities its text names, then the ask."""
+    the ids of the entities its text names, the background before the goals, then the
+    ask."""
     view = scenario_view(decomposition, question)
     chosen, ask, _, _ = _select(decomposition, question)
-    parts = [
+    facts = [
         SemanticPart(role=f.role, text=f.text, entity_ids=_mentioned(f.text, view.entities))
         for f in chosen
     ]
+    extra = _background_parts(background, decomposition, question, [ask, *(f.text for f in chosen)])
+    goals = next((i for i, p in enumerate(facts) if p.role == "goal"), len(facts))
+    parts = [*facts[:goals], *extra, *facts[goals:]]
     parts.append(SemanticPart(role="ask", text=ask, entity_ids=_mentioned(ask, view.entities)))
     return parts
 
@@ -277,16 +341,25 @@ def briefing_warnings(decomposition: QuestionDecomposition, question: KeyFreeQue
     return warnings
 
 
-def input_key(doc: dict, decomposition: QuestionDecomposition) -> str:
+def input_key(
+    doc: dict, decomposition: QuestionDecomposition, background: Background | None = None
+) -> str:
     """The input key of the briefing built from `decomposition` (`step_key.py`): the
-    decomposition and the key-free question it is checked against."""
+    decomposition and the key-free question it is checked against, and the background
+    when it has facts (without, the key is the one from before the background step)."""
     q = key_free(doc)
+    extra = (
+        [json.dumps(background.model_dump(mode="json"), sort_keys=True, ensure_ascii=False)]
+        if background is not None and background.facts
+        else []
+    )
     return step_key(
         CODE_VERSION,
         json.dumps(decomposition.model_dump(mode="json"), sort_keys=True, ensure_ascii=False),
         q.paragraph,
         q.stem,
         *q.answers,
+        *extra,
     )
 
 
@@ -297,11 +370,14 @@ async def briefing_and_store(store: DecompositionRepository, doc: dict) -> Decom
     decomposition = read_decomposition(record, doc)
     if decomposition is None:
         raise MissingInput("question has no current decomposition")
+    background = read_background(record)
     stored = await store.set_if_unchanged(
         record,
         {
-            "parts": [p.model_dump() for p in parts_from(decomposition, key_free(doc))],
-            "briefing_input_key": input_key(doc, decomposition),
+            "parts": [
+                p.model_dump() for p in parts_from(decomposition, key_free(doc), background)
+            ],
+            "briefing_input_key": input_key(doc, decomposition, background),
         },
         conflict="decomposition changed while the briefing was built; retry",
     )

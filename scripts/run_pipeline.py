@@ -172,6 +172,13 @@ def show(doc: dict, result: Result) -> None:
         for a in d.ambiguities_and_unknowns:
             print(f"  open: {a}")
 
+    if result.background is not None:
+        print("\nBACKGROUND")
+        for fact in result.background.facts:
+            print(f"  {fact.text}  [{', '.join(fact.entity_ids)}]")
+        if not result.background.facts:
+            print("  (no facts)")
+
     if result.parts:
         print("\nPARTS")
         for part in result.parts:

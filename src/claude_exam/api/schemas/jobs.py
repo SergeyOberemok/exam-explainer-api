@@ -42,6 +42,7 @@ JobMode = Literal[
     "playout",
     "option_flows",
     "briefing",
+    "background",
     "compose",
 ]
 # Which step a per-question job error comes from.
@@ -50,6 +51,7 @@ JobStage = Literal[
     "story",
     "beat",
     "decompose",
+    "background",
     "briefing",
     "icons",
     "flow",

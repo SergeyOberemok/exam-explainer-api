@@ -8,7 +8,8 @@ catalog, ...) live here and not in the game's request handlers.
 The document is shaped for how a player meets the question (`schemas.game.GameCard`):
 
 1. `briefing`: the question's semantic parts in the order context, current state,
-   constraint, problem, consequence, goal, shown one by one, then the `ask`.
+   constraint, problem, consequence, background (how the components the question
+   names work, `background.py`), goal, shown one by one, then the `ask`.
 2. `tools`: one per answer: its text, what it proposes (`label`, the decomposition's
    unjudged `answer_options[].mechanism`), the `cast` members it is made of
    (`components`: concepts included, which tell the answers apart) and the steps it
@@ -101,7 +102,17 @@ CODE_VERSION = "1"
 
 # The order of the briefing: where the player is, what holds, what they may not change,
 # what goes wrong and what it costs, then what they want. The ask comes last, apart.
-BRIEFING_ORDER = ("context", "current_state", "constraint", "problem", "consequence", "goal")
+BRIEFING_ORDER = (
+    "context",
+    "current_state",
+    "constraint",
+    "problem",
+    "consequence",
+    # How the components the question names work (`background.py`): what the reader
+    # needs to know, just before the goal and the ask.
+    "background",
+    "goal",
+)
 
 
 def _icons(record: dict | None) -> QuestionIcons | None:

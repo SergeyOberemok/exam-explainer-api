@@ -289,6 +289,54 @@ async def backfill_option_flows(
     )
 
 
+@router.post("/{question_id}/background")
+async def write_background(
+    doc: ExaminationDocDep,
+    pipeline: PipelineServiceDep,
+    _exclusive: ExclusiveRunDep,
+    model_id: ModelIdQuery = DEFAULT_MODEL,
+    max_tokens: MaxTokensQuery = None,
+) -> DecompositionRecord:
+    """(Re)write the background of a decomposed question: how the components it names
+    work (key-free, `background.py`; shown in the briefing before answering). 404
+    without a current decomposition, 409 while a job runs. The briefing and the game
+    document are outdated until the next full, background or briefing job."""
+    return await pipeline.run_step("background", doc, model_id, max_tokens)
+
+
+@router.post("/background/backfill", status_code=202)
+async def backfill_background(
+    pipeline: PipelineServiceDep,
+    model_id: ModelIdQuery = DEFAULT_MODEL,
+    only_missing: Annotated[
+        bool,
+        Query(description="Skip questions whose background, briefing and game document are current"),
+    ] = True,
+    source: Annotated[
+        str | None, Query(max_length=300, description="Only questions imported from this file")
+    ] = None,
+    limit: Annotated[
+        int | None, Query(ge=1, description="Process at most this many questions")
+    ] = None,
+    include_manual: IncludeManualQuery = False,
+) -> EntitiesBackfill:
+    """
+    Start a background job (mode "background") that writes the background of decomposed
+    questions, rebuilds their briefings and composes their game documents; no other step
+    is asked again. Track it via `GET /examination/jobs/{job_id}`.
+    """
+    return await pipeline.backfill(
+        "background",
+        model_id,
+        label="background-backfill",
+        only_missing=only_missing,
+        include_manual=include_manual,
+        query={"source": source} if source else None,
+        limit=limit,
+        decomposed_only=True,
+    )
+
+
 @router.post("/{question_id}/resolve")
 async def resolve_question(
     doc: ExaminationDocDep,

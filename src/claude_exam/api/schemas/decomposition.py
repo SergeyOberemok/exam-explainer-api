@@ -75,8 +75,17 @@ class PromptEntities(BaseModel):
         }
 
 
+# "background": how a component the question names works (`pipeline/background.py`),
+# the knowledge a reader needs to judge the options; never about what an answer proposes.
 PartRole = Literal[
-    "context", "current_state", "problem", "consequence", "goal", "constraint", "ask"
+    "context",
+    "current_state",
+    "problem",
+    "consequence",
+    "goal",
+    "constraint",
+    "background",
+    "ask",
 ]
 
 
@@ -347,6 +356,22 @@ class OptionFlows(BaseModel):
     options: list[OptionFlow]
 
 
+class BackgroundFact(BaseModel):
+    """One general fact about how a component the question names works (where it runs,
+    what it can reach, what a setting it names controls), with the ids of the scenario
+    entities it is about."""
+
+    text: str
+    entity_ids: list[str]
+
+
+class Background(BaseModel):
+    """What a reader needs to know about the question's components to judge its
+    options (`pipeline/background.py`): key-free, shown before answering, 0 to 3 facts."""
+
+    facts: list[BackgroundFact]
+
+
 class QuestionIcons(BaseModel):
     """The icon step's picks by decomposition id (`icons.py`): every entity of the
     decomposition (concepts included) and every scenario event (an action), plus the
@@ -398,10 +423,15 @@ class DecompositionRecord(BaseModel):
     option_flows: OptionFlows | None = None
     option_flows_ica: CallMeta | None = None
     option_flows_input_key: str | None = None
+    # How the question's components work (`background.py`; key-free, built on the
+    # decomposition only), shown in the briefing.
+    background: Background | None = None
+    background_ica: CallMeta | None = None
+    background_input_key: str | None = None
     created_at: datetime
     updated_at: datetime
 
-    @field_validator("flow", "resolution", "playout", "option_flows", mode="wrap")
+    @field_validator("flow", "resolution", "playout", "option_flows", "background", mode="wrap")
     @classmethod
     def _outdated_part_reads_as_none(cls, value, handler):
         # A flow or resolution of an older shape (edges once said from/to) is outdated

@@ -36,7 +36,8 @@ from claude_exam.api.game.domain import correct_indices, has_valid_key, is_playa
 from claude_exam.api.objective_catalog import for_section, normalize_section
 from claude_exam.api.pipeline import compose, decompose, hold
 from claude_exam.api.pipeline import keys as pipeline_keys
-from claude_exam.api.pipeline.briefing import briefing_warnings
+from claude_exam.api.pipeline.background import background_warnings
+from claude_exam.api.pipeline.briefing import briefing_warnings, read_background
 from claude_exam.api.pipeline.flow import leak_warning
 from claude_exam.api.pipeline.keys import Records
 from claude_exam.api.pipeline.option_flows import option_flows_warnings
@@ -94,6 +95,8 @@ def main() -> int:
     spoilers: list[tuple[str, str]] = []
     telling: list[tuple[str, str]] = []
     unbriefed: list[tuple[str, str]] = []
+    with_background = 0
+    telling_background: list[tuple[str, str]] = []
     views: Counter = Counter()
 
     for doc in docs:
@@ -131,6 +134,14 @@ def main() -> int:
                     (question_id, w) for w in option_flows_warnings(steps, correct_indices(doc))
                 ]
         found = decompose.read_decomposition(record, doc)
+        stored = read_background(record) if found is not None else None
+        if stored is not None and stored.facts:
+            with_background += 1
+            if has_valid_key(doc):
+                telling_background += [
+                    (question_id, w)
+                    for w in background_warnings(doc, stored, correct_indices(doc))
+                ]
         if found is not None:
             unbriefed += [(question_id, w) for w in briefing_warnings(found, key_free(doc))]
         held += hold.is_held(doc)
@@ -155,6 +166,7 @@ def main() -> int:
         c = states[stage]
         print(f"  {stage:<12}{c['current']:>9}{c['outdated']:>10}{c['missing']:>9}")
     print("\n  difficulty: " + ", ".join(f"{d or 'untagged'}: {difficulty[d]}" for d in (1, 2, 3, 0)))
+    print(f"  questions with background facts: {with_background}")
     print("  flow views: " + (", ".join(f"{v} {c}" for v, c in views.most_common()) or "(none)"))
 
     todo = sum(states[s]["outdated"] + states[s]["missing"] for s in STAGES["full"])
@@ -176,6 +188,10 @@ def main() -> int:
     # For reading only: redo one with `POST /examination/{id}/option-flows`.
     print(f"  answer steps that may single out the correct answer: {len(telling)}")
     for question_id, warning in telling:
+        print(f"    {question_id}: {warning}")
+    # For reading only: redo one with `POST /examination/{id}/background`.
+    print(f"  backgrounds that may point at the correct answer: {len(telling_background)}")
+    for question_id, warning in telling_background:
         print(f"    {question_id}: {warning}")
     shown = 20
     print(

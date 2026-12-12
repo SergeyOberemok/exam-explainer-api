@@ -12,7 +12,8 @@ from claude_exam.api.schemas.jobs import JobMode, JobStage
 
 # The steps each job mode runs for a question, in order. In "full" the objectives come
 # first because the story step orders a question by its difficulty. The decomposition
-# (with its entities, built in code) comes before what is built on it: the briefing
+# (with its entities, built in code) comes before what is built on it: the background
+# (how the components it names work, key-free) that the briefing shows, the briefing
 # (built in code, `briefing.py`), the icons of its entities, the pre-answer flow and the resolution that continues it. The
 # beat (key-free, the line before the question) needs the story's stage and comes after
 # the decomposition, whose answer-only entities its leak check uses. The answer steps
@@ -25,6 +26,7 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
         "objectives",
         "story",
         "decompose",
+        "background",
         "briefing",
         "beat",
         "icons",
@@ -35,7 +37,16 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
         "compose",
     ),
     "compose": ("compose",),
-    "decompose": ("decompose", "briefing", "icons", "flow", "option_flows", "resolve", "playout"),
+    "decompose": (
+        "decompose",
+        "background",
+        "briefing",
+        "icons",
+        "flow",
+        "option_flows",
+        "resolve",
+        "playout",
+    ),
     "icons": ("icons",),
     "flow": ("flow", "resolve", "playout"),
     "resolve": ("resolve", "playout"),
@@ -46,6 +57,9 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
     "option_flows": ("option_flows", "compose"),
     # And for the briefing (no model call at all): rebuilt, then composed.
     "briefing": ("briefing", "compose"),
+    # The background (key-free, from the stored decomposition) goes into the briefing,
+    # so both are written again, then composed.
+    "background": ("background", "briefing", "compose"),
     "objectives": ("objectives",),
     "story": ("story", "beat"),
     "beat": ("beat",),

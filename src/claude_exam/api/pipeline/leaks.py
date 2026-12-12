@@ -149,6 +149,37 @@ def _words(text: str) -> set[str]:
     return {_root(w) for w in _WORD.findall(text.lower()) if w not in _FILLER}
 
 
+# A word shaped like an identifier in the original text: snake_case, a digit, a dot
+# inside, or camelCase ("allowed_domains", "max_tokens", "PreToolUse", "claude-haiku-4").
+_IDENTIFIER = re.compile(r"\b[A-Za-z][\w.-]*(?:[_\d]|\.[A-Za-z]|[a-z][A-Z])[\w.-]*\b")
+
+
+def answer_words(
+    text: str,
+    question: "KeyFreeQuestion | dict",
+    decomposition: QuestionDecomposition | None = None,
+) -> list[str]:
+    """The words of `text` that name what an answer proposes, sorted: words an answer
+    uses and the scenario paragraph and the stem do not (filler left out, a plural
+    counted as its singular), and of those only the distinctive ones: an identifier an
+    answer writes (`_IDENTIFIER`: "allowed_domains", "PreToolUse"), or the one-word name
+    or alias of an entity only an answer names (`answer_only_entities`: "Backoff",
+    "Webhook"). A longer name is refused whole by `leak`; its single words ("context"
+    of "Context Editing") are not counted, nor plain words that happen to occur only in
+    the answers ("message", "read", "session"): no rewording avoids them. A text
+    written from what the model knows (`background.py`) may use none."""
+    q = as_view(question)
+    given = _words(q.paragraph) | _words(q.stem)
+    distinctive = {w for a in q.answers for m in _IDENTIFIER.finditer(a) for w in _words(m.group(0))}
+    if decomposition is not None:
+        for entity in answer_only_entities(decomposition, q):
+            for name in (entity.name, *entity.aliases):
+                if len(name.split()) == 1:
+                    distinctive |= _words(name)
+    answers = set().union(*(_words(a) for a in q.answers)) if q.answers else set()
+    return sorted((_words(text) & distinctive & answers) - given)
+
+
 def points_at_correct(
     texts, question: "KeyFreeQuestion | dict", correct: list[int], what: str = "the text"
 ) -> str:

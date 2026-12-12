@@ -68,22 +68,23 @@ async def test_a_changed_upstream_result_outdates_what_was_built_from_it():
     db = mongo.get_default_database()
     question_id = {"question_id": str(q["_id"])}
 
-    # Another name for an entity: the icons were picked for the old one; the resolution
-    # shows the decomposition and the game document the cast, so they are outdated too.
+    # Another name for an entity: the briefing was chosen from the old decomposition and
+    # the icons were picked for the old name; the resolution shows the decomposition and
+    # the game document the cast, so they are outdated too.
     record = await db["question_decomposition"].find_one(question_id)
     record["semantic"]["entities"][0]["name"] = "Another thing"
     await db["question_decomposition"].update_one(question_id, {"$set": {"semantic": record["semantic"]}})
-    assert await outdated(mongo, q) == ["icons", "option_flows", "resolve", "playout", "compose"]
+    assert await outdated(mongo, q) == ["briefing", "icons", "option_flows", "resolve", "playout", "compose"]
 
 
 async def test_another_decomposition_outdates_the_flow_and_its_resolution():
     q, mongo, _ = await done()
     record = mongo.get_default_database()["question_decomposition"].docs[0]
     record["semantic"]["context"]["description"] = "Another reading."
-    # The flow's messages show the decomposition; the icons read its entities and
-    # actions (not the context) and the decomposition was asked from the same messages,
-    # so both stay current.
-    assert await outdated(mongo, q) == ["flow", "resolve", "playout"]
+    # The briefing is built from the decomposition and the flow's messages show it; the
+    # icons read its entities and actions (not the context) and the decomposition was
+    # asked from the same messages, so both stay current.
+    assert await outdated(mongo, q) == ["briefing", "flow", "resolve", "playout"]
 
 
 async def test_a_repaired_reply_keeps_the_key_of_the_first_messages():

@@ -11,6 +11,7 @@ from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import ModelId
 from claude_exam.api.logging_config import bind, clip
 from claude_exam.api.pipeline.beat import beat_and_store
+from claude_exam.api.pipeline.briefing import briefing_and_store
 from claude_exam.api.pipeline.compose import compose_and_store
 from claude_exam.api.pipeline.decompose import decompose_and_store, read_decomposition
 from claude_exam.api.pipeline.errors import MissingInput
@@ -50,6 +51,7 @@ DEFAULT_CONCURRENCY = 3
 # before them, so a question without objectives still gets its decomposition.
 _NEEDS: dict[JobStage, JobStage] = {
     "beat": "story",
+    "briefing": "decompose",
     "icons": "decompose",
     "flow": "decompose",
     "option_flows": "decompose",
@@ -129,6 +131,8 @@ async def run_step(
         )
     if stage == "decompose":
         return await decompose_and_store(llm, stores.decomposition, doc, model_id, max_tokens)
+    if stage == "briefing":
+        return await briefing_and_store(stores.decomposition, doc)
     if stage == "icons":
         return await assign_and_store(llm, stores.decomposition, doc, model_id, max_tokens)
     if stage == "flow":

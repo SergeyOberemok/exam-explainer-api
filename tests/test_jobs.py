@@ -35,6 +35,7 @@ from claude_exam.api.errors import ApiError
 from claude_exam.api.llm.errors import LlmRateLimited
 from claude_exam.api.main import app
 from claude_exam.api.pipeline import batch
+from claude_exam.api.pipeline.question_view import KeyFreeQuestion, stated_values
 from claude_exam.api.pipeline.story import ICA_ORDER as STORY_ORDER
 from claude_exam.api.scenario_catalog import text_hash
 from claude_exam.api.schemas.decomposition import DecompositionRecord, PromptEntities
@@ -184,7 +185,7 @@ def story_reply():
     }
 
 
-_LETTER_LINE = re.compile(r"^  ([A-Z])\. (.*)$", re.M)
+_LETTER_LINE = re.compile(r"^  ([A-Z])\. (.*)$", re.MULTILINE)
 
 
 def answer_letters(prompt):
@@ -201,9 +202,26 @@ def _fact(text):
     return {"text": text, "source_status": "inferred", "evidence": ""}
 
 
-def decomposition_reply(n_answers=2):
-    """A minimal decomposition that passes `decomposition_errors` for any question:
-    every item is inferred, so no evidence has to be quoted."""
+def prompt_values(prompt):
+    """The values the scenario and question of a decomposition prompt state
+    (`question_view.stated_values`), as a model that follows the gate carries them."""
+    # The section line comes first and is not the question's.
+    text = prompt.split("ANSWER OPTIONS")[0].split("\n\n", 1)[-1]
+    view = KeyFreeQuestion(id="", section="", paragraph="", stem=text, question=text, answers=(), shared=False)
+    return stated_values(view)
+
+
+def decomposition_reply(n_answers=2, states=()):
+    """A minimal decomposition that passes `decomposition_errors` for any question that
+    states no value (`question_view.stated_values`; pass them as `states`, and one more
+    current state names them): every item is inferred, so no evidence has to be quoted."""
+    reply = _decomposition_reply(n_answers)
+    if states:
+        reply["context"]["current_state"].append(_fact("The question states " + ", ".join(states) + "."))
+    return reply
+
+
+def _decomposition_reply(n_answers):
     return {
         "question_summary": "A team must choose a working mode.",
         "question_intent": {
@@ -377,7 +395,7 @@ class ScriptedIca(OverIca):
     def default(self, kind, prompt, system):
         letters, correct = answer_letters(prompt)
         if kind == "decompose":
-            return decomposition_reply(len(letters))
+            return decomposition_reply(len(letters), states=prompt_values(prompt))
         if kind == "flow":
             return flow_reply()
         if kind == "resolve":

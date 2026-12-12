@@ -25,7 +25,7 @@ from pydantic import BaseModel
 
 from claude_exam.api.game.domain import answers_of, correct_indices
 from claude_exam.api.kinds import has_chapters
-from claude_exam.api.llm.ask import ask_json, parse_keeping_reply
+from claude_exam.api.llm.ask import ask_validated, parse_keeping_reply
 from claude_exam.api.llm.errors import ReplyRejected
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
@@ -322,25 +322,37 @@ async def write_story(
 ) -> tuple[dict, CallMeta]:
     """Ask the model for the story fields of one `examination` question."""
     system, user = messages(doc)
-    parsed, meta = await ask_json(
+
+    def parse(parsed: dict) -> dict:
+        return parse_story(
+            parsed,
+            answers_of(doc),
+            correct=correct_indices(doc),
+            pick_chapter=needs_chapter_pick(doc),
+        )
+
+    def story_errors(parsed: dict) -> list[str]:
+        # A refused reply goes back to the model with the reason (an over-long line
+        # came back the same on every fresh try); only the first attempt's messages
+        # are in the input key.
+        try:
+            parse(parsed)
+        except ReplyRejected as exc:
+            return [str(exc.detail)]
+        return []
+
+    parsed, meta = await ask_validated(
         llm,
         model_id,
         user,
         system=system,
         what="the story",
+        validate=story_errors,
         max_tokens=max_tokens,
         schema=StoryPickReply if needs_chapter_pick(doc) else StoryReply,
+        label=doc.get("_id"),
     )
-    fields = parse_keeping_reply(
-        parsed,
-        lambda: parse_story(
-            parsed,
-            answers_of(doc),
-            correct=correct_indices(doc),
-            pick_chapter=needs_chapter_pick(doc),
-        ),
-        "the story",
-    )
+    fields = parse_keeping_reply(parsed, lambda: parse(parsed), "the story")
     return fields, meta
 
 

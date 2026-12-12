@@ -5,7 +5,8 @@ Used by `scripts/run_pipeline.py --dry-run` and the prompt evaluation page
 (`routers/evaluate.py`). A step that is not run uses what is stored (`stages=("flow",)`
 draws the flow of the stored decomposition). The objectives and story steps have no dry
 form: their stored records are used (the beat is written on the stored story's stage).
-A dry decomposition also builds its parts and entities, as storing it would.
+A dry decomposition also builds its entities, as storing it would, and clears the
+briefing: the `briefing` step builds it (no model call).
 """
 
 import time
@@ -15,12 +16,12 @@ from claude_exam.api.errors import ApiError
 from claude_exam.api.game.domain import answers_of, correct_indices, story_of
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.pipeline.beat import beat_item
+from claude_exam.api.pipeline.briefing import briefing_warnings, parts_from
 from claude_exam.api.pipeline.compose import compose as compose_document
 from claude_exam.api.pipeline.decompose import (
     decompose_item,
     has_flow,
     has_resolution,
-    parts_from,
     read_decomposition,
 )
 from claude_exam.api.pipeline.entities import derive_entities
@@ -54,6 +55,7 @@ from claude_exam.api.text import squash
 
 DRY_STAGES = (
     "decompose",
+    "briefing",
     "beat",
     "icons",
     "flow",
@@ -199,12 +201,17 @@ async def run_dry(
     async def run(stage: str, warnings: list[str]):
         if stage == "decompose":
             result.decomposition, meta = await decompose_item(llm, doc, model)
-            result.parts = parts_from(result.decomposition, q)
+            result.parts = []
             result.entities = derive_entities(result.decomposition, q)
             result.icons = None
             result.flow = result.resolution = result.playout = None
             result.option_flows = None
             return meta
+        if stage == "briefing":
+            need(result.decomposition, "a decomposition")
+            result.parts = parts_from(result.decomposition, q)
+            warnings.extend(briefing_warnings(result.decomposition, q))
+            return None
         if stage == "beat":
             result.beat, meta = await beat_item(
                 llm, doc, story, model, decomposition=result.decomposition

@@ -179,6 +179,15 @@ async def test_write_story_returns_fields_and_meta():
     assert "story of a quiz game" in ica.calls[0]["system"]
 
 
+async def test_write_story_sends_a_refused_reply_back_with_the_reason():
+    long_win = {**GOOD, "win": " ".join(["word"] * 25)}
+    ica = FakeIca(reply(long_win), reply(GOOD))
+    fields, meta = await write_story(ica, DOC, "claude-sonnet-5-5")
+    assert fields == GOOD and meta.attempts == 2
+    assert "'win' is longer than 20 words" in ica.calls[1]["prompt"]
+    assert ica.calls[0]["prompt"] in ica.calls[1]["prompt"]
+
+
 async def test_write_story_rejects_a_truncated_reply():
     with pytest.raises(ApiError) as exc:
         await write_story(FakeIca(reply(GOOD, finish_reason="length")), DOC, "claude-sonnet-5-5")

@@ -12,8 +12,8 @@ from claude_exam.api.schemas.jobs import JobMode, JobStage
 
 # The steps each job mode runs for a question, in order. In "full" the objectives come
 # first because the story step orders a question by its difficulty. The decomposition
-# (with its parts and entities, built in code) comes before what is built on it: the
-# icons of its entities, the pre-answer flow and the resolution that continues it. The
+# (with its entities, built in code) comes before what is built on it: the briefing
+# (built in code, `briefing.py`), the icons of its entities, the pre-answer flow and the resolution that continues it. The
 # beat (key-free, the line before the question) needs the story's stage and comes after
 # the decomposition, whose answer-only entities its leak check uses. The answer steps
 # (key-free, one diagram per answer) read only the decomposition. The resolution sets
@@ -25,6 +25,7 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
         "objectives",
         "story",
         "decompose",
+        "briefing",
         "beat",
         "icons",
         "flow",
@@ -34,7 +35,7 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
         "compose",
     ),
     "compose": ("compose",),
-    "decompose": ("decompose", "icons", "flow", "option_flows", "resolve", "playout"),
+    "decompose": ("decompose", "briefing", "icons", "flow", "option_flows", "resolve", "playout"),
     "icons": ("icons",),
     "flow": ("flow", "resolve", "playout"),
     "resolve": ("resolve", "playout"),
@@ -43,6 +44,8 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
     "playout": ("playout", "compose"),
     # The same for the answer steps: drawn from the stored decomposition, then composed.
     "option_flows": ("option_flows", "compose"),
+    # And for the briefing (no model call at all): rebuilt, then composed.
+    "briefing": ("briefing", "compose"),
     "objectives": ("objectives",),
     "story": ("story", "beat"),
     "beat": ("beat",),

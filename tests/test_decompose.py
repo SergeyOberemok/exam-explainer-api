@@ -1,4 +1,4 @@
-"""The decomposition, flow and resolution steps: their gates, the semantic parts of the
+"""The decomposition, flow and resolution steps: their gates, the
 game text, the entities derived from a decomposition, structured outputs with their
 fallback, and the jobs and routes over them."""
 
@@ -9,7 +9,6 @@ from test_jobs import (
     FakeMongo,
     ScriptedIca,
     _edge,
-    _fact,
     _node,
     client_for,
     decomposition_reply,
@@ -27,9 +26,7 @@ from claude_exam.api.llm.errors import LlmUnavailable
 from claude_exam.api.llm.providers.ica.service import strict_schema
 from claude_exam.api.pipeline import batch, decompose
 from claude_exam.api.pipeline.decompose import (
-    MAX_PARTS,
     decomposition_errors,
-    parts_from,
     scenario_view,
 )
 from claude_exam.api.pipeline.entities import derive_entities
@@ -45,7 +42,12 @@ from claude_exam.api.pipeline.flow import (
 from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.pipeline.stages import is_current
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas.decomposition import DecisionFlow, FlowEdge, FlowNode, QuestionDecomposition
+from claude_exam.api.schemas.decomposition import (
+    DecisionFlow,
+    FlowEdge,
+    FlowNode,
+    QuestionDecomposition,
+)
 from claude_exam.api.text import normalize
 
 pytestmark = pytest.mark.anyio
@@ -63,7 +65,9 @@ def no_backoff(monkeypatch):
 
 
 def review_question(**kw):
-    """A question with a scenario, a number and four answers (correct: B)."""
+    """A question with a scenario, a number and four answers (correct: B). The number
+    ("12%") is a value the question states, so a decomposition must carry it in a fact
+    (`explicit` does, in its context)."""
     return question(
         correct_response=["b"],
         prompt={
@@ -90,6 +94,7 @@ def explicit(**kw):
     d["entities"][0].update(
         name="Review Agent", source_status="explicit", evidence="your review agent posts findings"
     )
+    d["context"]["description"] = "A review agent posts findings; in 12% of reviews the guidelines are silent."
     d.update(kw)
     return d
 
@@ -129,6 +134,45 @@ def test_decomposition_ids_references_options_and_numbers_are_checked():
 
     # A reply of the wrong shape is reported, not raised.
     assert decomposition_errors(q, {"entities": "none"})
+
+
+def test_every_value_the_question_states_is_named_by_a_fact_the_briefing_may_show():
+    q = review_question()
+    q["prompt"]["question"] = q["prompt"]["question"].replace(
+        "Which design", 'Each response has "stop_reason" set to max_tokens. Which design'
+    )
+    d = explicit()
+    errors = " | ".join(decomposition_errors(q, d))
+    assert "'stop_reason', 'max_tokens'" in errors and "'12%'" not in errors
+
+    # An entity's name or alias is not shown as a sentence, nor is an inferred condition.
+    d["entities"][0]["aliases"] = ["stop_reason", "max_tokens"]
+    d["conditions"] = [
+        {"id": "c1", "description": "Calls end with stop_reason max_tokens", "condition_type": "state",
+         "evaluation": "true_false", "source_status": "inferred", "evidence": ""}
+    ]
+    assert any("stop_reason" in e for e in decomposition_errors(q, d))
+
+    # A current state, symptom or explicit condition that names them does.
+    d["conditions"][0].update(source_status="explicit", evidence='has "stop_reason" set to max_tokens')
+    assert decomposition_errors(q, d) == []
+    d["conditions"] = []
+    d["problem"]["symptoms"].append(
+        {"text": "Responses end with stop_reason max_tokens", "source_status": "inferred", "evidence": ""}
+    )
+    assert decomposition_errors(q, d) == []
+
+
+async def test_a_reply_without_a_stated_value_is_repaired_with_the_value_named():
+    q = review_question()
+    first = explicit()
+    first["context"]["description"] = "A review agent posts findings on pull requests."
+    mongo, ica = FakeMongo([q]), ScriptedIca(decompose=[reply(first), reply(explicit())])
+    await run_job(mongo, ica, [q["_id"]], "decompose")
+    assert ica.calls[:2] == ["decompose", "decompose"]
+    assert "'12%'" in ica.prompts[1] and "no scenario fact names it" in ica.prompts[1]
+    record = mongo.get_default_database()["question_decomposition"].docs[0]
+    assert "12%" in record["semantic"]["context"]["description"]
 
 
 # --- the flow gates -------------------------------------------------------------------
@@ -388,79 +432,7 @@ async def test_a_refused_schema_is_remembered_per_step_not_per_model():
     assert ica.formats == ["refused", "json_object", "json_schema"]
 
 
-# --- semantic parts and derived entities ------------------------------------------------
-
-
-def test_parts_are_built_in_code_from_what_may_be_shown_before_answering():
-    q = question()
-    d = decomposition_reply()
-    d["problem"]["symptoms"] = [_fact("Reviews come too late.")]
-    parts = parts_from(QuestionDecomposition.model_validate(d), key_free(q))
-    assert [p.role for p in parts] == ["context", "current_state", "problem", "ask"]
-    assert parts[0].text == "A team works with an agent."
-    # The ask is the question's own, word for word, and it comes last.
-    assert parts[-1].text == "Which mode?"
-
-
-def test_parts_name_no_answer_only_entity_and_keep_the_ask_when_cut():
-    q = question()
-    d = decomposition_reply()
-    d["entities"].append(
-        {"id": "e3", "name": "plan mode", "type": "object", "aliases": [], "description": "", "source_status": "inferred", "evidence": ""}
-    )
-    d["problem"]["symptoms"] = [
-        *(_fact(f"Symptom {i} with plan mode.") for i in range(3)),
-        *(_fact(f"Symptom {i} as it is.") for i in range(9)),
-    ]
-    parts = parts_from(QuestionDecomposition.model_validate(d), key_free(q))
-    assert len(parts) == MAX_PARTS and parts[-1].role == "ask"
-    # "plan mode" is what an answer proposes: a part naming it gives that answer away,
-    # so it is dropped (not only its entity id).
-    assert all("plan mode" not in p.text for p in parts)
-    assert all("e3" not in p.entity_ids for p in parts)
-
-
-def test_parts_drop_a_repeated_fact_and_keep_the_goal_the_ask_refers_to():
-    q = question()
-    d = decomposition_reply()
-    d["context"]["current_state"] = [
-        _fact("Developers contest the posted findings."),
-        _fact("Most false positives involve uncovered patterns."),
-        _fact("Findings are posted as definitive."),
-    ]
-    d["problem"]["symptoms"] = [
-        # The first current state again, in other words: dropped.
-        _fact("Developers contest findings as false positives."),
-        _fact("Reviews come too late."),
-    ]
-    d["context"]["desired_state"] = [_fact("Uncovered cases go to a human reviewer.")]
-    parts = parts_from(QuestionDecomposition.model_validate(d), key_free(q))
-    texts = [p.text for p in parts]
-    assert "Developers contest findings as false positives." not in texts
-    assert len(parts) == MAX_PARTS
-    # Context, three current states, a symptom and a goal are six for five places: the
-    # symptom (what the question turns on) and the goal (what the ask refers to) keep
-    # theirs, and the last current state gives way.
-    assert [p.role for p in parts][-3:] == ["problem", "goal", "ask"]
-    assert "Reviews come too late." in texts
-    assert "Findings are posted as definitive." not in texts
-
-
-def test_parts_drop_a_fact_spread_over_earlier_parts_but_keep_a_goal_naming_them():
-    q = question()
-    d = decomposition_reply()
-    d["context"]["current_state"] = [
-        _fact("Developers contest the posted findings."),
-        _fact("Reviews are slow for large modules."),
-    ]
-    d["problem"]["symptoms"] = [
-        # Each half was shown in another part, in other words (and a plural): dropped.
-        _fact("Contested findings on large module reviews."),
-    ]
-    d["context"]["desired_state"] = [_fact("Developers trust findings on large modules.")]
-    texts = [p.text for p in parts_from(QuestionDecomposition.model_validate(d), key_free(q))]
-    assert "Contested findings on large module reviews." not in texts
-    assert "Developers trust findings on large modules." in texts
+# --- derived entities (the briefing is `test_briefing.py`) ----------------------------
 
 
 def test_derived_entities_keep_refs_drop_concepts_and_follow_the_answer_options():

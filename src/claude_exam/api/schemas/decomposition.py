@@ -370,9 +370,11 @@ class DecompositionRecord(BaseModel):
     text_hash: str
     semantic: QuestionDecomposition
     semantic_ica: CallMeta
-    # Built from `semantic` in code when it is written (`decompose.parts_from`,
-    # `entities.derive_entities`); the icons are the `icon` fields inside `entities`.
+    # The briefing (`briefing.py`, its own step, built in code from `semantic`).
     parts: list[SemanticPart] = []
+    briefing_input_key: str | None = None
+    # Built from `semantic` in code when it is written (`entities.derive_entities`);
+    # the icons are the `icon` fields inside `entities`.
     entities: PromptEntities = PromptEntities()
     # The icon picks by id (None before the icon step ran, or on a record written
     # before they were stored this way); `entities` carries the same keys.

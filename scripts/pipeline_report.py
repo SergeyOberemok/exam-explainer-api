@@ -15,7 +15,10 @@ anything left to do, and what kind of thing it is:
   wrote consequences, and the backfill writes it again (its prompt changed);
 - a pre-answer flow that may point at the correct answer (`flow.leak_warning`): look at
   it with `scripts/run_pipeline.py ID --stages flow --dry-run --mermaid` and redo it
-  (`POST /examination/{id}/flow`) or tighten the flow prompt.
+  (`POST /examination/{id}/flow`) or tighten the flow prompt;
+- a briefing that does not show a value the question states or an explicit condition
+  (`briefing.briefing_warnings`, soft: never fails `--check`): look at it with
+  `scripts/run_pipeline.py ID --stages briefing --dry-run --show`.
 
 Usage: uv run python scripts/pipeline_report.py [DATABASE_URL] [--source FILE] [--check]
   --source FILE  only questions imported from this file
@@ -33,10 +36,12 @@ from claude_exam.api.game.domain import correct_indices, has_valid_key, is_playa
 from claude_exam.api.objective_catalog import for_section, normalize_section
 from claude_exam.api.pipeline import compose, decompose, hold
 from claude_exam.api.pipeline import keys as pipeline_keys
+from claude_exam.api.pipeline.briefing import briefing_warnings
 from claude_exam.api.pipeline.flow import leak_warning
 from claude_exam.api.pipeline.keys import Records
 from claude_exam.api.pipeline.option_flows import option_flows_warnings
 from claude_exam.api.pipeline.playout import playout_warnings
+from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.pipeline.stages import STAGES
 from claude_exam.api.scenario_catalog import unknown_paragraph
 from claude_exam.api.schemas.decomposition import DecisionFlow, OptionFlows, Playout
@@ -88,6 +93,7 @@ def main() -> int:
     leaks: list[tuple[str, str]] = []
     spoilers: list[tuple[str, str]] = []
     telling: list[tuple[str, str]] = []
+    unbriefed: list[tuple[str, str]] = []
     views: Counter = Counter()
 
     for doc in docs:
@@ -124,6 +130,9 @@ def main() -> int:
                 telling += [
                     (question_id, w) for w in option_flows_warnings(steps, correct_indices(doc))
                 ]
+        found = decompose.read_decomposition(record, doc)
+        if found is not None:
+            unbriefed += [(question_id, w) for w in briefing_warnings(found, key_free(doc))]
         held += hold.is_held(doc)
         unplayable += not is_playable(doc) and not hold.is_held(doc)
         # Composed whatever its number of answers; the game serves at most 4 of them.
@@ -168,6 +177,15 @@ def main() -> int:
     print(f"  answer steps that may single out the correct answer: {len(telling)}")
     for question_id, warning in telling:
         print(f"    {question_id}: {warning}")
+    shown = 20
+    print(
+        f"  briefings that leave out a stated value or condition: "
+        f"{len({q for q, _ in unbriefed})} questions, {len(unbriefed)} warnings"
+    )
+    for question_id, warning in unbriefed[:shown]:
+        print(f"    {question_id}: {warning}")
+    if len(unbriefed) > shown:
+        print(f"    ... and {len(unbriefed) - shown} more")
 
     needs_work = bool(todo or sections or paragraphs or leaks)
     return 1 if needs_work and "--check" in argv else 0

@@ -1,0 +1,308 @@
+"""The briefing (no model call): the question as the semantic parts a player reads
+before answering, built in code from the stored decomposition.
+
+Its own step, so a change to how the briefing is chosen is tried with a dry run
+(`preview.py`, `scripts/run_pipeline.py --stages briefing --dry-run --show`, the
+evaluation page) and applied with `POST /examination/briefing/backfill` (mode
+`briefing`: briefing, compose) without asking the model for a decomposition again.
+Bump `CODE_VERSION` when the rules below change: the input key is the decomposition and
+the key-free question, so the backfill then rebuilds every briefing.
+
+What it reads is `decompose.scenario_view` (no answer option and no entity only an
+answer names), so it may be shown before answering; a part that gives an answer away
+(`leaks.leak`) is dropped, and so is one that says again what an earlier part said
+(`_repeats`). The ask, the question's own words, is always the last part.
+
+Which facts make it: the facts the question turns on keep their place first: the first problem, the first goal, every explicit condition
+(an observed state the answers compete over, such as a stop reason, is often recorded
+as one), and a fact naming a value the question states (`stated_values`: a quoted name,
+an identifier such as `max_tokens`, a flag, a number) that no other part names. Then the
+rest in reading order, up to `FILL_PARTS` (one more when a condition is protected, so it
+pushes out no current state); only protected facts take the briefing past that, up to
+`MAX_PARTS` with the ask. A condition that copies one earlier fact has that fact
+protected in its place, in its own words; otherwise it is checked for repeats against
+what is shown in the end (a near-copy of a shown part gives way), never against a fact
+that was left out. A stated value only a scenario event carries is shown through that
+event, as a current state.
+"""
+
+import json
+
+from claude_exam.api.pipeline.decompose import read_decomposition, scenario_view
+from claude_exam.api.pipeline.errors import MissingInput
+from claude_exam.api.pipeline.leaks import answer_only, leak
+from claude_exam.api.pipeline.question_view import (
+    KeyFreeQuestion,
+    key_free,
+    names_value,
+    stated_values,
+    the_ask,
+)
+from claude_exam.api.pipeline.records import DecompositionRepository
+from claude_exam.api.pipeline.step_key import step_key
+from claude_exam.api.schemas.decomposition import (
+    DecompositionRecord,
+    QuestionDecomposition,
+    SemanticPart,
+)
+from claude_exam.api.text import content_words, normalize
+
+# Bump when the rules change what is built from the same decomposition.
+CODE_VERSION = "3"
+# The ask included.
+MAX_PARTS = 8
+# Facts that are not protected fill the briefing up to this many (the ask not counted);
+# only protected facts take it beyond, up to `MAX_PARTS`.
+FILL_PARTS = 5
+
+def _mentioned(text: str, entities: list) -> list[str]:
+    """The ids of the entities `text` names (by name or alias, as `names_entity`)."""
+    normalized = normalize(text)
+    return [
+        e.id
+        for e in entities
+        if any(len(normalize(t)) >= 4 and normalize(t) in normalized for t in (e.name, *e.aliases))
+    ]
+
+
+def _words(text: str) -> set[str]:
+    """The content words of `text`, a plural counted as its singular ("servers")."""
+    return {w[:-1] if len(w) > 4 and w.endswith("s") and not w.endswith("ss") else w for w in content_words(text)}
+
+
+def _repeats(text: str, earlier: list[str], spread: bool = True) -> bool:
+    """Whether `text` says again what the earlier parts said (the model often states
+    the same fact as context, a current state and a symptom): against one earlier part,
+    at least three of the content words of the shorter one, and three quarters of
+    them, are in the other; against all of them together (a fact spread over the
+    context and a current state), three quarters of its own words, at least three, were
+    already shown (only with `spread`)."""
+    a = _words(text)
+    for one in earlier:
+        b = _words(one)
+        shared = len(a & b)
+        if shared >= 3 and shared >= 0.75 * min(len(a), len(b)):
+            return True
+    if not spread:
+        return False
+    shown = set().union(*(_words(t) for t in earlier)) if earlier else set()
+    shared = len(a & shown)
+    return shared >= 3 and shared >= 0.75 * len(a)
+
+
+class _Fact:
+    """One candidate part: its role, text, place in reading order and kind."""
+
+    def __init__(self, role: str, text: str, place: int, kind: str) -> None:
+        self.role, self.text, self.place, self.kind = role, text.strip(), place, kind
+
+
+def _candidates(view: QuestionDecomposition) -> list[_Fact]:
+    """The facts a briefing may show, in reading order: the context, the current state,
+    the scenario's events (only as the carrier of a stated value), the symptoms, the
+    consequences, the goals and the explicit conditions."""
+    found: list[tuple[str, str, str]] = []
+    if view.context.description.strip():
+        found.append(("context", view.context.description, "context"))
+    found += [("current_state", f.text, "current_state") for f in view.context.current_state]
+    found += [
+        ("current_state", e.name, "event")
+        for e in sorted(
+            (e for e in view.events if e.source_status == "explicit" and e.sequence is not None),
+            key=lambda e: e.sequence,
+        )
+    ]
+    found += [("problem", f.text, "problem") for f in view.problem.symptoms]
+    found += [("consequence", f.text, "consequence") for f in view.problem.consequences]
+    found += [("goal", f.text, "goal") for f in view.context.desired_state]
+    found += [
+        ("constraint", c.description, "condition")
+        for c in view.conditions
+        if c.source_status == "explicit"
+    ]
+    return [_Fact(role, text, i, kind) for i, (role, text, kind) in enumerate(found)]
+
+
+def _select(
+    decomposition: QuestionDecomposition, question: KeyFreeQuestion
+) -> tuple[list[_Fact], str, list[str], list[_Fact]]:
+    """The chosen facts (in reading order), the ask, the stated values and the explicit
+    conditions that were left out (not dropped as a repeat)."""
+    view = scenario_view(decomposition, question)
+    # What an answer names (as the decomposition gate): a part that names the model's
+    # own word for something is still the scenario.
+    terms = answer_only(question, decomposition).narrow()
+    ask = the_ask(question) or question.stem
+    values = stated_values(question)
+
+    facts = [f for f in _candidates(view) if f.text and not leak(f.text, terms)]
+
+    def adds_value(text: str, earlier: list[str]) -> bool:
+        # It names a stated value that none of `earlier` (and not the ask) names: then it
+        # is no repeat, whatever words it shares ("Job extracts fields from 18,000
+        # descriptions" after "A publisher extracts fields from descriptions").
+        return any(
+            names_value(text, v) and not any(names_value(t, v) for t in [ask, *earlier])
+            for v in values
+        )
+
+    kept: list[_Fact] = []
+    # Earlier facts a condition copies: they are protected in its place, in their words.
+    promoted: list[_Fact] = []
+    for fact in facts:
+        if fact.kind == "event":
+            continue
+        earlier = [k.text for k in kept]
+        if adds_value(fact.text, earlier):
+            kept.append(fact)
+            continue
+        # A condition is protected: unless it is a copy of one earlier fact (which is
+        # then protected instead), it is checked against what is finally shown, not
+        # against an earlier fact that may give way (below).
+        if fact.kind == "condition":
+            if _repeats(fact.text, [ask], spread=False):
+                continue
+            copied = next((k for k in kept if _repeats(fact.text, [k.text], spread=False)), None)
+            if copied is None:
+                kept.append(fact)
+            elif copied not in promoted:
+                promoted.append(copied)
+            continue
+        # A goal names what the earlier parts are about, so only a near-copy drops it;
+        # one that restates the ask ("Choose the best way to fix this") says nothing.
+        if not _repeats(fact.text, earlier, spread=fact.role != "goal") and not _repeats(
+            fact.text, [ask], spread=False
+        ):
+            kept.append(fact)
+
+    def uncovered(chosen: list[_Fact]) -> list[str]:
+        shown = [ask, *(f.text for f in chosen)]
+        return [v for v in values if not any(names_value(t, v) for t in shown)]
+
+    # What the question turns on keeps its place: the first problem, the first goal,
+    # every explicit condition, then for each stated value no part names yet the first
+    # fact that names it.
+    protected: list[_Fact] = []
+    for kind in ("problem", "goal"):
+        first = next((f for f in kept if f.kind == kind), None)
+        if first:
+            protected.append(first)
+    protected += [f for f in kept if f.kind == "condition"]
+    protected += [f for f in promoted if f not in protected]
+    for value in uncovered(protected):
+        if value not in uncovered(protected):
+            continue
+        carrier = next((f for f in kept if f not in protected and names_value(f.text, value)), None)
+        if carrier:
+            protected.append(carrier)
+
+    # A condition is one fact more than the usual fill (it is often the observation the
+    # answers compete over), so it does not push out the current state.
+    conditions = any(f.kind == "condition" for f in protected) or bool(promoted)
+    room = min(MAX_PARTS - 1, max(FILL_PARTS + conditions, len(protected)))
+    chosen = protected[:room]
+    for fact in kept:
+        if len(chosen) >= room:
+            break
+        if fact not in chosen:
+            chosen.append(fact)
+
+    # A stated value only an event carries ("Response ends at max_tokens") is shown
+    # through that event, in the place of the last part that was not protected.
+    for value in uncovered(chosen):
+        if value not in uncovered(chosen):
+            continue
+        event = next(
+            (
+                f
+                for f in facts
+                if f.kind == "event"
+                and names_value(f.text, value)
+                and not _repeats(f.text, [c.text for c in chosen])
+            ),
+            None,
+        )
+        if event is None:
+            continue
+        if len(chosen) >= room:
+            spare = [c for c in chosen if c not in protected]
+            if not spare:
+                continue
+            chosen.remove(max(spare, key=lambda c: c.place))
+        chosen.append(event)
+
+    # A condition that is a near-copy of another part shown says nothing new.
+    said: list[_Fact] = []
+    for fact in [c for c in chosen if c.kind == "condition"]:
+        others = [c.text for c in chosen if c is not fact]
+        if _repeats(fact.text, others, spread=False) and not adds_value(fact.text, others):
+            chosen.remove(fact)
+            said.append(fact)
+    # Their places go to the next facts in reading order.
+    for fact in kept:
+        if len(chosen) >= room or not said:
+            break
+        if fact not in chosen and fact not in said and fact.kind != "condition":
+            chosen.append(fact)
+
+    chosen.sort(key=lambda f: f.place)
+    left_out = [f for f in kept if f.kind == "condition" and f not in chosen and f not in said]
+    return chosen, ask, values, left_out
+
+
+def parts_from(decomposition: QuestionDecomposition, question: KeyFreeQuestion) -> list[SemanticPart]:
+    """The briefing: the chosen facts (see the module doc) as semantic parts, each with
+    the ids of the entities its text names, then the ask."""
+    view = scenario_view(decomposition, question)
+    chosen, ask, _, _ = _select(decomposition, question)
+    parts = [
+        SemanticPart(role=f.role, text=f.text, entity_ids=_mentioned(f.text, view.entities))
+        for f in chosen
+    ]
+    parts.append(SemanticPart(role="ask", text=ask, entity_ids=_mentioned(ask, view.entities)))
+    return parts
+
+
+def briefing_warnings(decomposition: QuestionDecomposition, question: KeyFreeQuestion) -> list[str]:
+    """Soft checks (the dry run, `pipeline_report.py`): a stated value or an explicit
+    condition the briefing does not show."""
+    chosen, ask, values, left_out = _select(decomposition, question)
+    shown = [ask, *(f.text for f in chosen)]
+    warnings = [
+        f"briefing does not state {v!r}, which the question does"
+        for v in values
+        if not any(names_value(t, v) for t in shown)
+    ]
+    warnings += [f"briefing leaves out the condition {f.text!r}" for f in left_out]
+    return warnings
+
+
+def input_key(doc: dict, decomposition: QuestionDecomposition) -> str:
+    """The input key of the briefing built from `decomposition` (`step_key.py`): the
+    decomposition and the key-free question it is checked against."""
+    q = key_free(doc)
+    return step_key(
+        CODE_VERSION,
+        json.dumps(decomposition.model_dump(mode="json"), sort_keys=True, ensure_ascii=False),
+        q.paragraph,
+        q.stem,
+        *q.answers,
+    )
+
+
+async def briefing_and_store(store: DecompositionRepository, doc: dict) -> DecompositionRecord:
+    """Write the briefing of a decomposed question (404 without a current
+    decomposition), conditional on the record not having been rewritten meanwhile."""
+    record = await store.current(doc)
+    decomposition = read_decomposition(record, doc)
+    if decomposition is None:
+        raise MissingInput("question has no current decomposition")
+    stored = await store.set_if_unchanged(
+        record,
+        {
+            "parts": [p.model_dump() for p in parts_from(decomposition, key_free(doc))],
+            "briefing_input_key": input_key(doc, decomposition),
+        },
+        conflict="decomposition changed while the briefing was built; retry",
+    )
+    return DecompositionRecord(**stored)

@@ -159,6 +159,8 @@ def missing(
     if semantic is None:
         lacks.append("decomposition")
     else:
+        if not parts_of(decomposition):
+            lacks.append("briefing")
         if _icons(decomposition) is None:
             lacks.append("icons")
         if not has_flow(decomposition):

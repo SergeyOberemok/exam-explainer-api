@@ -6,24 +6,26 @@ The model reads the ORIGINAL question and its answers, and nothing of the answer
 entities with their roles, events, relationships, the problem (symptoms, causes,
 consequences), conditions, goals, the question's intent, and what each answer proposes,
 without judging it. Because it never saw the key, everything here may be shown before the
-player answers: `flow.py` builds the pre-answer flow from it, and its semantic parts
-(`parts_from`) and visual entities (`entities.derive_entities`) are built from it in
-code and stored with it. The model reads the question through `KeyFreeQuestion`
+player answers: `flow.py` builds the pre-answer flow from it, `briefing.py` the
+semantic parts the player reads first, and its visual entities
+(`entities.derive_entities`) are built from it in code and stored with it. The model reads the question through `KeyFreeQuestion`
 (`question_view.py`), which has no field for the key.
 
 A reply must pass `decomposition_errors` before it is stored. These are the spec's
 validation checklist, made into code: ids are unique and every reference resolves, every
 `explicit` item quotes its evidence from the question word for word, no number appears
-that the question does not have, and there is one answer option per answer. A failing
+that the question does not have, there is one answer option per answer, and every value
+the question states (a quoted name, an identifier, a number: `unstated_values`) is named
+by a scenario fact the briefing may show, not only by an entity. A failing
 reply is sent back with its faults (`llm.ask.ask_validated`). Before the gate,
 `drop_leaking_inferred` removes the scenario facts the model only inferred that give an
 answer away (an explicit one quotes the question, so it is still refused): a model that
 knows the fix tends to write it into an inferred desired state, and that item is not
 needed.
 
-Stored in `question_decomposition` (`semantic`, `parts`, `entities`, `semantic_ica`,
+Stored in `question_decomposition` (`semantic`, `entities`, `semantic_ica`,
 `text_hash`, `input_key`), one record per question. Writing it clears what was built
-on the previous one (icons, flow, resolution).
+on the previous one (briefing, icons, flow, answer steps, resolution, play-out).
 """
 
 import logging
@@ -48,6 +50,8 @@ from claude_exam.api.pipeline.question_view import (
     KeyFreeQuestion,
     as_view,
     key_free,
+    names_value,
+    stated_values,
     the_ask,
 )
 from claude_exam.api.pipeline.records import DecompositionRepository, matches
@@ -56,17 +60,17 @@ from claude_exam.api.scenario_catalog import text_hash
 from claude_exam.api.schemas.decomposition import (
     DecompositionRecord,
     QuestionDecomposition,
-    SemanticPart,
 )
-from claude_exam.api.text import content_words, normalize
+from claude_exam.api.text import normalize
 
 logger = logging.getLogger(__name__)
 
 # Bump when the gates or the parsing change what is stored from the same reply (the
-# prompts themselves are in the input keys, `step_key.py`), AND when `parts_from` or
-# `entities.derive_entities` change: the parts and entities are built in code when the
+# prompts themselves are in the input keys, `step_key.py`), AND when
+# `entities.derive_entities` changes: the entities are built in code when the
 # decomposition is stored, so no key of their own covers how they are built. Bumping it
-# asks the model for every decomposition again. The flow and resolution's code versions
+# asks the model for every decomposition again. The briefing (the semantic parts) is its
+# own step with its own version (`briefing.py`). The flow and resolution's code versions
 # live in `flow.py`.
 CODE_VERSION = "3"
 MAX_ATTEMPTS = 3
@@ -368,7 +372,41 @@ def decomposition_errors(doc: dict, parsed: dict) -> list[str]:
         errors.append(
             f"these numbers are not in the question; remove them: {', '.join(numbers)}"
         )
+
+    unstated = unstated_values(doc, d)
+    if unstated:
+        errors.append(
+            f"the question states {', '.join(repr(v) for v in unstated)}, but no scenario "
+            "fact names it (an entity name or alias does not count): write each, exactly "
+            "as the question does, into the fact it belongs to (context.description, "
+            "current_state, a symptom, a consequence, desired_state or an explicit "
+            "condition). The learner reads only those facts before answering"
+        )
     return errors
+
+
+def unstated_values(doc: dict | KeyFreeQuestion, d: QuestionDecomposition) -> list[str]:
+    """The values the question states (`question_view.stated_values`: a quoted name, an
+    identifier, a flag, a number) that neither its ask nor any fact the briefing may show
+    names: the context, current and desired state, symptoms, consequences and explicit
+    conditions. An entity's name or alias is not shown as a sentence, so it does not
+    count: a briefing without the value ("stop_reason" "max_tokens", an `input_schema`, a
+    limit of 300) leaves the player to guess what the answers compete over."""
+    texts = [
+        the_ask(doc),
+        d.context.description,
+        *(
+            f.text
+            for f in (
+                *d.context.current_state,
+                *d.context.desired_state,
+                *d.problem.symptoms,
+                *d.problem.consequences,
+            )
+        ),
+        *(c.description for c in d.conditions if c.source_status == "explicit"),
+    ]
+    return [v for v in stated_values(doc) if not any(names_value(t, v) for t in texts)]
 
 
 # The fact lists `drop_leaking_inferred` may thin out, as (object, field) paths in the
@@ -387,7 +425,7 @@ _DROPPABLE_FACTS = (
 
 def drop_leaking_inferred(doc: dict, parsed: dict) -> dict:
     """The reply without the inferred (not `explicit`) facts that give an answer away
-    (`leaks.leak`, the narrow terms the gate uses), as `parts_from` drops a leaking part.
+    (`leaks.leak`, the narrow terms the gate uses), as `briefing.parts_from` drops a leaking part.
     A reply that does not validate is returned as it is, for the gate to name its faults.
     Pure: a reply with nothing to drop comes back unchanged, so what is stored from an
     accepted reply is the same as before this repair existed."""
@@ -483,102 +521,6 @@ def scenario_view(
     return view
 
 
-MAX_PARTS = 6
-
-
-def _mentioned(text: str, entities: list) -> list[str]:
-    """The ids of the entities `text` names (by name or alias, as `names_entity`)."""
-    normalized = normalize(text)
-    return [
-        e.id
-        for e in entities
-        if any(len(normalize(t)) >= 4 and normalize(t) in normalized for t in (e.name, *e.aliases))
-    ]
-
-
-def parts_from(decomposition: QuestionDecomposition, question: KeyFreeQuestion) -> list[SemanticPart]:
-    """The question as semantic parts, built in code from what may be shown before
-    answering (`scenario_view`: no answer option and no entity only an answer names):
-    the context, the current state, the symptoms, the consequences, the goals and the
-    explicit conditions, in that order, then the question's own ask, word for word, as
-    the last part. Each part names the ids of the entities its text mentions. A part
-    that gives an answer away (`leaks.leak`) is dropped: built in code, it cannot be
-    sent back, and so is one that repeats an earlier part (`_repeats`). At most
-    `MAX_PARTS`: the ask always stays, the rest is cut from the end, except that the
-    first goal is kept (it is what the ask usually refers to)."""
-    view = scenario_view(decomposition, question)
-    # What an answer names (as the decomposition gate): a part that names the model's
-    # own word for something is still the scenario.
-    terms = answer_only(question, decomposition).narrow()
-    found: list[tuple[str, str]] = []
-    if view.context.description.strip():
-        found.append(("context", view.context.description))
-    found += [("current_state", f.text) for f in view.context.current_state]
-    found += [("problem", f.text) for f in view.problem.symptoms]
-    found += [("consequence", f.text) for f in view.problem.consequences]
-    found += [("goal", f.text) for f in view.context.desired_state]
-    found += [
-        ("constraint", c.description) for c in view.conditions if c.source_status == "explicit"
-    ]
-    ask = the_ask(question) or question.stem
-    kept: list[tuple[str, str]] = []
-    for role, text in found:
-        text = text.strip()
-        # A goal names what the earlier parts are about, so only a near-copy drops it;
-        # one that restates the ask ("Choose the best way to fix this") says nothing.
-        if (
-            text
-            and not leak(text, terms)
-            and not _repeats(text, [t for _, t in kept], spread=role != "goal")
-            and not _repeats(text, [ask], spread=False)
-        ):
-            kept.append((role, text))
-    # When there are too many parts the cut is from the end, but the first problem (what
-    # the question turns on) and the first goal (what the ask often points back at:
-    # "Which design achieves this?") keep their place: they take the place of the last
-    # other parts before them, and the order stays that of `found`.
-    room = MAX_PARTS - 1
-    must = [p for p in (next((p for p in kept if p[0] == r), None) for r in ("problem", "goal")) if p]
-    chosen = list(must)
-    for p in kept:
-        if len(chosen) >= room:
-            break
-        if p not in chosen:
-            chosen.append(p)
-    chosen.sort(key=kept.index)
-    parts = [
-        SemanticPart(role=role, text=text, entity_ids=_mentioned(text, view.entities))
-        for role, text in chosen
-    ]
-    parts.append(SemanticPart(role="ask", text=ask, entity_ids=_mentioned(ask, view.entities)))
-    return parts
-
-
-def _words(text: str) -> set[str]:
-    """The content words of `text`, a plural counted as its singular ("servers")."""
-    return {w[:-1] if len(w) > 4 and w.endswith("s") and not w.endswith("ss") else w for w in content_words(text)}
-
-
-def _repeats(text: str, earlier: list[str], spread: bool = True) -> bool:
-    """Whether `text` says again what the earlier parts said (the model often states
-    the same fact as context, a current state and a symptom): against one earlier part,
-    at least three of the content words of the shorter one, and three quarters of
-    them, are in the other; against all of them together (a fact spread over the
-    context and a current state), three quarters of its own words, at least three, were
-    already shown (only with `spread`)."""
-    a = _words(text)
-    for one in earlier:
-        b = _words(one)
-        shared = len(a & b)
-        if shared >= 3 and shared >= 0.75 * min(len(a), len(b)):
-            return True
-    if not spread:
-        return False
-    shown = set().union(*(_words(t) for t in earlier)) if earlier else set()
-    shared = len(a & shown)
-    return shared >= 3 and shared >= 0.75 * len(a)
-
-
 def has_flow(record: dict | None) -> bool:
     """Whether the record holds a flow. Writing a decomposition clears its flow, so a
     stored flow is always one of the stored decomposition."""
@@ -593,6 +535,9 @@ def has_resolution(record: dict | None) -> bool:
 # What a record holds of a play-out (`playout.py`) once the resolution it continues is
 # gone: written with every decomposition, flow and resolution.
 NO_PLAYOUT: dict = {"playout": None, "playout_ica": None, "playout_input_key": None}
+# What a record holds of the briefing (`briefing.py`) once the decomposition it was
+# built from is gone: written with every decomposition.
+NO_BRIEFING: dict = {"parts": [], "briefing_input_key": None}
 # What a record holds of the answer steps (`option_flows.py`) once the decomposition
 # they were drawn from is gone: written with every decomposition (only).
 NO_OPTION_FLOWS: dict = {
@@ -608,9 +553,9 @@ async def store_decomposition(
     decomposition: QuestionDecomposition,
     meta: CallMeta,
 ) -> DecompositionRecord:
-    """Upsert the decomposition of one question with its parts and entities (built
-    from it in code); the icons, flow, answer steps, resolution and play-out of an earlier decomposition go
-    with it (they reference its ids)."""
+    """Upsert the decomposition of one question with its entities (built from it in
+    code); the briefing, icons, flow, answer steps, resolution and play-out of an earlier
+    decomposition go with it (they reference its ids)."""
     q = key_free(doc)
     stored = await store.upsert(
         str(doc["_id"]),
@@ -618,7 +563,8 @@ async def store_decomposition(
             "text_hash": text_hash(doc),
             "semantic": decomposition.model_dump(),
             "semantic_ica": meta.model_dump(),
-            "parts": [p.model_dump() for p in parts_from(decomposition, q)],
+            # The briefing is its own step (`briefing.py`), built on this decomposition.
+            **NO_BRIEFING,
             "entities": derive_entities(decomposition, q).model_dump(),
             "icons": None,
             "icons_ica": None,

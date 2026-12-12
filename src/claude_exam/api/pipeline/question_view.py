@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from claude_exam.api.questions.normalization import clean_plain, clean_question
 from claude_exam.api.scenario_catalog import scenario_of, split_scenario
-from claude_exam.api.text import squash
+from claude_exam.api.text import normalize, squash
 
 _SENTENCE_END = re.compile(r"(?<=[.?!])\s+(?=[A-Z\"'`(])")
 
@@ -58,3 +58,53 @@ def the_ask(question: "KeyFreeQuestion | dict") -> str:
     sentences = _SENTENCE_END.split(squash(as_view(question).stem))
     asks = [s for s in sentences if s.endswith("?")]
     return asks[-1] if asks else ""
+
+
+# What the question states that the player needs to read (the briefing shows it, the
+# decomposition gate wants a scenario fact to carry it): a quoted
+# name ("create_listing"), an identifier (stop_reason, settings.json, --max-turns,
+# /compact) or a number.
+_QUOTED = re.compile(r"[\"“]([^\"”]{2,40})[\"”]")
+_IDENTIFIER = re.compile(
+    r"(?<![\w/.-])(?:--?[a-z][\w-]+|/[a-z][\w-]+|[A-Za-z][\w-]*(?:[_.][\w-]+)+)"
+)
+# A number on its own: not part of a word or code ("80K", "5xx", "20th", "E-4013",
+# "config-2026-07-01", "80_000").
+_NUMBER = re.compile(r"(?<![\w.,-])\d+(?:[.,]\d+)*%?(?!\w)")
+# A quoted name, not a quoted piece of code ("paths: [").
+_NAME = re.compile(r"\w[\w .@/$-]*\w|\w")
+
+
+def stated_values(question: KeyFreeQuestion | dict) -> list[str]:
+    """The values the scenario paragraph and stem state, normalized, in order and once:
+    quoted names of at most four words (not a key of quoted code), identifiers and
+    numbers standing on their own. A chapter's paragraph,
+    shared by several questions, is background: only the stem's values count then."""
+    q = as_view(question)
+    text = q.stem if q.shared else f"{q.paragraph}\n{q.stem}"
+    found: list[str] = []
+    for match in _QUOTED.finditer(text):
+        quoted = match.group(1)
+        # A key in a code snippet ({"role": "system"}) is not a value the scenario states.
+        key = text[match.end() :].lstrip().startswith(":")
+        if not key and len(quoted.split()) <= 4 and _NAME.fullmatch(quoted.strip()):
+            found.append(quoted)
+    found += _IDENTIFIER.findall(text)
+    found += _NUMBER.findall(text)
+    seen: list[str] = []
+    for value in found:
+        value = normalize(value).strip("'")
+        if len(value) >= 1 and value not in seen:
+            seen.append(value)
+    return seen
+
+
+def names_value(text: str, value: str) -> bool:
+    """Whether `text` (any form) states `value` (normalized) as a whole word. A number may
+    touch a hyphen ("a 300-ticket set", "2026-07-01"), not another digit or a decimal
+    ("300" is not in "3000" or "300.5"); a name may not ("max" is not in "--max-turns")."""
+    if value[:1].isdigit():
+        pattern = rf"(?<![\w.,]){re.escape(value)}(?![\w%]|[.,]\d)"
+    else:
+        pattern = rf"(?<![\w-]){re.escape(value)}(?![\w-])"
+    return re.search(pattern, normalize(text)) is not None

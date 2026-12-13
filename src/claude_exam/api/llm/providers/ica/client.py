@@ -111,10 +111,13 @@ class IcaClient:
             detail = f"ICA returned {response.status_code}: {response.text[:500]}"
             # ICA reports upstream model rate limits as HTTP 400 with a litellm RateLimitError body.
             if response.status_code == 429 or "RateLimitError" in response.text:
-                raise LlmRateLimited(detail)
-            if response.status_code in REFUSED_STATUSES:
-                raise LlmRejected(detail)
-            raise LlmUnavailable(detail)
+                error = LlmRateLimited(detail)
+            elif response.status_code in REFUSED_STATUSES:
+                error = LlmRejected(detail)
+            else:
+                error = LlmUnavailable(detail)
+            error.upstream_status = response.status_code
+            raise error
         logger.debug("ICA %s %s -> %d in %.1fs", method, path, response.status_code, elapsed)
         return response.json()
 

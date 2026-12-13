@@ -1,12 +1,14 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 
 from claude_exam.api.dependencies import IcaClientDep, SettingsDep
 from claude_exam.api.llm.errors import NoAssistant
+from claude_exam.api.llm.providers.ica import health as ica_health
 from claude_exam.api.schemas.ica import (
     IcaAgentList,
     IcaAssistant,
     IcaChatRequest,
     IcaChatResponse,
+    IcaHealth,
 )
 from claude_exam.api.security import require_api_key
 
@@ -15,6 +17,20 @@ from claude_exam.api.security import require_api_key
 router = APIRouter(
     prefix="/ica", tags=["ica"], dependencies=[Depends(require_api_key)]
 )
+
+
+@router.get(
+    "/health",
+    responses={503: {"model": IcaHealth, "description": "ICA did not answer with the key"}},
+)
+async def health(ica: IcaClientDep, response: Response) -> IcaHealth:
+    """Whether ICA answers with the configured key: one call that asks no model. 200 when
+    it does, 503 with the same body when not (`status` says why: `key_rejected`,
+    `rate_limited`, `timeout`, `unreachable`, `error`)."""
+    result = await ica_health.check(ica)
+    if not result.ok:
+        response.status_code = 503
+    return result
 
 
 @router.get("/assistants")

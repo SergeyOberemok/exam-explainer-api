@@ -22,6 +22,17 @@ is set in `.env`, add `-H "X-API-Key: <key>"` to every call below.
 Do not edit any `.py` file of this repository while a job runs: `fastapi dev` reloads
 on a change and the job dies with the process. (Nothing is lost: step 5 resumes it.)
 
+Before an import or a backfill, check that ICA takes the key (one call, no model asked):
+
+```
+curl -s http://127.0.0.1:8000/ica/health
+```
+
+`"ok": true` (200) means go. A 503 names why in `status`: `key_rejected` (an expired or
+unknown `ICA_API_KEY`: the user renews it in `.env` and restarts the API; a new key may
+take a few minutes to become active), `rate_limited`, `timeout` / `unreachable`. Every
+step of a job fails while the key is rejected, so do not start one.
+
 ## 1. Dry run
 
 ```

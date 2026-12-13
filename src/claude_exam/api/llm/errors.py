@@ -13,6 +13,9 @@ class LlmError(ApiError):
     status_code = 502
     code = "llm_error"
     detail = "the model call failed"
+    # The provider's own HTTP status when it answered with an error (None when it was not
+    # reached or the failure is about the reply). Not rendered; `/ica/health` reads it.
+    upstream_status: int | None = None
 
 
 class LlmTimeout(LlmError):

@@ -235,6 +235,66 @@ def test_the_ica_chat_route_asks_the_assistant_or_refuses_without_one():
     assert ica.asked == [("id-of-tutor", "hello")]
 
 
+def _ica_answering(status, body="", exc=None):
+    """The real `IcaClient` with its HTTP layer answered by `status` / `body` (or `exc`)."""
+    import httpx
+
+    def handler(request):
+        if exc is not None:
+            raise exc
+        return httpx.Response(status, text=body)
+
+    ica = IcaClient("https://ica.test", "key")
+    ica._http = httpx.AsyncClient(
+        base_url="https://ica.test", transport=httpx.MockTransport(handler)
+    )
+    return ica
+
+
+@pytest.mark.parametrize(
+    "status, body, exc, expected",
+    [
+        (200, '{"data": [{"id": "a"}, {"id": "b"}]}', None, "ok"),
+        (401, '{"error":"Unknown icaKey"}', None, "key_rejected"),
+        (403, "forbidden", None, "key_rejected"),
+        (400, '{"detail":"Authentication Error - Expired Key."}', None, "key_rejected"),
+        (429, "slow down", None, "rate_limited"),
+        (500, "boom", None, "error"),
+        (0, "", "connect", "unreachable"),
+        (0, "", "timeout", "timeout"),
+    ],
+)
+def test_ica_health_sorts_what_ica_answers(status, body, exc, expected):
+    import httpx
+    from fastapi.testclient import TestClient
+
+    from claude_exam.api.dependencies import get_ica_client
+    from claude_exam.api.main import app
+
+    error = {
+        "connect": httpx.ConnectError("no route"),
+        "timeout": httpx.ReadTimeout("slow"),
+    }.get(exc)
+    app.dependency_overrides[get_ica_client] = lambda: _ica_answering(status, body, error)
+    response = TestClient(app).get("/ica/health")
+    result = response.json()
+    assert result["status"] == expected
+    assert result["ok"] is (expected == "ok")
+    assert response.status_code == (200 if expected == "ok" else 503)
+    assert result["upstream_status"] == (status if status not in (0, 200) else None)
+    if expected == "ok":
+        assert result["detail"] == "2 assistant(s) visible"
+
+
+def test_ica_health_needs_the_ica_provider():
+    from fastapi.testclient import TestClient
+
+    from claude_exam.api.main import app
+
+    response = TestClient(app).get("/ica/health")
+    assert (response.status_code, response.json()["code"]) == (503, "provider_not_ica")
+
+
 def test_text_hash_is_pinned():
     # Stored on every question (unique index), and what the story seed finds questions
     # by: a refactor of the text helpers must not change it.

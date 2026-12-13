@@ -1,14 +1,19 @@
 """From an item of an uploaded practice-exam file to the one stored structure.
 
-The exams the bank takes are not shaped alike (`kinds.py`). Every item goes through
-`map_item` before `normalization.normalize_result`; it sets the item's `kind` and brings
-its fields to what the stored document and every step expect:
+The exams the bank takes are not shaped alike (`kinds.py`). Which exam a file belongs
+to is said by whoever imports it, never guessed from an item's shape: a `SCENARIO:`
+paragraph is no sign of an architect question, since developer files may carry one too.
+`import_kind` takes the kind the uploader gave, else reads it from the file name
+(`architect` or `developer` in it), else refuses the file. Every item goes through
+`map_item` with that kind before `normalization.normalize_result`; it sets the item's
+`kind` and brings its fields to what the stored document and every step expect:
 
 - `architect`: already in that structure; only `kind` is added. The section keeps its
   `Domain N: ` prefix (stored sections are in the objectives prompts, and
   `objective_catalog.normalize_section` strips it).
-- `developer`: `prompt.feedbacks` are empty and each answer's reasoning sits in the
-  explanation instead, under the answer's text in `<strong>`:
+- `developer`: when `prompt.feedbacks` already hold one per answer (files with a
+  scenario paragraph do), they are kept. Otherwise they are empty and each answer's
+  reasoning sits in the explanation instead, under the answer's text in `<strong>`:
   `Correct option(s): <strong>A</strong> why … Incorrect options: <strong>C</strong> why
   … References: <a>…</a>`. `split_explanation` gives each answer its block as its
   feedback (correct ones too, as the architect files do) and keeps the correct answers'
@@ -29,13 +34,11 @@ import re
 
 from pydantic import ValidationError
 
-from claude_exam.api.kinds import ARCHITECT, DEVELOPER, KINDS
+from claude_exam.api.kinds import DEVELOPER, KINDS
 from claude_exam.api.questions.errors import InvalidImport
-from claude_exam.api.questions.normalization import normalize_result, strip_html
-from claude_exam.api.scenario_catalog import split_scenario
+from claude_exam.api.questions.normalization import normalize_result
 from claude_exam.api.schemas.questions import EXAM_QUESTION
 
-_DOMAIN_PREFIX = re.compile(r"^\s*Domain \d+:")
 _STRONG = re.compile(r"<strong>(.*?)</strong>", re.DOTALL | re.IGNORECASE)
 _IMG = re.compile(r"<img[^>]*>", re.IGNORECASE)
 _VIA = re.compile(r"via\s*-\s*<a[^>]*>.*?</a>", re.DOTALL | re.IGNORECASE)
@@ -65,18 +68,29 @@ def _block(fragment: str) -> str:
     return _MARKERS.sub(" ", text).strip()
 
 
-def detect_kind(item: dict) -> str:
-    """The kind of an item, from its shape alone (an explicit, known `kind` wins): a
-    `SCENARIO:` paragraph or a `Domain N:` section is an architect question, anything
-    else a developer one."""
-    given = item.get("kind")
-    if given in KINDS:
+def kind_from_name(name: str) -> str | None:
+    """The kind a file name names (`architect` or `developer` in it, any case); None
+    when it names neither or both."""
+    lowered = (name or "").lower()
+    found = [k for k in KINDS if k in lowered]
+    return found[0] if len(found) == 1 else None
+
+
+def import_kind(source: str, given: str | None = None) -> str:
+    """The kind of every question of an upload: the one the uploader gave, else the one
+    its file name names. `InvalidImport` (400) when neither says, or the given one is
+    unknown: a file is never imported under a guessed kind."""
+    if given:
+        if given not in KINDS:
+            raise InvalidImport(f"unknown kind {given!r}: expected one of {', '.join(KINDS)}")
         return given
-    question = (item.get("prompt") or {}).get("question")
-    paragraph = split_scenario(strip_html(question if isinstance(question, str) else ""))[0]
-    if paragraph or _DOMAIN_PREFIX.match(item.get("section") or ""):
-        return ARCHITECT
-    return DEVELOPER
+    kind = kind_from_name(source)
+    if kind is None:
+        raise InvalidImport(
+            f"the file name {source!r} does not say which exam it is: "
+            f"pass kind={' or kind='.join(KINDS)}"
+        )
+    return kind
 
 
 def split_explanation(
@@ -119,10 +133,10 @@ def _correct(item: dict, count: int) -> list[int]:
     return sorted(i for i in indices if 0 <= i < count)
 
 
-def map_item(item: dict) -> tuple[dict, bool]:
-    """The item with its `kind`, in the stored structure, and whether it maps cleanly
-    (False: a developer item whose explanation did not split; stored as it came)."""
-    kind = detect_kind(item)
+def map_item(item: dict, kind: str) -> tuple[dict, bool]:
+    """The item as a question of `kind` (the upload's, whatever the item says), in the
+    stored structure, and whether it maps cleanly (False: a developer item whose
+    explanation did not split; stored as it came)."""
     mapped = {**item, "kind": kind}
     if kind != DEVELOPER:
         return mapped, True
@@ -145,13 +159,13 @@ def map_item(item: dict) -> tuple[dict, bool]:
     return mapped, True
 
 
-def to_documents(items: list[dict], source: str) -> tuple[list[dict], int]:
-    """The stored documents of a file's items (mapped, normalized, each validated as an
+def to_documents(items: list[dict], source: str, kind: str) -> tuple[list[dict], int]:
+    """The stored documents of a file's items as questions of `kind` (mapped, normalized, each validated as an
     `ExamQuestion`) and how many did not map cleanly. `InvalidImport` (400) names the
     first item that is no valid question, and nothing is stored."""
     documents, unmapped = [], 0
     for n, item in enumerate(items):
-        mapped, clean = map_item(item)
+        mapped, clean = map_item(item, kind)
         unmapped += not clean
         doc = normalize_result(mapped, source)
         try:

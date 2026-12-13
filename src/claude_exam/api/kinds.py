@@ -9,7 +9,9 @@ The bank holds questions of more than one exam, and they are not shaped alike:
   situation and no shared paragraph. Such a question belongs to no chapter: the story
   step gives it a stage only, and the whole question is its stem.
 
-`questions/mappers.py` sets `kind` when a file is imported (from the item's shape) and
+`questions/mappers.py` sets `kind` when a file is imported (the kind the uploader gives,
+else the one the file name names; never guessed from the shape, since a developer file
+may carry `SCENARIO:` paragraphs too) and
 brings each source format to the one stored structure; `schemas/questions.py` has the
 discriminated union over it. Code that has to treat the kinds differently asks the
 rules here (`rules_of(doc)`), and passes the document on as a dict as before. A document

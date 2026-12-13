@@ -10,6 +10,7 @@ import pytest
 from bson import ObjectId
 from fakes import FakeStore
 
+from claude_exam.api.kinds import ARCHITECT
 from claude_exam.api.questions.mappers import to_documents
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.scenario_catalog import text_hash
@@ -48,7 +49,7 @@ def source_item(n: int, question: str) -> dict:
 @pytest.fixture
 def bank():
     items = [source_item(0, "Which change enforces the order?"), source_item(1, "Which change blocks the spawn?")]
-    docs, _ = to_documents(items, SOURCE)
+    docs, _ = to_documents(items, SOURCE, ARCHITECT)
     for doc in docs:
         doc["_id"] = ObjectId()
     return items, docs
@@ -150,6 +151,6 @@ def test_seed_and_source_follow_the_new_hash(bank):
     text, n, problems = m.rewrite_source(source, SOURCE, changes)
     assert (n, problems) == (1, [])
     assert text.count("\n") < source.count("\n")  # the one item is written compactly
-    reread, _ = to_documents(json.loads(text)["results"], SOURCE)
+    reread, _ = to_documents(json.loads(text)["results"], SOURCE, ARCHITECT)
     assert reread[0]["text_hash"] == new and reread[0]["prompt"] == changes[0]["prompt"]
     assert reread[1]["text_hash"] == docs[1]["text_hash"]

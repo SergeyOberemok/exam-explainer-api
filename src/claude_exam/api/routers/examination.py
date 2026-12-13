@@ -14,6 +14,7 @@ from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
 from claude_exam.api.schemas.decomposition import DecompositionRecord
 from claude_exam.api.schemas.game import OBJECT_ID_PATTERN
 from claude_exam.api.schemas.jobs import BackfillStarted, SimplificationJob
+from claude_exam.api.kinds import QuestionKind
 from claude_exam.api.schemas.questions import ImportResult
 from claude_exam.api.schemas.records import QuestionObjectives, QuestionStory
 from claude_exam.api.security import require_api_key
@@ -61,6 +62,13 @@ async def import_practice_exam(
         bool,
         Query(description="Store nothing and start no job: only report what an import would do"),
     ] = False,
+    kind: Annotated[
+        QuestionKind | None,
+        Query(
+            description="Which exam the file's questions belong to. Left out, the file "
+            "name must name it (architect or developer in it), else the upload is refused"
+        ),
+    ] = None,
 ) -> ImportResult:
     """
     Import a practice-exam JSON file. A question the bank already holds (same question
@@ -69,6 +77,11 @@ async def import_practice_exam(
     question (job mode "full": objectives, story, decomposition, visual entities,
     background, briefing, beat, icons, flow, answer steps, resolution, play-out,
     compose); track it via `GET /examination/jobs/{job_id}`.
+
+    Every question of the file is stored as the exam `kind` says, or the file name
+    names; it is never guessed from the questions' shape (both exams may carry a
+    `SCENARIO:` paragraph). A file whose name names neither exam needs `kind` (400
+    `invalid_import` otherwise).
 
     The result also says what the pipeline cannot do for the new questions until a
     catalog is extended (`unknown_scenarios`, `unknown_sections`). Call it with
@@ -85,6 +98,7 @@ async def import_practice_exam(
         simplify=simplify,
         manual=manual,
         dry_run=dry_run,
+        kind=kind,
     )
 
 

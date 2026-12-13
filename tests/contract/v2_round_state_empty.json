@@ -210,6 +210,13 @@
           "entity_ids": [
             "e1"
           ]
+        },
+        {
+          "role": "background",
+          "text": "The API authenticates each request before it processes it.",
+          "entity_ids": [
+            "e1"
+          ]
         }
       ],
       "ask": {

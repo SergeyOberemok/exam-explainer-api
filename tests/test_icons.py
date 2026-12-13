@@ -78,6 +78,13 @@ def test_a_reply_without_answer_or_question_picks_falls_back_for_each():
     assert picked.question == "terminal"
 
 
+def test_an_empty_answer_list_falls_back_like_a_missing_one():
+    # Sonnet replied `"answers": []` on one question every time: no shape to reject.
+    shared = entities(answers=((CODE, EDITS), (CODE, PLAN)))
+    picked = parse_picks({**GOOD_ICONS, "answers": []}, shared, 2)
+    assert picked.answers == ["write", "plan"]
+
+
 def test_question_without_entities_still_gets_icons():
     picked = parse_picks({"entities": {}, "question": "mode", "answers": ["write", "plan"]}, PromptEntities(), 2)
     assert (picked.question, picked.answers) == ("mode", ["write", "plan"])

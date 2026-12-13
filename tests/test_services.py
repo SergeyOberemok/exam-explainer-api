@@ -138,7 +138,7 @@ def item():
 async def test_an_import_starts_the_pipeline_only_when_asked(kw, started):
     mongo = FakeMongo()
     service_, pipeline = ingest(mongo)
-    result = await service_.import_file(upload_bytes(item()), "f.json", model_id=MODEL, **kw)
+    result = await service_.import_file(upload_bytes(item()), "architect-f.json", model_id=MODEL, **kw)
     assert len(pipeline.started) == started
     stored = len(mongo.get_default_database()["examination"].docs)
     assert stored == (0 if kw.get("dry_run") else 1)
@@ -151,7 +151,7 @@ async def test_an_import_starts_the_pipeline_only_when_asked(kw, started):
 async def test_an_import_refuses_a_file_of_another_shape(raw):
     service_, pipeline = ingest(FakeMongo())
     with pytest.raises(InvalidImport):
-        await service_.import_file(raw, "f.json", model_id=MODEL)
+        await service_.import_file(raw, "architect-f.json", model_id=MODEL)
     assert pipeline.started == []
 
 

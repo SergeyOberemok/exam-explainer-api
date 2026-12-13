@@ -99,6 +99,7 @@ DECOMPOSITION = [
         "text_hash": text_hash(EXAM[0]),
         "parts": [
             {"role": "context", "text": "A support agent calls the API.", "entity_ids": ["e1"]},
+            {"role": "background", "text": "The API authenticates each request before it processes it.", "entity_ids": ["e1"]},
             {"role": "ask", "text": "Which header carries the API key?", "entity_ids": ["e1"]},
         ],
         "entities": {

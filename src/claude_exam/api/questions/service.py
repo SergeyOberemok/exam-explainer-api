@@ -119,7 +119,7 @@ class QuestionService:
     async def create(self, body: QuestionCreate, manual: bool = False) -> Question:
         """Store one question, as an import of it would; `DuplicateQuestion` when the bank
         holds one with the same text and answers. No pipeline job starts."""
-        doc = to_documents([body.as_item()], body.source)[0][0]
+        doc = to_documents([body.as_item()], body.source, body.kind)[0][0]
         inserted, _ = await self.import_documents([doc], manual)
         if not inserted:
             raise DuplicateQuestion()

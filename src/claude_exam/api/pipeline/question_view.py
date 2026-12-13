@@ -10,6 +10,7 @@ import re
 from dataclasses import dataclass
 
 from claude_exam.api.questions.normalization import clean_plain, clean_question
+from claude_exam.api.kinds import has_chapters
 from claude_exam.api.scenario_catalog import scenario_of, split_scenario
 from claude_exam.api.text import normalize, squash
 
@@ -26,8 +27,14 @@ class KeyFreeQuestion:
     # The whole question as written (paragraph and stem), cleaned.
     question: str
     answers: tuple[str, ...]
-    # Whether the paragraph is a chapter's (shared by several questions).
+    # Whether the paragraph is a chapter's (shared by several questions); the
+    # decomposition prompt calls such a paragraph background.
     shared: bool
+    # Whether the paragraph is background shared by several questions, a chapter's or
+    # not: also any paragraph of a kind without chapters (the developer packs give one
+    # paragraph to about seven questions). Only the stem's values are then required
+    # (`stated_values`). Kept apart from `shared` so the prompts stay as they were.
+    shared_paragraph: bool = False
 
 
 def key_free(doc: dict) -> KeyFreeQuestion:
@@ -35,6 +42,7 @@ def key_free(doc: dict) -> KeyFreeQuestion:
     prompt = doc.get("prompt") or {}
     question = clean_question(prompt.get("question", ""))
     paragraph, stem = split_scenario(question)
+    shared = scenario_of(doc) is not None
     return KeyFreeQuestion(
         id=str(doc.get("_id", "")),
         section=doc.get("section") or "",
@@ -42,7 +50,8 @@ def key_free(doc: dict) -> KeyFreeQuestion:
         stem=stem,
         question=question,
         answers=tuple(clean_plain(a) for a in prompt.get("answers", [])),
-        shared=scenario_of(doc) is not None,
+        shared=shared,
+        shared_paragraph=shared or (bool(paragraph) and not has_chapters(doc)),
     )
 
 
@@ -78,10 +87,10 @@ _NAME = re.compile(r"\w[\w .@/$-]*\w|\w")
 def stated_values(question: KeyFreeQuestion | dict) -> list[str]:
     """The values the scenario paragraph and stem state, normalized, in order and once:
     quoted names of at most four words (not a key of quoted code), identifiers and
-    numbers standing on their own. A chapter's paragraph,
-    shared by several questions, is background: only the stem's values count then."""
+    numbers standing on their own. A paragraph shared by several questions (a chapter's,
+    or a developer question's) is background: only the stem's values count then."""
     q = as_view(question)
-    text = q.stem if q.shared else f"{q.paragraph}\n{q.stem}"
+    text = q.stem if q.shared_paragraph else f"{q.paragraph}\n{q.stem}"
     found: list[str] = []
     for match in _QUOTED.finditer(text):
         quoted = match.group(1)

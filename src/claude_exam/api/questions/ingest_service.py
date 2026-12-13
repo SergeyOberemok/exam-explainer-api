@@ -9,7 +9,7 @@ import json
 from claude_exam.api.llm.types import ModelId
 from claude_exam.api.pipeline.service import PipelineService
 from claude_exam.api.questions.errors import InvalidImport
-from claude_exam.api.questions.mappers import to_documents
+from claude_exam.api.questions.mappers import import_kind, to_documents
 from claude_exam.api.questions.service import QuestionService
 from claude_exam.api.schemas.questions import ImportResult
 
@@ -45,11 +45,14 @@ class IngestService:
         simplify: bool = True,
         manual: bool = False,
         dry_run: bool = False,
+        kind: str | None = None,
     ) -> ImportResult:
-        """Import the file's questions. `dry_run` stores nothing and only reports;
+        """Import the file's questions as questions of `kind` (else the exam its file
+        name names; `mappers.import_kind`). `dry_run` stores nothing and only reports;
         `manual` stores them held and starts no job; otherwise, unless `simplify` is
         false, a "full" job runs for the new questions."""
-        documents, unmapped = to_documents(read_results(raw), source)
+        exam = import_kind(source, kind)
+        documents, unmapped = to_documents(read_results(raw), source, exam)
         if dry_run:
             report = await self.questions.plan(documents)
             return ImportResult(

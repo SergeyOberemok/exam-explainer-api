@@ -20,7 +20,8 @@ from claude_exam.api.pipeline import batch, compose, story
 from claude_exam.api.questions.errors import InvalidImport
 from claude_exam.api.questions.import_plan import plan_import
 from claude_exam.api.questions.mappers import (
-    detect_kind,
+    import_kind,
+    kind_from_name,
     map_item,
     split_explanation,
     to_documents,
@@ -35,7 +36,6 @@ from claude_exam.api.schemas.questions import (
 )
 
 PUBLIC = Path(__file__).resolve().parent.parent / "public"
-DEVELOPER_FILE = PUBLIC / "claude-certified-developer-practice-1.json"
 
 ANSWERS = [
     "Use a labeled set with a threshold. Reviewers would evaluate whether this works.",
@@ -100,7 +100,7 @@ def test_a_document_without_kind_is_an_architect_question():
     stored = normalize_result(architect_item(), "x.json")
     assert "kind" not in stored
     assert isinstance(EXAM_QUESTION.validate_python(stored), ArchitectQuestion)
-    developer = to_documents([developer_item()], "x.json")[0][0]
+    developer = to_documents([developer_item()], "x.json", DEVELOPER)[0][0]
     assert isinstance(EXAM_QUESTION.validate_python(developer), DeveloperQuestion)
 
 
@@ -110,26 +110,41 @@ def test_an_unknown_kind_or_a_malformed_item_is_refused():
     broken = architect_item()
     broken["prompt"]["answers"] = ["only one"]
     with pytest.raises(InvalidImport, match="item 0"):
-        to_documents([broken], "x.json")
+        to_documents([broken], "x.json", ARCHITECT)
 
 
-def test_kind_is_read_from_the_shape():
-    assert detect_kind(architect_item()) == ARCHITECT
-    domain_only = architect_item()
-    domain_only["prompt"]["question"] = "Which mode?"
-    domain_only["section"] = "Domain 3: Claude Code Configuration & Workflows"
-    assert detect_kind(domain_only) == ARCHITECT
-    assert detect_kind(developer_item()) == DEVELOPER
-    # An explicit kind wins, an unknown one does not.
-    assert detect_kind({**architect_item(), "kind": DEVELOPER}) == DEVELOPER
-    assert detect_kind({**developer_item(), "kind": "student"}) == DEVELOPER
+def test_kind_is_what_the_upload_says_never_the_shape():
+    # The file name names the exam; the uploader's kind wins over it.
+    assert kind_from_name("practice-exams-claude-certified-developer-foundations-6.json") == DEVELOPER
+    assert kind_from_name("Claude-Certified-ARCHITECT-practice-1.json") == ARCHITECT
+    assert kind_from_name("questions.json") is None
+    assert kind_from_name("architect-vs-developer.json") is None
+    assert import_kind("questions.json", DEVELOPER) == DEVELOPER
+    assert import_kind("architect-1.json", DEVELOPER) == DEVELOPER
+    assert import_kind("developer-1.json") == DEVELOPER
+    with pytest.raises(InvalidImport, match="kind="):
+        import_kind("questions.json")
+    with pytest.raises(InvalidImport, match="unknown kind"):
+        import_kind("developer-1.json", "student")
+    # A developer question with a SCENARIO paragraph and its own feedbacks stays one,
+    # and an architect question without a paragraph or Domain section stays architect.
+    scenario = {**architect_item(), "section": "Claude Code"}
+    mapped, clean = map_item(scenario, DEVELOPER)
+    assert clean and mapped["kind"] == DEVELOPER
+    assert mapped["prompt"]["feedbacks"] == scenario["prompt"]["feedbacks"]
+    bare = architect_item()
+    bare["prompt"]["question"] = "Which mode?"
+    bare["section"] = "Claude Code"
+    assert map_item(bare, ARCHITECT)[0]["kind"] == ARCHITECT
+    # An item's own kind does not override the upload's.
+    assert map_item({**architect_item(), "kind": DEVELOPER}, ARCHITECT)[0]["kind"] == ARCHITECT
 
 
 # ---------- the mapper ----------
 
 
 def test_a_developer_explanation_becomes_one_feedback_per_answer():
-    doc = to_documents([developer_item()], "x.json")[0][0]
+    doc = to_documents([developer_item()], "x.json", DEVELOPER)[0][0]
     prompt = doc["prompt"]
     assert doc["kind"] == DEVELOPER
     assert set(prompt) == {"question", "answers", "feedbacks", "explanation"}
@@ -154,7 +169,7 @@ def test_a_developer_section_spelled_differently_takes_the_catalogs_spelling():
 
     item = developer_item()
     item["section"] = "Tools and MCP"
-    mapped, _ = map_item(item)
+    mapped, _ = map_item(item, DEVELOPER)
     assert mapped["section"] == DEV_TOOLS and for_section(mapped["section"])
     assert normalize_result(mapped, "x.json")["text_hash"] == normalize_result(developer_item(), "x.json")["text_hash"]
 
@@ -186,30 +201,30 @@ def test_every_correct_answer_of_a_multi_select_is_in_the_explanation():
     ],
 )
 def test_an_explanation_that_does_not_split_is_kept_as_it_is(explanation):
-    mapped, clean = map_item(developer_item(explanation=explanation))
+    mapped, clean = map_item(developer_item(explanation=explanation), DEVELOPER)
     assert not clean
     assert mapped["prompt"]["explanation"] == explanation
     assert mapped["prompt"]["feedbacks"] == ["", "", ""]
-    docs, unmapped = to_documents([developer_item(explanation=explanation)], "x.json")
+    docs, unmapped = to_documents([developer_item(explanation=explanation)], "x.json", DEVELOPER)
     assert (unmapped, docs[0]["kind"]) == (1, DEVELOPER)
 
 
 def test_developer_feedbacks_given_are_kept():
     item = developer_item()
     item["prompt"]["feedbacks"] = ["fa", "fb", "fc"]
-    mapped, clean = map_item(item)
+    mapped, clean = map_item(item, DEVELOPER)
     assert clean and mapped["prompt"]["feedbacks"] == ["fa", "fb", "fc"]
     assert mapped["prompt"]["explanation"] == item["prompt"]["explanation"]
 
 
-@pytest.mark.parametrize("path", sorted(PUBLIC.glob("*.json")), ids=lambda p: p.name)
+@pytest.mark.parametrize("path", sorted(PUBLIC.rglob("*.json")), ids=lambda p: p.name)
 def test_every_source_file_maps_and_architect_files_store_as_before(path):
     """A re-upload of a file already in the bank is never refused, and an architect
     question is stored exactly as before the mapper (plus `kind`), with the same hash."""
     items = json.loads(path.read_text(encoding="utf-8"))["results"]
-    docs, unmapped = to_documents(copy.deepcopy(items), path.name)
+    expected = import_kind(path.name)
+    docs, unmapped = to_documents(copy.deepcopy(items), path.name, expected)
     assert unmapped == 0
-    expected = DEVELOPER if "developer" in path.name else ARCHITECT
     assert {d["kind"] for d in docs} == {expected}
     for doc, item in zip(docs, items):
         before = normalize_result(item, path.name)
@@ -222,7 +237,10 @@ def test_every_source_file_maps_and_architect_files_store_as_before(path):
 
 
 def test_the_import_report_counts_kinds_and_keeps_developer_questions_out_of_without_scenario():
-    docs, _ = to_documents([architect_item(), developer_item()], "x.json")
+    docs = (
+        to_documents([architect_item()], "x.json", ARCHITECT)[0]
+        + to_documents([developer_item()], "x.json", DEVELOPER)[0]
+    )
     _, report = plan_import(docs, set())
     assert {c.name: c.count for c in report["kinds"]} == {ARCHITECT: 1, DEVELOPER: 1}
     assert report["without_scenario"] == 0
@@ -238,7 +256,7 @@ def test_a_created_question_carries_its_kind():
         feedbacks=["x", "y"],
         correct_response=["a"],
     )
-    doc = to_documents([body.as_item()], "api")[0][0]
+    doc = to_documents([body.as_item()], "api", body.kind)[0][0]
     assert doc["kind"] == DEVELOPER and doc["prompt"]["feedbacks"] == ["x", "y"]
 
 

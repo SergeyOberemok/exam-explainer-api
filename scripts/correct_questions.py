@@ -44,7 +44,7 @@ from pymongo import AsyncMongoClient
 from claude_exam.api.config import database_url
 from claude_exam.api.ids import object_id_or_none
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.questions.mappers import to_documents
+from claude_exam.api.questions.mappers import import_kind, to_documents
 from claude_exam.api.questions.normalization import strip_html
 from claude_exam.api.scenario_catalog import text_hash
 from claude_exam.api.schemas.questions import EXAM_QUESTION
@@ -179,7 +179,8 @@ def rewrite_source(text: str, source: str, changes: list[dict]) -> tuple[str, in
     Only those items' text changes (the files keep their own layout)."""
     by_old = {c["old_hash"]: c for c in changes}
     results = json.loads(text).get("results") or []
-    docs, _ = to_documents(results, source)
+    kind = import_kind(source)
+    docs, _ = to_documents(results, source, kind)
     n, problems, found = 0, [], set()
     for i, doc in enumerate(docs):
         change = by_old.get(doc["text_hash"])
@@ -188,7 +189,7 @@ def rewrite_source(text: str, source: str, changes: list[dict]) -> tuple[str, in
         found.add(change["id"])
         item = results[i]
         edited = {**item, "prompt": {**(item.get("prompt") or {}), **change["prompt"]}}
-        (mapped,), _ = to_documents([edited], source)
+        (mapped,), _ = to_documents([edited], source, kind)
         if mapped["prompt"] != change["prompt"] or mapped["text_hash"] != change["new_hash"]:
             problems.append(f"{source}: item {i} ({change['id']}) does not map to the corrected text")
             continue

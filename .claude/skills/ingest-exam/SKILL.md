@@ -28,6 +28,13 @@ on a change and the job dies with the process. (Nothing is lost: step 5 resumes 
 curl -s -X POST "http://127.0.0.1:8000/examination/import?dry_run=true" -F "file=@<path to file>.json"
 ```
 
+The exam (`kind`: `architect` or `developer`) is taken from the file name when it
+contains exactly one of those words; otherwise the upload is refused (400) and you add
+`&kind=architect` or `&kind=developer` to this call and to the import below. It is never
+guessed from the questions' shape: developer files may carry `SCENARIO:` paragraphs. When
+the name and the user disagree, the user's word goes in `kind`. Check `kinds` in the
+result says the exam you expect.
+
 Nothing is stored. Read the result before going on:
 
 | Field | Meaning | What to do |

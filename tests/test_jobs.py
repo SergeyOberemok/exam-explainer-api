@@ -794,12 +794,27 @@ def client_for(mongo, ica, lock=None):
     return TestClient(app)  # background tasks run before the call returns
 
 
-def upload(client, item=None, **params):
+def upload(client, item=None, name="architect-x.json", **params):
     item = {k: v for k, v in (item or in_chapter(section=TAGGABLE)).items() if k != "_id"}
     body = json.dumps({"results": [item]}).encode()
     return client.post(
-        "/examination/import", params=params, files={"file": ("x.json", body, "application/json")}
+        "/examination/import", params=params, files={"file": (name, body, "application/json")}
     )
+
+
+def test_an_import_takes_its_kind_from_the_uploader_or_the_file_name():
+    mongo, ica = FakeMongo(), ScriptedIca()
+    client = client_for(mongo, ica)
+    refused = upload(client, name="x.json", dry_run="true")
+    assert refused.status_code == 400 and refused.json()["code"] == "invalid_import"
+    assert "kind=" in refused.json()["detail"]
+    assert upload(client, name="x.json", kind="student", dry_run="true").status_code == 422
+    # The same SCENARIO-paragraph item, declared developer, is stored as developer.
+    resp = upload(client, name="x.json", kind="developer", simplify="false")
+    assert resp.status_code == 200
+    assert [k["name"] for k in resp.json()["kinds"]] == ["developer"]
+    (stored,) = mongo.get_default_database()["examination"].docs
+    assert stored["kind"] == "developer"
 
 
 @pytest.mark.parametrize(

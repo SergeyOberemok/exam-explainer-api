@@ -294,6 +294,36 @@ def test_stated_values_are_names_identifiers_and_numbers_not_code():
     assert stated_values(q) == ["big runs", "--max-turns", "settings.json", "12%"]
 
 
+def _with_paragraph(**kw):
+    """A question with a scenario paragraph no chapter claims."""
+    return question(
+        prompt={
+            "question": "SCENARIO: A shop handles 400,000 chats a month. "
+            "QUESTION: Two runs differ and temperature 0 gives 400 errors. Which change?",
+            "answers": ["a", "b"],
+            "feedbacks": ["", ""],
+            "explanation": "",
+        },
+        **kw,
+    )
+
+
+def test_a_developer_paragraph_is_shared_background_its_values_not_required():
+    # The developer packs give one paragraph to about seven questions, and have no
+    # chapters: only the stem's values are required, as for a chapter's paragraph.
+    developer = _with_paragraph(kind="developer")
+    assert stated_values(developer) == ["0", "400"]
+    view = key_free(developer)
+    # The prompts read `shared`, which stays the chapter's: their messages do not change.
+    assert (view.shared, view.shared_paragraph) == (False, True)
+
+
+def test_an_unclaimed_architect_paragraph_still_counts():
+    # An architect paragraph no chapter claims is the question's own context.
+    assert stated_values(_with_paragraph(kind="architect")) == ["400,000", "0", "400"]
+    assert key_free(in_chapter()).shared_paragraph is True
+
+
 # --- the step -------------------------------------------------------------------------
 
 

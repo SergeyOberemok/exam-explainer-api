@@ -47,7 +47,6 @@ from claude_exam.api.game.domain import (
     answers_of,
     correct_indices,
     difficulty_of,
-    entities_of,
     flow_of,
     game_flow,
     has_valid_key,
@@ -203,7 +202,6 @@ def compose(
     place = story_of(doc, story)
     record = usable_story(doc, story) or {}
 
-    entities = entities_of(decomposition, count)
     picked = _icons(decomposition)
     answer_only = {e.id for e in answer_only_entities(semantic, q)}
     cast = [
@@ -258,9 +256,7 @@ def compose(
                 index=i,
                 text=text or "",
                 label=option.mechanism if option else "",
-                icon=known(picked.answers[i] if i < len(picked.answers) else None)
-                or entities.answers[i].icon
-                or "",
+                icon=known(picked.answers[i] if i < len(picked.answers) else None) or "",
                 components=[r for r in (option.entity_ids if option else []) if r in refs],
                 steps=game_flow(as_flow(steps[i]).model_dump()) if steps else GameFlow(),
             )
@@ -276,7 +272,7 @@ def compose(
         objectives=objectives_of(objectives),
         difficulty=difficulty_of(objectives),
         requirements=list(resolution.answer_requirements),
-        icon=known(picked.question) or entities.question_icon or "",
+        icon=known(picked.question) or "",
         beat=place["beat"],
         question=(doc.get("prompt") or {}).get("question") or "",
         stem=place["stem"],

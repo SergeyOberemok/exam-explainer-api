@@ -482,11 +482,13 @@ async def test_decompose_mode_stores_parts_entities_icons_flow_and_resolution():
     record = await decomposed(mongo, q)
     # Parts and entities are built in code: no call of their own.
     assert record["parts"][-1] == {"role": "ask", "text": "Which mode?", "entity_ids": []}
+    # The entities carry no icons: the icon step stores its picks by id, apart.
     assert record["entities"]["answers"][1] == {
-        "entities": [{"name": "plan mode", "kind": "object", "aliases": [], "ref": "e3", "icon": "plan"}],
-        "icon": "plan",
+        "entities": [{"name": "plan mode", "kind": "object", "aliases": [], "ref": "e3", "icon": None}],
+        "icon": None,
     }
-    assert record["entities"]["question_icon"] == "mode" and record["icons_ica"] is not None
+    assert record["icons"]["answers"][1] == "plan" and record["icons"]["entities"]["e3"] == "plan"
+    assert record["icons"]["question"] == "mode" and record["icons_ica"] is not None
     assert record["flow"] and record["resolution"]
 
 
@@ -516,8 +518,8 @@ async def test_icons_job_picks_only_where_missing_and_keeps_the_rest():
     after = await decomposed(mongo, q)
     assert ica.calls == ["icons"]
     assert (job.mode, job.status, job.succeeded) == ("icons", "completed", 1)
-    assert after["entities"]["answers"][1]["entities"][0]["icon"] == "plan"
-    for unchanged in ("_id", "semantic", "parts", "flow", "created_at"):
+    assert after["icons"]["entities"]["e3"] == "plan"
+    for unchanged in ("_id", "semantic", "parts", "entities", "flow", "created_at"):
         assert after[unchanged] == before[unchanged]
 
     again = await run_job(mongo, ica, [q["_id"]], "icons", only_missing=True)
@@ -903,11 +905,11 @@ def test_icons_backfill_and_single_question_route():
     assert resp.status_code == 202 and resp.json()["total"] == 1
     job = client.get(f"/examination/jobs/{resp.json()['job_id']}").json()
     assert (job["mode"], job["succeeded"]) == ("icons", 1)
-    assert records[0]["entities"]["answers"][0]["icon"] == "write"
+    assert records[0]["icons"]["answers"][0] == "write"
     assert client.post("/examination/icons/backfill").json() == {"job_id": None, "total": 0}
 
     one = client.post(f"/examination/{records[0]['question_id']}/icons", params={"max_tokens": 900})
-    assert one.status_code == 200 and one.json()["entities"]["question_icon"] == "mode"
+    assert one.status_code == 200 and one.json()["icons"]["question"] == "mode"
     assert ica.max_tokens[-1] == 900
     assert client.post(f"/examination/{ObjectId()}/icons").status_code == 404
     # Forcing picks them all again.
@@ -926,10 +928,10 @@ async def test_the_icons_route_refuses_while_a_job_holds_the_lock():
 
 
 def test_malformed_stored_entities_read_as_none():
-    from claude_exam.api.game.domain import entities_of
+    from claude_exam.api.pipeline.entities import stored_entities
 
     for bad in ({"entities": [{"name": "no id"}]}, {"entities": [], "answers": "x"}, {"question": 5}):
-        assert entities_of({"entities": bad}, 2) == PromptEntities()
+        assert stored_entities({"entities": bad}) == PromptEntities()
     with pytest.raises(ValueError):
         PromptEntities.model_validate({"entities": [{"name": "no id"}]})
 

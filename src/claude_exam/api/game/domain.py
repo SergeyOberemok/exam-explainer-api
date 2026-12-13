@@ -25,9 +25,7 @@ from claude_exam.api.scenario_catalog import (
     text_hash,
 )
 from claude_exam.api.schemas.decomposition import (
-    AnswerEntities,
     DecisionFlow,
-    PromptEntities,
 )
 from claude_exam.api.schemas.game import GameFlow, GamePart, GameReview
 
@@ -162,29 +160,6 @@ def has_playable_key(doc: dict) -> bool:
 def is_playable(doc: dict) -> bool:
     """`has_playable_key`, and not held for manual processing (`hold.is_held`)."""
     return has_playable_key(doc) and not hold.is_held(doc)
-
-
-def entities_of(record: dict | None, count: int) -> PromptEntities:
-    """The visual entities and icons of a `question_decomposition` record, with one
-    `answers` item per answer (`count`, padded or trimmed). Entities are decoration: a
-    malformed record gives none instead of failing the round."""
-    try:
-        entities = PromptEntities.model_validate((record or {}).get("entities") or {})
-    except (ValidationError, KeyError, TypeError) as e:
-        logger.warning("ignoring malformed entities of %s: %s", (record or {}).get("question_id"), e)
-        return PromptEntities()
-    answers = entities.answers[:count]
-    answers += [AnswerEntities() for _ in range(count - len(answers))]
-    # A stored key can outlive its catalog entry; the game then draws its default.
-    for entity in [*entities.question, *(e for a in answers for e in a.entities)]:
-        entity.icon = known_icon(entity.icon)
-    for answer in answers:
-        answer.icon = known_icon(answer.icon)
-    return PromptEntities(
-        question_icon=known_icon(entities.question_icon),
-        question=entities.question,
-        answers=answers,
-    )
 
 
 def objectives_of(tags: dict | None) -> list[str]:

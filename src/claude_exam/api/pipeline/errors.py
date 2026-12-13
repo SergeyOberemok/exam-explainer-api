@@ -38,12 +38,6 @@ class NeedsStep(ApiError):
     detail = "run the step this one needs first"
 
 
-class NoDryRun(ApiError):
-    status_code = 400
-    code = "no_dry_run"
-    detail = "no dry run for this step: its stored record is used"
-
-
 class JobRunning(ApiError):
     """A route that asks the model on its own shares the job lock: while a job runs it
     answers this instead of waiting."""

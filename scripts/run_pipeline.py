@@ -185,7 +185,7 @@ def show(doc: dict, result: Result) -> None:
             ids = f"  [{', '.join(part.entity_ids)}]" if part.entity_ids else ""
             print(f"  {part.role:<14}{part.text}{ids}")
 
-    entities = result.entities
+    entities = result.drawn_entities()
     if entities is not None:
         print(f"\nENTITIES (question icon: {entities.question_icon})")
         name = lambda e: f"{e.name}<{e.icon}>" + (f"#{e.ref}" if e.ref else "")  # noqa: E731

@@ -359,30 +359,29 @@ def test_answer_keeps_its_options_entities_without_the_text_naming_them():
     assert all(e.ref != "e2" for e in result.question)
 
 
-def test_rederive_script_keeps_icons_and_adds_the_options_entities():
-    import importlib.util
-    from pathlib import Path
-
-    from claude_exam.api.scenario_catalog import text_hash
-
-    path = Path(__file__).resolve().parents[1] / "scripts" / "rederive_entities.py"
-    spec = importlib.util.spec_from_file_location("rederive_entities", path)
-    script = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(script)
+def test_rebuilt_entities_take_the_options_entities_and_are_drawn_with_the_picks():
+    from claude_exam.api.pipeline.entities import with_picks
+    from claude_exam.api.schemas.decomposition import QuestionIcons
 
     d = _decomposition(e1=("Shared Runner", "system"), e2=("--continue Flag", "concept"))
     d.answer_options[0].entity_ids = ["e2"]
     d.answer_options[1].entity_ids = ["e1"]
-    record = {
-        "text_hash": text_hash(DOC),
-        "semantic": d.model_dump(),
-        # The old derivation: nothing for the answers; icons by id from the icons step.
-        "entities": {"question_icon": "workflow", "question": [], "answers": [{"entities": [], "icon": "a"}, {"entities": [], "icon": "b"}]},
-        "icons": {"entities": {"e1": "server", "e2": "cli-flag"}},
-    }
-    new = script.rederived(record, DOC)
-    assert [(e["ref"], e["icon"]) for e in new["answers"][0]["entities"]] == [("e2", "cli-flag")]
-    assert [(e["ref"], e["icon"]) for e in new["answers"][1]["entities"]] == [("e1", "server")]
-    assert (new["question_icon"], [a["icon"] for a in new["answers"]]) == ("workflow", ["a", "b"])
-    # A decomposition written for another text is left alone.
-    assert script.rederived({**record, "text_hash": "other"}, DOC) is None
+    built = derive_entities(d, VIEW)
+    assert [e.ref for e in built.answers[0].entities] == ["e2"]
+    assert [e.ref for e in built.answers[1].entities] == ["e1"]
+    # Built in code, they carry no icons.
+    assert all(e.icon is None for a in built.answers for e in a.entities)
+    assert built.question_icon is None and all(a.icon is None for a in built.answers)
+    # Drawn for display: the picks by ref, the question's and the answers'.
+    picks = QuestionIcons(question="idea", answers=["cli-flag", "server"], entities={"e1": "server", "e2": "cli-flag"})
+    shown = with_picks(built, picks)
+    assert [(e.ref, e.icon) for e in shown.answers[0].entities] == [("e2", "cli-flag")]
+    assert [(e.ref, e.icon) for e in shown.answers[1].entities] == [("e1", "server")]
+    assert (shown.question_icon, [a.icon for a in shown.answers][:2]) == ("idea", ["cli-flag", "server"])
+    # An entity without a pick gets its kind's; a key that left the catalog none.
+    shown = with_picks(built, QuestionIcons(question="gone", answers=[], entities={}))
+    assert {e.icon for a in shown.answers for e in a.entities} == {"object"}
+    assert shown.question_icon is None
+    # Without picks nothing changes, and the input is never touched.
+    assert with_picks(built, None) == built
+    assert all(e.icon is None for a in built.answers for e in a.entities)

@@ -3,7 +3,7 @@
 A FastAPI backend for a Claude certification exam question bank, plus the Obsidian vault (study cards and roadmap) it grew out of. It:
 
 - stores practice-exam questions in MongoDB and serves them through study routes (with answer key) and a game API (`/v2/game`, no answer key until answered) for a Unity client;
-- turns an uploaded exam file into playable questions through an IBM Consulting Advantage (ICA) pipeline: learning objectives, story, a decomposition with its parts and entities, the beat, icons, the pre-answer flow and its resolution, the answers played out as strategies, composed into one game document per question;
+- turns an uploaded exam file into playable questions through an IBM Consulting Advantage (ICA) pipeline: learning objectives, story, a decomposition, its visual entities, background facts and briefing, the beat, icons, the pre-answer flow and its resolution, the answers played out as strategies, composed into one game document per question;
 - builds an Obsidian study vault from the database, with a search index (local embeddings) and an MCP server over it.
 
 See [CLAUDE.md](CLAUDE.md) for the detailed design of each part.
@@ -72,13 +72,9 @@ Progress report:
 uv run python scripts/pipeline_report.py [DATABASE_URL] [--source FILE] [--check]
 ```
 
-After changing how the visual entities are derived from a decomposition (`entities.derive_entities`), rebuild the stored ones without asking the model. Icons already picked are kept:
+After changing how the visual entities are derived from a decomposition (`entities.derive_entities`), bump `entities.CODE_VERSION` and rebuild the stored ones without asking the model (`POST /examination/entities/backfill`, mode `entities`). The icons are stored apart and stay current.
 
-```bash
-uv run python scripts/rederive_entities.py [DATABASE_URL] [--dry-run]
-```
-
-Other scripts in `scripts/`: `objective_coverage.py`, `story_coverage.py`, `propose_objectives.py`, `propose_scenarios.py`, `load_story_seed.py`, `export_game_icons.py`, `run_pipeline.py`, `reset_db.py`, `rederive_entities.py`.
+Other scripts in `scripts/`: `objective_coverage.py`, `story_coverage.py`, `propose_objectives.py`, `propose_scenarios.py`, `load_story_seed.py`, `export_game_icons.py`, `run_pipeline.py`, `reset_db.py`.
 
 ### Clearing the local database
 

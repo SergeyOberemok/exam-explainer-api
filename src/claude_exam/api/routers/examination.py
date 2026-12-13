@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, UploadFile
+from fastapi import APIRouter, Depends, Path, Query, UploadFile
 
 from claude_exam.api.dependencies import (
     ExaminationDocDep,
@@ -12,7 +12,8 @@ from claude_exam.api.dependencies import (
 )
 from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
 from claude_exam.api.schemas.decomposition import DecompositionRecord
-from claude_exam.api.schemas.jobs import EntitiesBackfill, SimplificationJob
+from claude_exam.api.schemas.game import OBJECT_ID_PATTERN
+from claude_exam.api.schemas.jobs import BackfillStarted, SimplificationJob
 from claude_exam.api.schemas.questions import ImportResult
 from claude_exam.api.schemas.records import QuestionObjectives, QuestionStory
 from claude_exam.api.security import require_api_key
@@ -30,6 +31,10 @@ ModelIdQuery = Annotated[
 MaxTokensQuery = Annotated[
     int | None, Query(ge=1, description="Token limit for the reply")
 ]
+SourceQuery = Annotated[
+    str | None, Query(max_length=300, description="Only questions imported from this file")
+]
+LimitQuery = Annotated[int | None, Query(ge=1, description="Process at most this many questions")]
 IncludeManualQuery = Annotated[
     bool,
     Query(description="Also questions held for manual processing (imported with manual=true)"),
@@ -61,9 +66,9 @@ async def import_practice_exam(
     Import a practice-exam JSON file. A question the bank already holds (same question
     text and answers) is left out, so the same file can be uploaded again. Unless
     `simplify=false`, a background job then runs the whole pipeline for each new
-    question (job mode "full": objectives, story, decomposition with its parts and
-    entities, icons, flow, resolution, compose);
-    track it via `GET /examination/jobs/{job_id}`.
+    question (job mode "full": objectives, story, decomposition, visual entities,
+    background, briefing, beat, icons, flow, answer steps, resolution, play-out,
+    compose); track it via `GET /examination/jobs/{job_id}`.
 
     The result also says what the pipeline cannot do for the new questions until a
     catalog is extended (`unknown_scenarios`, `unknown_sections`). Call it with
@@ -94,14 +99,10 @@ async def backfill_pipeline(
             "older prompt or catalog, and only those steps"
         ),
     ] = True,
-    source: Annotated[
-        str | None, Query(max_length=300, description="Only questions imported from this file")
-    ] = None,
-    limit: Annotated[
-        int | None, Query(ge=1, description="Process at most this many questions")
-    ] = None,
+    source: SourceQuery = None,
+    limit: LimitQuery = None,
     include_manual: IncludeManualQuery = False,
-) -> EntitiesBackfill:
+) -> BackfillStarted:
     """
     Start a background job that runs the whole pipeline (job mode "full") for stored
     questions. By default it does only what is missing or outdated, step by step, so
@@ -143,8 +144,10 @@ async def backfill_icons(
     only_missing: Annotated[
         bool, Query(description="Skip questions whose icons are current")
     ] = True,
+    source: SourceQuery = None,
+    limit: LimitQuery = None,
     include_manual: IncludeManualQuery = False,
-) -> EntitiesBackfill:
+) -> BackfillStarted:
     """
     Start a background job that picks icons for decomposed questions (by default only
     those without current icons: none yet, or picked from another catalog, prompt or
@@ -156,6 +159,8 @@ async def backfill_icons(
         label="icons-backfill",
         only_missing=only_missing,
         include_manual=include_manual,
+        query={"source": source} if source else None,
+        limit=limit,
         decomposed_only=True,
     )
 
@@ -178,9 +183,10 @@ async def decompose_question(
     model_id: ModelIdQuery = DEFAULT_MODEL,
     max_tokens: MaxTokensQuery = None,
 ) -> DecompositionRecord:
-    """(Re)write the decomposition of one question (key-free, `decompose.py`), with its
-    parts and entities. Its old icons, flow and resolution are cleared: run the pipeline
-    backfill (or `/icons`, `/flow`, `/resolve`) after it. 409 while a job runs."""
+    """(Re)write the decomposition of one question (key-free, `decompose.py`). Everything
+    built on the old one is cleared (visual entities, background, briefing, icons, flow,
+    answer steps, resolution, play-out): run the pipeline backfill, or the steps' own
+    routes, after it. 409 while a job runs."""
     return await pipeline.run_step("decompose", doc, model_id, max_tokens)
 
 
@@ -198,6 +204,46 @@ async def draw_question_flow(
     return await pipeline.run_step("flow", doc, model_id, max_tokens)
 
 
+@router.post("/{question_id}/entities")
+async def build_entities(
+    doc: ExaminationDocDep,
+    pipeline: PipelineServiceDep,
+    _exclusive: ExclusiveRunDep,
+) -> DecompositionRecord:
+    """(Re)build the visual entities of a decomposed question from its decomposition
+    (`entities.py`, no model call), keeping the icons already picked. 404 without a
+    current decomposition, 409 while a job runs. The game document (`compose`) is
+    outdated until the next full, entities or compose job."""
+    return await pipeline.run_step("entities", doc)
+
+
+@router.post("/entities/backfill", status_code=202)
+async def backfill_entities(
+    pipeline: PipelineServiceDep,
+    only_missing: Annotated[
+        bool, Query(description="Skip questions whose entities and game document are current")
+    ] = True,
+    source: SourceQuery = None,
+    limit: LimitQuery = None,
+    include_manual: IncludeManualQuery = False,
+) -> BackfillStarted:
+    """
+    Start a background job (mode "entities") that rebuilds the visual entities of
+    decomposed questions (keeping their icons) and composes their game documents. No
+    model is asked. Track it via `GET /examination/jobs/{job_id}`.
+    """
+    return await pipeline.backfill(
+        "entities",
+        DEFAULT_MODEL,
+        label="entities-backfill",
+        only_missing=only_missing,
+        include_manual=include_manual,
+        query={"source": source} if source else None,
+        limit=limit,
+        decomposed_only=True,
+    )
+
+
 @router.post("/{question_id}/briefing")
 async def build_briefing(
     doc: ExaminationDocDep,
@@ -208,7 +254,7 @@ async def build_briefing(
     reads before answering, chosen in code from the decomposition (`briefing.py`, no
     model call). 404 without a current decomposition, 409 while a job runs. The game
     document (`compose`) is outdated until the next full, briefing or compose job."""
-    return await pipeline.run_step("briefing", doc, DEFAULT_MODEL, None)
+    return await pipeline.run_step("briefing", doc)
 
 
 @router.post("/briefing/backfill", status_code=202)
@@ -217,14 +263,10 @@ async def backfill_briefing(
     only_missing: Annotated[
         bool, Query(description="Skip questions whose briefing and game document are current")
     ] = True,
-    source: Annotated[
-        str | None, Query(max_length=300, description="Only questions imported from this file")
-    ] = None,
-    limit: Annotated[
-        int | None, Query(ge=1, description="Process at most this many questions")
-    ] = None,
+    source: SourceQuery = None,
+    limit: LimitQuery = None,
     include_manual: IncludeManualQuery = False,
-) -> EntitiesBackfill:
+) -> BackfillStarted:
     """
     Start a background job (mode "briefing") that rebuilds the briefing of decomposed
     questions and composes their game documents. No model is asked. Track it via
@@ -264,14 +306,10 @@ async def backfill_option_flows(
     only_missing: Annotated[
         bool, Query(description="Skip questions whose answer steps and game document are current")
     ] = True,
-    source: Annotated[
-        str | None, Query(max_length=300, description="Only questions imported from this file")
-    ] = None,
-    limit: Annotated[
-        int | None, Query(ge=1, description="Process at most this many questions")
-    ] = None,
+    source: SourceQuery = None,
+    limit: LimitQuery = None,
     include_manual: IncludeManualQuery = False,
-) -> EntitiesBackfill:
+) -> BackfillStarted:
     """
     Start a background job (mode "option_flows") that draws the steps of each answer of
     decomposed questions and composes their game documents; no other step is asked
@@ -312,14 +350,10 @@ async def backfill_background(
         bool,
         Query(description="Skip questions whose background, briefing and game document are current"),
     ] = True,
-    source: Annotated[
-        str | None, Query(max_length=300, description="Only questions imported from this file")
-    ] = None,
-    limit: Annotated[
-        int | None, Query(ge=1, description="Process at most this many questions")
-    ] = None,
+    source: SourceQuery = None,
+    limit: LimitQuery = None,
     include_manual: IncludeManualQuery = False,
-) -> EntitiesBackfill:
+) -> BackfillStarted:
     """
     Start a background job (mode "background") that writes the background of decomposed
     questions, rebuilds their briefings and composes their game documents; no other step
@@ -373,14 +407,10 @@ async def backfill_playouts(
     only_missing: Annotated[
         bool, Query(description="Skip questions whose play-out and game document are current")
     ] = True,
-    source: Annotated[
-        str | None, Query(max_length=300, description="Only questions imported from this file")
-    ] = None,
-    limit: Annotated[
-        int | None, Query(ge=1, description="Process at most this many questions")
-    ] = None,
+    source: SourceQuery = None,
+    limit: LimitQuery = None,
     include_manual: IncludeManualQuery = False,
-) -> EntitiesBackfill:
+) -> BackfillStarted:
     """
     Start a background job (mode "playout") that plays out the strategies of decomposed
     questions and composes their game documents; no upstream step is asked again. Track
@@ -426,11 +456,9 @@ async def backfill_objectives(
     section: Annotated[
         str | None, Query(max_length=200, description="Only questions of this section")
     ] = None,
-    limit: Annotated[
-        int | None, Query(ge=1, description="Tag at most this many questions")
-    ] = None,
+    limit: LimitQuery = None,
     include_manual: IncludeManualQuery = False,
-) -> EntitiesBackfill:
+) -> BackfillStarted:
     """
     Start a background job that tags questions with learning objectives (by default
     only those not tagged yet, or tagged before the objective catalog or the prompt
@@ -496,11 +524,10 @@ async def backfill_story(
             "current scenario catalog and prompt"
         ),
     ] = True,
-    limit: Annotated[
-        int | None, Query(ge=1, description="Write at most this many stories")
-    ] = None,
+    source: SourceQuery = None,
+    limit: LimitQuery = None,
     include_manual: IncludeManualQuery = False,
-) -> EntitiesBackfill:
+) -> BackfillStarted:
     """
     Start a background job that writes the story of questions (by default only those
     without a current record, so questions covered by the seed file cost nothing and
@@ -513,11 +540,15 @@ async def backfill_story(
         label="story-backfill",
         only_missing=only_missing,
         include_manual=include_manual,
+        query={"source": source} if source else None,
         limit=limit,
     )
 
 
 @router.get("/jobs/{job_id}")
-async def get_simplification_job(job_id: str, pipeline: PipelineServiceDep) -> SimplificationJob:
-    """A job's progress (404 `job_not_found`)."""
+async def get_simplification_job(
+    job_id: Annotated[str, Path(pattern=OBJECT_ID_PATTERN, description="The job's id")],
+    pipeline: PipelineServiceDep,
+) -> SimplificationJob:
+    """A job's progress (404 `job_not_found`; 422 for an id that is not 24 hex digits)."""
     return await pipeline.get_job(job_id)

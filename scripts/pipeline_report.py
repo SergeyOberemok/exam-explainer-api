@@ -39,7 +39,7 @@ from claude_exam.api.pipeline import keys as pipeline_keys
 from claude_exam.api.pipeline.background import background_warnings
 from claude_exam.api.pipeline.briefing import briefing_warnings, read_background
 from claude_exam.api.pipeline.flow import leak_warning
-from claude_exam.api.pipeline.keys import Records
+from claude_exam.api.pipeline.records import Records
 from claude_exam.api.pipeline.option_flows import option_flows_warnings
 from claude_exam.api.pipeline.playout import playout_warnings
 from claude_exam.api.pipeline.question_view import key_free

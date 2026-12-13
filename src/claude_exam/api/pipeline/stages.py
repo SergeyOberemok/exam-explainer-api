@@ -6,13 +6,14 @@ the hold (`hold_service.py`) all decide from here.
 """
 
 from claude_exam.api.pipeline import keys as pipeline_keys
-from claude_exam.api.pipeline.keys import Records
+from claude_exam.api.pipeline.records import Records
 from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.schemas.jobs import JobMode, JobStage
 
 # The steps each job mode runs for a question, in order. In "full" the objectives come
 # first because the story step orders a question by its difficulty. The decomposition
-# (with its entities, built in code) comes before what is built on it: the background
+# comes before what is built on it: its visual entities (built in code, `entities.py`),
+# which the icons step draws on, the background
 # (how the components it names work, key-free) that the briefing shows, the briefing
 # (built in code, `briefing.py`), the icons of its entities, the pre-answer flow and the resolution that continues it. The
 # beat (key-free, the line before the question) needs the story's stage and comes after
@@ -26,6 +27,7 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
         "objectives",
         "story",
         "decompose",
+        "entities",
         "background",
         "briefing",
         "beat",
@@ -39,6 +41,7 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
     "compose": ("compose",),
     "decompose": (
         "decompose",
+        "entities",
         "background",
         "briefing",
         "icons",
@@ -57,6 +60,8 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
     "option_flows": ("option_flows", "compose"),
     # And for the briefing (no model call at all): rebuilt, then composed.
     "briefing": ("briefing", "compose"),
+    # The same for the visual entities (no model call; the icons picked are kept).
+    "entities": ("entities", "compose"),
     # The background (key-free, from the stored decomposition) goes into the briefing,
     # so both are written again, then composed.
     "background": ("background", "briefing", "compose"),

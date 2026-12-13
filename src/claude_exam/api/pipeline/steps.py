@@ -1,0 +1,326 @@
+"""Every pipeline step in one table (`STEPS`): the step it needs, where its result and
+input key are stored, the key it would have today, and how it runs. The job runner
+(`batch`: `run_step`, `_NEEDS`) and the input keys (`keys`: `KEY_FIELD`, `is_current`)
+read it, so a new step is one `Step` here (plus its name in `schemas.jobs.JobStage`,
+its place in `stages.STAGES` and, with a dry form, `preview`).
+
+Not here, on purpose: `hold.OPTIONAL_STAGES` (`hold` sits below the step modules, which
+it would then import) and the `JobStage` / `JobMode` literals (`schemas.jobs` imports no
+pipeline code). `tests/test_steps.py` checks they agree with this table.
+"""
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Any, NamedTuple
+
+from pydantic import ValidationError
+
+from claude_exam.api.game.domain import difficulty_of, story_of
+from claude_exam.api.llm.service import InterrogationService
+from claude_exam.api.llm.types import ModelId
+from claude_exam.api.pipeline import (
+    background,
+    beat,
+    briefing,
+    compose,
+    decompose,
+    entities,
+    flow,
+    icons,
+    objectives,
+    option_flows,
+    playout,
+    resolve,
+    story,
+)
+from claude_exam.api.pipeline.question_view import key_free
+from claude_exam.api.pipeline.records import Records
+from claude_exam.api.pipeline.stores import Stores
+from claude_exam.api.schemas.decomposition import DecisionFlow, QuestionDecomposition
+from claude_exam.api.schemas.jobs import JobStage
+
+
+class StepCall(NamedTuple):
+    """What a step runs with: a job's or a single-step route's."""
+
+    llm: InterrogationService
+    stores: Stores
+    doc: dict
+    model_id: ModelId
+    max_tokens: int | None = None
+
+    @property
+    def question_id(self) -> str:
+        return str(self.doc["_id"])
+
+
+@dataclass(frozen=True)
+class Step:
+    name: JobStage
+    # Where the result and its input key are stored: a `Records` field and the path of
+    # the key in it.
+    record: str
+    key_path: str
+    # The stored result, truthy once the step ran.
+    result: Callable[[Records], Any]
+    # The input key the step would have if it ran today (None when it can't run: an
+    # input it needs is missing, or its builder refuses the question).
+    expected: Callable[[dict, Records], str | None]
+    # Runs the step for one question and returns what it stored. The inputs it takes
+    # from the other records are read here, so a job and a single-step route run the
+    # same code.
+    run: Callable[[StepCall], Awaitable[Any]]
+    # The step of the same job whose result it is built on: when that one fails (or
+    # could not run), this one is not tried (`batch._process`). None: it runs whatever
+    # happened before it.
+    needs: JobStage | None = None
+    # Its key is compared only while `needs` is current: a resolution continues the
+    # flow it was written for, a play-out the resolution.
+    chained: bool = False
+
+
+def _decomposition(records: Records) -> dict:
+    return records.decomposition or {}
+
+
+def on_decomposition(
+    key: Callable[[dict, Records, QuestionDecomposition], str | None],
+) -> Callable[[dict, Records], str | None]:
+    """An expected key that needs the question's current decomposition (None without)."""
+
+    def expected(doc: dict, records: Records) -> str | None:
+        found = decompose.read_decomposition(records.decomposition, doc)
+        return None if found is None else key(doc, records, found)
+
+    return expected
+
+
+def _flow(records: Records) -> DecisionFlow | None:
+    stored = _decomposition(records).get("flow")
+    try:
+        return DecisionFlow.model_validate(stored) if stored else None
+    except ValidationError:
+        return None
+
+
+def _resolve_key(doc: dict, records: Records, found: QuestionDecomposition) -> str | None:
+    drawn = _flow(records)
+    if drawn is None:
+        return None
+    return resolve.resolve_input_key(doc, found, drawn, story_of(doc, records.story))
+
+
+def _playout_key(doc: dict, records: Records, found: QuestionDecomposition) -> str | None:
+    resolution = playout.read_resolution(records.decomposition)
+    if resolution is None:
+        return None
+    return playout.playout_input_key(doc, found, resolution, story_of(doc, records.story))
+
+
+async def _place(call: StepCall) -> dict:
+    """Where the question stands in the story today (chapter, stage, beat)."""
+    return story_of(call.doc, await call.stores.story.get(call.question_id))
+
+
+async def _run_story(call: StepCall):
+    tags = await call.stores.objectives.get(call.question_id)
+    return await story.story_and_store(
+        call.llm,
+        call.stores.story,
+        call.doc,
+        call.model_id,
+        call.max_tokens,
+        difficulty=difficulty_of(tags),
+    )
+
+
+async def _run_beat(call: StepCall):
+    # The decomposition, for the beat's leak check (None without one).
+    found = decompose.read_decomposition(
+        await call.stores.decomposition.get(call.question_id), call.doc
+    )
+    return await beat.beat_and_store(
+        call.llm, call.stores.story, call.doc, call.model_id, call.max_tokens, found
+    )
+
+
+async def _run_resolve(call: StepCall):
+    return await resolve.resolve_and_store(
+        call.llm,
+        call.stores.decomposition,
+        call.doc,
+        call.model_id,
+        call.max_tokens,
+        place=await _place(call),
+    )
+
+
+async def _run_playout(call: StepCall):
+    return await playout.playout_and_store(
+        call.llm,
+        call.stores.decomposition,
+        call.doc,
+        call.model_id,
+        call.max_tokens,
+        place=await _place(call),
+    )
+
+
+async def _run_compose(call: StepCall):
+    records = await call.stores.records.load(call.question_id)
+    return await compose.compose_and_store(
+        call.stores.game_question, call.doc, records.objectives, records.story, records.decomposition
+    )
+
+
+def _model_step(module_and_store: Callable) -> Callable[[StepCall], Awaitable[Any]]:
+    """A model step that writes on the decomposition record from the decomposition."""
+    return lambda call: module_and_store(
+        call.llm, call.stores.decomposition, call.doc, call.model_id, call.max_tokens
+    )
+
+
+def _code_step(module_and_store: Callable) -> Callable[[StepCall], Awaitable[Any]]:
+    """A step built in code from the decomposition record (no model call)."""
+    return lambda call: module_and_store(call.stores.decomposition, call.doc)
+
+
+_STEPS = (
+    Step(
+        "objectives",
+        "objectives",
+        "input_key",
+        result=lambda r: r.objectives,
+        expected=lambda doc, r: objectives.input_key(doc),
+        run=lambda call: objectives.tag_and_store(
+            call.llm, call.stores.objectives, call.doc, call.model_id, call.max_tokens
+        ),
+    ),
+    Step(
+        "story",
+        "story",
+        "input_key",
+        result=lambda r: r.story,
+        expected=lambda doc, r: story.input_key(doc),
+        run=_run_story,
+    ),
+    Step(
+        "beat",
+        "story",
+        "beat_input_key",
+        result=lambda r: (r.story or {}).get("beat"),
+        expected=lambda doc, r: beat.input_key(
+            doc, r.story, decompose.read_decomposition(r.decomposition, doc)
+        ),
+        run=_run_beat,
+        needs="story",
+    ),
+    Step(
+        "decompose",
+        "decomposition",
+        "input_key",
+        result=lambda r: r.decomposition,
+        expected=lambda doc, r: decompose.input_key(doc),
+        run=lambda call: decompose.decompose_and_store(
+            call.llm, call.stores.decomposition, call.doc, call.model_id, call.max_tokens
+        ),
+    ),
+    Step(
+        "entities",
+        "decomposition",
+        "entities_input_key",
+        # Built entities always carry their lists; `decompose.NO_ENTITIES` is {}.
+        result=lambda r: _decomposition(r).get("entities"),
+        expected=on_decomposition(lambda doc, r, found: entities.input_key(doc, found)),
+        run=_code_step(entities.entities_and_store),
+        needs="decompose",
+    ),
+    Step(
+        "background",
+        "decomposition",
+        "background_input_key",
+        # A background with no facts is a result too: the step ran.
+        result=lambda r: _decomposition(r).get("background_ica"),
+        expected=on_decomposition(lambda doc, r, found: background.input_key(doc, found)),
+        run=_model_step(background.background_and_store),
+        needs="decompose",
+    ),
+    Step(
+        "briefing",
+        "decomposition",
+        "briefing_input_key",
+        result=lambda r: _decomposition(r).get("parts"),
+        expected=on_decomposition(
+            lambda doc, r, found: briefing.input_key(
+                doc, found, briefing.read_background(r.decomposition)
+            )
+        ),
+        run=_code_step(briefing.briefing_and_store),
+        needs="decompose",
+    ),
+    Step(
+        "icons",
+        "decomposition",
+        "icons_input_key",
+        result=lambda r: _decomposition(r).get("icons_ica"),
+        expected=on_decomposition(lambda doc, r, found: icons.input_key(key_free(doc), found)),
+        run=_model_step(icons.assign_and_store),
+        needs="decompose",
+    ),
+    Step(
+        "flow",
+        "decomposition",
+        "flow_input_key",
+        result=lambda r: _decomposition(r).get("flow"),
+        expected=on_decomposition(lambda doc, r, found: flow.flow_input_key(doc, found)),
+        run=_model_step(flow.flow_and_store),
+        needs="decompose",
+    ),
+    Step(
+        "option_flows",
+        "decomposition",
+        "option_flows_input_key",
+        result=lambda r: _decomposition(r).get("option_flows"),
+        expected=on_decomposition(lambda doc, r, found: option_flows.input_key(doc, found)),
+        run=_model_step(option_flows.option_flows_and_store),
+        needs="decompose",
+    ),
+    Step(
+        "resolve",
+        "decomposition",
+        "resolution_input_key",
+        result=lambda r: _decomposition(r).get("resolution"),
+        expected=on_decomposition(_resolve_key),
+        run=_run_resolve,
+        needs="flow",
+        chained=True,
+    ),
+    Step(
+        "playout",
+        "decomposition",
+        "playout_input_key",
+        result=lambda r: _decomposition(r).get("playout"),
+        expected=on_decomposition(_playout_key),
+        run=_run_playout,
+        needs="resolve",
+        chained=True,
+    ),
+    Step(
+        "compose",
+        "game_question",
+        "input_key",
+        result=lambda r: r.game_question,
+        expected=lambda doc, r: compose.input_key(doc, r.objectives, r.story, r.decomposition),
+        run=_run_compose,
+    ),
+)
+
+STEPS: dict[JobStage, Step] = {step.name: step for step in _STEPS}
+
+
+def step(stage: str) -> Step:
+    """The step named `stage`; ValueError for an unknown one."""
+    try:
+        return STEPS[stage]
+    except KeyError:
+        raise ValueError(f"unknown stage {stage!r}") from None

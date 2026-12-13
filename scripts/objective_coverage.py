@@ -26,7 +26,7 @@ from claude_exam.api.objective_catalog import (
     normalize_section,
 )
 from claude_exam.api.pipeline import keys as pipeline_keys
-from claude_exam.api.pipeline.keys import Records
+from claude_exam.api.pipeline.records import Records
 
 
 def main() -> int:

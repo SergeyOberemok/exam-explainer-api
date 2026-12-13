@@ -300,9 +300,10 @@ def test_stated_values_are_names_identifiers_and_numbers_not_code():
 def test_the_step_is_required_and_comes_right_after_the_decomposition_and_background():
     assert "briefing" not in OPTIONAL_STAGES
     # The background (`background.py`) goes into the briefing, so it comes between.
-    assert STAGES["full"].index("background") == STAGES["full"].index("decompose") + 1
+    # The visual entities (`entities.py`) come first, right after the decomposition.
+    assert STAGES["full"].index("background") == STAGES["full"].index("entities") + 1
     assert STAGES["full"].index("briefing") == STAGES["full"].index("background") + 1
-    assert STAGES["decompose"][:3] == ("decompose", "background", "briefing")
+    assert STAGES["decompose"][:4] == ("decompose", "entities", "background", "briefing")
     assert STAGES["briefing"] == ("briefing", "compose")
     assert batch._NEEDS["briefing"] == "decompose"
     assert "briefing" in DRY_STAGES

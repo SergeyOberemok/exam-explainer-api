@@ -14,14 +14,14 @@ from fastapi import BackgroundTasks
 
 from claude_exam.api.ids import object_id_or_none
 from claude_exam.api.llm.service import InterrogationService
-from claude_exam.api.llm.types import ModelId
+from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
 from claude_exam.api.pipeline import hold
 from claude_exam.api.pipeline.batch import run_simplification_job, run_step
 from claude_exam.api.pipeline.jobs import JobRepository
 from claude_exam.api.pipeline.stages import missing_stages
 from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.schemas.jobs import (
-    EntitiesBackfill,
+    BackfillStarted,
     JobMode,
     JobStage,
     SimplificationJob,
@@ -103,10 +103,15 @@ class PipelineService:
         return await self.jobs.read(job_id)
 
     async def run_step(
-        self, stage: JobStage, doc: dict, model_id: ModelId, max_tokens: int | None = None
+        self,
+        stage: JobStage,
+        doc: dict,
+        model_id: ModelId = DEFAULT_MODEL,
+        max_tokens: int | None = None,
     ):
         """Run one step for one question now (the single-step routes) and return what it
-        stored. The caller holds the job lock."""
+        stored. The caller holds the job lock. A step built in code (entities, briefing,
+        compose) ignores the model arguments."""
         return await run_step(stage, self.llm, self.stores, doc, model_id, max_tokens)
 
     async def backfill(
@@ -120,7 +125,7 @@ class PipelineService:
         query: dict | None = None,
         limit: int | None = None,
         decomposed_only: bool = False,
-    ) -> EntitiesBackfill:
+    ) -> BackfillStarted:
         """Start a `mode` job for the stored questions matching `query` (held ones only
         with `include_manual`; with `decomposed_only`, only questions with a
         decomposition record). With `only_missing`, only those that still need a step of
@@ -133,7 +138,7 @@ class PipelineService:
             if limit is not None and len(question_ids) >= limit:
                 break
         job_id = await self.start_job(label, question_ids, model_id, mode, only_missing)
-        return EntitiesBackfill(job_id=job_id, total=len(question_ids))
+        return BackfillStarted(job_id=job_id, total=len(question_ids))
 
     async def _candidates(
         self, query: dict, include_manual: bool, decomposed_only: bool

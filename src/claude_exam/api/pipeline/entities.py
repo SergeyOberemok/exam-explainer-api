@@ -6,23 +6,48 @@ entities become the catalog, the question names all of them and each answer list
 entities its answer option relies on first. `parse_entities` then grounds them in the
 original wording (or its checked evidence), drops generic names and applies the limits.
 Each entity keeps its decomposition id as `ref` (what a part's and a flow node's
-`entity_ids` match). They are stored with the decomposition, so writing a new one
-replaces them; `icons.py` adds a picture to each.
+`entity_ids` match). They carry no icons: the icon step (`icons.py`) stores its picks by
+id in `icons` only, and derives these entities in memory for its fallbacks;
+`with_picks` lays the picks over them for display (the evaluation page,
+`run_pipeline.py --show`). The game does not read them: compose takes the cast and the
+icons from the decomposition and `icons`.
+
+Its own step (`entities`, no model call), stored on the decomposition record as
+`entities` with `entities_input_key`; writing a decomposition clears them
+(`decompose.NO_ENTITIES`). A change to how they are derived is tried with a dry run
+(`scripts/run_pipeline.py ID --stages entities --dry-run --show`, the evaluation page)
+and applied by bumping `CODE_VERSION` and running `POST /examination/entities/backfill`
+(mode `entities`: entities, compose). The icons do not depend on the stored entities,
+so they stay current; note that their fallbacks (`icons.parse_picks`) use
+`derive_entities`, so a bump here changes the picks only of questions whose icons are
+picked again.
 """
 
+import json
 import logging
 
+from claude_exam.api.icon_catalog import KIND_FALLBACK, known
 from claude_exam.api.llm.errors import ReplyRejected
-from claude_exam.api.pipeline.question_view import KeyFreeQuestion
+from claude_exam.api.pipeline.decompose import read_decomposition
+from claude_exam.api.pipeline.errors import MissingInput
+from claude_exam.api.pipeline.question_view import KeyFreeQuestion, key_free
+from claude_exam.api.pipeline.records import DecompositionRepository
+from claude_exam.api.pipeline.step_key import step_key
 from claude_exam.api.text import normalize
 from claude_exam.api.schemas.decomposition import (
     AnswerEntities,
+    DecompositionRecord,
     PromptEntities,
     QuestionDecomposition,
+    QuestionIcons,
     VisualEntity,
 )
 
 logger = logging.getLogger(__name__)
+
+# Bump when the derivation changes what is built from the same decomposition; the
+# entities backfill then rebuilds every question's entities (no model call).
+CODE_VERSION = "1"
 
 # Entity types a diagram draws, and the `VisualEntity.kind` each becomes. A `concept`
 # is not drawn in the scene or named by the question, but an answer lists the ones its
@@ -225,3 +250,56 @@ def derive_entities(decomposition: QuestionDecomposition, question: KeyFreeQuest
     return parse_entities(
         reply, count, _source_texts(question), trusted=own, trusted_question=grounded
     )
+
+
+def input_key(doc: dict, decomposition: QuestionDecomposition) -> str:
+    """The input key of the entities built from `decomposition` (`step_key.py`): the
+    decomposition and the key-free question that grounds them."""
+    q = key_free(doc)
+    return step_key(
+        CODE_VERSION,
+        json.dumps(decomposition.model_dump(mode="json"), sort_keys=True, ensure_ascii=False),
+        q.paragraph,
+        q.stem,
+        *q.answers,
+    )
+
+
+def with_picks(entities: PromptEntities, icons: QuestionIcons | None) -> PromptEntities:
+    """`entities` drawn with the icon step's picks, for display only (nothing stores
+    the result): each entity its pick by `ref`, else its kind's fallback; the question
+    and the answers their picks. Without picks (the icon step has not run) a copy
+    without icons."""
+    result = entities.model_copy(deep=True)
+    if icons is None:
+        return result
+    for entity in [*result.question, *(e for a in result.answers for e in a.entities)]:
+        entity.icon = known(icons.entities.get(entity.ref or "")) or KIND_FALLBACK[entity.kind]
+    result.question_icon = known(icons.question)
+    for i, answer in enumerate(result.answers):
+        answer.icon = known(icons.answers[i]) if i < len(icons.answers) else None
+    return result
+
+
+def stored_entities(record: dict | None) -> PromptEntities:
+    """The entities of a `question_decomposition` record (none when malformed)."""
+    try:
+        return PromptEntities.model_validate((record or {}).get("entities") or {})
+    except ValueError:
+        return PromptEntities()
+
+
+async def entities_and_store(store: DecompositionRepository, doc: dict) -> DecompositionRecord:
+    """Write the visual entities of a decomposed question (404 without a current
+    decomposition), conditional on the record not having been rewritten meanwhile."""
+    record = await store.current(doc)
+    decomposition = read_decomposition(record, doc)
+    if decomposition is None:
+        raise MissingInput("question has no current decomposition")
+    entities = derive_entities(decomposition, key_free(doc))
+    stored = await store.set_if_unchanged(
+        record,
+        {"entities": entities.model_dump(), "entities_input_key": input_key(doc, decomposition)},
+        conflict="decomposition changed while the entities were built; retry",
+    )
+    return DecompositionRecord(**stored)

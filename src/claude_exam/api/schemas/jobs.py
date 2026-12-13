@@ -6,9 +6,9 @@ from typing import Literal
 from pydantic import BaseModel
 
 
-class EntitiesBackfill(BaseModel):
-    """Result of starting an entity, icon, objectives or story backfill; `job_id` is None when
-    nothing needs it."""
+class BackfillStarted(BaseModel):
+    """Result of starting a backfill (any job mode, `PipelineService.backfill`): the job
+    and how many questions it takes; `job_id` is None when nothing needs it."""
 
     job_id: str | None = None
     total: int
@@ -16,16 +16,17 @@ class EntitiesBackfill(BaseModel):
 
 # Job modes (`stages.STAGES` lists the steps of each):
 # "full": everything the game needs for a question, in the order objectives -> story ->
-# decompose (with its entities) -> briefing -> beat -> icons -> flow -> option_flows ->
+# decompose -> entities -> background -> briefing -> beat -> icons -> flow -> option_flows ->
 # resolve -> playout -> compose
 # (the `game_question` document the game serves, `compose.py`). This is what an import
 # starts. With `only_missing` each step is skipped where its result is current, so the
 # same job resumes a broken one.
-# "decompose": the decomposition and what is built on it (icons, flow, answer steps,
-# resolution, play-out).
+# "decompose": the decomposition and what is built on it (entities, background,
+# briefing, icons, flow, answer steps, resolution, play-out).
 # "icons", "flow", "resolve": one step of those (the flow also redoes its resolution).
 # "playout": the play-out of the strategies, then the game document.
 # "option_flows": the step diagram of each answer, then the game document.
+# "entities": the visual entities (no model call, `entities.py`), then the game document.
 # "briefing": the semantic parts (no model call, `briefing.py`), then the game document.
 # "compose": only the game document, from the stored records.
 # "objectives", "story": tag questions with learning objectives, or place them in their
@@ -43,6 +44,7 @@ JobMode = Literal[
     "option_flows",
     "briefing",
     "background",
+    "entities",
     "compose",
 ]
 # Which step a per-question job error comes from.
@@ -51,6 +53,7 @@ JobStage = Literal[
     "story",
     "beat",
     "decompose",
+    "entities",
     "background",
     "briefing",
     "icons",

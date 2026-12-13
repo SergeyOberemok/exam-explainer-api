@@ -6,8 +6,8 @@ the job (`batch`), the examination routes and the evaluation page read back.
 from pydantic import ValidationError
 
 from claude_exam.api.pipeline.errors import MissingInput
-from claude_exam.api.pipeline.keys import Records
 from claude_exam.api.pipeline.records import (
+    Records,
     DecompositionRepository,
     GameQuestionRepository,
     ObjectivesRepository,

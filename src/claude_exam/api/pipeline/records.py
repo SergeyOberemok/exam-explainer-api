@@ -19,6 +19,7 @@ Two kinds of write (`RecordRepository`):
 
 from collections.abc import AsyncIterator
 from datetime import datetime
+from typing import NamedTuple
 
 from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
@@ -26,6 +27,17 @@ from pymongo.asynchronous.collection import AsyncCollection
 from claude_exam.api.clock import utc_now
 from claude_exam.api.pipeline.errors import MissingInput, RecordChanged
 from claude_exam.api.scenario_catalog import text_hash
+
+
+class Records(NamedTuple):
+    """One question's stored records (None when it has none), as the input keys
+    (`keys.py`) and the step table (`steps.py`) read them."""
+
+    objectives: dict | None = None
+    story: dict | None = None
+    decomposition: dict | None = None
+    # The question's game document (`compose.py`, collection `game_question`).
+    game_question: dict | None = None
 
 
 def upsert_fields(fields: dict, now: datetime) -> dict:
@@ -96,8 +108,9 @@ class StoryRepository(RecordRepository):
 
 
 class DecompositionRepository(RecordRepository):
-    """`question_decomposition`: the decomposition with its parts and entities, and the
-    icons, flow and resolution built on it (`decompose.py`, `icons.py`, `flow.py`)."""
+    """`question_decomposition`: the decomposition and what is built on it: entities,
+    background, briefing, icons, flow, answer steps, resolution, play-out
+    (`decompose.py` and the step module of each)."""
 
     async def current(self, doc: dict) -> dict:
         """The question's decomposition record, written for its text as it is
@@ -107,17 +120,6 @@ class DecompositionRepository(RecordRepository):
         if not matches(record, doc):
             raise MissingInput("question has no current decomposition")
         return record
-
-    async def set_entities(self, record: dict, entities: dict) -> bool:
-        """Replace the record's visual entities (`scripts/rederive_entities.py`),
-        unless the record was rewritten since it was read; returns whether it was
-        written. `updated_at` is left as it is: the entities have no input key and the
-        steps built on the decomposition stay current."""
-        stored = await self.collection.find_one_and_update(
-            {"question_id": record["question_id"], "updated_at": record.get("updated_at")},
-            {"$set": {"entities": entities}},
-        )
-        return stored is not None
 
 
 class GameQuestionRepository(RecordRepository):

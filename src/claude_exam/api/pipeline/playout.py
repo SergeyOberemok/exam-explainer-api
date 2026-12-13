@@ -4,7 +4,7 @@ through when they try an answer.
 The game treats the answers as strategies to try: each plays out as a few `beats` (what
 the team does, what changes, what shows up), ends in a `finding` (what the attempt
 taught about the problem) and a `next_move` (what to look for next). It continues the
-resolution (`flow.py`): same verdicts, impacts and consequences. It sees the key, so it
+resolution (`resolve.py`): same verdicts, impacts and consequences. It sees the key, so it
 is part of the answer key: compose puts it into `key.outcomes` and nothing of it is sent
 before the first answer.
 
@@ -144,7 +144,7 @@ def playout_messages(
     does not retry). A multi-select question gets `MULTI_PLAYOUT_NOTE` appended; a
     single-answer question's messages are as they were before, so are their keys."""
     correct = correct_indices(doc)
-    # As in `flow.resolve_messages`: a single-answer question is played out whatever its
+    # As in `resolve.resolve_messages`: a single-answer question is played out whatever its
     # number of answers, as before multi-select.
     if len(correct) != 1 and not has_valid_key(doc):
         raise NotProcessable(

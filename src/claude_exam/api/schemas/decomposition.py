@@ -388,8 +388,10 @@ class QuestionIcons(BaseModel):
 
 class DecompositionRecord(BaseModel):
     """A `question_decomposition` document: the decomposition and everything built on
-    it, so all of it names the same entity ids. Writing the decomposition clears the
-    icons, flow and resolution; writing the flow clears the resolution."""
+    it, so all of it names the same entity ids. Writing the decomposition clears every
+    step built on it (entities, background, briefing, icons, flow, answer steps,
+    resolution, play-out); writing the flow clears the resolution and the play-out, and
+    writing the resolution the play-out."""
 
     question_id: str
     text_hash: str
@@ -398,11 +400,12 @@ class DecompositionRecord(BaseModel):
     # The briefing (`briefing.py`, its own step, built in code from `semantic`).
     parts: list[SemanticPart] = []
     briefing_input_key: str | None = None
-    # Built from `semantic` in code when it is written (`entities.derive_entities`);
-    # the icons are the `icon` fields inside `entities`.
+    # The visual entities (`entities.py`, its own step, built in code from `semantic`;
+    # no icons inside: those are `icons`). Empty until the step runs.
     entities: PromptEntities = PromptEntities()
+    entities_input_key: str | None = None
     # The icon picks by id (None before the icon step ran, or on a record written
-    # before they were stored this way); `entities` carries the same keys.
+    # before they were stored this way); stored nowhere else.
     icons: QuestionIcons | None = None
     icons_ica: CallMeta | None = None
     icons_input_key: str | None = None

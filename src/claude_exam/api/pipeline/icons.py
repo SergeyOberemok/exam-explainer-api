@@ -5,10 +5,12 @@ entity of the decomposition (concepts included), one for every action (the event
 the scenario, `listed_actions`), one for the question and one for each answer. It picks
 by decomposition id. It reads the question through `KeyFreeQuestion` and the
 decomposition, which was written without the key: icons are shown before the player
-answers. Only keys are stored, on the `question_decomposition` record (`icons`, by id;
-the same keys in the `icon` fields inside `entities`, which /v1 reads; `icons_ica`), so
-the picture a client draws for a key can change without touching the data; a new
-decomposition clears them.
+answers. Only keys are stored, on the `question_decomposition` record (`icons`, by id,
+`icons_ica`, `icons_input_key`; never inside the visual entities, which are the
+`entities` step's), so the picture a client draws for a key can change without touching
+the data; a new decomposition clears them (`decompose.NO_ICONS`). A missing pick falls
+back on the visual entities, derived in memory from the decomposition
+(`entities.derive_entities`), so the step needs only the decomposition.
 """
 
 import logging
@@ -29,6 +31,8 @@ from claude_exam.api.pipeline.decompose import (
     read_decomposition,
     scenario_view,
 )
+from claude_exam.api.pipeline.entities import derive_entities
+from claude_exam.api.pipeline.errors import MissingInput
 from claude_exam.api.pipeline.question_view import KeyFreeQuestion, key_free
 from claude_exam.api.pipeline.records import DecompositionRepository
 from claude_exam.api.pipeline.step_key import step_key
@@ -119,39 +123,25 @@ def listed_actions(decomposition: QuestionDecomposition, q: KeyFreeQuestion) -> 
     return sorted(events, key=lambda e: e.sequence)
 
 
-def _distinct(entities: PromptEntities) -> list[VisualEntity]:
-    """Every entity once (by lower-cased name), in order of first mention."""
-    seen: dict[str, VisualEntity] = {}
-    for entity in [*entities.question, *(e for a in entities.answers for e in a.entities)]:
-        seen.setdefault(entity.name.lower(), entity)
-    return list(seen.values())
-
-
 def _also(aliases: list[str]) -> str:
     return f" - also: {', '.join(aliases)}" if aliases else ""
 
 
-def _build_user_message(
-    q: KeyFreeQuestion, entities: PromptEntities, decomposition: QuestionDecomposition | None = None
-) -> str:
+def _build_user_message(q: KeyFreeQuestion, decomposition: QuestionDecomposition) -> str:
     """The question, its answers, and what to pick for: every decomposition entity and
-    action by id (without a decomposition, the visual entities, by name)."""
+    action by id."""
     answers = "\n".join(f"  {chr(65 + i)}. {a}" for i, a in enumerate(q.answers))
-    if decomposition is None:
-        listed = "\n".join(f"- {e.name}: {e.name} ({e.kind}){_also(e.aliases)}" for e in _distinct(entities))
-        actions = ""
-    else:
-        names = {e.id: e.name for e in decomposition.entities}
-        listed = "\n".join(f"- {e.id}: {e.name} ({e.type}){_also(e.aliases)}" for e in decomposition.entities)
+    names = {e.id: e.name for e in decomposition.entities}
+    listed = "\n".join(f"- {e.id}: {e.name} ({e.type}){_also(e.aliases)}" for e in decomposition.entities)
 
-        def who(event: DecompEvent) -> str:
-            by = names.get(event.actor_id or "")
-            on = names.get(event.target_id or "")
-            return ", ".join([*([f"by {by}"] if by else []), *([f"on {on}"] if on else [])])
+    def who(event: DecompEvent) -> str:
+        by = names.get(event.actor_id or "")
+        on = names.get(event.target_id or "")
+        return ", ".join([*([f"by {by}"] if by else []), *([f"on {on}"] if on else [])])
 
-        actions = "\n".join(
-            f"- {e.id}: {e.name}" + (f" ({who(e)})" if who(e) else "") for e in listed_actions(decomposition, q)
-        )
+    actions = "\n".join(
+        f"- {e.id}: {e.name}" + (f" ({who(e)})" if who(e) else "") for e in listed_actions(decomposition, q)
+    )
     return (
         f"Section: {q.section}\n\n"
         f"QUESTION:\n{q.stem or q.question}\n\n"
@@ -186,28 +176,18 @@ def _answer_only_icon(key: str, q: KeyFreeQuestion) -> bool:
     return not says(q.question) and any(says(a) for a in q.answers)
 
 
-def parse_icons(
-    parsed: dict,
-    entities: PromptEntities,
-    n_answers: int,
-    q: KeyFreeQuestion | None = None,
-    decomposition: QuestionDecomposition | None = None,
-) -> PromptEntities:
-    """The visual entities with their icons (see `parse_picks`)."""
-    return parse_picks(parsed, entities, n_answers, q, decomposition)[0]
-
-
 def parse_picks(
     parsed: dict,
     entities: PromptEntities,
     n_answers: int,
     q: KeyFreeQuestion | None = None,
     decomposition: QuestionDecomposition | None = None,
-) -> tuple[PromptEntities, QuestionIcons]:
+) -> QuestionIcons:
     """
-    Validate the model's reply and return `entities` with the icons filled in, and the
-    picks by id (`QuestionIcons`: every entity of `decomposition`, and with `q` every
-    action). A reply of the wrong shape raises 502 (a missing `answers` list counts as
+    Validate the model's reply and return the picks by id (`QuestionIcons`: every entity
+    of `decomposition`, and with `q` every action). `entities` are the question's visual
+    entities (`entities.derive_entities`), which only the fallbacks read; nothing here
+    stores them. A reply of the wrong shape raises 502 (a missing `answers` list counts as
     one unknown pick per answer, not as a wrong shape). A single bad pick does not: a
     decomposition entity without a known key gets the icon of its type
     (`TYPE_FALLBACK`), an action "action", a visual entity its decomposition entity's
@@ -295,52 +275,39 @@ def parse_picks(
         entities=by_ref,
         actions=actions,
     )
-    return result, picked
+    return picked
 
 
 async def pick_icons(
     llm: InterrogationService,
     q: KeyFreeQuestion,
-    entities: PromptEntities,
+    decomposition: QuestionDecomposition,
     model_id: ModelId,
     max_tokens: int | None = None,
-    decomposition: QuestionDecomposition | None = None,
-) -> tuple[PromptEntities, QuestionIcons, CallMeta]:
-    """Ask the model for the icons of one question, its entities and actions;
-    returns the entities with `icon` fields set and the picks by id."""
-    system, user = messages(q, entities, decomposition)
+) -> tuple[QuestionIcons, CallMeta]:
+    """Ask the model for the icons of one question, its entities and actions; returns
+    the picks by id."""
+    system, user = messages(q, decomposition)
     parsed, meta = await ask_json(
         llm, model_id, user, system=system, what="icons", max_tokens=max_tokens
     )
-    with_icons, picked = parse_keeping_reply(
+    entities = derive_entities(decomposition, q)
+    picked = parse_keeping_reply(
         parsed,
         lambda: parse_picks(parsed, entities, len(q.answers), q, decomposition),
         "icons",
     )
-    return with_icons, picked, meta
+    return picked, meta
 
 
-def messages(
-    q: KeyFreeQuestion, entities: PromptEntities, decomposition: QuestionDecomposition | None = None
-) -> tuple[str, str]:
-    """The (system, user) messages that pick the icons of a question. The entities'
-    own icons are not in them, so the key is the same before and after picking."""
-    return _build_system_message(len(q.answers)), _build_user_message(q, entities, decomposition)
+def messages(q: KeyFreeQuestion, decomposition: QuestionDecomposition) -> tuple[str, str]:
+    """The (system, user) messages that pick the icons of a question."""
+    return _build_system_message(len(q.answers)), _build_user_message(q, decomposition)
 
 
-def input_key(
-    q: KeyFreeQuestion, entities: PromptEntities, decomposition: QuestionDecomposition | None = None
-) -> str:
+def input_key(q: KeyFreeQuestion, decomposition: QuestionDecomposition) -> str:
     """The input key of the icons of a question, its entities and actions (`step_key.py`)."""
-    return step_key(CODE_VERSION, *messages(q, entities, decomposition))
-
-
-def stored_entities(record: dict | None) -> PromptEntities:
-    """The entities of a `question_decomposition` record (none when malformed)."""
-    try:
-        return PromptEntities.model_validate((record or {}).get("entities") or {})
-    except ValueError:
-        return PromptEntities()
+    return step_key(CODE_VERSION, *messages(q, decomposition))
 
 
 async def assign_and_store(
@@ -350,24 +317,24 @@ async def assign_and_store(
     model_id: ModelId,
     max_tokens: int | None = None,
 ) -> DecompositionRecord:
-    """Pick icons for the entities of a decomposed question and store them on its
-    `question_decomposition` record (`icons`, the `icon` fields inside `entities`, and
-    `icons_ica`). 404 without a decomposition; errors propagate."""
+    """Pick icons for a decomposed question and store them on its
+    `question_decomposition` record (`icons`, `icons_ica`, `icons_input_key`). 404
+    without a current decomposition; errors propagate."""
     # A record written for an earlier text of the question names other entities.
     existing = await store.current(doc)
-    q = key_free(doc)
-    entities = stored_entities(existing)
     decomposition = read_decomposition(existing, doc)
-    with_icons, picked, meta = await pick_icons(llm, q, entities, model_id, max_tokens, decomposition)
-    # Conditional: the icons belong to the entities that were sent, so they must not
-    # land on a record rewritten meanwhile (a new decomposition has new entities).
+    if decomposition is None:
+        raise MissingInput("question has no current decomposition")
+    q = key_free(doc)
+    picked, meta = await pick_icons(llm, q, decomposition, model_id, max_tokens)
+    # Conditional: the icons belong to the decomposition that was sent, so they must not
+    # land on a record rewritten meanwhile (a new decomposition has new ids).
     stored = await store.set_if_unchanged(
         existing,
         {
-            "entities": with_icons.model_dump(),
             "icons": picked.model_dump(),
             "icons_ica": meta.model_dump(),
-            "icons_input_key": input_key(q, entities, decomposition),
+            "icons_input_key": input_key(q, decomposition),
         },
         conflict="decomposition changed while icons were picked; retry",
     )

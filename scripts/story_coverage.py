@@ -27,7 +27,7 @@ from claude_exam.api.game.domain import (
     usable_story,
 )
 from claude_exam.api.pipeline import keys as pipeline_keys
-from claude_exam.api.pipeline.keys import Records
+from claude_exam.api.pipeline.records import Records
 from claude_exam.api.scenario_catalog import (
     SCENARIOS,
     STAGES,

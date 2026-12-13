@@ -7,8 +7,8 @@ entities with their roles, events, relationships, the problem (symptoms, causes,
 consequences), conditions, goals, the question's intent, and what each answer proposes,
 without judging it. Because it never saw the key, everything here may be shown before the
 player answers: `flow.py` builds the pre-answer flow from it, `briefing.py` the
-semantic parts the player reads first, and its visual entities
-(`entities.derive_entities`) are built from it in code and stored with it. The model reads the question through `KeyFreeQuestion`
+semantic parts the player reads first, and `entities.py` its visual entities (both
+steps of their own, built in code). The model reads the question through `KeyFreeQuestion`
 (`question_view.py`), which has no field for the key.
 
 A reply must pass `decomposition_errors` before it is stored. These are the spec's
@@ -23,10 +23,9 @@ answer away (an explicit one quotes the question, so it is still refused): a mod
 knows the fix tends to write it into an inferred desired state, and that item is not
 needed.
 
-Stored in `question_decomposition` (`semantic`, `entities`, `semantic_ica`,
-`text_hash`, `input_key`), one record per question. Writing it clears what was built
-on the previous one (background, briefing, icons, flow, answer steps, resolution,
-play-out).
+Stored in `question_decomposition` (`semantic`, `semantic_ica`, `text_hash`,
+`input_key`), one record per question. Writing it clears what was built on the previous
+one (entities, background, briefing, icons, flow, answer steps, resolution, play-out).
 """
 
 import logging
@@ -37,7 +36,6 @@ from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
-from claude_exam.api.pipeline.entities import derive_entities
 from claude_exam.api.pipeline.errors import NotProcessable
 from claude_exam.api.pipeline.exam_terms import lost_numbers
 from claude_exam.api.pipeline.leaks import (
@@ -67,12 +65,9 @@ from claude_exam.api.text import normalize
 logger = logging.getLogger(__name__)
 
 # Bump when the gates or the parsing change what is stored from the same reply (the
-# prompts themselves are in the input keys, `step_key.py`), AND when
-# `entities.derive_entities` changes: the entities are built in code when the
-# decomposition is stored, so no key of their own covers how they are built. Bumping it
-# asks the model for every decomposition again. The briefing (the semantic parts) is its
-# own step with its own version (`briefing.py`). The flow and resolution's code versions
-# live in `flow.py`.
+# prompts themselves are in the input keys, `step_key.py`). Bumping it asks the model
+# for every decomposition again. Every step built on the decomposition has its own
+# version in its own module (`entities.py`, `briefing.py`, `flow.py`, `resolve.py`, ...).
 CODE_VERSION = "3"
 MAX_ATTEMPTS = 3
 # A question is a short scenario; more means the model is listing nouns.
@@ -533,12 +528,23 @@ def has_resolution(record: dict | None) -> bool:
     return bool(record) and record.get("resolution") is not None
 
 
-# What a record holds of a play-out (`playout.py`) once the resolution it continues is
-# gone: written with every decomposition, flow and resolution.
+# What a record holds of each step built on the decomposition once what it was built
+# from is gone. Every one is written with each decomposition; the flow's clears go with
+# each flow too (`flow.py`), and the play-out's with each flow and resolution.
+# The icons (`icons.py`): picked for the decomposition's entities and actions.
+NO_ICONS: dict = {"icons": None, "icons_ica": None, "icons_input_key": None}
+# The pre-answer flow (`flow.py`).
+NO_FLOW: dict = {"flow": None, "flow_ica": None, "flow_input_key": None}
+# The resolution (`resolve.py`), which continues the flow.
+NO_RESOLUTION: dict = {"resolution": None, "resolution_ica": None, "resolution_input_key": None}
+# The play-out (`playout.py`), which continues the resolution.
 NO_PLAYOUT: dict = {"playout": None, "playout_ica": None, "playout_input_key": None}
 # What a record holds of the briefing (`briefing.py`) once the decomposition it was
 # built from is gone: written with every decomposition.
 NO_BRIEFING: dict = {"parts": [], "briefing_input_key": None}
+# The same for the visual entities (`entities.py`). An empty `entities` is "not built":
+# built ones always carry their lists.
+NO_ENTITIES: dict = {"entities": {}, "entities_input_key": None}
 # What a record holds of the answer steps (`option_flows.py`) once the decomposition
 # they were drawn from is gone: written with every decomposition (only).
 NO_OPTION_FLOWS: dict = {
@@ -559,32 +565,25 @@ async def store_decomposition(
     decomposition: QuestionDecomposition,
     meta: CallMeta,
 ) -> DecompositionRecord:
-    """Upsert the decomposition of one question with its entities (built from it in
-    code); the briefing, icons, flow, answer steps, resolution and play-out of an earlier
-    decomposition go with it (they reference its ids)."""
-    q = key_free(doc)
+    """Upsert the decomposition of one question; the entities, briefing, icons, flow,
+    answer steps, resolution and play-out of an earlier decomposition go with it (they
+    reference its ids)."""
     stored = await store.upsert(
         str(doc["_id"]),
         {
             "text_hash": text_hash(doc),
             "semantic": decomposition.model_dump(),
             "semantic_ica": meta.model_dump(),
-            # The briefing is its own step (`briefing.py`), built on this decomposition.
-            **NO_BRIEFING,
-            "entities": derive_entities(decomposition, q).model_dump(),
-            "icons": None,
-            "icons_ica": None,
-            "icons_input_key": None,
             "input_key": input_key(doc),
-            "flow": None,
-            "flow_ica": None,
-            "flow_input_key": None,
-            "resolution": None,
-            "resolution_ica": None,
-            "resolution_input_key": None,
-            **NO_PLAYOUT,
-            **NO_OPTION_FLOWS,
+            # Every step built on this decomposition has its own fields and key.
+            **NO_ENTITIES,
             **NO_BACKGROUND,
+            **NO_BRIEFING,
+            **NO_ICONS,
+            **NO_FLOW,
+            **NO_OPTION_FLOWS,
+            **NO_RESOLUTION,
+            **NO_PLAYOUT,
         },
     )
     return DecompositionRecord(**stored)

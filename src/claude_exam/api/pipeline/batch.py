@@ -6,30 +6,15 @@ from bson import ObjectId
 
 from claude_exam.api.clock import utc_now
 from claude_exam.api.errors import ApiError
-from claude_exam.api.game.domain import difficulty_of, story_of
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import ModelId
 from claude_exam.api.logging_config import bind, clip
-from claude_exam.api.pipeline.background import background_and_store
-from claude_exam.api.pipeline.beat import beat_and_store
-from claude_exam.api.pipeline.briefing import briefing_and_store
-from claude_exam.api.pipeline.compose import compose_and_store
-from claude_exam.api.pipeline.decompose import decompose_and_store, read_decomposition
 from claude_exam.api.pipeline.errors import MissingInput
-from claude_exam.api.pipeline.flow import flow_and_store, resolve_and_store
 from claude_exam.api.pipeline.hold_service import HoldService
-from claude_exam.api.pipeline.icons import assign_and_store
 from claude_exam.api.pipeline.jobs import JobRepository
-from claude_exam.api.pipeline.objectives import tag_and_store
-from claude_exam.api.pipeline.option_flows import option_flows_and_store
-from claude_exam.api.pipeline.playout import playout_and_store
-from claude_exam.api.pipeline.stages import (
-    STAGES,
-    is_current,
-    load_records,
-)
+from claude_exam.api.pipeline.stages import STAGES, is_current
+from claude_exam.api.pipeline.steps import STEPS, StepCall, step
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.pipeline.story import story_and_store
 from claude_exam.api.schemas.jobs import JobMode, JobStage
 
 logger = logging.getLogger(__name__)
@@ -49,17 +34,9 @@ STALE_JOB_SECONDS = 15 * 60
 DEFAULT_CONCURRENCY = 3
 # A step that needs what another step of the same job stores: when that one fails (or
 # could not run), this one is not tried. Steps not listed here run whatever happened
-# before them, so a question without objectives still gets its decomposition.
-_NEEDS: dict[JobStage, JobStage] = {
-    "beat": "story",
-    "briefing": "decompose",
-    "icons": "decompose",
-    "flow": "decompose",
-    "option_flows": "decompose",
-    "background": "decompose",
-    "resolve": "flow",
-    "playout": "resolve",
-}
+# before them, so a question without objectives still gets its decomposition. From the
+# step table (`steps.Step.needs`).
+_NEEDS: dict[JobStage, JobStage] = {name: s.needs for name, s in STEPS.items() if s.needs}
 # A counter kept from before "full" existed: questions whose earlier steps were stored
 # but whose icon step failed.
 _LEGACY_COUNTER = {"icons": "icons_failed"}
@@ -92,16 +69,6 @@ async def _with_retry(operation, jobs: JobRepository, job_id: ObjectId) -> None:
             attempt += 1
 
 
-async def _story(stores: Stores, doc: dict) -> dict:
-    """Where the question stands in the story today (chapter, stage, beat)."""
-    return story_of(doc, await stores.story.get(str(doc["_id"])))
-
-
-async def _decomposition(stores: Stores, doc: dict):
-    """The question's current decomposition (None without one), for the leak checks."""
-    return read_decomposition(await stores.decomposition.get(str(doc["_id"])), doc)
-
-
 async def release_if_ready(stores: Stores, doc: dict) -> bool:
     """Release a held question whose steps are all done (`HoldService.release_if_ready`)."""
     return await HoldService(stores).release_if_ready(doc)
@@ -115,48 +82,10 @@ async def run_step(
     model_id: ModelId,
     max_tokens: int | None = None,
 ):
-    """Run one pipeline step for one question and return what it stored. The inputs a
-    step takes from the other records (the difficulty for the story, the place in the
-    story for the resolution, the decomposition for the beat's leak check, every record
-    for compose) are read here, so a job and a single-step route run the same code."""
-    question_id = str(doc["_id"])
-    if stage == "objectives":
-        return await tag_and_store(llm, stores.objectives, doc, model_id, max_tokens)
-    if stage == "story":
-        tags = await stores.objectives.get(question_id)
-        return await story_and_store(
-            llm, stores.story, doc, model_id, max_tokens, difficulty=difficulty_of(tags)
-        )
-    if stage == "beat":
-        return await beat_and_store(
-            llm, stores.story, doc, model_id, max_tokens, await _decomposition(stores, doc)
-        )
-    if stage == "decompose":
-        return await decompose_and_store(llm, stores.decomposition, doc, model_id, max_tokens)
-    if stage == "background":
-        return await background_and_store(llm, stores.decomposition, doc, model_id, max_tokens)
-    if stage == "briefing":
-        return await briefing_and_store(stores.decomposition, doc)
-    if stage == "icons":
-        return await assign_and_store(llm, stores.decomposition, doc, model_id, max_tokens)
-    if stage == "flow":
-        return await flow_and_store(llm, stores.decomposition, doc, model_id, max_tokens)
-    if stage == "option_flows":
-        return await option_flows_and_store(llm, stores.decomposition, doc, model_id, max_tokens)
-    if stage == "resolve":
-        return await resolve_and_store(
-            llm, stores.decomposition, doc, model_id, max_tokens, place=await _story(stores, doc)
-        )
-    if stage == "playout":
-        return await playout_and_store(
-            llm, stores.decomposition, doc, model_id, max_tokens, place=await _story(stores, doc)
-        )
-    if stage == "compose":
-        records = await load_records(stores, doc)
-        return await compose_and_store(
-            stores.game_question, doc, records.objectives, records.story, records.decomposition
-        )
-    raise ValueError(f"unknown stage {stage!r}")
+    """Run one pipeline step for one question and return what it stored (`steps.Step.run`:
+    the inputs a step takes from the other records are read there, so a job and a
+    single-step route run the same code). ValueError for an unknown stage."""
+    return await step(stage).run(StepCall(llm, stores, doc, model_id, max_tokens))
 
 
 async def _process(

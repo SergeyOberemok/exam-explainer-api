@@ -18,12 +18,12 @@ from claude_exam.api.pipeline import (
     icons,
     objectives,
     option_flows,
+    resolve,
     story,
 )
 from claude_exam.api.pipeline.question_view import KeyFreeQuestion, key_free
 from claude_exam.api.schemas.decomposition import (
     DecisionFlow,
-    PromptEntities,
     QuestionDecomposition,
 )
 
@@ -62,8 +62,7 @@ def test_no_pre_answer_prompt_carries_the_key():
     d = QuestionDecomposition.model_validate(decomposition_reply())
     assert leaks(*decompose.messages(q)) == []
     assert leaks(*flow.flow_messages(q, d)) == []
-    assert leaks(*icons.messages(q, PromptEntities())) == []
-    assert leaks(*icons.messages(q, PromptEntities(), d)) == []
+    assert leaks(*icons.messages(q, d)) == []
     assert leaks(*beat.messages(q, PLACE)) == []
     assert leaks(*option_flows.messages(q, d)) == []
     assert leaks(*background.messages(q, d)) == []
@@ -78,7 +77,7 @@ def test_the_steps_shown_after_answering_do_read_the_key():
     drawn = DecisionFlow.model_validate(flow_reply())
     assert EXPLANATION in "\n".join(objectives.messages(DOC))
     assert "CORRECT ANSWER: B" in "\n".join(story.messages({**DOC, "_id": "x"}))
-    assert "[CORRECT]" in "\n".join(flow.resolve_messages(DOC, d, drawn, None))
+    assert "[CORRECT]" in "\n".join(resolve.resolve_messages(DOC, d, drawn, None))
 
 
 def test_the_beat_is_not_written_by_the_step_that_reads_the_key():

@@ -197,18 +197,6 @@ async def test_an_evaluation_dry_run_writes_nothing_and_a_persisted_one_writes()
     assert view.stored["decomposition"] is not None and "decompose" not in view.original["missing"]
 
 
-async def test_set_entities_writes_only_the_record_as_it_was_read():
-    q = question()
-    mongo = FakeMongo([q])
-    stores = Stores.from_db(mongo.get_default_database())
-    await stores.decomposition.upsert(str(q["_id"]), {"entities": {"old": True}})
-    record = await stores.decomposition.get(str(q["_id"]))
-    assert await stores.decomposition.set_entities(record, {"new": True})
-    after = await stores.decomposition.get(str(q["_id"]))
-    assert after["entities"] == {"new": True} and after["updated_at"] == record["updated_at"]
-    assert not await stores.decomposition.set_entities({**record, "updated_at": utc_now()}, {})
-
-
 class Ica(IcaClient):
     """The ICA client with its two HTTP calls answered in memory."""
 

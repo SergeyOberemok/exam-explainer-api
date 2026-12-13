@@ -35,11 +35,11 @@ from claude_exam.api.pipeline.flow import (
     leak_warning,
     mermaid,
     prune_after_question,
-    resolution_errors,
     the_ask,
     with_question_label,
 )
 from claude_exam.api.pipeline.question_view import key_free
+from claude_exam.api.pipeline.resolve import resolution_errors
 from claude_exam.api.pipeline.stages import is_current
 from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.schemas.decomposition import (
@@ -703,7 +703,7 @@ def _resolved(keep_old: bool):
 
 
 def test_a_resolution_may_not_keep_the_old_branch_next_to_its_fix():
-    from claude_exam.api.pipeline.flow import replaced_errors
+    from claude_exam.api.pipeline.resolve import replaced_errors
 
     before = _branching_flow()
     errors = replaced_errors(before, DecisionFlow.model_validate(_resolved(keep_old=True)["flow"]))
@@ -720,7 +720,7 @@ def _one_added_branch(old_edges, old_nodes):
 
 
 def test_a_decision_continued_by_one_added_branch_keeps_a_dead_end_branch():
-    from claude_exam.api.pipeline.flow import replaced_errors
+    from claude_exam.api.pipeline.resolve import replaced_errors
 
     # "Not covered" goes straight to an end (a case outside the question): the fix
     # continues where the edge to the question was, with one added branch, and the dead
@@ -735,7 +735,7 @@ def test_a_decision_continued_by_one_added_branch_keeps_a_dead_end_branch():
 
 
 def test_one_added_branch_still_may_not_sit_next_to_the_problem_path():
-    from claude_exam.api.pipeline.flow import replaced_errors
+    from claude_exam.api.pipeline.resolve import replaced_errors
 
     # "Not covered" leads through "Posted anyway" to "Developers contest it": the problem
     # path, which may not stay next to its fix even when the fix adds one branch.
@@ -748,7 +748,7 @@ def test_one_added_branch_still_may_not_sit_next_to_the_problem_path():
 
 
 def test_the_path_the_fix_replaced_is_pruned_in_code():
-    from claude_exam.api.pipeline.flow import prune_replaced, replaced_errors
+    from claude_exam.api.pipeline.resolve import prune_replaced, replaced_errors
 
     pruned = prune_replaced(_resolved(keep_old=False))
     ids = [n["id"] for n in pruned["flow"]["nodes"]]
@@ -762,7 +762,7 @@ def test_the_path_the_fix_replaced_is_pruned_in_code():
 
 
 def test_a_resolution_keeps_the_start_and_where_the_learner_chose():
-    from claude_exam.api.pipeline.flow import replaced_errors
+    from claude_exam.api.pipeline.resolve import replaced_errors
 
     flow = DecisionFlow.model_validate(_resolved(keep_old=False)["flow"])
     flow.nodes = [n for n in flow.nodes if n.id != "n2"]

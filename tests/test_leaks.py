@@ -18,7 +18,8 @@ from claude_exam.api.pipeline import batch
 from claude_exam.api.pipeline.beat import beat_and_store, beat_errors, beat_item
 from claude_exam.api.pipeline.decompose import decomposition_errors
 from claude_exam.api.pipeline.flow import flow_errors
-from claude_exam.api.pipeline.keys import Records, is_current
+from claude_exam.api.pipeline.keys import is_current
+from claude_exam.api.pipeline.records import Records
 from claude_exam.api.pipeline.leaks import AnswerOnly, answer_only, leak, leak_errors
 from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.pipeline.records import StoryRepository

@@ -24,7 +24,7 @@ from test_jobs import (
 )
 
 from claude_exam.api.errors import ApiError
-from claude_exam.api.pipeline import batch, compose, flow
+from claude_exam.api.pipeline import batch, compose, flow, resolve
 from claude_exam.api.pipeline.stages import is_current
 from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.schemas.decomposition import QuestionDecomposition
@@ -179,7 +179,7 @@ def _resolution_errors(**option_changes):
     parsed = resolution_reply()
     for index, changes in option_changes.items():
         parsed["options"][int(index[1:])].update(changes)
-    return flow.resolution_errors(q, QuestionDecomposition.model_validate(decomposition_reply()), parsed)
+    return resolve.resolution_errors(q, QuestionDecomposition.model_validate(decomposition_reply()), parsed)
 
 
 def test_the_resolution_gives_each_option_a_consequence_and_an_impact():
@@ -188,10 +188,10 @@ def test_the_resolution_gives_each_option_a_consequence_and_an_impact():
     assert any("impact" in e for e in _resolution_errors(o0={"impact": "success"}))
     assert any("impact" in e for e in _resolution_errors(o1={"impact": "partial"}))
     assert any("consequence" in e for e in _resolution_errors(o0={"consequence": " "}))
-    long_line = " ".join(["word"] * (flow.CONSEQUENCE_WORDS_ALLOWED + 1))
+    long_line = " ".join(["word"] * (resolve.CONSEQUENCE_WORDS_ALLOWED + 1))
     assert any("at most" in e for e in _resolution_errors(o1={"consequence": long_line}))
     # The prompt asks for MAX_CONSEQUENCE_WORDS; a word or two past it still passes.
-    near_line = " ".join(["word"] * (flow.MAX_CONSEQUENCE_WORDS + 1))
+    near_line = " ".join(["word"] * (resolve.MAX_CONSEQUENCE_WORDS + 1))
     assert _resolution_errors(o1={"consequence": near_line}) == []
 
 
@@ -217,21 +217,21 @@ def test_an_iterative_resolution_may_loop_back_through_a_labelled_decision():
         _edge("n6", "n7", type="no", label="all parts done", added=True),
     ]
     d = QuestionDecomposition.model_validate(decomposition_reply())
-    assert flow.resolution_errors(q, d, parsed) == []
+    assert resolve.resolution_errors(q, d, parsed) == []
     # A loop with no way out is still refused.
     parsed["flow"]["edges"].pop()
-    assert any("no path to an end node" in e or "decision" in e for e in flow.resolution_errors(q, d, parsed))
+    assert any("no path to an end node" in e or "decision" in e for e in resolve.resolution_errors(q, d, parsed))
 
 
 def test_the_resolution_is_set_in_the_question_s_place_in_the_story():
     q = in_chapter(section=TAGGABLE)
     d = QuestionDecomposition.model_validate(decomposition_reply())
     drawn = flow.DecisionFlow.model_validate(copy.deepcopy(flow_reply()))
-    _, user = flow.resolve_messages(q, d, drawn, {"scenario": "pipeline", "stage": "build"})
+    _, user = resolve.resolve_messages(q, d, drawn, {"scenario": "pipeline", "stage": "build"})
     assert "Chapter" in user and "Stage" in user
     # Another place is another input: the stored resolution is outdated.
-    assert flow.resolve_input_key(q, d, drawn, {"scenario": "pipeline", "stage": "build"}) != (
-        flow.resolve_input_key(q, d, drawn, {"scenario": "pipeline", "stage": "scale"})
+    assert resolve.resolve_input_key(q, d, drawn, {"scenario": "pipeline", "stage": "build"}) != (
+        resolve.resolve_input_key(q, d, drawn, {"scenario": "pipeline", "stage": "scale"})
     )
 
 

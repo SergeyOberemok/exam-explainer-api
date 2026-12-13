@@ -16,7 +16,7 @@ from test_jobs import (
     resolution_reply,
 )
 
-from claude_exam.api.pipeline import flow, playout
+from claude_exam.api.pipeline import playout, resolve
 from claude_exam.api.pipeline.leaks import points_at_correct
 from claude_exam.api.schemas.decomposition import (
     DecisionFlow,
@@ -42,10 +42,10 @@ def drawn() -> DecisionFlow:
 
 
 def test_a_multi_select_question_is_resolved_with_both_correct_answers():
-    system, user = flow.resolve_messages(MULTI, decomposition(), drawn(), PLACE)
+    system, user = resolve.resolve_messages(MULTI, decomposition(), drawn(), PLACE)
     assert "MULTI-SELECT" in system and "2 correct answers (A, C)" in system
     assert user.count("[CORRECT]") == 2
-    assert flow.resolution_errors(MULTI, decomposition(), resolution_reply(4, (0, 2))) == []
+    assert resolve.resolution_errors(MULTI, decomposition(), resolution_reply(4, (0, 2))) == []
 
 
 def test_the_correct_answers_together_support_every_requirement():
@@ -53,25 +53,25 @@ def test_the_correct_answers_together_support_every_requirement():
     parsed["answer_requirements"] = ["No edit before review", "Keys stay secret"]
     parsed["options"][0]["supported_requirements"] = ["No edit before review"]
     parsed["options"][2]["supported_requirements"] = ["Keys stay secret"]
-    assert flow.resolution_errors(MULTI, decomposition(), parsed) == []
+    assert resolve.resolution_errors(MULTI, decomposition(), parsed) == []
     parsed["options"][2]["supported_requirements"] = ["No edit before review"]
-    errors = flow.resolution_errors(MULTI, decomposition(), parsed)
+    errors = resolve.resolution_errors(MULTI, decomposition(), parsed)
     assert any("together support every" in e and "Keys stay secret" in e for e in errors)
     parsed["options"][2]["supported_requirements"] = []
-    errors = flow.resolution_errors(MULTI, decomposition(), parsed)
+    errors = resolve.resolution_errors(MULTI, decomposition(), parsed)
     assert any("option C is one of the correct answers" in e for e in errors)
 
 
 def test_verdicts_must_name_both_correct_answers():
-    errors = flow.resolution_errors(MULTI, decomposition(), resolution_reply(4, (0,)))
+    errors = resolve.resolution_errors(MULTI, decomposition(), resolution_reply(4, (0,)))
     assert any("option(s) C" in e for e in errors)
 
 
 def test_single_answer_messages_carry_nothing_of_multi_select():
     q = in_chapter(section=TAGGABLE)
     d = QuestionDecomposition.model_validate(decomposition_reply())
-    resolve = "\n".join(flow.resolve_messages(q, d, drawn(), PLACE))
-    assert "MULTI-SELECT" not in resolve
+    resolved = "\n".join(resolve.resolve_messages(q, d, drawn(), PLACE))
+    assert "MULTI-SELECT" not in resolved
     resolution = Resolution.model_validate(resolution_reply())
     played = "\n".join(playout.playout_messages(q, d, resolution, PLACE))
     assert "MULTI-SELECT" not in played

@@ -5,13 +5,15 @@ Used by `scripts/run_pipeline.py --dry-run` and the prompt evaluation page
 (`routers/evaluate.py`). A step that is not run uses what is stored (`stages=("flow",)`
 draws the flow of the stored decomposition). The objectives and story steps have no dry
 form: their stored records are used (the beat is written on the stored story's stage).
-A dry decomposition also builds its entities, as storing it would, and clears the
-briefing: the `briefing` step builds it (no model call), with the background a dry
-`background` step wrote (else the stored one).
+A dry decomposition clears what is built on it, as storing it would: the `entities` step
+builds the entities and the `briefing` step the briefing (no model call either), with the
+background a dry `background` step wrote (else the stored one). The entities are shown
+with the icons of this run or the stored ones laid over them (`Result.drawn_entities`).
 """
 
 import time
 from collections.abc import AsyncIterator, Sequence
+from typing import NamedTuple
 
 from claude_exam.api.errors import ApiError
 from claude_exam.api.game.domain import answers_of, correct_indices, story_of
@@ -26,10 +28,10 @@ from claude_exam.api.pipeline.decompose import (
     has_resolution,
     read_decomposition,
 )
-from claude_exam.api.pipeline.entities import derive_entities
-from claude_exam.api.pipeline.errors import NeedsStep, NoDryRun, NotProcessable
-from claude_exam.api.pipeline.flow import flow_item, leak_warning, mermaid, resolve_item
-from claude_exam.api.pipeline.icons import pick_icons, stored_entities
+from claude_exam.api.pipeline.entities import derive_entities, stored_entities, with_picks
+from claude_exam.api.pipeline.errors import NeedsStep, NotProcessable
+from claude_exam.api.pipeline.flow import flow_item, leak_warning, mermaid
+from claude_exam.api.pipeline.icons import pick_icons
 from claude_exam.api.pipeline.option_flows import (
     as_flow,
     option_flows_item,
@@ -37,6 +39,7 @@ from claude_exam.api.pipeline.option_flows import (
 )
 from claude_exam.api.pipeline.playout import playout_item, playout_warnings
 from claude_exam.api.pipeline.question_view import key_free
+from claude_exam.api.pipeline.resolve import resolve_item
 from claude_exam.api.questions.normalization import clean_plain, clean_question
 from claude_exam.api.scenario_catalog import (
     scenario_of,
@@ -55,20 +58,6 @@ from claude_exam.api.schemas.decomposition import (
     SemanticPart,
 )
 from claude_exam.api.text import squash
-
-DRY_STAGES = (
-    "decompose",
-    "background",
-    "briefing",
-    "beat",
-    "icons",
-    "flow",
-    "option_flows",
-    "resolve",
-    "playout",
-    "compose",
-)
-
 
 class Result:
     """The pieces the steps make, whichever way they were made."""
@@ -93,6 +82,10 @@ class Result:
         self.game: dict | None = None
         self.game_missing: list[str] = []
         self.steps: list[dict] = []
+
+    def drawn_entities(self) -> PromptEntities | None:
+        """The entities with this run's (or the stored) icon picks laid over them."""
+        return with_picks(self.entities, self.icons) if self.entities is not None else None
 
     def decomposition_record(self, doc: dict) -> dict | None:
         """The pieces above as a `question_decomposition` record, as `compose` reads one."""
@@ -163,7 +156,7 @@ class Result:
             "decomposition": dump(self.decomposition),
             "parts": [p.model_dump(mode="json") for p in self.parts],
             "background": dump(self.background),
-            "entities": dump(self.entities),
+            "entities": dump(self.drawn_entities()),
             "icons": dump(self.icons),
             "flow": dump(self.flow),
             "resolution": dump(self.resolution),
@@ -191,6 +184,144 @@ def need(value, what: str) -> None:
         raise NeedsStep(f"needs {what}: run that step first (or store one)")
 
 
+class DryCall(NamedTuple):
+    """What one dry step runs with; `result` and `story` are changed in place."""
+
+    llm: InterrogationService
+    doc: dict
+    result: Result
+    # Where the question stands in the story (`story_of`), with the beat this run wrote.
+    story: dict
+    story_record: dict | None
+    objectives_record: dict | None
+    model: str
+    warnings: list[str]
+
+    @property
+    def q(self):
+        return key_free(self.doc)
+
+
+async def _decompose(c: DryCall):
+    r = c.result
+    r.decomposition, meta = await decompose_item(c.llm, c.doc, c.model)
+    r.parts = []
+    r.background = None
+    r.entities = PromptEntities()
+    r.icons = None
+    r.flow = r.resolution = r.playout = None
+    r.option_flows = None
+    return meta
+
+
+async def _entities(c: DryCall):
+    need(c.result.decomposition, "a decomposition")
+    c.result.entities = derive_entities(c.result.decomposition, c.q)
+    return None
+
+
+async def _background(c: DryCall):
+    need(c.result.decomposition, "a decomposition")
+    c.result.background, meta = await background_item(c.llm, c.doc, c.result.decomposition, c.model)
+    c.warnings.extend(background_warnings(c.doc, c.result.background, correct_indices(c.doc)))
+    return meta
+
+
+async def _briefing(c: DryCall):
+    need(c.result.decomposition, "a decomposition")
+    c.result.parts = parts_from(c.result.decomposition, c.q, c.result.background)
+    c.warnings.extend(briefing_warnings(c.result.decomposition, c.q))
+    return None
+
+
+async def _beat(c: DryCall):
+    c.result.beat, meta = await beat_item(
+        c.llm, c.doc, c.story, c.model, decomposition=c.result.decomposition
+    )
+    c.story["beat"] = c.result.beat
+    return meta
+
+
+async def _icons(c: DryCall):
+    need(c.result.decomposition, "a decomposition")
+    c.result.icons, meta = await pick_icons(c.llm, c.q, c.result.decomposition, c.model)
+    return meta
+
+
+async def _flow(c: DryCall):
+    r = c.result
+    need(r.decomposition, "a decomposition")
+    r.flow, meta = await flow_item(c.llm, c.doc, r.decomposition, c.model)
+    r.resolution = r.playout = None
+    warning = leak_warning(c.doc, r.flow)
+    if warning:
+        c.warnings.append(warning)
+    return meta
+
+
+async def _option_flows(c: DryCall):
+    need(c.result.decomposition, "a decomposition")
+    c.result.option_flows, meta = await option_flows_item(
+        c.llm, c.doc, c.result.decomposition, c.model
+    )
+    c.warnings.extend(option_flows_warnings(c.result.option_flows, correct_indices(c.doc)))
+    return meta
+
+
+async def _resolve(c: DryCall):
+    r = c.result
+    need(r.flow, "a flow")
+    r.resolution, meta = await resolve_item(
+        c.llm, c.doc, r.decomposition, r.flow, c.model, place=c.story
+    )
+    r.playout = None
+    return meta
+
+
+async def _playout(c: DryCall):
+    r = c.result
+    need(r.resolution, "a resolution")
+    r.playout, meta = await playout_item(
+        c.llm, c.doc, r.decomposition, r.resolution, c.model, place=c.story
+    )
+    c.warnings.extend(playout_warnings(c.doc, r.playout))
+    return meta
+
+
+async def _compose(c: DryCall):
+    # From the pieces of this run and the stored objectives and story (with the beat
+    # this run wrote, if it wrote one).
+    r = c.result
+    story_for = c.story_record
+    if c.story_record is not None and r.beat is not None:
+        story_for = {**c.story_record, "beat": r.beat}
+    game, r.game_missing = compose_document(
+        c.doc, c.objectives_record, story_for, r.decomposition_record(c.doc)
+    )
+    r.game = {k: game[k] for k in ("public", "key")} if game else None
+    if game is None:
+        raise NotProcessable(f"not ready for the game, missing: {', '.join(r.game_missing)}")
+    return None
+
+
+# The steps with a dry form, in the order of the full job. The objectives and story have
+# none: their stored records are used.
+_DRY = {
+    "decompose": _decompose,
+    "entities": _entities,
+    "background": _background,
+    "briefing": _briefing,
+    "beat": _beat,
+    "icons": _icons,
+    "flow": _flow,
+    "option_flows": _option_flows,
+    "resolve": _resolve,
+    "playout": _playout,
+    "compose": _compose,
+}
+DRY_STAGES = tuple(_DRY)
+
+
 async def run_dry(
     llm: InterrogationService,
     doc: dict,
@@ -205,94 +336,17 @@ async def run_dry(
     "skipped ..."), `tokens`, `seconds`, `warnings` and, on a failure, `detail`. A failed
     step does not stop the run; the steps that need its result fail with 409."""
     story = story_of(doc, story_record)
-    q = key_free(doc)
-
-    async def run(stage: str, warnings: list[str]):
-        if stage == "decompose":
-            result.decomposition, meta = await decompose_item(llm, doc, model)
-            result.parts = []
-            result.background = None
-            result.entities = derive_entities(result.decomposition, q)
-            result.icons = None
-            result.flow = result.resolution = result.playout = None
-            result.option_flows = None
-            return meta
-        if stage == "background":
-            need(result.decomposition, "a decomposition")
-            result.background, meta = await background_item(llm, doc, result.decomposition, model)
-            warnings.extend(background_warnings(doc, result.background, correct_indices(doc)))
-            return meta
-        if stage == "briefing":
-            need(result.decomposition, "a decomposition")
-            result.parts = parts_from(result.decomposition, q, result.background)
-            warnings.extend(briefing_warnings(result.decomposition, q))
-            return None
-        if stage == "beat":
-            result.beat, meta = await beat_item(
-                llm, doc, story, model, decomposition=result.decomposition
-            )
-            story["beat"] = result.beat
-            return meta
-        if stage == "icons":
-            need(result.decomposition, "a decomposition")
-            result.entities, result.icons, meta = await pick_icons(
-                llm, q, result.entities or PromptEntities(), model, decomposition=result.decomposition
-            )
-            return meta
-        if stage == "flow":
-            need(result.decomposition, "a decomposition")
-            result.flow, meta = await flow_item(llm, doc, result.decomposition, model)
-            result.resolution = result.playout = None
-            warning = leak_warning(doc, result.flow)
-            if warning:
-                warnings.append(warning)
-            return meta
-        if stage == "option_flows":
-            need(result.decomposition, "a decomposition")
-            result.option_flows, meta = await option_flows_item(
-                llm, doc, result.decomposition, model
-            )
-            warnings.extend(option_flows_warnings(result.option_flows, correct_indices(doc)))
-            return meta
-        if stage == "resolve":
-            need(result.flow, "a flow")
-            result.resolution, meta = await resolve_item(
-                llm, doc, result.decomposition, result.flow, model, place=story
-            )
-            result.playout = None
-            return meta
-        if stage == "playout":
-            need(result.resolution, "a resolution")
-            result.playout, meta = await playout_item(
-                llm, doc, result.decomposition, result.resolution, model, place=story
-            )
-            warnings.extend(playout_warnings(doc, result.playout))
-            return meta
-        if stage == "compose":
-            # From the pieces of this run and the stored objectives and story (with the
-            # beat this run wrote, if it wrote one).
-            story_for = story_record
-            if story_record is not None and result.beat is not None:
-                story_for = {**story_record, "beat": result.beat}
-            game, result.game_missing = compose_document(
-                doc, objectives_record, story_for, result.decomposition_record(doc)
-            )
-            result.game = {k: game[k] for k in ("public", "key")} if game else None
-            if game is None:
-                raise NotProcessable(f"not ready for the game, missing: {', '.join(result.game_missing)}")
-            return None
-        raise NoDryRun("no dry run for this step: its stored record is used")
-
     for stage in stages:
-        if stage not in DRY_STAGES:
+        if stage not in _DRY:
             step = {"stage": stage, "status": "skipped (no dry form; the stored record is used)", "warnings": []}
             result.steps.append(step)
             yield step
             continue
         started = time.monotonic()
         warnings: list[str] = []
+        call = DryCall(llm, doc, result, story, story_record, objectives_record, model, warnings)
         try:
-            meta = await run(stage, warnings)
+            meta = await _DRY[stage](call)
             step = {
                 "stage": stage,
                 "status": "ok",

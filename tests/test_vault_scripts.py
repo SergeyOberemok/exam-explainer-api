@@ -217,6 +217,17 @@ def test_import_raw_only_rerenders_the_named_notes(vault):
     assert missing.returncode != 0 and "no raw file for" in missing.stderr
 
 
+def test_a_note_shows_the_analogy_payoff_under_the_rule_only_when_there_is_one(vault):
+    with_payoff, without = record(), record("6b0da10b0812eafe54e025c1")
+    with_payoff["game"]["analogy"] = "So the second cook gets the recipe card too: a fresh reviewer."
+    write_raw(vault, with_payoff, without)
+    assert run("new_from_raw.py", vault).returncode == 0
+    texts = [n.read_text(encoding="utf-8") for n in sorted((vault / "Questions").rglob("*.md"))]
+    shown = [t for t in texts if "**Analogy:** So the second cook gets the recipe card too" in t]
+    assert len(shown) == 1 and "**Rule:** Review needs independence." in shown[0]
+    assert sum("**Analogy:**" in t for t in texts) == 1
+
+
 def test_build_wiki_refreshes_the_counts_in_an_existing_pages_frontmatter(vault):
     write_raw(vault, record())
     assert run("new_from_raw.py", vault).returncode == 0

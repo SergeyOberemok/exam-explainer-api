@@ -14,7 +14,9 @@ from claude_exam.api.schemas.jobs import JobMode, JobStage
 # first because the story step orders a question by its difficulty. The decomposition
 # comes before what is built on it: its visual entities (built in code, `entities.py`),
 # which the icons step draws on, the background
-# (how the components it names work, key-free) that the briefing shows, the briefing
+# (how the components it names work, key-free) and the analogy (an everyday picture of
+# the problem, key-free, after the background it mirrors; its payoff, written with the
+# key, right after) that the briefing shows, the briefing
 # (built in code, `briefing.py`), the icons of its entities, the pre-answer flow and the resolution that continues it. The
 # beat (key-free, the line before the question) needs the story's stage and comes after
 # the decomposition, whose answer-only entities its leak check uses. The answer steps
@@ -29,6 +31,8 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
         "decompose",
         "entities",
         "background",
+        "analogy",
+        "analogy_payoff",
         "briefing",
         "beat",
         "icons",
@@ -43,6 +47,8 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
         "decompose",
         "entities",
         "background",
+        "analogy",
+        "analogy_payoff",
         "briefing",
         "icons",
         "flow",
@@ -64,7 +70,11 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
     "entities": ("entities", "compose"),
     # The background (key-free, from the stored decomposition) goes into the briefing,
     # so both are written again, then composed.
-    "background": ("background", "briefing", "compose"),
+    # The analogy reads the background, so it is written again too.
+    "background": ("background", "analogy", "analogy_payoff", "briefing", "compose"),
+    # The analogy (key-free) goes into the briefing and its payoff (with the key) into
+    # the game document's key; then both are composed. The background stays as stored.
+    "analogy": ("analogy", "analogy_payoff", "briefing", "compose"),
     "objectives": ("objectives",),
     "story": ("story", "beat"),
     "beat": ("beat",),

@@ -169,6 +169,8 @@ def _game(game: dict | None) -> dict | None:
         "ask": _text((public.get("ask") or {}).get("text")),
         "map_mermaid": _mermaid(public.get("map")),
         "rule": _text(key.get("rule")),
+        # The line that finishes the briefing's analogy part (`analogy_payoff.py`).
+        "analogy": _text(key.get("analogy")),
         "answer_requirements": _strings(key.get("answer_requirements")),
         "resolution_mermaid": _mermaid(key.get("resolution_flow")),
         "outcomes": outcomes,

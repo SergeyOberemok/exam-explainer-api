@@ -1,16 +1,18 @@
 """No answer key in pre-answer content: every step whose output a player sees before
 answering (the decomposition, the icons, the flow, the answer steps, the background,
-the beat) builds its messages from
+the analogy, the beat) builds its messages from
 `KeyFreeQuestion`, which has no field
 for the key, the feedback or the explanation. Sentinel strings in those fields must
 never reach such a prompt; the steps that may see the key (objectives, story,
-resolution) do get them."""
+resolution, the analogy's payoff) do get them."""
 
 from dataclasses import fields
 
 from test_jobs import decomposition_reply, flow_reply
 
 from claude_exam.api.pipeline import (
+    analogy,
+    analogy_payoff,
     background,
     beat,
     decompose,
@@ -23,6 +25,7 @@ from claude_exam.api.pipeline import (
 )
 from claude_exam.api.pipeline.question_view import KeyFreeQuestion, key_free
 from claude_exam.api.schemas.decomposition import (
+    Analogy,
     DecisionFlow,
     QuestionDecomposition,
 )
@@ -66,6 +69,7 @@ def test_no_pre_answer_prompt_carries_the_key():
     assert leaks(*beat.messages(q, PLACE)) == []
     assert leaks(*option_flows.messages(q, d)) == []
     assert leaks(*background.messages(q, d)) == []
+    assert leaks(*analogy.messages(q, d)) == []
     # Built from the view: the same messages whatever the record it came from holds.
     assert option_flows.input_key(DOC, d) == option_flows.input_key(
         {**DOC, "correct_response": ["a"]}, d
@@ -78,6 +82,8 @@ def test_the_steps_shown_after_answering_do_read_the_key():
     assert EXPLANATION in "\n".join(objectives.messages(DOC))
     assert "CORRECT ANSWER: B" in "\n".join(story.messages({**DOC, "_id": "x"}))
     assert "[CORRECT]" in "\n".join(resolve.resolve_messages(DOC, d, drawn, None))
+    told = Analogy(setup="A cook keeps a card.", mapping=[{"element": "card", "entity_id": "e1"}])
+    assert EXPLANATION in "\n".join(analogy_payoff.messages(DOC, d, told))
 
 
 def test_the_beat_is_not_written_by_the_step_that_reads_the_key():

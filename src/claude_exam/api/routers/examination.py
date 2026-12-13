@@ -385,6 +385,65 @@ async def backfill_background(
     )
 
 
+@router.post("/{question_id}/analogy")
+async def write_analogy(
+    doc: ExaminationDocDep,
+    pipeline: PipelineServiceDep,
+    _exclusive: ExclusiveRunDep,
+    model_id: ModelIdQuery = DEFAULT_MODEL,
+    max_tokens: MaxTokensQuery = None,
+) -> DecompositionRecord:
+    """(Re)write the analogy of a decomposed question: an everyday picture of its
+    problem (key-free, `analogy.py`; shown in the briefing before answering). Its payoff
+    is cleared: write it with `POST /examination/{id}/analogy-payoff`. 404 without a
+    current decomposition, 409 while a job runs. The briefing and the game document are
+    outdated until the next full, analogy or briefing job."""
+    return await pipeline.run_step("analogy", doc, model_id, max_tokens)
+
+
+@router.post("/{question_id}/analogy-payoff")
+async def write_analogy_payoff(
+    doc: ExaminationDocDep,
+    pipeline: PipelineServiceDep,
+    _exclusive: ExclusiveRunDep,
+    model_id: ModelIdQuery = DEFAULT_MODEL,
+    max_tokens: MaxTokensQuery = None,
+) -> DecompositionRecord:
+    """(Re)write the line that finishes a question's analogy with the correct mechanism
+    (`analogy_payoff.py`; part of the answer key). 404 without a current decomposition
+    or before the analogy step ran, 409 while a job runs."""
+    return await pipeline.run_step("analogy_payoff", doc, model_id, max_tokens)
+
+
+@router.post("/analogy/backfill", status_code=202)
+async def backfill_analogy(
+    pipeline: PipelineServiceDep,
+    model_id: ModelIdQuery = DEFAULT_MODEL,
+    only_missing: Annotated[
+        bool,
+        Query(description="Skip questions whose analogy, payoff, briefing and game document are current"),
+    ] = True,
+    source: SourceQuery = None,
+    limit: LimitQuery = None,
+    include_manual: IncludeManualQuery = False,
+) -> BackfillStarted:
+    """
+    Start a background job (mode "analogy") that writes the analogy of decomposed
+    questions and its payoff, rebuilds their briefings and composes their game
+    documents; no other step is asked again. Track it via `GET /examination/jobs/{job_id}`.
+    """
+    return await pipeline.backfill(
+        "analogy",
+        model_id,
+        label="analogy-backfill",
+        only_missing=only_missing,
+        include_manual=include_manual,
+        query={"source": source} if source else None,
+        limit=limit,
+        decomposed_only=True,
+    )
+
+
 @router.post("/{question_id}/resolve")
 async def resolve_question(
     doc: ExaminationDocDep,

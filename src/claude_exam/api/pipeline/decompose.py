@@ -557,6 +557,14 @@ NO_OPTION_FLOWS: dict = {
 # What a record holds of the background (`background.py`) once the decomposition it was
 # written from is gone: written with every decomposition (only).
 NO_BACKGROUND: dict = {"background": None, "background_ica": None, "background_input_key": None}
+# The same for the analogy (`analogy.py`) and its payoff (`analogy_payoff.py`); writing an
+# analogy clears its payoff too.
+NO_ANALOGY: dict = {"analogy": None, "analogy_ica": None, "analogy_input_key": None}
+NO_ANALOGY_PAYOFF: dict = {
+    "analogy_payoff": None,
+    "analogy_payoff_ica": None,
+    "analogy_payoff_input_key": None,
+}
 
 
 async def store_decomposition(
@@ -565,7 +573,8 @@ async def store_decomposition(
     decomposition: QuestionDecomposition,
     meta: CallMeta,
 ) -> DecompositionRecord:
-    """Upsert the decomposition of one question; the entities, briefing, icons, flow,
+    """Upsert the decomposition of one question; the entities, background, analogy,
+    briefing, icons, flow,
     answer steps, resolution and play-out of an earlier decomposition go with it (they
     reference its ids)."""
     stored = await store.upsert(
@@ -578,6 +587,8 @@ async def store_decomposition(
             # Every step built on this decomposition has its own fields and key.
             **NO_ENTITIES,
             **NO_BACKGROUND,
+            **NO_ANALOGY,
+            **NO_ANALOGY_PAYOFF,
             **NO_BRIEFING,
             **NO_ICONS,
             **NO_FLOW,

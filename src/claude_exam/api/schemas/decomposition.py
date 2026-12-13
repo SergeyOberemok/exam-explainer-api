@@ -77,6 +77,8 @@ class PromptEntities(BaseModel):
 
 # "background": how a component the question names works (`pipeline/background.py`),
 # the knowledge a reader needs to judge the options; never about what an answer proposes.
+# "analogy": an everyday situation mirroring the scenario's problem (`pipeline/analogy.py`),
+# stopping before any remedy.
 PartRole = Literal[
     "context",
     "current_state",
@@ -85,6 +87,7 @@ PartRole = Literal[
     "goal",
     "constraint",
     "background",
+    "analogy",
     "ask",
 ]
 
@@ -372,6 +375,30 @@ class Background(BaseModel):
     facts: list[BackgroundFact]
 
 
+class AnalogyLink(BaseModel):
+    """One everyday element of an analogy's setup (its words in the setup) and the id of
+    the scenario entity it stands for."""
+
+    element: str
+    entity_id: str
+
+
+class Analogy(BaseModel):
+    """An everyday situation that mirrors the scenario and what goes wrong in it
+    (`pipeline/analogy.py`): key-free, shown in the briefing before answering, and it
+    stops at the problem. An empty `setup` means the question has none."""
+
+    setup: str
+    mapping: list[AnalogyLink]
+
+
+class AnalogyPayoff(BaseModel):
+    """The line that finishes an analogy with the correct mechanism
+    (`pipeline/analogy_payoff.py`). Part of the answer key; "" without an analogy."""
+
+    text: str
+
+
 class QuestionIcons(BaseModel):
     """The icon step's picks by decomposition id (`icons.py`): every entity of the
     decomposition (concepts included) and every scenario event (an action), plus the
@@ -389,8 +416,8 @@ class QuestionIcons(BaseModel):
 class DecompositionRecord(BaseModel):
     """A `question_decomposition` document: the decomposition and everything built on
     it, so all of it names the same entity ids. Writing the decomposition clears every
-    step built on it (entities, background, briefing, icons, flow, answer steps,
-    resolution, play-out); writing the flow clears the resolution and the play-out, and
+    step built on it (entities, background, analogy and its payoff, briefing, icons,
+    flow, answer steps, resolution, play-out); writing the flow clears the resolution and the play-out, and
     writing the resolution the play-out."""
 
     question_id: str
@@ -431,10 +458,27 @@ class DecompositionRecord(BaseModel):
     background: Background | None = None
     background_ica: CallMeta | None = None
     background_input_key: str | None = None
+    # An everyday analogy of the scenario (`analogy.py`; key-free, shown in the
+    # briefing) and its payoff (`analogy_payoff.py`; sees the key, in the answer key).
+    analogy: Analogy | None = None
+    analogy_ica: CallMeta | None = None
+    analogy_input_key: str | None = None
+    analogy_payoff: AnalogyPayoff | None = None
+    analogy_payoff_ica: CallMeta | None = None
+    analogy_payoff_input_key: str | None = None
     created_at: datetime
     updated_at: datetime
 
-    @field_validator("flow", "resolution", "playout", "option_flows", "background", mode="wrap")
+    @field_validator(
+        "flow",
+        "resolution",
+        "playout",
+        "option_flows",
+        "background",
+        "analogy",
+        "analogy_payoff",
+        mode="wrap",
+    )
     @classmethod
     def _outdated_part_reads_as_none(cls, value, handler):
         # A flow or resolution of an older shape (edges once said from/to) is outdated

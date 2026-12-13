@@ -207,6 +207,7 @@ def card_answer_result(
         rule=key.rule,
         answer_requirements=key.answer_requirements,
         resolution_flow=key.resolution_flow,
+        analogy=key.analogy,
     )
 
 

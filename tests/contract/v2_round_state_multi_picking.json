@@ -250,7 +250,8 @@
         "trigger": "",
         "nodes": [],
         "edges": []
-      }
+      },
+      "analogy": ""
     }
   ],
   "eliminated": [],

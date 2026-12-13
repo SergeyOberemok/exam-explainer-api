@@ -19,6 +19,8 @@ from claude_exam.api.game.domain import difficulty_of, story_of
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import ModelId
 from claude_exam.api.pipeline import (
+    analogy,
+    analogy_payoff,
     background,
     beat,
     briefing,
@@ -246,13 +248,45 @@ _STEPS = (
         needs="decompose",
     ),
     Step(
+        "analogy",
+        "decomposition",
+        "analogy_input_key",
+        # An empty setup is a result too: the step ran.
+        result=lambda r: _decomposition(r).get("analogy_ica"),
+        expected=on_decomposition(
+            lambda doc, r, found: analogy.input_key(
+                doc, found, briefing.read_background(r.decomposition)
+            )
+        ),
+        run=_model_step(analogy.analogy_and_store),
+        needs="decompose",
+    ),
+    Step(
+        "analogy_payoff",
+        "decomposition",
+        "analogy_payoff_input_key",
+        # Stored as {"text": ""} without a setup (no call), so a dict marks it run.
+        result=lambda r: _decomposition(r).get("analogy_payoff"),
+        expected=on_decomposition(
+            lambda doc, r, found: analogy_payoff.input_key(
+                doc, found, briefing.read_analogy(r.decomposition)
+            )
+        ),
+        run=_model_step(analogy_payoff.payoff_and_store),
+        needs="analogy",
+        chained=True,
+    ),
+    Step(
         "briefing",
         "decomposition",
         "briefing_input_key",
         result=lambda r: _decomposition(r).get("parts"),
         expected=on_decomposition(
             lambda doc, r, found: briefing.input_key(
-                doc, found, briefing.read_background(r.decomposition)
+                doc,
+                found,
+                briefing.read_background(r.decomposition),
+                briefing.read_analogy(r.decomposition),
             )
         ),
         run=_code_step(briefing.briefing_and_store),

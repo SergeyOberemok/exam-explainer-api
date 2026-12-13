@@ -7,7 +7,8 @@ draws the flow of the stored decomposition). The objectives and story steps have
 form: their stored records are used (the beat is written on the stored story's stage).
 A dry decomposition clears what is built on it, as storing it would: the `entities` step
 builds the entities and the `briefing` step the briefing (no model call either), with the
-background a dry `background` step wrote (else the stored one). The entities are shown
+background and analogy a dry `background` / `analogy` step wrote (else the stored ones).
+A dry `analogy_payoff` finishes this run's (or the stored) analogy. The entities are shown
 with the icons of this run or the stored ones laid over them (`Result.drawn_entities`).
 """
 
@@ -18,9 +19,16 @@ from typing import NamedTuple
 from claude_exam.api.errors import ApiError
 from claude_exam.api.game.domain import answers_of, correct_indices, story_of
 from claude_exam.api.llm.service import InterrogationService
+from claude_exam.api.pipeline.analogy import analogy_item
+from claude_exam.api.pipeline.analogy_payoff import payoff_item, read_payoff
 from claude_exam.api.pipeline.background import background_item, background_warnings
 from claude_exam.api.pipeline.beat import beat_item
-from claude_exam.api.pipeline.briefing import briefing_warnings, parts_from, read_background
+from claude_exam.api.pipeline.briefing import (
+    briefing_warnings,
+    parts_from,
+    read_analogy,
+    read_background,
+)
 from claude_exam.api.pipeline.compose import compose as compose_document
 from claude_exam.api.pipeline.decompose import (
     decompose_item,
@@ -48,6 +56,8 @@ from claude_exam.api.scenario_catalog import (
     text_hash,
 )
 from claude_exam.api.schemas.decomposition import (
+    Analogy,
+    AnalogyPayoff,
     Background,
     DecisionFlow,
     OptionFlows,
@@ -67,6 +77,10 @@ class Result:
         self.parts: list[SemanticPart] = []
         # How the components the question names work (`background.py`).
         self.background: Background | None = None
+        # An everyday picture of the problem (`analogy.py`; None: none, or not run) and
+        # the line that finishes it (`analogy_payoff.py`; "" without one).
+        self.analogy: Analogy | None = None
+        self.analogy_payoff: str = ""
         self.entities: PromptEntities | None = None
         # The icon picks by id (entities and actions), as the icon step stores them.
         self.icons: QuestionIcons | None = None
@@ -99,6 +113,8 @@ class Result:
             "semantic": self.decomposition.model_dump(),
             "parts": [p.model_dump() for p in self.parts],
             "background": self.background.model_dump() if self.background is not None else None,
+            "analogy": self.analogy.model_dump() if self.analogy is not None else None,
+            "analogy_payoff": AnalogyPayoff(text=self.analogy_payoff).model_dump(),
             "entities": entities.model_dump(),
             "icons": self.icons.model_dump() if drawn else None,
             "icons_ica": {"dry": True} if drawn else None,
@@ -128,6 +144,8 @@ class Result:
                 result.parts = []
             result.entities = stored_entities(decomposition)
             result.background = read_background(decomposition)
+            result.analogy = read_analogy(decomposition)
+            result.analogy_payoff = read_payoff(decomposition)
             try:
                 result.icons = QuestionIcons.model_validate(decomposition["icons"]) if decomposition.get("icons") else None
             except ValueError:
@@ -156,6 +174,8 @@ class Result:
             "decomposition": dump(self.decomposition),
             "parts": [p.model_dump(mode="json") for p in self.parts],
             "background": dump(self.background),
+            "analogy": dump(self.analogy),
+            "analogy_payoff": self.analogy_payoff,
             "entities": dump(self.drawn_entities()),
             "icons": dump(self.icons),
             "flow": dump(self.flow),
@@ -207,6 +227,8 @@ async def _decompose(c: DryCall):
     r.decomposition, meta = await decompose_item(c.llm, c.doc, c.model)
     r.parts = []
     r.background = None
+    r.analogy = None
+    r.analogy_payoff = ""
     r.entities = PromptEntities()
     r.icons = None
     r.flow = r.resolution = r.playout = None
@@ -227,9 +249,26 @@ async def _background(c: DryCall):
     return meta
 
 
+async def _analogy(c: DryCall):
+    r = c.result
+    need(r.decomposition, "a decomposition")
+    analogy, meta = await analogy_item(c.llm, c.doc, r.decomposition, c.model, background=r.background)
+    r.analogy = analogy if analogy.setup else None
+    r.analogy_payoff = ""
+    return meta
+
+
+async def _analogy_payoff(c: DryCall):
+    r = c.result
+    need(r.decomposition, "a decomposition")
+    payoff, meta = await payoff_item(c.llm, c.doc, r.decomposition, r.analogy, c.model)
+    r.analogy_payoff = payoff.text
+    return meta
+
+
 async def _briefing(c: DryCall):
     need(c.result.decomposition, "a decomposition")
-    c.result.parts = parts_from(c.result.decomposition, c.q, c.result.background)
+    c.result.parts = parts_from(c.result.decomposition, c.q, c.result.background, c.result.analogy)
     c.warnings.extend(briefing_warnings(c.result.decomposition, c.q))
     return None
 
@@ -310,6 +349,8 @@ _DRY = {
     "decompose": _decompose,
     "entities": _entities,
     "background": _background,
+    "analogy": _analogy,
+    "analogy_payoff": _analogy_payoff,
     "briefing": _briefing,
     "beat": _beat,
     "icons": _icons,

@@ -9,7 +9,8 @@ The document is shaped for how a player meets the question (`schemas.game.GameCa
 
 1. `briefing`: the question's semantic parts in the order context, current state,
    constraint, problem, consequence, background (how the components the question
-   names work, `background.py`), goal, shown one by one, then the `ask`.
+   names work, `background.py`), analogy (an everyday picture of the problem,
+   `analogy.py`), goal, shown one by one, then the `ask`.
 2. `tools`: one per answer: its text, what it proposes (`label`, the decomposition's
    unjudged `answer_options[].mechanism`), the `cast` members it is made of
    (`components`: concepts included, which tell the answers apart) and the steps it
@@ -66,6 +67,8 @@ from claude_exam.api.icon_catalog import (
 )
 from claude_exam.api.kinds import kind_of
 from claude_exam.api.pipeline import hold
+from claude_exam.api.pipeline.analogy_payoff import read_payoff
+from claude_exam.api.pipeline.briefing import read_analogy
 from claude_exam.api.pipeline.decompose import (
     has_flow,
     has_resolution,
@@ -110,6 +113,8 @@ BRIEFING_ORDER = (
     # How the components the question names work (`background.py`): what the reader
     # needs to know, just before the goal and the ask.
     "background",
+    # An everyday picture of the problem (`analogy.py`), after the facts it mirrors.
+    "analogy",
     "goal",
 )
 
@@ -142,6 +147,19 @@ def _resolution(doc: dict, record: dict) -> Resolution | None:
         return None
     resolution.options = options
     return resolution
+
+
+def _shown_payoff(record: dict, briefing: list) -> str:
+    """The analogy's payoff, only when the briefing shows the setup it finishes ("" when
+    the briefing dropped the setup as a leak, or is older than the stored analogy): a
+    payoff for a picture the player never saw explains nothing."""
+    analogy = read_analogy(record)
+    if analogy is None:
+        return ""
+    setup = analogy.setup.strip()
+    if not any(p.role == "analogy" and p.text.strip() == setup for p in briefing):
+        return ""
+    return read_payoff(record)
 
 
 def _playouts(record: dict, count: int) -> dict[int, OptionPlayout]:
@@ -314,7 +332,11 @@ def compose(
         win=lines["win"],
         fail=lines["fail"],
         resolution_flow=game_flow(resolution.flow.model_dump()),
+        analogy=_shown_payoff(decomposition, briefing),
     )
+    # Without a payoff the key is dumped as before the analogy existed, so the documents
+    # of questions without one keep their input key (`key_of`).
+    key_dump = key.model_dump(exclude={"analogy"} if not key.analogy else None)
     return {
         "section": card.section,
         "assessment_type": card.assessment_type,
@@ -326,7 +348,7 @@ def compose(
         "difficulty": card.difficulty,
         "count": count,
         "public": card.model_dump(),
-        "key": key.model_dump(),
+        "key": key_dump,
     }, []
 
 

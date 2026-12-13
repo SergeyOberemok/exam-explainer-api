@@ -93,6 +93,10 @@ Chapter {{chapter_link}} · stage {{stage}} · objectives {{objectives_inline}}
 ### Resolution
 **Rule:** {{rule}}
 
+<!-- analogy -->
+**Analogy:** {{analogy_payoff}}
+
+<!-- /analogy -->
 <!-- requirements -->
 - {{requirement}}
 <!-- /requirements -->

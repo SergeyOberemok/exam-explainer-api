@@ -446,6 +446,9 @@ class GameCardKey(BaseModel):
     fail: str = ""
     # The map continued with the correct mechanism (nodes and edges marked `added`).
     resolution_flow: GameFlow = Field(default_factory=lambda: GameFlow())
+    # The line that finishes the briefing's analogy with the correct mechanism
+    # (`pipeline/analogy_payoff.py`; "" without one). Stored only when there is one.
+    analogy: str = ""
 
 
 class GameCardList(BaseModel):
@@ -516,6 +519,9 @@ class GameCardAnswerResult(BaseModel):
     rule: str = ""
     answer_requirements: list[str] = []
     resolution_flow: GameFlow = Field(default_factory=lambda: GameFlow())
+    # The line that finishes the briefing's `analogy` part with the correct mechanism
+    # ("" without an analogy, and before a multi-select question is scored).
+    analogy: str = ""
 
 
 class GameRoundEliminated(BaseModel):

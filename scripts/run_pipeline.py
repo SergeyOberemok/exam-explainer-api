@@ -133,7 +133,7 @@ def print_step(step: dict) -> None:
     extra = ""
     if "tokens" in step:
         extra = f"  {step['tokens']} tokens  {step['seconds']}s"
-    print(f"  {step['stage']:<11}{step['status']}{extra}")
+    print(f"  {step['stage']:<15}{step['status']}{extra}")
     for warning in step.get("warnings") or ():
         print(f"      warning: {warning}")
     if step.get("detail"):
@@ -178,6 +178,14 @@ def show(doc: dict, result: Result) -> None:
             print(f"  {fact.text}  [{', '.join(fact.entity_ids)}]")
         if not result.background.facts:
             print("  (no facts)")
+
+    if result.analogy is not None:
+        print("\nANALOGY")
+        print(f"  setup:  {result.analogy.setup}")
+        for link in result.analogy.mapping:
+            print(f"    {link.element} -> {link.entity_id}")
+        if result.analogy_payoff:
+            print(f"  payoff: {result.analogy_payoff}  (after answering)")
 
     if result.parts:
         print("\nPARTS")

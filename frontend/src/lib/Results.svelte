@@ -84,6 +84,18 @@
     {/snippet}
   </Panel>
 
+  <!-- `Analogy`: an everyday picture of the problem (key-free, in the briefing) and its
+       payoff (written with the key, shown only after answering). -->
+  <Panel id="analogy" title="Analogy (setup before, payoff after answering)" {source} value={r.analogy}>
+    {#snippet children(a)}
+      <p>{a.setup}</p>
+      <Table headers={["everyday element", "stands for"]} cell={chipCell}
+        rows={a.mapping.map((x) => [x.element, { chip: x.entity_id }])} />
+      <h3>Payoff (after answering)</h3>
+      <p>{r.analogy_payoff || "Not written yet: run the analogy_payoff step."}</p>
+    {/snippet}
+  </Panel>
+
   <Panel id="entities" title="Actors / entities" {source} value={r.entities}>
     {#snippet children(e)}
       <h3>Question</h3>

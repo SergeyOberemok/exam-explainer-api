@@ -210,7 +210,7 @@ def test_the_step_is_optional_and_comes_between_the_decomposition_and_the_briefi
     assert "background" in OPTIONAL_STAGES
     full = STAGES["full"]
     assert full.index("decompose") < full.index("background") < full.index("briefing")
-    assert STAGES["background"] == ("background", "briefing", "compose")
+    assert STAGES["background"] == ("background", "analogy", "analogy_payoff", "briefing", "compose")
     assert batch._NEEDS["background"] == "decompose"
     assert "background" in DRY_STAGES
     assert set(decompose.NO_BACKGROUND) == {"background", "background_ica", "background_input_key"}
@@ -291,7 +291,7 @@ async def test_the_backfill_rebuilds_the_briefing_and_composes():
     for record in db["question_decomposition"].docs:
         record.update(background=None, background_ica=None, background_input_key=None)
     got = client_for(mongo, ica).post("/examination/background/backfill")
-    assert got.status_code == 202 and ica.calls == ["background"]
+    assert got.status_code == 202 and ica.calls == ["background", "analogy"]
     card = GameCard.model_validate(db["game_question"].docs[0]["public"])
     assert [p.text for p in card.briefing if p.role == "background"] == [FACT]
 

@@ -37,7 +37,7 @@ from claude_exam.api.objective_catalog import for_section, normalize_section
 from claude_exam.api.pipeline import compose, decompose, hold
 from claude_exam.api.pipeline import keys as pipeline_keys
 from claude_exam.api.pipeline.background import background_warnings
-from claude_exam.api.pipeline.briefing import briefing_warnings, read_background
+from claude_exam.api.pipeline.briefing import briefing_warnings, read_analogy, read_background
 from claude_exam.api.pipeline.flow import leak_warning
 from claude_exam.api.pipeline.records import Records
 from claude_exam.api.pipeline.option_flows import option_flows_warnings
@@ -96,6 +96,7 @@ def main() -> int:
     telling: list[tuple[str, str]] = []
     unbriefed: list[tuple[str, str]] = []
     with_background = 0
+    with_analogy = 0
     telling_background: list[tuple[str, str]] = []
     views: Counter = Counter()
 
@@ -142,6 +143,8 @@ def main() -> int:
                     (question_id, w)
                     for w in background_warnings(doc, stored, correct_indices(doc))
                 ]
+        # Read the setups of a backfill: no word check can tell a paraphrase of the fix.
+        with_analogy += found is not None and read_analogy(record) is not None
         if found is not None:
             unbriefed += [(question_id, w) for w in briefing_warnings(found, key_free(doc))]
         held += hold.is_held(doc)
@@ -161,12 +164,13 @@ def main() -> int:
     print(f"{len(docs)} questions" + (f" from {source}" if source else "") + f", {unplayable} the game cannot play"
           + (f", {held} held for manual processing (not played yet)" if held else "")
           + (f", {not_composed} without a game document (not served)" if not_composed else "") + "\n")
-    print(f"  {'step':<12}{'current':>9}{'outdated':>10}{'missing':>9}")
+    print(f"  {'step':<16}{'current':>9}{'outdated':>10}{'missing':>9}")
     for stage in REPORTED:
         c = states[stage]
-        print(f"  {stage:<12}{c['current']:>9}{c['outdated']:>10}{c['missing']:>9}")
+        print(f"  {stage:<16}{c['current']:>9}{c['outdated']:>10}{c['missing']:>9}")
     print("\n  difficulty: " + ", ".join(f"{d or 'untagged'}: {difficulty[d]}" for d in (1, 2, 3, 0)))
     print(f"  questions with background facts: {with_background}")
+    print(f"  questions with an analogy: {with_analogy}")
     print("  flow views: " + (", ".join(f"{v} {c}" for v, c in views.most_common()) or "(none)"))
 
     todo = sum(states[s]["outdated"] + states[s]["missing"] for s in STAGES["full"])

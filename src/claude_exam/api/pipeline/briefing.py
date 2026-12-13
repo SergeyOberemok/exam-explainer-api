@@ -31,6 +31,11 @@ goal: they are always shown, outside `FILL_PARTS` and `MAX_PARTS`, so they never
 out a scenario fact; one that leaks or repeats a part shown is dropped. They enter the
 input key only when there are some, so a question without a background keeps the key it
 had before the step existed.
+
+The question's analogy (`analogy.py`: an everyday situation mirroring the problem,
+written key-free, stopping before any remedy) follows as one `analogy` part, after the
+background and before the goal, under the same terms: outside the caps, dropped when it
+leaks, in the input key only when there is one.
 """
 
 import json
@@ -48,6 +53,7 @@ from claude_exam.api.pipeline.question_view import (
 from claude_exam.api.pipeline.records import DecompositionRepository
 from claude_exam.api.pipeline.step_key import step_key
 from claude_exam.api.schemas.decomposition import (
+    Analogy,
     Background,
     DecompositionRecord,
     QuestionDecomposition,
@@ -280,6 +286,39 @@ def read_background(record: dict | None) -> Background | None:
         return None
 
 
+def read_analogy(record: dict | None) -> Analogy | None:
+    """The stored analogy of a decomposition record (`analogy.py`; None without one, a
+    malformed one, or an empty setup: there is nothing to show)."""
+    stored = (record or {}).get("analogy")
+    if not stored:
+        return None
+    try:
+        analogy = Analogy.model_validate(stored)
+    except ValueError:
+        return None
+    return analogy if analogy.setup.strip() else None
+
+
+def _analogy_part(
+    analogy: Analogy | None,
+    decomposition: QuestionDecomposition,
+    question: KeyFreeQuestion,
+) -> list[SemanticPart]:
+    """The analogy as a briefing part ([] without one, or when it leaks: the wide set,
+    as its gate); its entities are the ones its mapping names."""
+    if analogy is None or not analogy.setup.strip():
+        return []
+    text = analogy.setup.strip()
+    if leak(text, answer_only(question, decomposition)):
+        return []
+    ids = {e.id for e in scenario_view(decomposition, question).entities}
+    named: list[str] = []
+    for link in analogy.mapping:
+        if link.entity_id in ids and link.entity_id not in named:
+            named.append(link.entity_id)
+    return [SemanticPart(role="analogy", text=text, entity_ids=named)]
+
+
 def _background_parts(
     background: Background | None,
     decomposition: QuestionDecomposition,
@@ -310,10 +349,11 @@ def parts_from(
     decomposition: QuestionDecomposition,
     question: KeyFreeQuestion,
     background: Background | None = None,
+    analogy: Analogy | None = None,
 ) -> list[SemanticPart]:
     """The briefing: the chosen facts (see the module doc) as semantic parts, each with
-    the ids of the entities its text names, the background before the goals, then the
-    ask."""
+    the ids of the entities its text names, the background and the analogy before the
+    goals, then the ask."""
     view = scenario_view(decomposition, question)
     chosen, ask, _, _ = _select(decomposition, question)
     facts = [
@@ -321,6 +361,7 @@ def parts_from(
         for f in chosen
     ]
     extra = _background_parts(background, decomposition, question, [ask, *(f.text for f in chosen)])
+    extra += _analogy_part(analogy, decomposition, question)
     goals = next((i for i, p in enumerate(facts) if p.role == "goal"), len(facts))
     parts = [*facts[:goals], *extra, *facts[goals:]]
     parts.append(SemanticPart(role="ask", text=ask, entity_ids=_mentioned(ask, view.entities)))
@@ -342,17 +383,25 @@ def briefing_warnings(decomposition: QuestionDecomposition, question: KeyFreeQue
 
 
 def input_key(
-    doc: dict, decomposition: QuestionDecomposition, background: Background | None = None
+    doc: dict,
+    decomposition: QuestionDecomposition,
+    background: Background | None = None,
+    analogy: Analogy | None = None,
 ) -> str:
     """The input key of the briefing built from `decomposition` (`step_key.py`): the
-    decomposition and the key-free question it is checked against, and the background
-    when it has facts (without, the key is the one from before the background step)."""
+    decomposition and the key-free question it is checked against, the background when
+    it has facts and the analogy when it has a setup (without them, the key is the one
+    from before those steps)."""
     q = key_free(doc)
     extra = (
         [json.dumps(background.model_dump(mode="json"), sort_keys=True, ensure_ascii=False)]
         if background is not None and background.facts
         else []
     )
+    if analogy is not None and analogy.setup.strip():
+        extra.append(
+            "analogy:" + json.dumps(analogy.model_dump(mode="json"), sort_keys=True, ensure_ascii=False)
+        )
     return step_key(
         CODE_VERSION,
         json.dumps(decomposition.model_dump(mode="json"), sort_keys=True, ensure_ascii=False),
@@ -371,13 +420,15 @@ async def briefing_and_store(store: DecompositionRepository, doc: dict) -> Decom
     if decomposition is None:
         raise MissingInput("question has no current decomposition")
     background = read_background(record)
+    analogy = read_analogy(record)
     stored = await store.set_if_unchanged(
         record,
         {
             "parts": [
-                p.model_dump() for p in parts_from(decomposition, key_free(doc), background)
+                p.model_dump()
+                for p in parts_from(decomposition, key_free(doc), background, analogy)
             ],
-            "briefing_input_key": input_key(doc, decomposition, background),
+            "briefing_input_key": input_key(doc, decomposition, background, analogy),
         },
         conflict="decomposition changed while the briefing was built; retry",
     )

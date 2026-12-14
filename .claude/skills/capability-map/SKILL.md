@@ -11,7 +11,7 @@ The map is curated, not derived. Claude decides where each hub goes; the scripts
 | --- | --- | --- |
 | Placement | vault `Wiki/capability_map.json`: `updated`, `root`, `domains` [`key`, `title`, `summary`, `capabilities` [`title`, `problems` (hub keys)]], `relations` [`source`, `target`, `label`] | Claude (this skill) |
 | Diagrams | vault `Wiki/Synthesis/Claude capability map.md`, between the generated markers | `build_wiki.py` |
-| Page prose | the same page: frontmatter `summary`, the blockquote, "Where the bank is thin", "Open issues" | Claude |
+| Page prose | the same page: frontmatter `summary`, the blockquote, "Neighbourhoods", "Where the bank is thin", "Open issues" | Claude |
 | Stored map | DB `capability_map`, served by `GET /v2/game/capability-map` | `push_findings.py` |
 | Copy in raw | vault `raw/_capability_map.json` (never edit) | `export_raw.py` |
 
@@ -44,6 +44,7 @@ When several hubs are unplaced, or a domain is revived or added, ask the user be
 
 ## 3. Edit `Wiki/capability_map.json`
 
+- **List order is nearness.** Domains form a ring (the last is next to the first), and each domain sits between its most similar neighbours; capabilities and hubs follow the same rule, the ends facing the neighbouring domain. Put a new domain, capability or hub beside its nearest one by `distances` (`case` and `answer` scores averaged; the MCP tool cuts the pair list, so for every pair call `claude_exam.rag.distances.distances` with a large `limit`). Treat differences under about 0.01 as ties. The push stores domain order, so the game's map follows it.
 - Edit it with a small script (`json.load`, change, `json.dump(..., ensure_ascii=False, indent=2)` with a trailing newline and LF line endings) or by hand. Keep the existing fields and key order, and set `updated` to today.
 - When a domain gains or loses a capability, update its `summary` (one sentence; the game shows it).
 - Relations mean "target builds on source". Use domain keys and a short label. The push refuses:
@@ -71,6 +72,7 @@ When several hubs are unplaced, or a domain is revived or added, ask the user be
 
 Edit `Wiki/Synthesis/Claude capability map.md` outside the generated markers, keeping its line endings:
 - The frontmatter `summary` and the blockquote: the domain and hub counts. Change `updated` too.
+- **Neighbourhoods**: the ring of domains with each link's score, and the closest hub pairs across domains (read the hubs first). Refresh it when the order or the hubs change. These links are similarity, never `relations`.
 - **Open issues**:
   - what this iteration changed (domains revived or added, new capabilities, moves);
   - hubs between two domains, each with its scores and why it was kept or moved;

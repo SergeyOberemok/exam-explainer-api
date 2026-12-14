@@ -1,0 +1,11 @@
+# Search index: derived from the notes, rebuilt with `python -m claude_exam.rag index`.
+.rag/
+
+# Obsidian's window layout and deleted files: per machine.
+.obsidian/workspace*.json
+.trash/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

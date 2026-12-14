@@ -174,6 +174,38 @@ def test_a_verdict_word_the_question_uses_may_be_used():
     assert "judges" in errors(relabelled(option=0, label="The team picks the best one"), doc)
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A workshop has a thick, fixed checklist for one kind of job.",
+        "A clerk fills out one fixed order form.",
+        "The old form has a fixed prep-time box.",
+        "A taster marks each dish pass or fail from a checklist.",
+        "A pass/fail check runs nightly.",
+    ],
+)
+def test_fixed_before_a_noun_and_a_pass_or_fail_grade_are_not_verdicts(text):
+    assert option_flows.verdict_words(text, "") == []
+
+
+@pytest.mark.parametrize(
+    ("text", "word"),
+    [
+        ("The bug is fixed now.", "fixed"),
+        ("They fixed it overnight.", "fixed"),
+        ("The fix works.", "fix"),
+        ("This fixes the leak.", "fixes"),
+        ("Some cooks fail every time.", "fail"),
+        ("The job failed.", "failed"),
+    ],
+)
+def test_fixed_as_a_verb_and_fail_alone_still_judge(text, word):
+    assert option_flows.verdict_words(text, "") == [word]
+    # A question that uses the word lets the text use it, "fix" in any form.
+    allowed = "the team fixed it, and some runs fail"
+    assert option_flows.verdict_words(text, allowed) == []
+
+
 def test_an_answer_is_drawn_from_its_own_text_only():
     found = errors(relabelled(option=0, label="The team switches to plan mode"))
     assert "answer A" in found and "only another answer mentions" in found

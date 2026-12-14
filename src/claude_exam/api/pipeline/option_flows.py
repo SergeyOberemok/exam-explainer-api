@@ -101,7 +101,8 @@ VERDICT_WORDS: tuple[str, ...] = (
     r"ideal(?:ly)?",
     r"recommended",
     r"preferred",
-    r"fix(?:es|ed)?",
+    # "fixed" only as a verb or predicate: see `_FIXED_VERDICT`.
+    r"fix(?:es)?",
     r"solv(?:e|es|ed|ing)",
     r"solution",
     r"resolv(?:e|es|ed)",
@@ -113,6 +114,27 @@ VERDICT_WORDS: tuple[str, ...] = (
     r"problem solved",
 )
 _VERDICT = [re.compile(rf"\b{w}\b", re.IGNORECASE) for w in VERDICT_WORDS]
+# "fixed" judges only as a verb or a predicate ("the bug is fixed", "they fixed it");
+# before a noun it means unchanging ("a thick, fixed checklist", "one fixed order form").
+_FIXED_VERDICT = re.compile(
+    r"\b(?:is|are|was|were|be|been|being|get|gets|got|gotten|has|have|had|now|finally)"
+    r"\s+(?:(?:\w+ly|now|already|been|then)\s+)?fixed\b"
+    r"|\bfixed\s+(?:it|them|this|that|these|those|the|a|an|its|their|by|with|now)\b",
+    re.IGNORECASE,
+)
+_FIXED = re.compile(r"\bfixed\b", re.IGNORECASE)
+# What lets a text use "fix", "fixes" or "fixed": the scenario using any of them.
+_FIX_ANY = re.compile(r"\bfix(?:es|ed)?\b", re.IGNORECASE)
+# Each verdict pattern with what lets a text use it (the same pattern but for "fix").
+_VERDICT_ALLOWED = [
+    (p, _FIX_ANY if p.pattern == r"\bfix(?:es)?\b" else p) for p in _VERDICT
+]
+# A grade named as such, not a verdict: "mark each dish pass or fail", "a pass/fail check".
+_PASS_OR_FAIL = re.compile(
+    r"\bpass(?:es|ed)?\s*(?:or|/|-|and)\s*fail(?:s|ed)?\b"
+    r"|\bfail(?:s|ed)?\s*(?:or|/|-|and)\s*pass(?:es|ed)?\b",
+    re.IGNORECASE,
+)
 # "Option B", "answer C": a diagram is about its own answer, never about another.
 _LETTERS = re.compile(r"\b(?i:option|answer|choice|strategy)s? +[A-J]\b")
 
@@ -244,12 +266,17 @@ def _texts(option: OptionFlow) -> list[tuple[str, str]]:
 
 
 def verdict_words(text: str, allowed: str) -> list[str]:
-    """The verdict or outcome words of `text` that `allowed` does not use."""
+    """The verdict or outcome words of `text` that `allowed` does not use. "fixed"
+    before a noun and "pass or fail" as a grade are not verdicts."""
+    text = _PASS_OR_FAIL.sub(" ", text)
     found = []
-    for pattern in _VERDICT:
+    for pattern, allowed_by in _VERDICT_ALLOWED:
         match = pattern.search(text)
-        if match and not pattern.search(allowed):
+        if match and not allowed_by.search(allowed):
             found.append(match.group(0))
+    match = _FIXED_VERDICT.search(text)
+    if match and not _FIX_ANY.search(allowed):
+        found.append(_FIXED.search(match.group(0)).group(0))
     return found
 
 

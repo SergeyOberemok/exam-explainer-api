@@ -16,6 +16,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
+from claude_exam.rag import distances as rag_distances
 from claude_exam.rag import search as rag_search
 from claude_exam.rag.embed import Embedder, EmbedError
 from claude_exam.rag.indexer import status_report
@@ -26,6 +27,7 @@ from claude_exam.vault_mcp.freshness import IndexGuard
 from claude_exam.vault_mcp.models import (
     CatalogOut,
     ChapterOut,
+    DistancesResult,
     GroupOut,
     GroupsResult,
     HitOut,
@@ -52,7 +54,9 @@ over the questions), `overview` and `index`.
 Use `search` first (hybrid keyword + meaning, one hit per note), then `get_note` on a
 hit's `path` to read it (`sections` keeps only some headings, e.g. ["Play-through"]).
 `similar` finds the notes nearest to one; `groups` clusters notes or wrong-answer
-beliefs across questions; `catalog` lists chapters, stages and objectives with counts
+beliefs across questions; `distances` measures how near the problem hubs, capability-map
+domains, categories, objectives or chapters are (cohesion, misfits, closest pairs, where
+ungrouped items would go); `catalog` lists chapters, stages and objectives with counts
 (their titles are the `chapter` / `objective` filters). `get_raw` gives one question as
 structured JSON, as exported from the database (key, objectives, story, and the game
 play-through under `game`).
@@ -348,6 +352,51 @@ def build_server(
             stats={k: float(v) for k, v in stats.items()},
             index=prepared.info,
             warnings=prepared.warnings,
+        )
+
+    @mcp.tool(title="How near groups are", annotations=READ)
+    def distances(
+        by: Annotated[
+            Literal["problem", "capability", "domain", "category", "objective", "chapter"],
+            Field(
+                description="problem: hubs of Wiki/problems.json over their questions; "
+                "domain / capability: the capability map over its hubs; category, "
+                "objective (main), chapter: over question notes."
+            ),
+        ] = "problem",
+        section_kind: SectionKind = None,
+        wrong_only: WrongOnly = False,
+        group: Annotated[
+            str | None, Field(description="Only what concerns this group (its title).")
+        ] = None,
+        nearest: Annotated[int, Field(ge=1, le=10)] = 3,
+        limit: Annotated[
+            int, Field(ge=1, le=200, description="Most misfits and pairs returned.")
+        ] = 30,
+    ) -> DistancesResult:
+        """How near or far apart the vault's groups are: each group's cohesion and nearest
+        groups, members nearer another group than their own (with themselves left out of
+        their own: `misfits`), the closest group pairs (merge or contrast candidates) and
+        the nearest groups of each ungrouped item (`no_close_group` when none is close).
+        section_kind="case" or "answer" compares by the problem posed; "option" or
+        "misconception" by shared distractors. Suggestions only: read before acting."""
+        with guard.lock:
+            prepared = guard.prepare()
+            try:
+                report = rag_distances.distances(
+                    index,
+                    vault,
+                    by=by,
+                    section_kind=section_kind,
+                    wrong_only=wrong_only,
+                    group=group,
+                    nearest=nearest,
+                    limit=limit,
+                )
+            except (LookupError, ValueError) as exc:
+                raise ToolError(str(exc)) from exc
+        return DistancesResult(
+            **report.as_dict(), index=prepared.info, warnings=prepared.warnings
         )
 
     @mcp.tool(title="Read a note", annotations=READ)

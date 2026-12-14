@@ -251,6 +251,34 @@ async def test_similar_and_groups(vault, index):
 
 
 @pytest.mark.anyio
+async def test_distances(vault, index):
+    (vault / "Wiki" / "problems.json").write_text(
+        json.dumps(
+            {
+                "problems": [
+                    {"title": "Subagents", "questions": [SUBAGENT["id"]]},
+                    {"title": "Tokens", "questions": [TOKEN["id"]]},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    async with client(vault, index, DownEmbedder()) as c:
+        out = (await c.call_tool("distances", {"by": "problem"})).structured_content
+        one = (
+            await c.call_tool("distances", {"by": "problem", "group": "Tokens"})
+        ).structured_content
+        unknown = await c.call_tool("distances", {"group": "nope"})
+    assert out["by"] == "problem" and {g["group"] for g in out["groups"]} == {
+        "Subagents",
+        "Tokens",
+    }
+    assert out["pairs"][0]["score"] <= 1 and out["stats"]["grouped"] == 2
+    assert [g["group"] for g in one["groups"]] == ["Tokens"]
+    assert unknown.is_error
+
+
+@pytest.mark.anyio
 async def test_index_status(vault, index):
     async with client(vault, index) as c:
         out = (await c.call_tool("index_status", {})).structured_content

@@ -5,6 +5,9 @@
   search "<query>" [filters]          hybrid search; one hit per note
   similar <note id | path | title | chunk id> [filters]
   groups [--level note|chunk] [--wrong-only] [--threshold T] [--min-notes N] [--stats]
+  distances [--by problem|capability|domain|category|objective|chapter] [--group G]
+                                      cohesion, nearest groups, misfits, merge pairs,
+                                      placement of ungrouped items
 
 Filters: --kind (question, objective, chapter, problem, story, synthesis, overview, index),
 --chapter, --objective, --section-kind (case, answer, option, misconception,
@@ -19,6 +22,7 @@ import json
 import logging
 import sys
 
+from claude_exam.rag.distances import BY, distances
 from claude_exam.rag.embed import EmbedError, OllamaEmbedder
 from claude_exam.rag.indexer import outdated, status_report, sync
 from claude_exam.rag.search import MODES, groups, search, similar
@@ -98,6 +102,17 @@ def _parser() -> argparse.ArgumentParser:
         "--stats", action="store_true", help="only print the similarity distribution"
     )
     _filters(g)
+
+    d = sub.add_parser(
+        "distances",
+        parents=[common],
+        help="how near the problem hubs, map domains, categories ... are",
+    )
+    d.add_argument("--by", choices=BY, default="problem")
+    d.add_argument("--group", help="only what concerns this group")
+    d.add_argument("--nearest", type=int, default=3)
+    _filters(d)
+    d.set_defaults(limit=30)
     return parser
 
 
@@ -109,6 +124,28 @@ def _print_hits(hits) -> None:
         )
         print(f"    {hit.path}  #{hit.chunk_id}")
         print(f"    {hit.text}")
+
+
+def _near(nears) -> str:
+    return "; ".join(f"{n.group} {n.score:.3f}" for n in nears)
+
+
+def _print_distances(report) -> None:
+    print("stats:", report.stats)
+    print(f"\n## Groups by {report.by} (cohesion, nearest)")
+    for g in report.groups:
+        print(f"  - {g.group} ({g.size}) cohesion {g.cohesion} · near: {_near(g.nearest)}")
+    print("\n## Misfits (nearer another group than their own, left out)")
+    for m in report.misfits:
+        print(f"  - +{m.margin:.3f} {m.title} · {m.group} {m.own:.3f} → {m.best.group} {m.best.score:.3f}")
+    print("\n## Closest pairs")
+    for p in report.pairs:
+        shared = f" · shared {len(p.shared)}" if p.shared else ""
+        print(f"  - {p.score:.3f} {p.a} ~ {p.b}{shared}")
+    print("\n## Ungrouped: nearest groups")
+    for p in report.placements:
+        flag = " · NO CLOSE GROUP" if p.no_close_group else ""
+        print(f"  - {p.title}: {_near(p.nearest)}{flag}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -200,6 +237,22 @@ def main(argv: list[str] | None = None) -> int:
                 wrong_only=args.wrong_only,
                 limit=args.limit,
             )
+        elif args.command == "distances":
+            report = distances(
+                index,
+                vault,
+                by=args.by,
+                section_kind=args.section_kind,
+                wrong_only=args.wrong_only,
+                group=args.group,
+                nearest=args.nearest,
+                limit=args.limit,
+            )
+            if args.json:
+                json.dump(report.as_dict(), out, indent=2, ensure_ascii=False)
+            else:
+                _print_distances(report)
+            return 0
         else:
             found, stats = groups(
                 index,

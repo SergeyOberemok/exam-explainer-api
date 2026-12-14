@@ -70,6 +70,64 @@ class GroupsResult(BaseModel):
     warnings: list[str] = []
 
 
+class NearOut(BaseModel):
+    group: str
+    score: float = Field(description="Cosine similarity to the group's centroid.")
+
+
+class DistanceGroupOut(BaseModel):
+    group: str
+    size: int
+    cohesion: float | None = Field(
+        description="Mean similarity between its items; null for a single item."
+    )
+    nearest: list[NearOut] = Field(description="The other groups nearest its centroid.")
+
+
+class MisfitOut(BaseModel):
+    item: str = Field(description="A question's note id, or a hub title (domain, capability).")
+    title: str
+    path: str
+    group: str
+    own: float = Field(description="Similarity to its own group, itself left out.")
+    best: NearOut = Field(description="The nearest group it is not in.")
+    margin: float = Field(description="best - own: how much nearer the other group is.")
+
+
+class PairOut(BaseModel):
+    a: str
+    b: str
+    score: float = Field(description="Centroid similarity: merge or contrast candidates.")
+    shared: list[str] = Field(description="Items in both groups.")
+
+
+class PlacementOut(BaseModel):
+    item: str
+    title: str
+    path: str
+    nearest: list[NearOut]
+    no_close_group: bool = Field(
+        description="Even the best score is below what members usually score against "
+        "their own group (own_p10): its right group may not exist."
+    )
+
+
+class DistancesResult(BaseModel):
+    by: str
+    groups: list[DistanceGroupOut] = Field(description="Tightest first.")
+    misfits: list[MisfitOut] = Field(description="Largest margin first; read before moving.")
+    pairs: list[PairOut] = Field(description="Closest group pairs first.")
+    placements: list[PlacementOut] = Field(
+        description="Ungrouped items (for domain/capability: hubs the map does not place)."
+    )
+    stats: dict[str, Any] = Field(
+        description="Counts, own_p10 / own_median (members against their own group), "
+        "pair_mean / pair_p95 (between group centroids)."
+    )
+    index: IndexInfo
+    warnings: list[str] = []
+
+
 class NoteOut(BaseModel):
     path: str
     note_id: str

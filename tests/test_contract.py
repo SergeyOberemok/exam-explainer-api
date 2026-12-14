@@ -100,6 +100,7 @@ DECOMPOSITION = [
         "parts": [
             {"role": "context", "text": "A support agent calls the API.", "entity_ids": ["e1"]},
             {"role": "background", "text": "The API authenticates each request before it processes it.", "entity_ids": ["e1"]},
+            {"role": "analogy", "text": "A guard stops a visitor who holds the pass the wrong way.", "entity_ids": ["e1"]},
             {"role": "ask", "text": "Which header carries the API key?", "entity_ids": ["e1"]},
         ],
         "entities": {
@@ -212,6 +213,12 @@ V2_DECOMPOSITION = {
     "icons_ica": {"model_id": "claude-sonnet-5-5", "finish_reason": "stop", "total_tokens": 1, "attempts": 1},
     "flow": flow_reply(),
     "resolution": V2_RESOLUTION,
+    # The analogy's setup is the briefing's `analogy` part above; the payoff is key.
+    "analogy": {
+        "setup": "A guard stops a visitor who holds the pass the wrong way.",
+        "mapping": [{"element": "the pass", "entity_id": "e1"}],
+    },
+    "analogy_payoff": {"text": "The guard reads the pass only in its own slot."},
     "playout": playout_reply(3),
     # Q1's tools carry their steps; the multi-select and developer cards have none, as
     # a question composed before the step ran.

@@ -205,6 +205,7 @@ def test_a_payoff_that_continues_the_picture_passes():
         ("So the rulebook goes along with 5 copies.", "number the question does not give"),
         ("So the rulebook " + "goes " * 40, "at most 32"),
         ("", "write the payoff"),
+        ('{"text": "So the rulebook goes along."', "not a JSON object"),
     ],
 )
 def test_the_payoff_gate_names_what_is_wrong(text, fault):
@@ -215,6 +216,18 @@ def test_the_payoff_reads_the_key_and_what_the_setup_stands_for():
     system, user = analogy_payoff.messages(DOC, DECOMPOSITION, ANALOGY)
     assert "[CORRECT]" in user and SETUP in user
     assert "rulebook -> Project Instructions" in user
+
+
+async def test_a_payoff_wrapped_in_json_is_unwrapped_without_asking_again():
+    wrapped = json.dumps({"text": json.dumps({"text": PAYOFF})})
+    ica = ScriptedIca(analogy_payoff=[reply({"text": wrapped})])
+    payoff, _ = await analogy_payoff.payoff_item(ica, DOC, DECOMPOSITION, ANALOGY, "m")
+    assert payoff.text == PAYOFF and ica.calls == ["analogy_payoff"]
+
+
+def test_unwrap_leaves_anything_else_as_it_is():
+    for parsed in ({"text": PAYOFF}, {"text": "{not json"}, {"text": '{"line": "x"}'}, {"text": None}):
+        assert analogy_payoff.unwrap_text(parsed) == parsed
 
 
 async def test_without_a_setup_the_payoff_is_empty_and_asks_nothing():

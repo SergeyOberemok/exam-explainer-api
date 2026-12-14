@@ -10,7 +10,9 @@ sends it only once the question is scored (`GameCardAnswerResult.analogy`).
 The model reads the question with its key, feedback and explanation (`flow.key_block`)
 and the stored setup with its mapping. Gate (`payoff_errors`): one line of at most
 `MAX_WORDS` words that reuses an element of the setup (it continues the same picture),
-no answer letter, no number the question does not give. A question without a setup
+no answer letter, no number the question does not give, no JSON. A reply whose line came
+as a JSON object inside `text` (seen with ICA on Sonnet and Opus alike) is unwrapped in
+code first (`unwrap_text`). A question without a setup
 gets an empty payoff, stored without a model call, so the step is still done.
 
 Its input key covers the setup, the key and the explanation; writing an analogy clears
@@ -18,6 +20,7 @@ it (`decompose.NO_ANALOGY_PAYOFF`), as does writing a decomposition. Optional fo
 game (`hold.OPTIONAL_STAGES`).
 """
 
+import json
 import logging
 import re
 
@@ -97,6 +100,24 @@ def input_key(doc: dict, decomposition: QuestionDecomposition, analogy: Analogy 
     return step_key(CODE_VERSION, *messages(doc, decomposition, analogy))
 
 
+def unwrap_text(parsed: dict) -> dict:
+    """A reply whose `text` is itself a JSON object with a `text` string, with that string
+    in its place (nested more than once too). The line inside is fine; only its wrapping
+    is wrong, so the model is not asked again. Anything else is returned as it is."""
+    for _ in range(3):
+        text = parsed.get("text")
+        if not isinstance(text, str) or not text.lstrip().startswith("{"):
+            return parsed
+        try:
+            inner = json.loads(text)
+        except ValueError:
+            return parsed
+        if not (isinstance(inner, dict) and isinstance(inner.get("text"), str)):
+            return parsed
+        parsed = {**parsed, "text": inner["text"]}
+    return parsed
+
+
 def payoff_errors(doc: dict, analogy: Analogy, parsed: dict) -> list[str]:
     """The gate of a payoff, as sentences the model can act on (empty when it passes)."""
     payoff, errors = parsed_model(AnalogyPayoff, parsed)
@@ -105,6 +126,8 @@ def payoff_errors(doc: dict, analogy: Analogy, parsed: dict) -> list[str]:
     text = payoff.text.strip()
     if not text:
         return ["write the payoff: one line"]
+    if text.startswith(("{", "[")):
+        return ['write the line itself as the value of "text", not a JSON object']
     words = len(text.split())
     if words > MAX_WORDS:
         errors.append(f"the payoff has {words} words, at most {MAX_WORDS}")
@@ -142,6 +165,7 @@ async def payoff_item(
         system=system,
         what="analogy payoff",
         validate=lambda parsed: payoff_errors(doc, analogy, parsed),
+        transform=unwrap_text,
         max_attempts=MAX_ATTEMPTS,
         max_tokens=max_tokens,
         schema=AnalogyPayoff,

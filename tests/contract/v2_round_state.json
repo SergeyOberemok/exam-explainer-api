@@ -35,6 +35,13 @@
           "entity_ids": [
             "e1"
           ]
+        },
+        {
+          "role": "analogy",
+          "text": "A guard stops a visitor who holds the pass the wrong way.",
+          "entity_ids": [
+            "e1"
+          ]
         }
       ],
       "ask": {
@@ -574,7 +581,7 @@
           }
         ]
       },
-      "analogy": ""
+      "analogy": "The guard reads the pass only in its own slot."
     }
   ],
   "picks": [],

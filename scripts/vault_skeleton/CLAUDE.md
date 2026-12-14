@@ -94,7 +94,7 @@ in the database, followed by a new export.
 Titles, tags, problem groups or hub synthesis changed to make the questions read better:
 1. Make the changes: rename notes in Obsidian (it updates the links), fix tags
    (`normalize_tags.py`), regroup with the `problem-linker` skill, write the hubs' Synthesis,
-   place every new or renamed hub in `Wiki/capability_map.json`.
+   place every new or renamed hub in `Wiki/capability_map.json` (API repo `capability-map` skill).
 2. Run `build_wiki.py`. It must report no `ERROR` or `STALE` (`UNGROUPED` is fine; `UNMAPPED`
    names hubs the capability map does not place yet: place them).
 3. Lint what you touched (see Lint).

@@ -73,7 +73,8 @@ Judge before acting:
   bullet and synthesis line), then `python -I scripts/build_wiki.py` (errors=0), then fix the
   "What sets each one apart" blocks of both hubs (duplicate-patterns step 3).
 - **Domains and capabilities**: do not edit `Wiki/capability_map.json` unless the user asked for
-  the map iteration. Record suggestions (nearest and runner-up with scores, the flags) under
+  the map iteration, which the `capability-map` skill runs (placement, page prose, push and
+  export). Otherwise record suggestions (nearest and runner-up with scores, the flags) under
   `## Open issues` of `Wiki/Synthesis/Claude capability map.md`, outside the generated markers.
 - **Category, objective, chapter**: these come from the database (folders, tagging, story); report
   only, with the questions that look mistagged, under the relevant page's Open issues.

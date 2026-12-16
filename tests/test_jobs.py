@@ -1,4 +1,4 @@
-"""The ingest jobs: job modes (decomposition with its parts and entities, icons,
+"""The ingest jobs: job modes (decomposition with its parts and entities,
 objectives, story), the routes that start them, and the standalone steps.
 
 The last test runs the same pipeline against a real MongoDB (opt-in, like
@@ -24,9 +24,11 @@ from pymongo import AsyncMongoClient
 from claude_exam.api.dependencies import (
     get_async_collection,
     get_async_decomposition_collection,
+    get_async_entity_catalog_collection,
     get_async_game_question_collection,
     get_async_jobs_collection,
     get_async_objectives_collection,
+    get_async_question_findings_collection,
     get_async_story_collection,
     get_llm,
     get_simplification_lock,
@@ -150,6 +152,8 @@ class FakeMongo:
             "question_decomposition": Coll(),
             "game_question": Coll(),
             "simplification_jobs": Coll(),
+            "question_findings": Coll(),
+            "entity_catalog": Coll(),
         }
 
     def get_default_database(self):
@@ -482,69 +486,23 @@ async def decomposed(mongo, doc):
 # --- job modes ---------------------------------------------------------------------
 
 
-async def test_decompose_mode_stores_parts_entities_icons_flow_and_resolution():
+async def test_decompose_mode_stores_parts_entities_flow_and_resolution():
     q = question()
     mongo, ica = FakeMongo([q]), ScriptedIca(decompose=[reply(decomposition_with_plan_mode())])
     job = await run_job(mongo, ica, [q["_id"]], "decompose")
-    assert ica.calls == ["decompose", "background", "analogy", "icons", "flow", "option_flows", "resolve", "playout"]
+    # No icon call: compose draws every icon from the entity catalog.
+    assert ica.calls == ["decompose", "background", "analogy", "flow", "option_flows", "resolve", "playout"]
     assert (job.mode, job.status, job.succeeded, job.failed) == ("decompose", "completed", 1, 0)
     record = await decomposed(mongo, q)
     # Parts and entities are built in code: no call of their own.
     assert record["parts"][-1] == {"role": "ask", "text": "Which mode?", "entity_ids": []}
-    # The entities carry no icons: the icon step stores its picks by id, apart.
+    # The entities carry no icons, and no icons are picked.
     assert record["entities"]["answers"][1] == {
         "entities": [{"name": "plan mode", "kind": "object", "aliases": [], "ref": "e3", "icon": None}],
         "icon": None,
     }
-    assert record["icons"]["answers"][1] == "plan" and record["icons"]["entities"]["e3"] == "plan"
-    assert record["icons"]["question"] == "mode" and record["icons_ica"] is not None
+    assert record["icons"] is None
     assert record["flow"] and record["resolution"]
-
-
-async def test_icons_failure_after_the_decomposition_is_partial_not_a_failed_job():
-    q = question()
-    mongo = FakeMongo([q])
-    ica = ScriptedIca(icons=[ApiError("boom")])
-    job = await run_job(mongo, ica, [q["_id"]], "decompose")
-    assert (job.status, job.succeeded, job.failed, job.icons_failed) == ("completed", 0, 1, 1)
-    assert job.errors[0].stage == "icons"
-    record = await decomposed(mongo, q)
-    assert record["icons_ica"] is None and record["flow"]  # the flow does not need icons
-
-
-async def test_icons_job_picks_only_where_missing_and_keeps_the_rest():
-    q = question()
-    mongo = FakeMongo([q])
-    ica = ScriptedIca(
-        decompose=[reply(decomposition_with_plan_mode())],
-        icons=[ApiError("x")],
-    )
-    await run_job(mongo, ica, [q["_id"]], "decompose")  # entities stored, icons failed
-    before = await decomposed(mongo, q)
-    ica.calls.clear()
-
-    job = await run_job(mongo, ica, [q["_id"]], "icons", only_missing=True)
-    after = await decomposed(mongo, q)
-    assert ica.calls == ["icons"]
-    assert (job.mode, job.status, job.succeeded) == ("icons", "completed", 1)
-    assert after["icons"]["entities"]["e3"] == "plan"
-    for unchanged in ("_id", "semantic", "parts", "entities", "flow", "created_at"):
-        assert after[unchanged] == before[unchanged]
-
-    again = await run_job(mongo, ica, [q["_id"]], "icons", only_missing=True)
-    assert ica.calls == ["icons"] and again.skipped == 1
-
-
-async def test_a_new_decomposition_drops_the_old_icons():
-    q = question()
-    mongo, ica = FakeMongo([q]), ScriptedIca(decompose=[reply(decomposition_with_plan_mode())] * 2)
-    await run_job(mongo, ica, [q["_id"]], "decompose")
-    ica.queues["icons"].append(ApiError("x"))
-    job = await run_job(mongo, ica, [q["_id"]], "decompose")
-    record = await decomposed(mongo, q)
-    assert job.icons_failed == 1
-    assert record["icons_ica"] is None
-    assert record["entities"]["answers"][1]["entities"][0]["icon"] is None
 
 
 async def test_a_failed_step_is_reported_with_its_stage_and_what_needs_it_is_not_tried():
@@ -611,14 +569,6 @@ async def test_a_job_skips_what_another_job_did_meanwhile():
     job = await run_job(mongo, ica, [q["_id"]], "objectives", only_missing=True)
     assert ica.calls == []
     assert (job.status, job.succeeded, job.skipped, job.failed) == ("completed", 0, 1, 0)
-
-
-async def test_an_icons_job_reports_a_question_without_a_decomposition():
-    q = question()
-    mongo, ica = FakeMongo([q]), ScriptedIca()
-    job = await run_job(mongo, ica, [q["_id"]], "icons", only_missing=True)
-    assert ica.calls == []
-    assert (job.status, job.errors[0].stage, job.errors[0].status_code) == ("failed", "icons", 404)
 
 
 # --- objectives --------------------------------------------------------------------
@@ -798,6 +748,8 @@ def client_for(mongo, ica, lock=None):
     app.dependency_overrides[get_async_decomposition_collection] = lambda: db["question_decomposition"]
     app.dependency_overrides[get_async_game_question_collection] = lambda: db["game_question"]
     app.dependency_overrides[get_async_jobs_collection] = lambda: db["simplification_jobs"]
+    app.dependency_overrides[get_async_question_findings_collection] = lambda: db["question_findings"]
+    app.dependency_overrides[get_async_entity_catalog_collection] = lambda: db["entity_catalog"]
     app.dependency_overrides[get_llm] = lambda: ica
     app.dependency_overrides[get_simplification_lock] = lambda: lock
     return TestClient(app)  # background tasks run before the call returns
@@ -829,7 +781,7 @@ def test_an_import_takes_its_kind_from_the_uploader_or_the_file_name():
 @pytest.mark.parametrize(
     ("params", "calls"),
     [
-        ({}, ["objectives", "story", "decompose", "background", "analogy", "beat", "icons", "flow", "option_flows", "resolve", "playout"]),
+        ({}, ["objectives", "story", "decompose", "background", "analogy", "beat", "flow", "option_flows", "resolve", "playout"]),
         ({"simplify": "false"}, []),
     ],
 )
@@ -906,48 +858,6 @@ def test_a_held_question_is_released_once_composed():
     assert [d["held"] for d in db["game_question"].docs] == [False]
 
 
-def test_the_icons_backfill_skips_held_questions():
-    mongo = FakeMongo()
-    ica = ScriptedIca(icons=[ApiError("x")])
-    client = client_for(mongo, ica)
-    upload(client)  # the icon step of the import job fails
-    exam = mongo.get_default_database()["examination"].docs
-    exam[0]["pipeline_mode"] = "manual"
-    assert client.post("/examination/icons/backfill").json()["total"] == 0
-    assert client.post("/examination/icons/backfill", params={"include_manual": "true"}).json()["total"] == 1
-
-
-def test_icons_backfill_and_single_question_route():
-    mongo = FakeMongo()
-    ica = ScriptedIca(icons=[ApiError("x")])
-    client = client_for(mongo, ica)
-    upload(client)  # the icon step of the import job fails
-    records = mongo.get_default_database()["question_decomposition"].docs
-    assert records[0]["icons_ica"] is None
-
-    resp = client.post("/examination/icons/backfill")
-    assert resp.status_code == 202 and resp.json()["total"] == 1
-    job = client.get(f"/examination/jobs/{resp.json()['job_id']}").json()
-    assert (job["mode"], job["succeeded"]) == ("icons", 1)
-    assert records[0]["icons"]["answers"][0] == "write"
-    assert client.post("/examination/icons/backfill").json() == {"job_id": None, "total": 0}
-
-    one = client.post(f"/examination/{records[0]['question_id']}/icons", params={"max_tokens": 900})
-    assert one.status_code == 200 and one.json()["icons"]["question"] == "mode"
-    assert ica.max_tokens[-1] == 900
-    assert client.post(f"/examination/{ObjectId()}/icons").status_code == 404
-    # Forcing picks them all again.
-    assert client.post("/examination/icons/backfill", params={"only_missing": "false"}).json()["total"] == 1
-
-
-async def test_the_icons_route_refuses_while_a_job_holds_the_lock():
-    q = question()
-    mongo, ica, lock = FakeMongo([q]), ScriptedIca(), asyncio.Semaphore(1)
-    await lock.acquire()
-    resp = client_for(mongo, ica, lock).post(f"/examination/{q['_id']}/icons")
-    assert resp.status_code == 409 and ica.calls == []
-
-
 # --- stored shapes ----------------------------------------------------------------------
 
 
@@ -965,7 +875,7 @@ def test_malformed_stored_entities_read_as_none():
 
 @pytest.mark.skipif(not MONGO_URL, reason="set TEST_MONGO_URL to run against MongoDB")
 async def test_pipeline_against_mongodb():
-    """The decomposition, then the icon job updates its record in place; the conditional
+    """The decomposition, then the flow job updates its record in place; the conditional
     write matches the `updated_at` Mongo read back (stored to the millisecond)."""
     name = f"claude_exam_test_{secrets.token_hex(6)}"
     mongo = AsyncMongoClient(f"{MONGO_URL.rstrip('/')}/{name}", serverSelectionTimeoutMS=3000)
@@ -975,24 +885,24 @@ async def test_pipeline_against_mongodb():
         await db["examination"].insert_one(q)
         ica = ScriptedIca(
             decompose=[reply(decomposition_with_plan_mode())],
-            icons=[ApiError("x")],
+            flow=[ApiError("x")],
         )
         async def job(mode, only_missing=False):
             done = await fakes.run_job(db, ica, [q["_id"]], mode, only_missing, model=MODEL)
             return done.model_dump()
 
-        assert (await job("decompose"))["icons_failed"] == 1
+        assert (await job("decompose"))["stages_failed"] == {"flow": 1}
         before = await db["question_decomposition"].find_one({"question_id": str(q["_id"])})
-        assert (await job("icons", True))["succeeded"] == 1
+        assert (await job("flow", True))["succeeded"] == 1
         after = await db["question_decomposition"].find_one({"question_id": str(q["_id"])})
-        assert after["entities"]["answers"][1]["entities"][0]["icon"] == "plan"
-        assert (after["semantic"], after["flow"], after["created_at"]) == (
+        assert after["flow"] and after["resolution"]
+        assert (after["semantic"], after["parts"], after["created_at"]) == (
             before["semantic"],
-            before["flow"],
+            before["parts"],
             before["created_at"],
         )
-        assert (await job("icons", True))["skipped"] == 1
-        assert DecompositionRecord(**after).icons_ica is not None
+        assert (await job("flow", True))["skipped"] == 1
+        assert DecompositionRecord(**after).flow_ica is not None
     finally:
         await mongo.drop_database(name)
         await mongo.close()

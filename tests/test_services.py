@@ -100,10 +100,10 @@ async def test_backfill_of_decomposed_questions_only_and_none_to_do():
     await db["question_decomposition"].insert_one({"question_id": str(b["_id"])})
     await db["question_decomposition"].insert_one({"question_id": "not-an-id"})
     pipeline = service(mongo)
-    started = await pipeline.backfill("icons", MODEL, label="i", decomposed_only=True)
+    started = await pipeline.backfill("compose", MODEL, label="i", decomposed_only=True)
     assert started.total == 1
 
-    nothing = await pipeline.backfill("icons", MODEL, label="i", query={"source": "none"})
+    nothing = await pipeline.backfill("compose", MODEL, label="i", query={"source": "none"})
     assert (nothing.total, nothing.job_id) == (0, None)
 
 

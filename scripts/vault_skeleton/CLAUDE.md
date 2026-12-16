@@ -17,9 +17,11 @@ The scripts live in the API repository (`../exam-explainer-api/scripts/`, see it
 | `Wiki/Story`, `Wiki/Chapters`, `Wiki/Objectives`, `Wiki/Problems`, `Wiki/Misconceptions.md`, `index.md` | Entity, problem-hub and overview pages. | `build_wiki.py` writes **only between** `<!-- generated:start … -->` and `<!-- generated:end -->`. Claude writes the `## Synthesis` section below the generated part. |
 | `Wiki/problems.json` | The problem hubs: each recurring problem's stable `key` (given by the first push), title, one-line summary, its questions (by `id`) and related `see` pages. `build_wiki.py` renders one `Wiki/Problems/<Title>.md` per problem. A hub links **only its questions** (chapters, objectives and related pages are plain text, also in its Synthesis), so in the graph view the questions cluster around it. | Claude, with the `problem-linker` skill (API repo). |
 | `Wiki/capability_map.json` | The capability map: domains (key, title, summary), their capabilities, the problem hubs placed under each (by `key`; a new hub by title until its first push), and how the domains depend on each other. Every hub sits under exactly one capability. `build_wiki.py` draws the diagrams of `Wiki/Synthesis/Claude capability map.md` from it (only between its generated markers), in the crate colours of the last push; the game reads it after the push. | Claude, when hubs change (API repo `problem-linker`). |
+| `Wiki/entities.json`, `Wiki/entity_links.json` | The entity catalog (what the game's cards draw, with one icon per Claude entity, scene classes with alternate icons, action classes; by stable `key`) and each card's cast members and actions linked to it (`{questions: {id: [{ref, name, key}]}}`; a member whose name is a catalog spelling needs no link). `build_wiki.py` writes `Wiki/Entities/<key>.md` per entity: the questions whose card draws it. | Claude, with the `entity-linker` skill (API repo); `link_entities.py --write` proposes links. |
+| `raw/_entities.json`, `raw/_entity_links.json` | The catalog and links as the database holds them after the last push; `build_wiki.py` restores the vault files from them when missing. Each `raw/<id>.json` also carries its card's `game.cast` and `game.actions` with the entity each is drawn as. | `export_raw.py` only. **Never edit.** |
 | `raw/_capability_map.json` | The capability map as the database holds it after the last push; `build_wiki.py` restores `Wiki/capability_map.json` from it when missing. | `export_raw.py` only. **Never edit.** |
 | `raw/_problems.json` | The problems as the database holds them after the last push, each with its hub's synthesis and crate colour in the game (`colour` slot, `hex`). When `Wiki/problems.json` is missing, `build_wiki.py` restores it from here; a hub page it creates (a rebuilt vault, a renamed hub) gets the pushed Synthesis, so one you cleared stays cleared. | `export_raw.py` only. **Never edit.** |
-| Database: `problems`, `question_findings`, `capability_map` | The last pushed improvement pass: the problems and their synthesis, each question's title (its note's file name) and tags, and the capability map. `export_raw.py` writes them back into `raw/` (`title`, `tags`, `problems` per question). | `push_findings.py` (API repo), after a pass. |
+| Database: `problems`, `question_findings`, `capability_map`, `entity_catalog` | The last pushed improvement pass: the problems and their synthesis, each question's title (its note's file name), tags and entity links, the capability map and the entity catalog. `export_raw.py` writes them back into `raw/` (`title`, `tags`, `problems` per question). | `push_findings.py` (API repo), after a pass. |
 | `.obsidian/graph.json` | Graph view: colour groups per page kind and question category; `index`, `log`, `Misconceptions`, `Problems across questions` and `Claude capability map` filtered out (they link to everything). | `init_vault.py`; by hand after. |
 | `Wiki/Synthesis/*.md` | Analyses, comparisons, answers worth keeping, study guides. | Claude. |
 | `log.md` | Append-only timeline. | `build_wiki.py` and Claude. |
@@ -94,7 +96,8 @@ in the database, followed by a new export.
 Titles, tags, problem groups or hub synthesis changed to make the questions read better:
 1. Make the changes: rename notes in Obsidian (it updates the links), fix tags
    (`normalize_tags.py`), regroup with the `problem-linker` skill, write the hubs' Synthesis,
-   place every new or renamed hub in `Wiki/capability_map.json` (API repo `capability-map` skill).
+   place every new or renamed hub in `Wiki/capability_map.json` (API repo `capability-map` skill),
+   link new cards' cast to the entity catalog (API repo `entity-linker` skill).
 2. Run `build_wiki.py`. It must report no `ERROR` or `STALE` (`UNGROUPED` is fine; `UNMAPPED`
    names hubs the capability map does not place yet: place them).
 3. Lint what you touched (see Lint).
@@ -107,7 +110,9 @@ Titles, tags, problem groups or hub synthesis changed to make the questions read
    Read the dry run's diff before pushing. The push refuses, writing nothing, when the vault
    is not consistent or a title or tag breaks a rule, or when the capability map names a
    problem the pass lacks or places one twice. It gives new problems their `key` in
-   `Wiki/problems.json` and in the map's refs, and logs a `push`. `import_raw.py` prints `PUSH <note>` for notes
+   `Wiki/problems.json` and in the map's refs, and logs a `push`. After a change to the entity
+   catalog or links it prints `next: POST /examination/compose/backfill`: run it before the
+   export, so the cards draw the new icons. `import_raw.py` prints `PUSH <note>` for notes
    whose title or tags are newer than the last push.
 
 ### Query (the user asks something)

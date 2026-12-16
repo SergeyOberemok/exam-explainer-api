@@ -93,14 +93,61 @@ class PushedCapabilityMap(BaseModel):
     relations: list[PushedRelation] = []
 
 
+EntityKind = Literal["claude", "scene", "action"]
+
+
+class CatalogEntity(BaseModel):
+    """One entity of the vault's entity catalog (`Wiki/entities.json`).
+
+    `claude`: a Claude, Claude API, Claude Code, Agent SDK or MCP thing, drawn with
+    `icons[0]` in every question. `scene`: a generic scenario class (a report, a ticket,
+    a customer); its `icons` are tried in order, so in a card it gives way to an icon a
+    Claude entity holds. `action`: a verb class for the scenario's events."""
+
+    key: str
+    name: str
+    kind: EntityKind
+    # The decomposition type it usually has (`DecompEntityType`; "" for an action).
+    type: str = ""
+    icons: list[str]
+    # Every other name it goes by, matched whole after `text.normalize`.
+    aliases: list[str] = []
+    summary: str = ""
+
+
+class EntityCatalog(BaseModel):
+    """The vault's entity catalog, whole (`entity_catalog`, one document)."""
+
+    entities: list[CatalogEntity] = []
+
+
+class EntityLink(BaseModel):
+    """A question's cast member (`e*`) or event (`ev*`) linked to a catalog entity.
+    `name` is the decomposition name the link was made for: a link whose ref now names
+    something else (the question was decomposed again) is ignored."""
+
+    ref: str
+    name: str
+    key: str
+
+
+class PushedLinkedQuestion(BaseModel):
+    question_id: str
+    entities: list[EntityLink]
+
+
 class VaultIteration(BaseModel):
     """One improvement pass of the vault, whole: every question note it names and every
     problem (a stored problem the pass does not list is deleted). `capability_map` None
-    leaves the stored map as it is."""
+    leaves the stored map as it is; so does `entity_catalog` None for the catalog, and
+    `entity_links` None for every question's links (a list replaces them all: a
+    question it does not name has none)."""
 
     questions: list[PushedQuestion]
     problems: list[PushedProblem]
     capability_map: PushedCapabilityMap | None = None
+    entity_catalog: EntityCatalog | None = None
+    entity_links: list[PushedLinkedQuestion] | None = None
 
 
 class FindingChange(BaseModel):
@@ -130,3 +177,7 @@ class PushReport(BaseModel):
     # A pass without a map: keys the stored map still places that this pass does not push
     # (the map is stale until a pass carries one again; the game leaves them out).
     map_stale: list[str] = []
+    # What the push did to the entity catalog ("none": the pass carries no catalog).
+    entity_catalog: Literal["added", "changed", "unchanged", "none"] = "none"
+    # Questions whose entity links changed (a dry run: would change).
+    entity_links_changed: int = 0

@@ -305,6 +305,7 @@ def test_init_vault_sets_up_the_graph_view(vault):
     queries = [g["query"] for g in graph["colorGroups"]]
     assert queries[0] == "path:Wiki/Problems/" and 'path:"Questions/Agents and Workflows/"' in queries
     assert "index|log|CLAUDE|Wiki\\/Misconceptions" in graph["search"]
+    assert "path:Wiki/Entities/" in queries and "-path:Wiki/Entities/" in graph["search"]
 
 
 def test_no_problems_file_means_no_hubs(vault):
@@ -386,3 +387,44 @@ def test_notes_and_wiki_show_tags_in_prose_and_keep_mermaid(vault):
     built = run("build_wiki.py", vault)
     assert built.returncode == 0, built.stdout + built.stderr
     assert r"Where do \<example> tags go?" in (vault / "index.md").read_text(encoding="utf-8")
+
+
+def test_entity_pages_list_the_questions_whose_card_draws_them_and_restore_from_raw(vault):
+    drawn = record()
+    drawn["game"]["cast"] = [{"ref": "e1", "name": "Refund Reviewer", "type": "actor", "aliases": [],
+                              "description": "", "scene": True, "icon": "subagent", "entity": "subagent"}]
+    drawn["game"]["actions"] = [{"ref": "ev1", "name": "spawns the reviewer", "actor": "", "target": "",
+                                 "icon": "delegate", "entity": "delegate"}]
+    write_raw(vault, drawn, record(SECOND, minimal=True))
+    assert run("new_from_raw.py", vault).returncode == 0
+    catalog = {"entities": [
+        {"key": "subagent", "name": "Subagent", "kind": "claude", "type": "actor", "icons": ["subagent"],
+         "aliases": [], "summary": "A Claude instance with its own context."},
+        {"key": "delegate", "name": "Delegate", "kind": "action", "type": "", "icons": ["delegate"],
+         "aliases": [], "summary": ""},
+        {"key": "mcp-json", "name": ".mcp.json", "kind": "claude", "type": "artifact", "icons": ["config-file"],
+         "aliases": [], "summary": ""},
+    ]}
+    # Only in raw/ (a vault rebuilt from an export): restored first.
+    (vault / "raw" / "_entities.json").write_text(json.dumps(catalog), encoding="utf-8")
+    (vault / "raw" / "_entity_links.json").write_text(json.dumps({"questions": {}}), encoding="utf-8")
+    first = run("build_wiki.py", vault)
+    assert first.returncode == 0, first.stdout + first.stderr
+    assert "RESTORE Wiki/entities.json" in first.stdout.replace("\\", "/")
+    assert json.loads((vault / "Wiki" / "entities.json").read_text(encoding="utf-8"))["entities"] == catalog["entities"]
+    assert (vault / "Wiki" / "entity_links.json").exists()
+
+    page = (vault / "Wiki" / "Entities" / "subagent.md").read_text(encoding="utf-8")
+    note = note_of(vault, drawn["id"])
+    assert 'type: "entity"' in page and 'aliases: ["Subagent"]' in page and "questions: 1" in page
+    assert "# Subagent" in page and "A Claude instance with its own context." in page
+    assert f"- [[{note}]] · hard: " in page and "(as Refund Reviewer)" in page
+    assert "questions: 1" in (vault / "Wiki" / "Entities" / "delegate.md").read_text(encoding="utf-8")
+    # Named by key: ".mcp.json" would be a hidden file.
+    assert "questions: 0" in (vault / "Wiki" / "Entities" / "mcp-json.md").read_text(encoding="utf-8")
+    assert "[[subagent|Subagent]] (1)" in (vault / "index.md").read_text(encoding="utf-8")
+    assert "changed=0" in run("build_wiki.py", vault).stdout
+
+    catalog["entities"].pop()
+    (vault / "Wiki" / "entities.json").write_text(json.dumps(catalog), encoding="utf-8")
+    assert "STALE  Wiki/Entities/mcp-json.md" in run("build_wiki.py", vault).stdout

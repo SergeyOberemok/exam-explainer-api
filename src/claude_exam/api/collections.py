@@ -34,6 +34,10 @@ PROBLEM_COLOURS = "problem_colours"
 # The capability map: domains and capabilities with the problems placed under them, and how
 # the domains depend on each other (one document, pushed with the pass; curated too).
 CAPABILITY_MAP = "capability_map"
+# The entity catalog: the recurring Claude entities, scene classes and action classes a
+# question's cast and events are linked to (one document, pushed with the pass; curated).
+# Each question's links are on its `question_findings` record (`entities`).
+ENTITY_CATALOG = "entity_catalog"
 
 
 def database(request: Request) -> AsyncDatabase:

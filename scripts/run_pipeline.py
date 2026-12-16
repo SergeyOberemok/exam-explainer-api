@@ -7,7 +7,8 @@ one question by hand.
   `POST /examination/pipeline/backfill` would (`batch.run_simplification_job`, same code
   path, visible under `GET /examination/jobs/{job_id}`), so it UPDATES the question's
   records in the database: its objectives, story, decomposition (with its parts,
-  entities and icons), flow, resolution, play-out and game document (compose), as far as the
+  entities), flow, resolution, play-out and game document (compose, which draws the icons
+  from the entity catalog), as far as the
   chosen steps go. Without `--force` a step whose result is current is skipped
   (`only_missing`).
 - `--dry-run`: calls the steps' compute functions only, feeding each step's result to the
@@ -18,7 +19,7 @@ one question by hand.
 
 Usage:
   uv run python scripts/run_pipeline.py QUESTION_ID [DATABASE_URL]
-      [--stages decompose,icons,flow] [--mode full] [--model claude-sonnet-5-5]
+      [--stages decompose,flow] [--mode full] [--model claude-sonnet-5-5]
       [--force] [--dry-run] [--show] [--mermaid] [--out FILE]
 
   --stages    comma-separated steps, run in the given order (default: those of --mode)
@@ -90,7 +91,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 async def dry_run(args, llm: InterrogationService, db, doc: dict) -> Result:
     records = await Stores.from_db(db).records.load(str(doc["_id"]))
     story = records.story
-    result = Result.from_records(doc, records.decomposition)
+    result = Result.from_records(
+        doc, records.decomposition, entity_catalog=records.entity_catalog, entity_links=records.entity_links
+    )
     async for step in run_dry(
         llm, doc, result, story, args.stage_list, args.model, objectives_record=records.objectives
     ):
@@ -110,7 +113,9 @@ async def real_run(args, llm: InterrogationService, db, doc: dict) -> Result:
     )
     print(f"  job {job.id}: {job.status}")
     records = await stores.records.load(str(doc["_id"]))
-    result = Result.from_records(doc, records.decomposition, records.game_question)
+    result = Result.from_records(
+        doc, records.decomposition, records.game_question, records.entity_catalog, records.entity_links
+    )
     result.beat = (records.story or {}).get("beat") or ""
     failed = {e.stage: e for e in job.errors}
     for stage in args.stage_list:
@@ -193,7 +198,7 @@ def show(doc: dict, result: Result) -> None:
             ids = f"  [{', '.join(part.entity_ids)}]" if part.entity_ids else ""
             print(f"  {part.role:<14}{part.text}{ids}")
 
-    entities = result.drawn_entities()
+    entities = result.drawn_entities(doc)
     if entities is not None:
         print(f"\nENTITIES (question icon: {entities.question_icon})")
         name = lambda e: f"{e.name}<{e.icon}>" + (f"#{e.ref}" if e.ref else "")  # noqa: E731

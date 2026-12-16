@@ -1,5 +1,5 @@
 """MongoDB access to the vault's findings: the only code that touches `problems`,
-`question_findings`, `problem_colours` and `capability_map`.
+`question_findings`, `problem_colours`, `capability_map` and `entity_catalog`.
 
 A problem (`problems`, unique `key`, and title where it is a string):
 
@@ -17,7 +17,11 @@ A problem (`problems`, unique `key`, and title where it is a string):
 
 A question's findings (`question_findings`, one per `question_id`, unique title):
 
-    {"question_id": str, "title": str, "tags": [str], "created_at", "updated_at"}
+    {
+      "question_id": str, "title": str, "tags": [str],
+      "entities": [{"ref": str, "name": str, "key": str}],   # cast/event links, optional
+      "created_at", "updated_at",
+    }
 
 A problem's crate colour (`problem_colours`, unique `key` and `colour`, append-only):
 
@@ -33,6 +37,17 @@ The capability map (`capability_map`, one document, unique `key`):
         "capabilities": [{"title": str, "problem_keys": [str]}],   # problem keys, placed once
       }],
       "relations": [{"source": str, "target": str, "label": str}],  # domain keys
+      "created_at", "updated_at": datetime,
+    }
+
+The entity catalog (`entity_catalog`, one document, unique `key`):
+
+    {
+      "key": "claude",
+      "entities": [{
+        "key": str, "name": str, "kind": "claude" | "scene" | "action", "type": str,
+        "icons": [str], "aliases": [str], "summary": str,
+      }],
       "created_at", "updated_at": datetime,
     }
 
@@ -53,6 +68,20 @@ class QuestionFindingsRepository(RecordRepository):
     async def all(self) -> dict[str, dict]:
         """Every record, by question id."""
         return {r["question_id"]: r async for r in self.find()}
+
+    async def links(self, question_id: str) -> list | None:
+        """The question's entity links (None when no pass linked it)."""
+        record = await self.collection.find_one({"question_id": question_id}, {"entities": 1})
+        return (record or {}).get("entities")
+
+    async def set_links(self, question_id: str, links: list[dict]) -> None:
+        """Store a question's entity links ([] removes them)."""
+        if links:
+            await self.upsert(question_id, {"entities": links})
+        else:
+            await self.collection.update_one(
+                {"question_id": question_id}, {"$unset": {"entities": ""}}
+            )
 
     async def clear_titles(self, question_ids: list[str]) -> None:
         """Remove these records' titles (the first step of a push that renames, so titles
@@ -163,6 +192,27 @@ class CapabilityMapRepository:
         return await self.collection.find_one_and_update(
             {"key": self.KEY},
             upsert_fields(fields, utc_now()),
+            upsert=True,
+            return_document=ReturnDocument.AFTER,
+        )
+
+
+class EntityCatalogRepository:
+    """`entity_catalog`: the vault's entity catalog, one document."""
+
+    KEY = "claude"
+
+    def __init__(self, collection: AsyncCollection) -> None:
+        self.collection = collection
+
+    async def get(self) -> dict | None:
+        return await self.collection.find_one({"key": self.KEY})
+
+    async def replace(self, entities: list[dict]) -> dict:
+        """Store the catalog, keeping `created_at`."""
+        return await self.collection.find_one_and_update(
+            {"key": self.KEY},
+            upsert_fields({"entities": entities}, utc_now()),
             upsert=True,
             return_document=ReturnDocument.AFTER,
         )

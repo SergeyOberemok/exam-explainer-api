@@ -28,14 +28,12 @@ from claude_exam.api.pipeline import (
     decompose,
     entities,
     flow,
-    icons,
     objectives,
     option_flows,
     playout,
     resolve,
     story,
 )
-from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.pipeline.records import Records
 from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.schemas.decomposition import DecisionFlow, QuestionDecomposition
@@ -171,7 +169,13 @@ async def _run_playout(call: StepCall):
 async def _run_compose(call: StepCall):
     records = await call.stores.records.load(call.question_id)
     return await compose.compose_and_store(
-        call.stores.game_question, call.doc, records.objectives, records.story, records.decomposition
+        call.stores.game_question,
+        call.doc,
+        records.objectives,
+        records.story,
+        records.decomposition,
+        records.entity_catalog,
+        records.entity_links,
     )
 
 
@@ -293,15 +297,6 @@ _STEPS = (
         needs="decompose",
     ),
     Step(
-        "icons",
-        "decomposition",
-        "icons_input_key",
-        result=lambda r: _decomposition(r).get("icons_ica"),
-        expected=on_decomposition(lambda doc, r, found: icons.input_key(key_free(doc), found)),
-        run=_model_step(icons.assign_and_store),
-        needs="decompose",
-    ),
-    Step(
         "flow",
         "decomposition",
         "flow_input_key",
@@ -344,7 +339,9 @@ _STEPS = (
         "game_question",
         "input_key",
         result=lambda r: r.game_question,
-        expected=lambda doc, r: compose.input_key(doc, r.objectives, r.story, r.decomposition),
+        expected=lambda doc, r: compose.input_key(
+            doc, r.objectives, r.story, r.decomposition, r.entity_catalog, r.entity_links
+        ),
         run=_run_compose,
     ),
 )

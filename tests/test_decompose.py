@@ -459,7 +459,7 @@ async def test_decompose_job_stores_flow_and_resolution_and_resumes():
     q = review_question()
     mongo, ica = FakeMongo([q]), ScriptedIca(flow=[ApiError("x")])
     job = await run_job(mongo, ica, [q["_id"]], "decompose")
-    assert ica.calls == ["decompose", "background", "analogy", "icons", "flow", "option_flows"] and job.stages_failed == {"flow": 1}
+    assert ica.calls == ["decompose", "background", "analogy", "flow", "option_flows"] and job.stages_failed == {"flow": 1}
     db = mongo.get_default_database()
     record = await db["question_decomposition"].find_one({"question_id": str(q["_id"])})
     assert record["semantic"]["question_intent"]["question_task"] and record["flow"] is None
@@ -486,7 +486,7 @@ async def test_decompose_job_stores_flow_and_resolution_and_resumes():
             return await super().chat_model(model_id, prompt, system=system, **kwargs)
 
     await run_job(FakeMongo([q]), Spy(), [q["_id"]], "decompose")
-    pre_answer = seen["decompose"] + seen["flow"] + seen["icons"] + seen["steps"] + seen["background"] + seen["analogy"]
+    pre_answer = seen["decompose"] + seen["flow"] + seen["steps"] + seen["background"] + seen["analogy"]
     assert "[CORRECT]" not in pre_answer and "Correct. b" not in pre_answer
     assert "[CORRECT]" in seen["resolve"]
 
@@ -497,7 +497,7 @@ async def test_a_new_decomposition_replaces_its_parts_and_clears_what_was_built_
     await run_job(mongo, ica, [q["_id"]], "full")
     db = mongo.get_default_database()
     record = await db["question_decomposition"].find_one({"question_id": str(q["_id"])})
-    assert record["parts"] and record["icons_ica"] and record["flow"] and record["resolution"]
+    assert record["parts"] and record["flow"] and record["resolution"]
 
     # The decomposition prompt changed (nothing bumped): it is written again, with its
     # parts and entities, and its rewrite clears the icons, flow and resolution.
@@ -508,7 +508,7 @@ async def test_a_new_decomposition_replaces_its_parts_and_clears_what_was_built_
     ica.calls.clear()
     await run_job(mongo, ica, [q["_id"]], "full", only_missing=True)
     # (The story step, which keeps failing for this question, is left out.)
-    assert [c for c in ica.calls if c != "story"] == ["decompose", "background", "analogy", "icons", "flow", "option_flows", "resolve", "playout"]
+    assert [c for c in ica.calls if c != "story"] == ["decompose", "background", "analogy", "flow", "option_flows", "resolve", "playout"]
     record = await db["question_decomposition"].find_one({"question_id": str(q["_id"])})
     assert record["parts"][0]["text"] == "Another reading."
 

@@ -33,7 +33,7 @@ from claude_exam.api.scenario_catalog import BY_KEY
 pytestmark = pytest.mark.anyio
 # The ICA calls of a "full" job (the parts and entities are built from the
 # decomposition in code and the game document is composed in code, so they make no call).
-FULL = ["objectives", "story", "decompose", "background", "analogy", "beat", "icons", "flow", "option_flows", "resolve", "playout"]
+FULL = ["objectives", "story", "decompose", "background", "analogy", "beat", "flow", "option_flows", "resolve", "playout"]
 
 
 @pytest.fixture
@@ -65,26 +65,26 @@ async def test_full_job_runs_every_step_in_order_and_stores_the_keys():
     game = mongo.get_default_database()["game_question"].docs
     assert [d["question_id"] for d in game] == [str(q["_id"])] and game[0]["input_key"]
     record = await decomposed(mongo, q)
-    assert record["icons_ica"] is not None and record["parts"] and record["flow"]
+    assert record["parts"] and record["flow"]
     # The story is ordered after the seeded records, by the difficulty just tagged.
     assert (await story_record(mongo, q))["order"] == ICA_ORDER + (await tags(mongo, q))["difficulty"]
 
 
 async def test_full_job_run_again_does_only_what_is_missing():
     q = ready()
-    mongo, ica = FakeMongo([q]), ScriptedIca(icons=[ApiError("x")])
+    mongo, ica = FakeMongo([q]), ScriptedIca(flow=[ApiError("x")])
     first = await run_job(mongo, ica, [q["_id"]], "full")
-    # The icon step failed; the flow and resolution do not need it and ran, and the
-    # game document could not be composed without the icons.
-    assert ica.calls == FULL and (first.failed, first.icons_failed) == (1, 1)
-    assert first.stages_failed == {"icons": 1, "compose": 1}
-    assert [e.stage for e in first.errors] == ["icons", "compose"]
-    assert "icons" in first.errors[1].detail
+    # The flow failed; the answer steps do not need it and ran, the resolution and the
+    # play-out do and did not, and the game document could not be composed without it.
+    assert ica.calls == [c for c in FULL if c not in ("resolve", "playout")]
+    assert first.failed == 1 and first.stages_failed == {"flow": 1, "compose": 1}
+    assert [e.stage for e in first.errors] == ["flow", "compose"]
+    assert "flow" in first.errors[1].detail
     assert mongo.get_default_database()["game_question"].docs == []
 
     ica.calls.clear()
     again = await run_job(mongo, ica, [q["_id"]], "full", only_missing=True)
-    assert ica.calls == ["icons"] and (again.succeeded, again.skipped) == (1, 0)
+    assert ica.calls == ["flow", "resolve", "playout"] and (again.succeeded, again.skipped) == (1, 0)
 
     ica.calls.clear()
     done = await run_job(mongo, ica, [q["_id"]], "full", only_missing=True)
@@ -98,12 +98,12 @@ async def test_a_failed_step_does_not_stop_the_steps_that_do_not_need_it():
     q = outsider()
     mongo, ica = FakeMongo([q]), ScriptedIca()
     job = await run_job(mongo, ica, [q["_id"]], "full")
-    assert ica.calls == ["decompose", "background", "analogy", "icons", "flow", "option_flows", "resolve", "playout"]
+    assert ica.calls == ["decompose", "background", "analogy", "flow", "option_flows", "resolve", "playout"]
     assert (job.status, job.failed) == ("completed", 1)
     assert job.stages_failed == {"objectives": 1, "story": 1, "compose": 1}
     assert [e.status_code for e in job.errors] == [422, 422, 422]
 
-    # Without a decomposition there are no icons, flow or resolution; the beat does not
+    # Without a decomposition there is no flow or resolution; the beat does not
     # need one.
     q2 = ready()
     mongo, ica = FakeMongo([q2]), ScriptedIca(decompose=[ApiError("x")])

@@ -34,6 +34,7 @@ CURATED = (
     collections.QUESTION_FINDINGS,
     collections.PROBLEM_COLOURS,
     collections.CAPABILITY_MAP,
+    collections.ENTITY_CATALOG,
 )
 
 

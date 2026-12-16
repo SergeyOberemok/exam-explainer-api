@@ -38,6 +38,10 @@ class Records(NamedTuple):
     decomposition: dict | None = None
     # The question's game document (`compose.py`, collection `game_question`).
     game_question: dict | None = None
+    # The vault's entity catalog (`entity_catalog` document) and the question's links to
+    # it (`question_findings.entities`): what compose draws the icons from.
+    entity_catalog: dict | None = None
+    entity_links: list | None = None
 
 
 def upsert_fields(fields: dict, now: datetime) -> dict:

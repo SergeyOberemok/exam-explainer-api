@@ -5,8 +5,8 @@ Usage: python -I scripts/init_vault.py [vault_dir] [--dry-run]
 
 Copies scripts/vault_skeleton/ (the question template, the vault's CLAUDE.md schema and .gitignore, the
 Questions base and the graph view setup in .obsidian/graph.json: colour groups for the
-problem, objective, chapter and synthesis pages and the question categories, with index,
-log and Misconceptions filtered out) into the vault, and creates Questions/, raw/ and
+problem, objective, chapter, synthesis and entity pages and the question categories, with
+index, log, Misconceptions and the entity pages filtered out) into the vault, and creates Questions/, raw/ and
 Wiki/Synthesis/.
 A changed skeleton file does not reach a vault that has it: copy it by hand.
 """

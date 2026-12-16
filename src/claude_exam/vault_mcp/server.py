@@ -77,7 +77,8 @@ SectionKind = Annotated[
     str | None,
     Field(
         description="Chunk kind: case, answer, option, misconception, playthrough, "
-        "resolution, notes, overview, section or synthesis"
+        "resolution, notes, overview, section or synthesis; entity or action for the "
+        "cards' cast members and actions (left out unless asked for)"
     ),
 ]
 WrongOnly = Annotated[
@@ -357,11 +358,13 @@ def build_server(
     @mcp.tool(title="How near groups are", annotations=READ)
     def distances(
         by: Annotated[
-            Literal["problem", "capability", "domain", "category", "objective", "chapter"],
+            Literal["problem", "capability", "domain", "category", "objective", "chapter", "entity"],
             Field(
                 description="problem: hubs of Wiki/problems.json over their questions; "
                 "domain / capability: the capability map over its hubs; category, "
-                "objective (main), chapter: over question notes."
+                "objective (main), chapter: over question notes; entity: the cards' cast "
+                "members (section_kind 'action': their actions) by the catalog entity "
+                "they are drawn as (Wiki/entities.json), placements for undrawn ones."
             ),
         ] = "problem",
         section_kind: SectionKind = None,

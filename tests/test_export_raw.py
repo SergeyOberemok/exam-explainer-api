@@ -25,7 +25,7 @@ class FakeCollection:
     def __init__(self, docs):
         self.docs = docs
 
-    def find(self, query=None):
+    def find(self, query=None, projection=None):
         query = query or {}
         out = []
         for d in self.docs:
@@ -154,6 +154,42 @@ def test_game_play_through_is_exported_and_held_is_null():
     assert game["outcomes"][0]["answer"] == "a" and game["outcomes"][0]["label"] == "Use one"
     assert mod.build_export(doc, game=game_doc(str(doc["_id"]), held=True))["game"] is None
     json.dumps(game)
+
+
+def test_the_cast_and_actions_are_exported_with_their_catalog_entities(tmp_path):
+    mod = script()
+    doc = {**question(), "text_hash": "h1"}
+    qid = str(doc["_id"])
+    game = game_doc(qid)
+    game["public"]["cast"] = [
+        {"ref": "e1", "name": "PreToolUse Hook", "type": "system", "aliases": [], "icon": "before-tool",
+         "entity": "hook-pre-tool-use", "scene": True},
+        {"ref": "e2", "name": "Refund", "type": "object", "aliases": ["refund"], "icon": "object", "entity": "", "scene": False},
+    ]
+    game["public"]["actions"] = [{"ref": "ev1", "name": "spawns", "actor": "e1", "icon": "delegate", "entity": "delegate"}]
+    decomposition = {"question_id": qid, "text_hash": "h1",
+                     "semantic": {"entities": [{"id": "e1", "description": "Runs before a tool"}]}}
+    item = mod.build_export(doc, game=game, decomposition=decomposition)["game"]
+    assert item["cast"][0] == {"ref": "e1", "name": "PreToolUse Hook", "type": "system", "aliases": [],
+                               "description": "Runs before a tool", "scene": True, "icon": "before-tool",
+                               "entity": "hook-pre-tool-use"}
+    assert item["cast"][1]["description"] == "" and item["cast"][1]["scene"] is False
+    assert item["actions"] == [{"ref": "ev1", "name": "spawns", "actor": "e1", "target": "", "icon": "delegate",
+                                "entity": "delegate"}]
+    # A decomposition of another text: its ids may name other things, no descriptions.
+    stale = {**decomposition, "text_hash": "old"}
+    assert mod.build_export(doc, game=game, decomposition=stale)["game"]["cast"][0]["description"] == ""
+
+    # The pushed catalog and links land in raw/ in the vault files' shapes.
+    catalog = {"key": "claude", "entities": [{"key": "hook-pre-tool-use", "name": "PreToolUse hook", "kind": "claude",
+                                              "type": "system", "icons": ["before-tool"], "aliases": []}]}
+    links = [{"ref": "e1", "name": "PreToolUse Hook", "key": "hook-pre-tool-use"}]
+    db = FakeDb(examination=[doc], entity_catalog=[catalog], question_findings=[{"question_id": qid, "entities": links}])
+    mod.export(db, tmp_path)
+    entities = json.loads((tmp_path / "_entities.json").read_text(encoding="utf-8"))
+    assert entities["entities"][0] == {**catalog["entities"][0], "summary": ""}
+    assert json.loads((tmp_path / "_entity_links.json").read_text(encoding="utf-8")) == {"questions": {qid: links}}
+    assert mod.export(db, tmp_path)["written"] == 0
 
 
 def test_clean_with_a_filter_is_refused(tmp_path):

@@ -107,7 +107,7 @@
     {/snippet}
   </Panel>
 
-  <Panel id="icons" title="Icons" {source} value={r.entities}>
+  <Panel id="icons" title="Icons (as the card draws them: entity catalog)" {source} value={r.entities}>
     {#snippet children(e)}
       <div class="kv">
         <span>question</span><span>{e.question_icon ?? "—"}</span>
@@ -117,7 +117,7 @@
     {/snippet}
   </Panel>
 
-  <Panel id="picked_icons" title="Icons by id (entities and actions)" {source} value={r.icons}>
+  <Panel id="picked_icons" title="Stored icon picks (the removed icon step; a fallback)" {source} value={r.icons}>
     {#snippet children(i)}
       <h3>Entities</h3>{@render pairs(i.entities)}
       <h3>Actions</h3>

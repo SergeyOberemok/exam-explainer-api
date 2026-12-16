@@ -75,7 +75,7 @@ async def import_practice_exam(
     text and answers) is left out, so the same file can be uploaded again. Unless
     `simplify=false`, a background job then runs the whole pipeline for each new
     question (job mode "full": objectives, story, decomposition, visual entities,
-    background, briefing, beat, icons, flow, answer steps, resolution, play-out,
+    background, briefing, beat, flow, answer steps, resolution, play-out,
     compose); track it via `GET /examination/jobs/{job_id}`.
 
     Every question of the file is stored as the exam `kind` says, or the file name
@@ -135,50 +135,6 @@ async def backfill_pipeline(
     )
 
 
-@router.post("/{question_id}/icons")
-async def pick_question_icons(
-    doc: ExaminationDocDep,
-    pipeline: PipelineServiceDep,
-    _exclusive: ExclusiveRunDep,
-    model_id: ModelIdQuery = DEFAULT_MODEL,
-    max_tokens: MaxTokensQuery = None,
-) -> DecompositionRecord:
-    """
-    (Re)pick the icons of one decomposed question through the model: one key from the icon
-    catalog for each of its entities, for the question and for each answer. Only the
-    icon fields change. 404 without a decomposition; answers 409 while a job runs.
-    """
-    return await pipeline.run_step("icons", doc, model_id, max_tokens)
-
-
-@router.post("/icons/backfill", status_code=202)
-async def backfill_icons(
-    pipeline: PipelineServiceDep,
-    model_id: ModelIdQuery = DEFAULT_MODEL,
-    only_missing: Annotated[
-        bool, Query(description="Skip questions whose icons are current")
-    ] = True,
-    source: SourceQuery = None,
-    limit: LimitQuery = None,
-    include_manual: IncludeManualQuery = False,
-) -> BackfillStarted:
-    """
-    Start a background job that picks icons for decomposed questions (by default only
-    those without current icons: none yet, or picked from another catalog, prompt or
-    set of entities); track it via `GET /examination/jobs/{job_id}`.
-    """
-    return await pipeline.backfill(
-        "icons",
-        model_id,
-        label="icons-backfill",
-        only_missing=only_missing,
-        include_manual=include_manual,
-        query={"source": source} if source else None,
-        limit=limit,
-        decomposed_only=True,
-    )
-
-
 @router.get("/{question_id}/decomposition")
 async def get_question_decomposition(
     question_id: QuestionObjectIdDep, records: QuestionRecordsDep
@@ -198,7 +154,7 @@ async def decompose_question(
     max_tokens: MaxTokensQuery = None,
 ) -> DecompositionRecord:
     """(Re)write the decomposition of one question (key-free, `decompose.py`). Everything
-    built on the old one is cleared (visual entities, background, briefing, icons, flow,
+    built on the old one is cleared (visual entities, background, briefing, flow,
     answer steps, resolution, play-out): run the pipeline backfill, or the steps' own
     routes, after it. 409 while a job runs."""
     return await pipeline.run_step("decompose", doc, model_id, max_tokens)
@@ -225,7 +181,7 @@ async def build_entities(
     _exclusive: ExclusiveRunDep,
 ) -> DecompositionRecord:
     """(Re)build the visual entities of a decomposed question from its decomposition
-    (`entities.py`, no model call), keeping the icons already picked. 404 without a
+    (`entities.py`, no model call). 404 without a
     current decomposition, 409 while a job runs. The game document (`compose`) is
     outdated until the next full, entities or compose job."""
     return await pipeline.run_step("entities", doc)
@@ -243,13 +199,41 @@ async def backfill_entities(
 ) -> BackfillStarted:
     """
     Start a background job (mode "entities") that rebuilds the visual entities of
-    decomposed questions (keeping their icons) and composes their game documents. No
+    decomposed questions and composes their game documents. No
     model is asked. Track it via `GET /examination/jobs/{job_id}`.
     """
     return await pipeline.backfill(
         "entities",
         DEFAULT_MODEL,
         label="entities-backfill",
+        only_missing=only_missing,
+        include_manual=include_manual,
+        query={"source": source} if source else None,
+        limit=limit,
+        decomposed_only=True,
+    )
+
+
+@router.post("/compose/backfill", status_code=202)
+async def backfill_compose(
+    pipeline: PipelineServiceDep,
+    only_missing: Annotated[
+        bool, Query(description="Skip questions whose game document is current")
+    ] = True,
+    source: SourceQuery = None,
+    limit: LimitQuery = None,
+    include_manual: IncludeManualQuery = False,
+) -> BackfillStarted:
+    """
+    Start a background job (mode "compose") that composes the game documents of
+    decomposed questions again from their stored records, the entity catalog and their
+    entity links (run it after a push that changed the catalog or the links). No model
+    is asked. Track it via `GET /examination/jobs/{job_id}`.
+    """
+    return await pipeline.backfill(
+        "compose",
+        DEFAULT_MODEL,
+        label="compose-backfill",
         only_missing=only_missing,
         include_manual=include_manual,
         query={"source": source} if source else None,

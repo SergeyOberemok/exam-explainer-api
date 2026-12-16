@@ -17,6 +17,11 @@ Writes, under the vault:
                                  relate to the principles, one diagram per domain. Problems wear
                                  their crate colour in the game (raw/_problems.json `hex`). Only its
                                  generated region; nothing without the JSON
+- Wiki/Entities/<key>.md         one per entry of Wiki/entities.json (the entity catalog, curated
+                                 by Claude with the entity-linker skill): the questions whose card
+                                 draws a cast member or an action as it (raw `game.cast` /
+                                 `game.actions` `entity`). Named by key (names such as "Claude" or
+                                 ".mcp.json" make bad file names), with the name as an alias
 - index.md                       the catalog of every page, one line each
 - log.md                         one line appended per run that changed something
 
@@ -26,7 +31,8 @@ when it changes, so a second run writes nothing. Question notes are linked by fi
 by the `id` in their frontmatter (renaming a note is fine; run this again afterwards).
 When Wiki/problems.json is missing and raw/_problems.json (the problems of the last pushed
 improvement pass, export_raw.py) exists, it is written from there first (RESTORE), and so is
-Wiki/capability_map.json from raw/_capability_map.json; a hub
+Wiki/capability_map.json from raw/_capability_map.json, and Wiki/entities.json and
+Wiki/entity_links.json from raw/_entities.json and raw/_entity_links.json; a hub
 page without a synthesis gets the pushed one: a vault rebuilt from raw/ starts from the last
 pass. Only a hub page being created gets it (a renamed hub too, matched by key), so a
 synthesis the vault cleared stays cleared. What the vault has is never overwritten.
@@ -35,7 +41,8 @@ Exits 1 without writing when a wiki page would share its name with a question no
 Wiki/problems.json is malformed or names a question raw/ does not have, or when
 Wiki/capability_map.json is malformed, names a problem problems.json lacks or places one twice.
 Prints STALE for a problem page the mapping no longer names (never deleted), UNGROUPED for each
-question in no problem and UNMAPPED for each problem the capability map places nowhere.
+question in no problem and UNMAPPED for each problem the capability map places nowhere, and
+STALE for an entity page the catalog no longer has.
 """
 import collections
 import datetime
@@ -57,8 +64,10 @@ def _summary(d, limit=110):
 
 
 class Wiki:
-    def __init__(self, vault, catalog, records, notes, problems=(), capability_map=None, hexes=None):
+    def __init__(self, vault, catalog, records, notes, problems=(), capability_map=None, hexes=None,
+                 entities=None):
         self.vault, self.catalog, self.records = vault, catalog, records
+        self.entities = entities  # qlib.load_entities, or None
         self.capability_map = capability_map  # qlib.load_capability_map, or None
         self.hexes = hexes or {}  # problem key -> crate colour (raw/_problems.json)
         self.unmapped = []  # problems the capability map places nowhere
@@ -242,6 +251,51 @@ class Wiki:
             props = {"type": "problem", "questions": len(members)}
             self.add(os.path.join(qlib.PROBLEMS_DIR, f"{p['title']}.md").replace(os.sep, "/"), props, p["title"], lines)
 
+    # --- the entity catalog ------------------------------------------------------------
+
+    def drawn_as(self):
+        """key -> [(question, [names its card draws as that entity])], in raw order."""
+        out = collections.defaultdict(list)
+        for d in self.records:
+            game = d.get("game") or {}
+            names = collections.defaultdict(list)
+            for m in [*(game.get("cast") or []), *(game.get("actions") or [])]:
+                if isinstance(m, dict) and m.get("entity"):
+                    names[m["entity"]].append(m.get("name") or "")
+            for key, found in names.items():
+                out[key].append((d, sorted(set(found))))
+        return out
+
+    def entity_pages(self):
+        """One page per catalog entity, named by its key: the questions whose card draws it."""
+        if not self.entities:
+            return
+        drawn = self.drawn_as()
+        for e in self.entities["entities"]:
+            members = drawn.get(e["key"], [])
+            lines = [e["summary"], ""] if e.get("summary") else []
+            lines.append(f"{e['kind']} entity · icon `{'`, `'.join(e['icons'])}`"
+                         + (f" · also called {', '.join(e['aliases'])}" if e.get("aliases") else ""))
+            lines += ["", f"## Questions ({len(members)})"]
+            for d, names in members:
+                as_ = ", ".join(qlib.md(n) for n in names if n and n.lower() != e["name"].lower())
+                lines.append(self.question_line(d) + (f" (as {as_})" if as_ else ""))
+            props = {"type": "entity", "kind": e["kind"], "icon": e["icons"][0] if e["icons"] else "",
+                     "aliases": [e["name"]], "questions": len(members)}
+            self.add(f"{qlib.ENTITIES_DIR}/{e['key']}.md".replace(os.sep, "/"), props, e["name"], lines)
+
+    def entity_index_lines(self):
+        if not self.entities:
+            return []
+        drawn = self.drawn_as()
+        lines = ["", "## Entities", "What the game's cards draw, by the catalog (Wiki/entities.json):"]
+        for kind in ("claude", "scene", "action"):
+            items = [e for e in self.entities["entities"] if e["kind"] == kind]
+            if items:
+                lines.append(f"- {kind}: " + ", ".join(
+                    f"[[{e['key']}|{e['name']}]] ({len(drawn.get(e['key'], []))})" for e in items))
+        return lines
+
     # --- the capability map ------------------------------------------------------------
 
     MAP_DOMAIN_STYLE = "fill:#e8eef7,stroke:#4a6fa5,color:#1b2a41,font-weight:bold"
@@ -403,6 +457,7 @@ class Wiki:
             for p in self.problem_defs:
                 n = sum(1 for i in p["questions"] if i in self.by_id)
                 lines.append(f"- [[{p['title']}]] ({n} questions)" + (f": {p['summary']}" if p["summary"] else ""))
+        lines += self.entity_index_lines()
         lines += ["", "## Overviews", "- [[Misconceptions]]: every misconception, the most frequent confusions",
                   "- [[Questions.base]]: all question notes as a table (by chapter, stage, difficulty, status)"]
         lines += ["", "## Synthesis (written by Claude)"]
@@ -432,6 +487,7 @@ class Wiki:
         self.misconceptions()
         self.problems()
         self.capability_page()
+        self.entity_pages()
         self.index()
         return self.pages
 
@@ -470,6 +526,27 @@ def restore_capability_map(vault, dry):
             raw["extra"] = {"updated": datetime.date.today().isoformat()}
             qlib.write_capability_map_file(path, raw)
     return raw
+
+
+def restore_entities(vault, dry):
+    """Write Wiki/entities.json and Wiki/entity_links.json from raw/ when the vault lacks
+    them. Exits on a malformed raw file."""
+    pairs = (
+        (qlib.ENTITIES_REL, qlib.RAW_ENTITIES_REL, qlib.load_entities, qlib.write_entities_file),
+        (qlib.ENTITY_LINKS_REL, qlib.RAW_ENTITY_LINKS_REL, qlib.load_entity_links,
+         lambda path, links: qlib.write_entity_links_file(path, links, {"updated": datetime.date.today().isoformat()})),
+    )
+    for rel, raw_rel, load, write in pairs:
+        path = os.path.join(vault, rel)
+        if os.path.exists(path) or not os.path.exists(os.path.join(vault, raw_rel)):
+            continue
+        raw, errors = load(vault, rel=raw_rel)
+        if errors or raw is None:
+            print("\n".join(f"ERROR  {e}" for e in errors))
+            sys.exit(f"aborted: fix {raw_rel} (run export_raw.py), nothing written")
+        print(f"RESTORE {rel} from {raw_rel}")
+        if not dry:
+            write(path, raw)
 
 
 def raw_hexes(vault):
@@ -555,13 +632,18 @@ def main():
     if dry and raw_map is not None and capability_map is None and not map_errors:
         capability_map = raw_map  # what the restore would write
     problem_errors += map_errors
+    restore_entities(vault, dry)
+    entities, entity_errors = qlib.load_entities(vault)
+    if dry and entities is None and not entity_errors and os.path.exists(os.path.join(vault, qlib.RAW_ENTITIES_REL)):
+        entities, entity_errors = qlib.load_entities(vault, rel=qlib.RAW_ENTITIES_REL)  # what the restore writes
+    problem_errors += entity_errors
 
-    wiki = Wiki(vault, catalog, records, notes, problems, capability_map, raw_hexes(vault))
+    wiki = Wiki(vault, catalog, records, notes, problems, capability_map, raw_hexes(vault), entities)
     pages = wiki.build()
     problem_errors += wiki.errors
     if problem_errors:
         print("\n".join(f"ERROR  {e}" for e in problem_errors))
-        sys.exit("aborted: fix Wiki/problems.json or Wiki/capability_map.json, nothing written")
+        sys.exit("aborted: fix Wiki/problems.json, Wiki/capability_map.json or Wiki/entities.json, nothing written")
     names = collections.Counter(os.path.splitext(os.path.basename(rel))[0].lower() for rel in pages)
     synth_dir = os.path.join(vault, "Wiki", "Synthesis")
     synthesis = [os.path.splitext(f)[0] for f in (os.listdir(synth_dir) if os.path.isdir(synth_dir) else []) if f.endswith(".md")]
@@ -577,6 +659,11 @@ def main():
         rel = f"{qlib.PROBLEMS_DIR}/{f}".replace(os.sep, "/")
         if f.endswith(".md") and rel not in pages:
             print(f"STALE  {rel} (no longer in {qlib.PROBLEMS_REL}; delete it or add it back)")
+    folder = os.path.join(vault, qlib.ENTITIES_DIR)
+    for f in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        rel = f"{qlib.ENTITIES_DIR}/{f}".replace(os.sep, "/")
+        if f.endswith(".md") and rel not in pages:
+            print(f"STALE  {rel} (no longer in {qlib.ENTITIES_REL}; delete it or add it back)")
     for d in wiki.ungrouped():
         print(f"UNGROUPED  {notes.get(d['id'], d['id'])}")
     for title in wiki.unmapped:

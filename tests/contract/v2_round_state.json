@@ -90,7 +90,8 @@
           "target": "e1",
           "inputs": [],
           "outputs": [],
-          "icon": "send"
+          "icon": "send",
+          "entity": "send"
         }
       ],
       "tools": [

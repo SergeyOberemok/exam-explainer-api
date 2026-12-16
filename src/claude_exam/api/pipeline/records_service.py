@@ -5,6 +5,10 @@ the job (`batch`), the examination routes and the evaluation page read back.
 
 from pydantic import ValidationError
 
+from claude_exam.api.findings.repository import (
+    EntityCatalogRepository,
+    QuestionFindingsRepository,
+)
 from claude_exam.api.pipeline.errors import MissingInput
 from claude_exam.api.pipeline.records import (
     Records,
@@ -25,11 +29,15 @@ class QuestionRecords:
         story: StoryRepository,
         decomposition: DecompositionRepository,
         game_question: GameQuestionRepository,
+        findings: QuestionFindingsRepository,
+        entity_catalog: EntityCatalogRepository,
     ) -> None:
         self.objectives = objectives
         self.story = story
         self.decomposition = decomposition
         self.game_question = game_question
+        self.findings = findings
+        self.entity_catalog = entity_catalog
 
     async def load(self, question_id: str) -> Records:
         """The question's stored records (None where it has none)."""
@@ -39,6 +47,8 @@ class QuestionRecords:
             story=await self.story.get(question_id),
             decomposition=await self.decomposition.get(question_id),
             game_question=await self.game_question.get(question_id),
+            entity_catalog=await self.entity_catalog.get(),
+            entity_links=await self.findings.links(question_id),
         )
 
     async def decomposition_record(self, question_id: str) -> DecompositionRecord:

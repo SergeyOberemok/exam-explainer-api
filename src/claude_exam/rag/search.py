@@ -200,7 +200,8 @@ def resolve(index: VaultIndex, ref: str) -> tuple[str, list[dict]]:
         rows = index.rows(f"path = {sql_str(ref + '.md')}", vectors=True)
         if rows:
             return "note", rows
-    rows = index.rows(f"lower(title) = {sql_str(ref.lower())}", vectors=True)
+    # A raw export carries its question's title too: a title names the note.
+    rows = index.rows(f"lower(title) = {sql_str(ref.lower())} AND kind != 'entity'", vectors=True)
     paths = sorted({r["path"] for r in rows})
     if len(paths) > 1:
         raise LookupError(
@@ -230,6 +231,12 @@ def similar(
     what a note is compared by: its mean over the chunks they keep, on both sides (with
     `wrong_only`, a note's wrong options against the other notes' wrong options)."""
     level, source = resolve(index, ref)
+    if source[0]["kind"] == "entity" and not kind and not section_kind:
+        # A cast member (or a raw export) is compared with the other members.
+        if level == "chunk":
+            section_kind = source[0]["section_kind"]
+        else:
+            kind = "entity"
     section_where = where_of(section_kind=section_kind, wrong_only=wrong_only)
     if level == "note" and section_where:
         note_id = source[0]["note_id"]

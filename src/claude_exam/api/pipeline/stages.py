@@ -13,11 +13,12 @@ from claude_exam.api.schemas.jobs import JobMode, JobStage
 # The steps each job mode runs for a question, in order. In "full" the objectives come
 # first because the story step orders a question by its difficulty. The decomposition
 # comes before what is built on it: its visual entities (built in code, `entities.py`),
-# which the icons step draws on, the background
+# the background
 # (how the components it names work, key-free) and the analogy (an everyday picture of
 # the problem, key-free, after the background it mirrors; its payoff, written with the
 # key, right after) that the briefing shows, the briefing
-# (built in code, `briefing.py`), the icons of its entities, the pre-answer flow and the resolution that continues it. The
+# (built in code, `briefing.py`), the pre-answer flow and the resolution that continues
+# it (icons are no step: compose draws them from the entity catalog). The
 # beat (key-free, the line before the question) needs the story's stage and comes after
 # the decomposition, whose answer-only entities its leak check uses. The answer steps
 # (key-free, one diagram per answer) read only the decomposition. The resolution sets
@@ -35,7 +36,6 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
         "analogy_payoff",
         "briefing",
         "beat",
-        "icons",
         "flow",
         "option_flows",
         "resolve",
@@ -50,13 +50,11 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
         "analogy",
         "analogy_payoff",
         "briefing",
-        "icons",
         "flow",
         "option_flows",
         "resolve",
         "playout",
     ),
-    "icons": ("icons",),
     "flow": ("flow", "resolve", "playout"),
     "resolve": ("resolve", "playout"),
     # Unlike the other step modes this one composes (no model call), so a backfill of
@@ -66,7 +64,7 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
     "option_flows": ("option_flows", "compose"),
     # And for the briefing (no model call at all): rebuilt, then composed.
     "briefing": ("briefing", "compose"),
-    # The same for the visual entities (no model call; the icons picked are kept).
+    # The same for the visual entities (no model call).
     "entities": ("entities", "compose"),
     # The background (key-free, from the stored decomposition) goes into the briefing,
     # so both are written again, then composed.

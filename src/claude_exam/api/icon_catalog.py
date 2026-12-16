@@ -6,13 +6,15 @@ client's business: today each key is drawn with the Lucide glyph in `lucide`
 another icon set or to custom art means changing that column (or the script), not the
 stored questions.
 
-`meaning` is what the model reads when it picks (see `icons.py`), so keep it short and
-concrete. Removing a key is safe: stored uses of it are served as "no icon".
+`meaning` is what a model reads when it picks a flow node's icon (the flow, answer-step
+and resolution prompts list `PICKABLE`), so keep it short and concrete. Removing a key is
+safe: stored uses of it are served as "no icon". The icons of the cast, the actions, the
+answers and the question come from the vault's entity catalog (`entity_catalog.py`),
+whose entries may use any key here.
 
-A key with `pick=False` is never offered to the model: only the entity registry
-(`entity_registry.py`) gives it, to one canonical Claude entity. Keeping such keys out
-of the icon prompt keeps the icon step's input key, so adding one outdates no
-question's icons.
+A key with `pick=False` is never offered to a model: only the entity catalog gives it.
+Keeping such keys out of the prompts keeps the flow steps' input keys, so adding one
+outdates no stored flow.
 """
 
 import re
@@ -44,6 +46,19 @@ TYPE_FALLBACK = {
     "concept": "idea",
 }
 ACTION_FALLBACK = "action"
+
+# The icons a cast member no catalog entity names may move to, in order, when a catalog
+# entity of its card already holds the one it had (`entity_catalog.cast_icons`), by its
+# type: the first is its `TYPE_FALLBACK`, the rest look like the same kind of thing.
+TYPE_ALTERNATES = {
+    "actor": ("actor", "person", "user", "agent", "team"),
+    "system": ("server", "compute", "worker", "container", "tool"),
+    "object": ("object", "note", "task", "input", "result"),
+    "knowledge_source": ("documentation", "source", "article", "note", "database"),
+    "artifact": ("file", "note", "report", "summary", "log", "checklist"),
+    "external_service": ("api", "cloud", "web", "link", "server"),
+    "concept": ("idea", "parameter", "mode", "state", "rule"),
+}
 
 ICONS: tuple[IconDef, ...] = (
     # --- fallbacks, one per entity kind ---
@@ -193,7 +208,7 @@ ICONS: tuple[IconDef, ...] = (
     IconDef("approve", "approve, approval, sign-off", "badge-check"),
     IconDef("success", "success, pass, done, correct result", "circle-check"),
     IconDef("failure", "failure, reject, failed result", "circle-x"),
-    # --- canonical Claude entities only (`entity_registry.py`), never picked ---
+    # --- given only by the entity catalog (`entity_catalog.py`), never picked ---
     IconDef("user-file", "a file of one user, the user-level CLAUDE.md", "file-user", pick=False),
     IconDef("private-file", "a private, uncommitted file such as CLAUDE.local.md", "file-lock", pick=False),
     IconDef("before-tool", "runs before a tool call, a PreToolUse hook", "arrow-right-to-line", pick=False),
@@ -211,7 +226,7 @@ ICONS: tuple[IconDef, ...] = (
     IconDef("thinking-adaptive", "adaptive thinking, the model decides how much to think", "brain-cog", pick=False),
 )
 
-# The icons the model may pick (`icons.py` lists only these).
+# The icons a flow prompt offers its model (`flow.icon_keys`).
 PICKABLE: tuple[IconDef, ...] = tuple(icon for icon in ICONS if icon.pick)
 
 ICON_KEYS: frozenset[str] = frozenset(icon.key for icon in ICONS)
@@ -220,6 +235,8 @@ assert len(ICON_KEYS) == len(ICONS), "icon keys must be unique"
 assert all(KEY_PATTERN.match(icon.key) for icon in ICONS), "icon keys are kebab-case"
 assert set(KIND_FALLBACK.values()) <= ICON_KEYS
 assert {*TYPE_FALLBACK.values(), ACTION_FALLBACK} <= ICON_KEYS
+assert all(set(a) <= ICON_KEYS and a[0] == TYPE_FALLBACK[t] for t, a in TYPE_ALTERNATES.items())
+assert set(TYPE_ALTERNATES) == set(TYPE_FALLBACK)
 
 
 def known(key: object) -> str | None:

@@ -15,9 +15,10 @@ The document is shaped for how a player meets the question (`schemas.game.GameCa
    unjudged `answer_options[].mechanism`), the `cast` members it is made of
    (`components`: concepts included, which tell the answers apart) and the steps it
    performs (`steps`, from `option_flows.py`: drawn key-free and gated to describe,
-   never judge; empty without them). A cast member that is a canonical Claude entity
-   (`entity_registry.py`) keeps its wording but takes the registry's icon and key
-   (`entity`), so the game draws it the same way in every question.
+   never judge; empty without them). Every icon (cast, actions, tools, the question,
+   flow nodes that draw a member) comes from `entity_catalog.py`: a cast member or
+   event the vault's entity catalog names keeps its wording but takes the catalog's
+   icon and key (`entity`), so the game draws it the same way in every question.
 3. `map`: the pre-answer flow, unchanged.
 4. After answering, `key.outcomes[answer]`: the answer's verdict, `impact` and
    `consequence` (written by the resolve step), its misconception and its gaps, and
@@ -29,7 +30,7 @@ the key-free steps (the answer steps included), and `tests/test_compose.py` chec
 with sentinel strings.
 
 A question is composed only when everything is there: a playable question, a current
-decomposition with icons, flow and a resolution with consequences, a usable story
+decomposition with a briefing, flow and a resolution with consequences, a usable story
 record and objectives (a play-out and the answer steps are used when there, not
 required). Otherwise the step answers 422 with what is missing, and an
 older document of the question is deleted (the game stops serving it).
@@ -44,8 +45,7 @@ import json
 
 from pydantic import ValidationError
 
-from claude_exam.api import entity_registry
-
+from claude_exam.api import entity_catalog
 from claude_exam.api.clock import utc_now
 from claude_exam.api.game.domain import (
     MAX_STORED_ANSWERS,
@@ -63,12 +63,6 @@ from claude_exam.api.game.domain import (
     to_review,
     usable_story,
 )
-from claude_exam.api.icon_catalog import (
-    ACTION_FALLBACK,
-    KIND_FALLBACK,
-    TYPE_FALLBACK,
-    known,
-)
 from claude_exam.api.kinds import kind_of
 from claude_exam.api.pipeline import hold
 from claude_exam.api.pipeline.analogy_payoff import read_payoff
@@ -76,10 +70,10 @@ from claude_exam.api.pipeline.briefing import read_analogy
 from claude_exam.api.pipeline.decompose import (
     has_flow,
     has_resolution,
+    listed_actions,
     read_decomposition,
 )
 from claude_exam.api.pipeline.errors import NotProcessable
-from claude_exam.api.pipeline.icons import listed_actions
 from claude_exam.api.pipeline.leaks import answer_only_entities
 from claude_exam.api.pipeline.option_flows import as_flow, read_option_flows
 from claude_exam.api.pipeline.question_view import key_free, the_ask
@@ -89,7 +83,6 @@ from claude_exam.api.scenario_catalog import text_hash
 from claude_exam.api.schemas.decomposition import (
     OptionPlayout,
     Playout,
-    QuestionIcons,
     Resolution,
 )
 from claude_exam.api.schemas.game import (
@@ -121,15 +114,6 @@ BRIEFING_ORDER = (
     "analogy",
     "goal",
 )
-
-
-def _icons(record: dict | None) -> QuestionIcons | None:
-    """The icon step's picks by id (None before it ran, or when it stored icons only
-    the earlier way, on the visual entities)."""
-    try:
-        return QuestionIcons.model_validate((record or {})["icons"])
-    except (ValidationError, KeyError, TypeError):
-        return None
 
 
 def _resolution(doc: dict, record: dict) -> Resolution | None:
@@ -193,8 +177,6 @@ def missing(
     else:
         if not parts_of(decomposition):
             lacks.append("briefing")
-        if _icons(decomposition) is None:
-            lacks.append("icons")
         if not has_flow(decomposition):
             lacks.append("flow")
         elif not has_resolution(decomposition):
@@ -209,10 +191,17 @@ def missing(
 
 
 def compose(
-    doc: dict, objectives: dict | None, story: dict | None, decomposition: dict | None
+    doc: dict,
+    objectives: dict | None,
+    story: dict | None,
+    decomposition: dict | None,
+    catalog: dict | None = None,
+    links: list | None = None,
 ) -> tuple[dict | None, list[str]]:
     """The game document of a question (`public`, `key` and the fields a round filters
-    and orders by), or None and what is missing. Pure."""
+    and orders by), or None and what is missing. `catalog` is the stored
+    `entity_catalog` document and `links` the question's stored entity links
+    (`question_findings.entities`); None for either is the same as empty. Pure."""
     lacks = missing(doc, objectives, story, decomposition)
     if lacks:
         return None, lacks
@@ -224,30 +213,39 @@ def compose(
     place = story_of(doc, story)
     record = usable_story(doc, story) or {}
 
-    picked = _icons(decomposition)
+    drawing = entity_catalog.draw(semantic, q, count, catalog, links, decomposition)
+    resolved, icons = drawing.resolved, drawing.cast
     answer_only = {e.id for e in answer_only_entities(semantic, q)}
-    cast = []
-    for e in semantic.entities:
-        # A canonical Claude entity is drawn the same way in every question.
-        canonical = entity_registry.match(e.name)
-        cast.append(
-            GameCastMember(
-                ref=e.id,
-                name=e.name,
-                type=e.type,
-                aliases=list(e.aliases),
-                icon=canonical.icon
-                if canonical
-                else known(picked.entities.get(e.id)) or TYPE_FALLBACK.get(e.type, KIND_FALLBACK["object"]),
-                entity=canonical.key if canonical else "",
-                scene=e.id not in answer_only,
-            )
+    cast = [
+        GameCastMember(
+            ref=e.id,
+            name=e.name,
+            type=e.type,
+            aliases=list(e.aliases),
+            icon=icons[e.id],
+            entity=resolved[e.id].key if e.id in resolved else "",
+            scene=e.id not in answer_only,
         )
+        for e in semantic.entities
+    ]
     refs = {member.ref for member in cast}
 
     def ref(value: str | None) -> str:
         return value if value in refs else ""
 
+    def drawn(flow: GameFlow) -> GameFlow:
+        """A flow whose nodes drawing a member show the member's icon."""
+        if not flow.nodes:
+            return flow
+        return flow.model_copy(
+            update={"nodes": entity_catalog.node_icons(flow.nodes, icons, drawing.before)}
+        )
+
+    events = listed_actions(semantic, q)
+    picks = entity_catalog.stored_picks(decomposition)
+    acted = entity_catalog.resolve(
+        entity_catalog.catalog_of(catalog), entity_catalog.links_of(links), events, action=True
+    )
     actions = [
         GameAction(
             ref=event.id,
@@ -257,9 +255,10 @@ def compose(
             target=ref(event.target_id),
             inputs=[i for i in event.input_ids if i in refs],
             outputs=[i for i in event.output_ids if i in refs],
-            icon=known(picked.actions.get(event.id)) or ACTION_FALLBACK,
+            icon=entity_catalog.action_icon(event, acted, picks),
+            entity=acted[event.id].key if event.id in acted else "",
         )
-        for event in listed_actions(semantic, q)
+        for event in events
     ]
 
     parts = parts_of(decomposition)
@@ -276,6 +275,7 @@ def compose(
 
     proposals = {o.index: o for o in semantic.answer_options}
     steps = read_option_flows(decomposition, count)
+    components, tool_icons = drawing.components, drawing.answers
     tools = []
     for i, text in enumerate(answers):
         option = proposals.get(i)
@@ -284,9 +284,9 @@ def compose(
                 index=i,
                 text=text or "",
                 label=option.mechanism if option else "",
-                icon=known(picked.answers[i] if i < len(picked.answers) else None) or "",
-                components=[r for r in (option.entity_ids if option else []) if r in refs],
-                steps=game_flow(as_flow(steps[i]).model_dump()) if steps else GameFlow(),
+                icon=tool_icons[i],
+                components=components[i],
+                steps=drawn(game_flow(as_flow(steps[i]).model_dump())) if steps else GameFlow(),
             )
         )
 
@@ -300,7 +300,7 @@ def compose(
         objectives=objectives_of(objectives),
         difficulty=difficulty_of(objectives),
         requirements=list(resolution.answer_requirements),
-        icon=known(picked.question) or "",
+        icon=drawing.question,
         beat=place["beat"],
         question=(doc.get("prompt") or {}).get("question") or "",
         stem=place["stem"],
@@ -310,7 +310,7 @@ def compose(
         cast=cast,
         actions=actions,
         tools=tools,
-        map=flow_of(doc, decomposition),
+        map=drawn(flow_of(doc, decomposition)),
     )
 
     correct = correct_indices(doc)
@@ -341,7 +341,7 @@ def compose(
         answer_requirements=list(resolution.answer_requirements),
         win=lines["win"],
         fail=lines["fail"],
-        resolution_flow=game_flow(resolution.flow.model_dump()),
+        resolution_flow=drawn(game_flow(resolution.flow.model_dump())),
         analogy=_shown_payoff(decomposition, briefing),
     )
     # Without a payoff the key is dumped as before the analogy existed, so the documents
@@ -368,11 +368,16 @@ def key_of(composed: dict) -> str:
 
 
 def input_key(
-    doc: dict, objectives: dict | None, story: dict | None, decomposition: dict | None
+    doc: dict,
+    objectives: dict | None,
+    story: dict | None,
+    decomposition: dict | None,
+    catalog: dict | None = None,
+    links: list | None = None,
 ) -> str | None:
     """The key the question's game document would have if it were composed today (None
     when it cannot be composed)."""
-    composed, _ = compose(doc, objectives, story, decomposition)
+    composed, _ = compose(doc, objectives, story, decomposition, catalog, links)
     return None if composed is None else key_of(composed)
 
 
@@ -382,12 +387,14 @@ async def compose_and_store(
     objectives: dict | None,
     story: dict | None,
     decomposition: dict | None,
+    catalog: dict | None = None,
+    links: list | None = None,
 ) -> dict:
     """Write the question's game document (upsert by `question_id`). When the question
     cannot be composed, its old document is deleted and the step answers 422 with what
     is missing (a job does not retry a 422)."""
     question_id = str(doc["_id"])
-    composed, lacks = compose(doc, objectives, story, decomposition)
+    composed, lacks = compose(doc, objectives, story, decomposition, catalog, links)
     if composed is None:
         await store.delete(question_id)
         raise NotProcessable(f"not ready for the game, missing: {', '.join(lacks)}")

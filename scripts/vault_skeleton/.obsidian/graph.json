@@ -1,6 +1,6 @@
 {
   "collapse-filter": false,
-  "search": "-path:/^(index|log|CLAUDE|Wiki\\/Misconceptions|Wiki\\/Synthesis\\/(Problems across questions|Claude capability map))\\.md$/ -path:Templates/",
+  "search": "-path:/^(index|log|CLAUDE|Wiki\\/Misconceptions|Wiki\\/Synthesis\\/(Problems across questions|Claude capability map))\\.md$/ -path:Templates/ -path:Wiki/Entities/",
   "showTags": false,
   "showAttachments": false,
   "hideUnresolved": true,
@@ -103,6 +103,13 @@
       "color": {
         "a": 1,
         "rgb": 6740456
+      }
+    },
+    {
+      "query": "path:Wiki/Entities/",
+      "color": {
+        "a": 1,
+        "rgb": 9079434
       }
     }
   ],

@@ -331,10 +331,11 @@ class GameCastMember(BaseModel):
     type: str
     aliases: list[str] = []
     # Icon key from `icon_catalog.ICONS`; "" when the client should draw its default.
-    # The registry's icon when `entity` is set.
+    # The catalog's icon when `entity` is set (`entity_catalog.py`).
     icon: str = ""
-    # The canonical Claude entity it is (`entity_registry.py`, e.g. "claude-md-project"),
-    # the same key in every question; "" when it is a scenario's own actor or object.
+    # The catalog entity it is (the vault's entity catalog, e.g. "claude-md-project" or
+    # a scene class such as "report"), the same key in every question; "" when the
+    # catalog names none.
     entity: str = ""
     # Whether the scenario or the stem names it (False: only an answer does, so a client
     # should show it only on that answer's tool).
@@ -354,6 +355,9 @@ class GameAction(BaseModel):
     inputs: list[str] = []
     outputs: list[str] = []
     icon: str = ""
+    # The action class it is (`entity_catalog.py`, e.g. "delegate"), the same key in
+    # every question; "" when the catalog names none.
+    entity: str = ""
 
 
 class GameAsk(BaseModel):

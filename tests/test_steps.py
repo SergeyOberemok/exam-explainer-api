@@ -35,7 +35,6 @@ def test_the_job_and_the_keys_read_the_table():
         "analogy": "decompose",
         "analogy_payoff": "analogy",
         "briefing": "decompose",
-        "icons": "decompose",
         "flow": "decompose",
         "option_flows": "decompose",
         "resolve": "flow",

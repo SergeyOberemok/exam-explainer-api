@@ -235,71 +235,159 @@ def test_the_resolution_is_set_in_the_question_s_place_in_the_story():
     )
 
 
-async def test_the_cast_and_the_actions_carry_the_icons_the_model_picked():
-    d = decomposition_with_plan_mode()
+def _event(id, name, sequence, **refs):
+    return {"id": id, "name": name, "actor_id": refs.get("actor"), "target_id": refs.get("target"),
+            "input_ids": refs.get("inputs", []), "output_ids": [], "sequence": sequence,
+            "source_status": "inferred", "evidence": ""}
+
+
+def _with_claude_code(d, name="Claude Code", type="actor"):
     d["entities"].append(
-        {"id": "e5", "name": "Claude Code", "type": "actor", "aliases": [], "description": "Runs in CI",
+        {"id": "e5", "name": name, "type": type, "aliases": ["Claude Agent SDK"], "description": "Runs in CI",
          "source_status": "inferred", "evidence": ""}
     )
-
-    def event(id, name, sequence, **refs):
-        return {"id": id, "name": name, "actor_id": refs.get("actor"), "target_id": refs.get("target"),
-                "input_ids": refs.get("inputs", []), "output_ids": [], "sequence": sequence,
-                "source_status": "inferred", "evidence": ""}
-
     d["events"] = [
-        event("v2", "applies the edits", 2, actor="e5", target="e3", inputs=["e5", "e3"]),
-        event("v1", "starts the job", 1, actor="e5"),
-        event("v9", "waits for a review", None, actor="e5"),
+        _event("v2", "applies the edits", 2, actor="e5", target="e3", inputs=["e5", "e3"]),
+        _event("v1", "starts the job", 1, actor="e5"),
+        _event("v9", "waits for a review", None, actor="e5"),
     ]
-    picks = {"entities": {"e2": "rule", "e3": "plan", "e5": "terminal"}, "actions": {"v1": "run", "v2": "write"},
-             "question": "mode", "answers": ["write", "plan"]}
+    return d
+
+
+async def _recomposed(d, picks=None, catalog=None, links=None):
+    """A full job over `d`, then the card composed again from the stored records with the
+    old icon step's `picks` (stored as it stored them), the entity `catalog` and `links`."""
     q = in_chapter(section=TAGGABLE)
     mongo = FakeMongo([q])
-    job = await run_job(mongo, ScriptedIca(decompose=[reply(d)], icons=[reply(picks)]), [q["_id"]], "full")
+    job = await run_job(mongo, ScriptedIca(decompose=[reply(d)]), [q["_id"]], "full")
     assert (job.failed, job.errors) == (0, [])
-    card = GameCard.model_validate(mongo.get_default_database()["game_question"].docs[0]["public"])
+    db = mongo.get_default_database()
+    record = db["question_decomposition"].docs[0]
+    assert record["icons"] is None  # no step picks icons any more
+    if picks is not None:
+        record["icons"] = picks
+    stored = [db[c].docs[0] for c in ("question_objectives", "question_story")]
+    composed, lacks = compose.compose(q, *stored, record, catalog, links)
+    assert lacks == []
+    return GameCard.model_validate(composed["public"])
 
+
+async def test_without_a_catalog_the_icons_the_old_icon_step_stored_are_kept():
+    picks = {"entities": {"e2": "rule", "e3": "plan", "e5": "terminal"}, "actions": {"v1": "run", "v2": "write"},
+             "question": "mode", "answers": ["write", "plan"]}
+    card = await _recomposed(_with_claude_code(decomposition_with_plan_mode()), picks)
     cast = {c.ref: c.icon for c in card.cast}
-    # The concept has the model's icon now, not the lightbulb; e1 got no pick: its type's.
+    # The stored picks; e1 got none: its type's.
     assert (cast["e2"], cast["e3"], cast["e5"], cast["e1"]) == ("rule", "plan", "terminal", "actor")
     # The actions that happened, in order, with their verbs' icons; plan mode is only
     # answer B's, so the action does not point at it.
-    assert [(a.ref, a.sequence, a.icon) for a in card.actions] == [("v1", 1, "run"), ("v2", 2, "write")]
+    assert [(a.ref, a.sequence, a.icon, a.entity) for a in card.actions] == [("v1", 1, "run", ""), ("v2", 2, "write", "")]
     assert (card.actions[1].actor, card.actions[1].target, card.actions[1].inputs) == ("e5", "", ["e5"])
+    # Answer B's only component is no catalog entity: the stored pick.
     assert [t.icon for t in card.tools] == ["write", "plan"] and card.icon == "mode"
 
 
-async def test_a_canonical_claude_entity_takes_the_registry_icon_and_key():
-    # The model drew plan mode as a generic mode and Claude Code as a server in this
-    # question; the registry draws them as everywhere else, under the question's wording.
-    d = decomposition_with_plan_mode()
-    d["entities"].append(
-        {"id": "e5", "name": "Claude Code CLI", "type": "system", "aliases": ["Claude Agent SDK"],
-         "description": "Runs in CI", "source_status": "inferred", "evidence": ""}
-    )
-    picks = {"entities": {"e2": "rule", "e3": "mode", "e5": "server"}, "actions": {},
-             "question": "workflow", "answers": ["write", "plan"]}
-    q = in_chapter(section=TAGGABLE)
-    mongo = FakeMongo([q])
-    job = await run_job(mongo, ScriptedIca(decompose=[reply(d)], icons=[reply(picks)]), [q["_id"]], "full")
-    assert (job.failed, job.errors) == (0, [])
-    card = GameCard.model_validate(mongo.get_default_database()["game_question"].docs[0]["public"])
+CATALOG = {
+    "entities": [
+        {"key": "claude-code", "name": "Claude Code", "kind": "claude", "type": "system",
+         "icons": ["terminal"], "aliases": ["claude code cli"]},
+        {"key": "plan-mode", "name": "Plan mode", "kind": "claude", "type": "concept", "icons": ["plan"]},
+        {"key": "agent-role", "name": "Agent", "kind": "scene", "type": "actor",
+         "icons": ["terminal", "agent", "person"], "aliases": ["the agent"]},
+        {"key": "start", "name": "Start", "kind": "action", "icons": ["run"], "aliases": ["starts the job"]},
+    ]
+}
 
+
+async def test_a_catalog_entity_takes_the_catalog_icon_and_key():
+    # The model drew plan mode as a mode and Claude Code as a server in this question;
+    # the catalog draws them as everywhere else, under the question's wording.
+    picks = {"entities": {"e2": "rule", "e3": "mode", "e5": "server"}, "actions": {"v2": "write"},
+             "question": "workflow", "answers": ["write", "mode"]}
+    d = _with_claude_code(decomposition_with_plan_mode(), "Claude Code CLI", "system")
+    card = await _recomposed(d, picks, CATALOG)
     cast = {c.ref: c for c in card.cast}
     assert (cast["e3"].name, cast["e3"].icon, cast["e3"].entity) == ("plan mode", "plan", "plan-mode")
     # Matched by its name; its own aliases (written by the model) are not looked up.
     assert (cast["e5"].name, cast["e5"].icon, cast["e5"].entity) == ("Claude Code CLI", "terminal", "claude-code")
-    # A scenario's own entities keep the model's pick and carry no key.
-    assert (cast["e2"].icon, cast["e2"].entity, cast["e1"].entity) == ("rule", "", "")
-    # Only the cast changes: the answer cards keep the model's picks.
+    # A scene class gives way to the icon a Claude entity of the card holds.
+    assert (cast["e1"].icon, cast["e1"].entity) == ("agent", "agent-role")
+    # A scenario's own entities keep the stored pick and carry no key.
+    assert (cast["e2"].icon, cast["e2"].entity) == ("rule", "")
+    # An action class by its name; another event keeps its pick.
+    assert [(a.icon, a.entity) for a in card.actions] == [("run", "start"), ("write", "")]
+    # Answer B's most distinctive component is plan mode: its canonical icon.
     assert [t.icon for t in card.tools] == ["write", "plan"] and card.icon == "workflow"
 
 
-async def test_icons_stored_only_on_the_visual_entities_are_not_enough():
-    # Picked before the icon step stored its picks by id: the backfill picks them again.
+async def test_a_link_names_what_the_name_alone_does_not_and_goes_stale_with_the_name():
+    d = decomposition_with_plan_mode()
+    links = [{"ref": "e2", "name": "Ambiguity", "key": "plan-mode"}, {"ref": "e1", "name": "Old name", "key": "claude-code"}]
+    card = await _recomposed(d, None, CATALOG, links)
+    cast = {c.ref: c for c in card.cast}
+    assert (cast["e2"].icon, cast["e2"].entity) == ("plan", "plan-mode")
+    # e1 is called "Agent" now: the link was for another name, so the name match decides.
+    assert cast["e1"].entity == "agent-role"
+
+
+async def test_a_question_without_icon_picks_composes():
     q, mongo, _ = await composed()
     db = mongo.get_default_database()
     record = db["question_decomposition"].docs[0]
-    record.pop("icons")
-    assert compose.missing(q, *[db[c].docs[0] for c in ("question_objectives", "question_story")], record) == ["icons"]
+    record.pop("icons", None)
+    assert compose.missing(q, *[db[c].docs[0] for c in ("question_objectives", "question_story")], record) == []
+
+
+def _report():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / "scripts" / "pipeline_report.py"
+    spec = importlib.util.spec_from_file_location("pipeline_report", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+async def test_the_job_the_dry_run_and_the_report_draw_the_same_card():
+    # Compose reads the catalog and the question's links; every caller has to pass them,
+    # or a card is called outdated (or composed) with other icons than the job's.
+    from fakes import matches
+
+    from claude_exam.api.pipeline.preview import Result, run_dry
+
+    q = in_chapter(section=TAGGABLE)
+    mongo = FakeMongo([q])
+    db = mongo.get_default_database()
+    await db["entity_catalog"].insert_one({"key": "claude", **CATALOG})
+    links = [{"ref": "e2", "name": "Ambiguity", "key": "plan-mode"}]
+    await db["question_findings"].insert_one({"question_id": str(q["_id"]), "entities": links})
+    job = await run_job(mongo, ScriptedIca(decompose=[reply(decomposition_with_plan_mode())]), [q["_id"]], "full")
+    assert (job.failed, job.errors) == (0, [])
+    stored = db["game_question"].docs[0]
+    cast = {c["ref"]: c for c in stored["public"]["cast"]}
+    assert (cast["e2"]["entity"], cast["e2"]["icon"]) == ("plan-mode", "plan")  # the job read both
+
+    records = await Stores.from_db(db).records.load(str(q["_id"]))
+    result = Result.from_records(q, records.decomposition, None, records.entity_catalog, records.entity_links)
+    steps = [s async for s in run_dry(ScriptedIca(), q, result, records.story, ["compose"], "claude-sonnet-5-5", records.objectives)]
+    assert steps[0]["status"] == "ok"
+    assert result.game == {k: stored[k] for k in ("public", "key")}
+
+    class Sync:
+        def __init__(self, coll):
+            self.docs = coll.docs
+
+        def find_one(self, query):
+            return next((d for d in self.docs if matches(d, query)), None)
+
+        def find(self, query):
+            return [d for d in self.docs if matches(d, query)]
+
+    report = _report()
+    catalog, by_question = report.load_entity_inputs({n: Sync(db[n]) for n in ("entity_catalog", "question_findings")})
+    states = report.stage_states(
+        q, records.objectives, records.story, records.decomposition, stored, catalog, by_question[str(q["_id"])]
+    )
+    assert states["compose"] == "current"
+    assert report.stage_states(q, records.objectives, records.story, records.decomposition, stored)["compose"] == "outdated"

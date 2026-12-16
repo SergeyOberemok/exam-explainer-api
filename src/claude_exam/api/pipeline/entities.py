@@ -6,21 +6,17 @@ entities become the catalog, the question names all of them and each answer list
 entities its answer option relies on first. `parse_entities` then grounds them in the
 original wording (or its checked evidence), drops generic names and applies the limits.
 Each entity keeps its decomposition id as `ref` (what a part's and a flow node's
-`entity_ids` match). They carry no icons: the icon step (`icons.py`) stores its picks by
-id in `icons` only, and derives these entities in memory for its fallbacks;
-`with_picks` lays the picks over them for display (the evaluation page,
-`run_pipeline.py --show`). The game does not read them: compose takes the cast and the
-icons from the decomposition and `icons`.
+`entity_ids` match). They carry no icons: `with_picks` lays icons over them for display
+(the evaluation page, `run_pipeline.py --show`, with the icons `entity_catalog.py` draws).
+The game does not read them: compose takes the cast from the decomposition and its icons
+from the entity catalog.
 
 Its own step (`entities`, no model call), stored on the decomposition record as
 `entities` with `entities_input_key`; writing a decomposition clears them
 (`decompose.NO_ENTITIES`). A change to how they are derived is tried with a dry run
 (`scripts/run_pipeline.py ID --stages entities --dry-run --show`, the evaluation page)
 and applied by bumping `CODE_VERSION` and running `POST /examination/entities/backfill`
-(mode `entities`: entities, compose). The icons do not depend on the stored entities,
-so they stay current; note that their fallbacks (`icons.parse_picks`) use
-`derive_entities`, so a bump here changes the picks only of questions whose icons are
-picked again.
+(mode `entities`: entities, compose).
 """
 
 import json
@@ -266,9 +262,9 @@ def input_key(doc: dict, decomposition: QuestionDecomposition) -> str:
 
 
 def with_picks(entities: PromptEntities, icons: QuestionIcons | None) -> PromptEntities:
-    """`entities` drawn with the icon step's picks, for display only (nothing stores
-    the result): each entity its pick by `ref`, else its kind's fallback; the question
-    and the answers their picks. Without picks (the icon step has not run) a copy
+    """`entities` drawn with icons by id (`QuestionIcons`: the ones `entity_catalog.py`
+    draws), for display only (nothing stores the result): each entity its icon by `ref`,
+    else its kind's fallback; the question and the answers theirs. Without icons a copy
     without icons."""
     result = entities.model_copy(deep=True)
     if icons is None:

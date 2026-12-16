@@ -12,7 +12,11 @@ held game document, is left out (null). `_catalog.json` holds the story and obje
 catalogs, `_problems.json` the problem groups (with each hub's synthesis and its crate
 colour in the game: the slot and its hex, so the vault's diagrams paint a problem like its
 crate), `_capability_map.json` the capability map as Wiki/capability_map.json holds it (when
-one was pushed). Read-only on the database; a file is rewritten only when its content changed,
+one was pushed), `_entities.json` and `_entity_links.json` the entity catalog and each
+question's links as Wiki/entities.json and Wiki/entity_links.json hold them (when pushed).
+`game.cast` and `game.actions` are the card's cast and actions with the catalog entity each
+was drawn as (`entity_catalog.py`): what `link_entities.py` and the search index's
+`entity` rows read. Read-only on the database; a file is rewritten only when its content changed,
 so a second run writes nothing.
 
 Usage: uv run python scripts/export_raw.py [DATABASE_URL] [--out DIR] [--section TEXT]
@@ -37,7 +41,7 @@ from pymongo import MongoClient
 
 from claude_exam.api import collections
 from claude_exam.api.config import database_url
-from claude_exam.api.findings.repository import CapabilityMapRepository
+from claude_exam.api.findings.repository import CapabilityMapRepository, EntityCatalogRepository
 from claude_exam.api.game.domain import chapter_of, correct_indices, usable_story
 from claude_exam.api.kinds import kind_of
 from claude_exam.api.objective_catalog import BY_KEY as OBJECTIVE_BY_KEY, OBJECTIVES
@@ -63,6 +67,8 @@ import qlib  # noqa: E402
 CATALOG_FILE = "_catalog.json"
 PROBLEMS_FILE = "_problems.json"
 CAPABILITY_MAP_FILE = "_capability_map.json"
+ENTITIES_FILE = "_entities.json"
+ENTITY_LINKS_FILE = "_entity_links.json"
 
 
 def _text(value: object) -> str:
@@ -127,7 +133,50 @@ def _strings(value: object) -> list[str]:
     return [_text(v) for v in value or [] if isinstance(v, str)] if isinstance(value, list) else []
 
 
-def _game(game: dict | None) -> dict | None:
+def _cast(public: dict, described: dict[str, str]) -> list[dict]:
+    """The card's cast with the decomposition's description of each member (`described`,
+    by ref) and the catalog entity it was drawn as ("" when none)."""
+    return [
+        {
+            "ref": m.get("ref") or "",
+            "name": _text(m.get("name")),
+            "type": m.get("type") or "",
+            "aliases": _strings(m.get("aliases")),
+            "description": _text(described.get(m.get("ref") or "", "")),
+            "scene": bool(m.get("scene", True)),
+            "icon": m.get("icon") or "",
+            "entity": m.get("entity") or "",
+        }
+        for m in public.get("cast") or []
+        if isinstance(m, dict)
+    ]
+
+
+def _actions(public: dict) -> list[dict]:
+    return [
+        {
+            "ref": a.get("ref") or "",
+            "name": _text(a.get("name")),
+            "actor": a.get("actor") or "",
+            "target": a.get("target") or "",
+            "icon": a.get("icon") or "",
+            "entity": a.get("entity") or "",
+        }
+        for a in public.get("actions") or []
+        if isinstance(a, dict)
+    ]
+
+
+def _described(doc: dict, decomposition: dict | None) -> dict[str, str]:
+    """Each decomposition entity's description by id, from a record written for the
+    question's text as it is ({} otherwise: its ids may name other things)."""
+    if not isinstance(decomposition, dict) or decomposition.get("text_hash") != doc.get("text_hash"):
+        return {}
+    entities = (decomposition.get("semantic") or {}).get("entities") or []
+    return {e["id"]: e.get("description") or "" for e in entities if isinstance(e, dict) and e.get("id")}
+
+
+def _game(game: dict | None, described: dict[str, str] | None = None) -> dict | None:
     """What the composed game document adds: the play-through. None without one or when held."""
     if not isinstance(game, dict) or game.get("held"):
         return None
@@ -174,6 +223,8 @@ def _game(game: dict | None) -> dict | None:
         "answer_requirements": _strings(key.get("answer_requirements")),
         "resolution_mermaid": _mermaid(key.get("resolution_flow")),
         "outcomes": outcomes,
+        "cast": _cast(public, described or {}),
+        "actions": _actions(public),
     }
 
 
@@ -268,6 +319,27 @@ def build_capability_map(doc: dict | None) -> dict | None:
     }
 
 
+def build_entity_catalog(doc: dict | None) -> dict | None:
+    """The stored entity catalog in Wiki/entities.json's shape (`qlib.load_entities`);
+    None when none was pushed."""
+    if not doc:
+        return None
+    fields = ("key", "name", "kind", "type", "icons", "aliases", "summary")
+    return {"entities": [{f: e.get(f, [] if f in ("icons", "aliases") else "") for f in fields}
+                         for e in doc.get("entities") or [] if isinstance(e, dict)]}
+
+
+def build_entity_links(findings) -> dict:
+    """Every question's pushed entity links in Wiki/entity_links.json's shape
+    (`qlib.load_entity_links`)."""
+    return {"questions": {
+        r["question_id"]: [{"ref": x.get("ref", ""), "name": x.get("name", ""), "key": x.get("key", "")}
+                           for x in r["entities"]]
+        for r in sorted(findings, key=lambda r: r["question_id"])
+        if r.get("entities")
+    }}
+
+
 def build_export(
     doc: dict,
     objectives: dict | None = None,
@@ -275,9 +347,11 @@ def build_export(
     game: dict | None = None,
     findings: dict | None = None,
     problems: list[dict] = (),
+    decomposition: dict | None = None,
 ) -> dict:
     """One question as the plain dict written to its file: strings and lists only.
-    `findings` is its `question_findings` record, `problems` the problems listing it."""
+    `findings` is its `question_findings` record, `problems` the problems listing it,
+    `decomposition` its decomposition record (the cast's descriptions)."""
     prompt = doc.get("prompt") or {}
     answers = prompt.get("answers") or []
     feedbacks = prompt.get("feedbacks") or []
@@ -308,7 +382,7 @@ def build_export(
         "related_lectures": list(doc.get("related_lectures") or []),
         "objectives": _objectives(doc, objectives, correct),
         "story": _story(usable),
-        "game": _game(game),
+        "game": _game(game, _described(doc, decomposition)),
         "title": (findings or {}).get("title"),
         "tags": list((findings or {}).get("tags") or []),
         "problems": [{"key": p["key"], "title": p.get("title", "")} for p in problems],
@@ -341,6 +415,10 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
     stories = {r["question_id"]: r for r in db["question_story"].find()}
     games = {r["question_id"]: r for r in db["game_question"].find()}  # held ones: _game drops them
     findings = {r["question_id"]: r for r in db[collections.QUESTION_FINDINGS].find()}
+    decompositions = {
+        r["question_id"]: r
+        for r in db[collections.DECOMPOSITION].find({}, {"question_id": 1, "text_hash": 1, "semantic.entities": 1})
+    }
     colours = {
         d["key"]: d["colour"] for d in db[collections.PROBLEM_COLOURS].find()
         if isinstance(d.get("key"), str) and isinstance(d.get("colour"), int)
@@ -361,7 +439,7 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
         qid = str(doc["_id"])
         item = build_export(
             doc, objectives.get(qid), stories.get(qid), games.get(qid),
-            findings.get(qid), by_question.get(qid, []),
+            findings.get(qid), by_question.get(qid, []), decompositions.get(qid),
         )
         seen.add(qid)
         counts["exported"] += 1
@@ -371,6 +449,10 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
     capability_map = build_capability_map(db[collections.CAPABILITY_MAP].find_one({"key": CapabilityMapRepository.KEY}))
     if capability_map is not None:
         write_if_changed(out / CAPABILITY_MAP_FILE, render(capability_map))
+    entity_catalog = build_entity_catalog(db[collections.ENTITY_CATALOG].find_one({"key": EntityCatalogRepository.KEY}))
+    if entity_catalog is not None:
+        write_if_changed(out / ENTITIES_FILE, render(entity_catalog))
+        write_if_changed(out / ENTITY_LINKS_FILE, render(build_entity_links(findings.values())))
 
     if clean:
         for path in out.glob("*.json"):

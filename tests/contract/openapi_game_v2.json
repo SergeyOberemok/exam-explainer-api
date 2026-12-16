@@ -1544,6 +1544,11 @@
           "title": "Actor",
           "type": "string"
         },
+        "entity": {
+          "default": "",
+          "title": "Entity",
+          "type": "string"
+        },
         "icon": {
           "default": "",
           "title": "Icon",

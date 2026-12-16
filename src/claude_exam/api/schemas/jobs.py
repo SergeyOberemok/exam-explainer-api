@@ -16,14 +16,15 @@ class BackfillStarted(BaseModel):
 
 # Job modes (`stages.STAGES` lists the steps of each):
 # "full": everything the game needs for a question, in the order objectives -> story ->
-# decompose -> entities -> background -> analogy -> analogy_payoff -> briefing -> beat -> icons -> flow -> option_flows ->
+# decompose -> entities -> background -> analogy -> analogy_payoff -> briefing -> beat -> flow -> option_flows ->
 # resolve -> playout -> compose
 # (the `game_question` document the game serves, `compose.py`). This is what an import
 # starts. With `only_missing` each step is skipped where its result is current, so the
 # same job resumes a broken one.
 # "decompose": the decomposition and what is built on it (entities, background,
-# briefing, icons, flow, answer steps, resolution, play-out).
-# "icons", "flow", "resolve": one step of those (the flow also redoes its resolution).
+# briefing, flow, answer steps, resolution, play-out). Icons are no step: compose draws
+# them from the vault's entity catalog (`entity_catalog.py`).
+# "flow", "resolve": one step of those (the flow also redoes its resolution).
 # "playout": the play-out of the strategies, then the game document.
 # "option_flows": the step diagram of each answer, then the game document.
 # "entities": the visual entities (no model call, `entities.py`), then the game document.
@@ -34,7 +35,6 @@ class BackfillStarted(BaseModel):
 # chapter's stages; each writes its own collection and needs its catalog first.
 JobMode = Literal[
     "full",
-    "icons",
     "objectives",
     "story",
     "beat",
@@ -60,7 +60,6 @@ JobStage = Literal[
     "analogy",
     "analogy_payoff",
     "briefing",
-    "icons",
     "flow",
     "resolve",
     "playout",
@@ -99,7 +98,8 @@ class SimplificationJob(BaseModel):
     # the entity step was built from the decomposition.
     failed: int
     entities_failed: int = 0
-    # Questions whose earlier steps were stored but whose icon step failed.
+    # Questions whose earlier steps were stored but whose icon step failed (jobs from
+    # before the icon step was removed).
     icons_failed: int = 0
     # Entity and icon jobs with `only_missing`: questions that already had them when reached.
     skipped: int = 0

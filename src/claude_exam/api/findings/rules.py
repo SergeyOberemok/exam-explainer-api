@@ -119,3 +119,81 @@ def capability_map_faults(cmap, key_of_ref: dict[str, str]) -> list[str]:
             faults.append(f"{where}: the opposite relation is listed too (a domain builds on the other, not both)")
         seen.add((r.source, r.target))
     return faults
+
+
+def entity_catalog_faults(catalog) -> list[str]:
+    """Why a pushed entity catalog (`EntityCatalog`) cannot be stored (empty when it can):
+    keys are kebab-case and unique, every icon is in the icon catalog, a spelling (a name
+    or an alias, after `text.normalize`) names one entity of its side (actions apart from
+    the cast), and a `claude` entity has one icon."""
+    from claude_exam.api.icon_catalog import ICON_KEYS
+    from claude_exam.api.text import normalize
+
+    faults: list[str] = []
+    keys: set[str] = set()
+    spellings: dict[tuple[bool, str], str] = {}
+    for e in catalog.entities:
+        where = f"entity {e.key!r}"
+        if not _DOMAIN_KEY.fullmatch(e.key):
+            faults.append(f"{where}: the key is not a kebab-case slug")
+        if e.key in keys:
+            faults.append(f"{where}: key used twice")
+        keys.add(e.key)
+        if not e.name.strip():
+            faults.append(f"{where}: the name is empty")
+        if not e.icons:
+            faults.append(f"{where}: no icon")
+        faults += [f"{where}: icon {i!r} is not in the icon catalog" for i in e.icons if i not in ICON_KEYS]
+        if len(set(e.icons)) != len(e.icons):
+            faults.append(f"{where}: an icon is listed twice")
+        if e.kind == "claude" and len(e.icons) > 1:
+            faults.append(f"{where}: a claude entity has one icon")
+        for spelling in (e.name, *e.aliases):
+            name = normalize(spelling)
+            if not name:
+                faults.append(f"{where}: an empty alias")
+                continue
+            side = (e.kind == "action", name)
+            other = spellings.setdefault(side, e.key)
+            if other != e.key:
+                faults.append(f"{where}: {spelling!r} also names {other!r}")
+    return faults
+
+
+def entity_link_faults(links, catalog, known_ids: set[str]) -> list[str]:
+    """Why pushed entity links (`PushedLinkedQuestion`s) cannot be stored, against the
+    catalog they will be read with (`EntityCatalog`): the question exists and is listed
+    once, every key is in the catalog, a ref is linked once, an event (`ev*`) only to an
+    action and a cast member only to a cast entity, and no two `claude` entities linked
+    in one card share an icon (the cast is what tells a card's answers apart)."""
+    by_key = {e.key: e for e in catalog.entities}
+    faults: list[str] = []
+    seen: set[str] = set()
+    for q in links:
+        where = f"entity links of {q.question_id}"
+        if q.question_id in seen:
+            faults.append(f"{where}: listed twice")
+        seen.add(q.question_id)
+        if q.question_id not in known_ids:
+            faults.append(f"{where}: the bank has no such question")
+        refs: set[str] = set()
+        icons: dict[str, str] = {}
+        for link in q.entities:
+            entity = by_key.get(link.key)
+            if not link.ref.strip():
+                faults.append(f"{where}: a link without a ref")
+            if link.ref in refs:
+                faults.append(f"{where}: {link.ref} is linked twice")
+            refs.add(link.ref)
+            if entity is None:
+                faults.append(f"{where}: {link.ref} links to {link.key!r}, which the catalog has not")
+                continue
+            if (entity.kind == "action") != link.ref.startswith("ev"):
+                faults.append(f"{where}: {link.ref} ({link.name!r}) cannot be a {entity.kind} entity")
+            if entity.kind == "claude":
+                other = icons.setdefault(entity.icons[0], entity.key)
+                if other != entity.key:
+                    faults.append(
+                        f"{where}: {entity.key!r} and {other!r} share the icon {entity.icons[0]!r}"
+                    )
+    return faults

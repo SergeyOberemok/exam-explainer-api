@@ -97,10 +97,14 @@ def where_of(
     path: str | None = None,
     wrong_only: bool = False,
 ) -> str | None:
-    """The filter of a search, `None` when there is none. Empty strings mean "any"."""
+    """The filter of a search, `None` when there is none. Empty strings mean "any".
+    The `entity` rows (cards' cast members and actions, from the raw exports) are left
+    out unless asked for by `kind` or by their `section_kind` (`entity`, `action`)."""
     parts = []
     if kind:
         parts.append(f"kind = {sql_str(kind)}")
+    elif section_kind not in ("entity", "action") and not path:
+        parts.append("kind != 'entity'")
     if chapter:
         parts.append(f"chapter = {sql_str(chapter)}")
     if objective:

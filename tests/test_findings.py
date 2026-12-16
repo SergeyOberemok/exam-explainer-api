@@ -17,6 +17,7 @@ from claude_exam.api.findings import rules
 from claude_exam.api.findings.errors import FindingInvalid
 from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
+    EntityCatalogRepository,
     ProblemColourRepository,
     ProblemRepository,
     QuestionFindingsRepository,
@@ -53,6 +54,7 @@ class Db:
         self.findings = FakeStore(unique=("title",))
         self.colours = FakeStore()
         self.maps = FakeStore()
+        self.catalog = FakeStore()
 
     def service(self):
         return FindingsService(
@@ -61,6 +63,7 @@ class Db:
             QuestionFindingsRepository(self.findings),
             ProblemColourRepository(self.colours),
             CapabilityMapRepository(self.maps),
+            EntityCatalogRepository(self.catalog),
         )
 
     def colour_of(self):
@@ -558,3 +561,50 @@ async def test_a_pass_without_a_map_lists_what_the_stored_map_places_that_is_gon
     report = await service.push(one)
     assert report.capability_map == "none" and report.map_stale == [grading]
     assert db.maps.docs[0]["domains"][1]["capabilities"][0]["problem_keys"] == [grading]  # left alone
+
+
+# --- the entity catalog and links -------------------------------------------------------
+
+ENTITY_CATALOG = {"entities": [
+    {"key": "hook-pre-tool-use", "name": "PreToolUse hook", "kind": "claude", "type": "system",
+     "icons": ["before-tool"], "aliases": ["pretooluse"]},
+    {"key": "report", "name": "Report", "kind": "scene", "type": "artifact", "icons": ["report", "summary"]},
+]}
+
+
+def with_entities(catalog=ENTITY_CATALOG, links=None):
+    data = iteration().model_dump()
+    data["entity_catalog"] = catalog
+    data["entity_links"] = links
+    return VaultIteration.model_validate(data)
+
+
+async def test_a_pass_stores_the_catalog_and_the_links_and_again_writes_nothing():
+    db = Db()
+    links = [{"question_id": A, "entities": [{"ref": "e2", "name": "PreToolUse Hook", "key": "hook-pre-tool-use"}]}]
+    report = await db.service().push(with_entities(links=links))
+    assert (report.entity_catalog, report.entity_links_changed) == ("added", 1)
+    stored = await EntityCatalogRepository(db.catalog).get()
+    assert [e["key"] for e in stored["entities"]] == ["hook-pre-tool-use", "report"]
+    assert await QuestionFindingsRepository(db.findings).links(A) == links[0]["entities"]
+
+    again = await db.service().push(with_entities(links=links))
+    assert (again.entity_catalog, again.entity_links_changed) == ("unchanged", 0)
+
+    # Links replace all stored ones; a pass without links or a catalog leaves them.
+    assert (await db.service().push(with_entities(None, None))).entity_catalog == "none"
+    assert await QuestionFindingsRepository(db.findings).links(A) == links[0]["entities"]
+    dropped = await db.service().push(with_entities(links=[]))
+    assert dropped.entity_links_changed == 1 and await QuestionFindingsRepository(db.findings).links(A) is None
+
+
+async def test_a_bad_catalog_or_link_writes_nothing():
+    db = Db()
+    bad = {"entities": [{"key": "x", "name": "X", "kind": "claude", "icons": ["no-such-icon"]}]}
+    with pytest.raises(FindingInvalid) as caught:
+        await db.service().push(with_entities(bad))
+    assert "not in the icon catalog" in "\n".join(caught.value.faults)
+    with pytest.raises(FindingInvalid) as caught:
+        await db.service().push(with_entities(links=[{"question_id": A, "entities": [{"ref": "e1", "name": "n", "key": "nope"}]}]))
+    assert "which the catalog has not" in "\n".join(caught.value.faults)
+    assert db.catalog.docs == [] and db.problems.docs == [] and db.findings.docs == []

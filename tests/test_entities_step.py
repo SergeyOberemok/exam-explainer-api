@@ -1,7 +1,7 @@
 """The visual entities as their own step (`entities.py`): built in code from the
 decomposition, stored with an input key, cleared by a new decomposition, rebuilt by a
-backfill without a model call. They carry no icons: the icon step stores its picks
-apart and needs only the decomposition."""
+backfill without a model call. They carry no icons: shown, they take the icons compose
+draws (`entity_catalog.py`)."""
 
 import pytest
 from test_jobs import (
@@ -31,7 +31,6 @@ def anyio_backend():
 
 def test_the_step_comes_right_after_the_decomposition_and_is_optional():
     assert STAGES["full"].index("entities") == STAGES["full"].index("decompose") + 1
-    assert STAGES["full"].index("entities") < STAGES["full"].index("icons")
     assert STAGES["decompose"][:2] == ("decompose", "entities")
     assert STAGES["entities"] == ("entities", "compose")
     assert batch._NEEDS["entities"] == "decompose"
@@ -56,8 +55,8 @@ async def test_a_full_job_stores_the_entities_with_their_key_and_no_icons():
     assert record["entities_input_key"] and record["entities"]["answers"]
     stores = Stores.from_db(mongo.get_default_database())
     assert await is_current("entities", stores, q)
-    # The icon step's picks are stored by id, never inside the entities.
-    assert record["icons"]["entities"]
+    # No icons are picked, and none are stored inside the entities.
+    assert record["icons"] is None
     assert all(e["icon"] is None for e in record["entities"]["question"])
 
 
@@ -79,10 +78,8 @@ async def test_a_derivation_change_outdates_them_and_the_backfill_asks_nothing(m
     job = await run_job(mongo, ica, [q["_id"]], "entities", only_missing=True)
     assert ica.calls == [] and job.failed == 0
     assert await is_current("entities", stores, q)
-    # Same derivation, same entities; the icons are not touched and stay current
-    # (their key does not read these entities).
+    # Same derivation, same entities, same game document.
     assert record_of(mongo)["entities"] == before
-    assert await is_current("icons", stores, q)
     assert await is_current("compose", stores, q)
 
 
@@ -109,7 +106,7 @@ async def test_the_backfill_route_starts_an_entities_job():
     assert record_of(mongo)["entities"]["answers"]
 
 
-async def test_a_dry_run_builds_the_entities_shows_them_with_the_stored_icons_and_writes_nothing():
+async def test_a_dry_run_builds_the_entities_shows_them_with_the_game_icons_and_writes_nothing():
     q, mongo, _ = await done()
     stored = record_of(mongo)
     result = Result.from_records(q, stored)
@@ -118,19 +115,11 @@ async def test_a_dry_run_builds_the_entities_shows_them_with_the_stored_icons_an
     assert steps[0]["status"] == "ok"
     assert result.entities.model_dump() == stored["entities"]
     assert record_of(mongo) is stored and stored["entities_input_key"]
-    # Shown with the picks laid over them, by ref.
-    shown = result.as_json()["entities"]
-    picks = stored["icons"]["entities"]
-    assert [e["icon"] for e in shown["question"]] == [picks[e["ref"]] for e in shown["question"]]
-    assert shown["question_icon"] == stored["icons"]["question"]
-
-
-async def test_the_icons_need_only_the_decomposition():
-    assert batch._NEEDS["icons"] == "decompose"
-    q, mongo, _ = await done()
-    client = client_for(mongo, ScriptedIca())
-    assert client.post(f"/examination/{q['_id']}/decompose").status_code == 200
-    got = client.post(f"/examination/{q['_id']}/icons")
-    assert got.status_code == 200 and got.json()["icons"]["answers"]
-    # Picking them leaves the entities as they were (none, until their step runs).
-    assert record_of(mongo)["entities"] == {}
+    # Shown with the icons the game card draws for the same members, by ref.
+    shown = result.as_json(q)["entities"]
+    card = mongo.get_default_database()["game_question"].docs[0]["public"]
+    cast = {c["ref"]: c["icon"] for c in card["cast"]}
+    drawn = [*shown["question"], *(e for a in shown["answers"] for e in a["entities"])]
+    assert [e["icon"] for e in drawn] == [cast[e["ref"]] for e in drawn]
+    assert [a["icon"] or "" for a in shown["answers"]] == [t["icon"] for t in card["tools"]]
+    assert shown["question_icon"] == card["icon"]

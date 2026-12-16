@@ -517,6 +517,15 @@ def scenario_view(
     return view
 
 
+def listed_actions(decomposition: QuestionDecomposition, q: KeyFreeQuestion | dict) -> list:
+    """The actions a question is drawn with: the events of the scenario as the pre-answer
+    flow may use them (`scenario_view`: no reference to an entity only an answer names)
+    that happened (with a `sequence`; one without is what should happen, left out), in
+    order."""
+    events = [e for e in scenario_view(decomposition, q).events if e.sequence is not None]
+    return sorted(events, key=lambda e: e.sequence)
+
+
 def has_flow(record: dict | None) -> bool:
     """Whether the record holds a flow. Writing a decomposition clears its flow, so a
     stored flow is always one of the stored decomposition."""
@@ -531,7 +540,8 @@ def has_resolution(record: dict | None) -> bool:
 # What a record holds of each step built on the decomposition once what it was built
 # from is gone. Every one is written with each decomposition; the flow's clears go with
 # each flow too (`flow.py`), and the play-out's with each flow and resolution.
-# The icons (`icons.py`): picked for the decomposition's entities and actions.
+# The icons the old icon step picked for the decomposition's ids (the step is gone; its
+# stored picks are only read, by `entity_catalog.py`, and go with the ids they name).
 NO_ICONS: dict = {"icons": None, "icons_ica": None, "icons_input_key": None}
 # The pre-answer flow (`flow.py`).
 NO_FLOW: dict = {"flow": None, "flow_ica": None, "flow_input_key": None}

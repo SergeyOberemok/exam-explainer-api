@@ -2,6 +2,7 @@
 filters on. Pure apart from `scan_vault` / `read_note`, which only read files."""
 
 import hashlib
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -37,13 +38,23 @@ class Note:
     category: str = ""
     correct: list[str] = field(default_factory=list)
     summary: str = ""
+    # A raw export (`kind` "entity"): the card's cast and actions (`game.cast`,
+    # `game.actions`), one chunk each, and the question's id.
+    members: list[dict] = field(default_factory=list)
+    question_id: str = ""
 
 
 def in_scope(relpath: str) -> bool:
-    """The files the index covers: question notes, wiki pages and the index page. Not
-    `raw/` (the notes already carry it), `log.md`, `Templates/` or dot folders."""
+    """The files the index covers: question notes, wiki pages, the index page, and the
+    raw exports of questions (`raw/<id>.json`, for their cards' cast and actions only:
+    the notes carry the rest). Not the raw catalogs (`raw/_*.json`), `log.md`,
+    `Templates/` or dot folders."""
     parts = relpath.split("/")
-    if not relpath.endswith(".md") or any(p.startswith(".") for p in parts):
+    if any(p.startswith(".") for p in parts):
+        return False
+    if relpath.endswith(".json"):
+        return len(parts) == 2 and parts[0] == "raw" and not parts[1].startswith("_")
+    if not relpath.endswith(".md"):
         return False
     return parts[0] in ("Questions", "Wiki") or relpath == "index.md"
 
@@ -51,7 +62,7 @@ def in_scope(relpath: str) -> bool:
 def scan_vault(vault: Path) -> dict[str, str]:
     """`{relpath: sha256 of the file's bytes}` for every file in scope."""
     found = {}
-    for path in sorted(vault.rglob("*.md")):
+    for path in sorted([*vault.rglob("*.md"), *(vault / "raw").glob("*.json")]):
         relpath = path.relative_to(vault).as_posix()
         if path.is_file() and in_scope(relpath):
             found[relpath] = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -142,5 +153,33 @@ def parse_note(relpath: str, text: str) -> Note:
     )
 
 
+def parse_raw(relpath: str, text: str) -> Note:
+    """A question's raw export as an `entity` note: its card's cast and actions (none
+    when it has no game document, or is not valid JSON)."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        data = {}
+    data = data if isinstance(data, dict) else {}
+    game = data.get("game") if isinstance(data.get("game"), dict) else {}
+    members = [
+        {**m, "section_kind": kind}
+        for kind, key in (("entity", "cast"), ("action", "actions"))
+        for m in game.get(key) or []
+        if isinstance(m, dict) and m.get("ref") and m.get("name")
+    ]
+    question_id = str(data.get("id") or Path(relpath).stem)
+    return Note(
+        path=relpath,
+        note_id=relpath,
+        kind="entity",
+        title=str(data.get("title") or data.get("stem") or question_id),
+        body="",
+        members=members,
+        question_id=question_id,
+    )
+
+
 def read_note(vault: Path, relpath: str) -> Note:
-    return parse_note(relpath, (vault / relpath).read_text(encoding="utf-8"))
+    text = (vault / relpath).read_text(encoding="utf-8")
+    return parse_raw(relpath, text) if relpath.endswith(".json") else parse_note(relpath, text)

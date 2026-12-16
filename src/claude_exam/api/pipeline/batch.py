@@ -37,9 +37,9 @@ DEFAULT_CONCURRENCY = 3
 # before them, so a question without objectives still gets its decomposition. From the
 # step table (`steps.Step.needs`).
 _NEEDS: dict[JobStage, JobStage] = {name: s.needs for name, s in STEPS.items() if s.needs}
-# A counter kept from before "full" existed: questions whose earlier steps were stored
-# but whose icon step failed.
-_LEGACY_COUNTER = {"icons": "icons_failed"}
+# Counters kept from steps that are gone (the icon step's `icons_failed` still reads on
+# older jobs; nothing counts into it now).
+_LEGACY_COUNTER: dict[str, str] = {}
 
 
 async def _with_retry(operation, jobs: JobRepository, job_id: ObjectId) -> None:

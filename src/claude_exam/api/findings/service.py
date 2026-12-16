@@ -13,6 +13,13 @@ A pass may carry the capability map (`capability_map`): it is checked with the r
 last. A problem it places under no capability is reported (`unmapped`), not refused, so a
 pass that adds a hub is not blocked; a pass without a map leaves the stored one alone, and
 the keys it places that the pass no longer pushes are reported (`map_stale`).
+
+A pass may carry the entity catalog (`entity_catalog`) and every question's entity links
+(`entity_links`): checked with the rest (`rules.entity_catalog_faults`,
+`rules.entity_link_faults`, against the pushed catalog or else the stored one) and stored
+last. Links replace all stored links: a question the list does not name loses its own.
+Either one None leaves what is stored. A changed catalog or link outdates the composed
+game documents (`compose.key_of`), so a compose backfill follows the push.
 """
 
 from pymongo.errors import DuplicateKeyError
@@ -21,6 +28,7 @@ from claude_exam.api.findings import rules
 from claude_exam.api.findings.errors import FindingInvalid, ProblemNotFound, TitleTaken
 from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
+    EntityCatalogRepository,
     ProblemColourRepository,
     ProblemRepository,
     QuestionFindingsRepository,
@@ -28,6 +36,7 @@ from claude_exam.api.findings.repository import (
 from claude_exam.api.questions.errors import QuestionNotFound
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.schemas.findings import (
+    EntityCatalog,
     FindingChange,
     ProblemGroup,
     ProblemGroupList,
@@ -99,6 +108,7 @@ class FindingsService:
         findings: QuestionFindingsRepository,
         colours: ProblemColourRepository | None = None,
         capability_map: CapabilityMapRepository | None = None,
+        entity_catalog: EntityCatalogRepository | None = None,
     ) -> None:
         self.questions = questions
         self.problems = problems
@@ -108,6 +118,8 @@ class FindingsService:
         self.colours = colours
         # None: a pass's map is checked but not stored (tests that don't look at it).
         self.capability_map = capability_map
+        # None: a pass's catalog is checked but not stored (tests that don't look at it).
+        self.entity_catalog = entity_catalog
 
     # --- reads ------------------------------------------------------------------------
 
@@ -152,6 +164,17 @@ class FindingsService:
             key_of_ref.setdefault(p.title.lower(), key)
         if cmap is not None:
             faults += rules.capability_map_faults(cmap, key_of_ref)
+        stored_catalog = await self.entity_catalog.get() if self.entity_catalog is not None else None
+        catalog = iteration.entity_catalog
+        if catalog is not None:
+            faults += rules.entity_catalog_faults(catalog)
+        if iteration.entity_links is not None:
+            against = catalog or EntityCatalog.model_validate(
+                {"entities": (stored_catalog or {}).get("entities") or []}
+            )
+            linked_ids = [q.question_id for q in iteration.entity_links]
+            known_linked = await self.questions.existing_ids(list(dict.fromkeys(linked_ids)))
+            faults += rules.entity_link_faults(iteration.entity_links, against, set(known_linked))
         if faults:
             raise FindingInvalid(faults)
         map_change, map_write, unmapped, map_stale = "none", None, [], []
@@ -226,6 +249,29 @@ class FindingsService:
             for k in removed
         ]
 
+        catalog_change, catalog_write = "none", None
+        if catalog is not None:
+            catalog_write = [e.model_dump() for e in catalog.entities]
+            if stored_catalog is None:
+                catalog_change = "added"
+            elif stored_catalog.get("entities") != catalog_write:
+                catalog_change = "changed"
+            else:
+                catalog_change = "unchanged"
+        link_writes: list[tuple[str, list[dict]]] = []
+        if iteration.entity_links is not None:
+            pushed_links = {
+                q.question_id: [link.model_dump() for link in q.entities]
+                for q in iteration.entity_links
+            }
+            for question_id in set(pushed_links) | {
+                i for i, r in stored_findings.items() if r.get("entities")
+            }:
+                new = pushed_links.get(question_id, [])
+                if (stored_findings.get(question_id) or {}).get("entities", []) != new:
+                    link_writes.append((question_id, new))
+            link_writes.sort()
+
         if not dry_run:
             # Titles are unique (without case), so a pass may swap two or hand one on: the
             # renamed documents give up their old titles first, then take the new ones. A
@@ -248,6 +294,10 @@ class FindingsService:
                 await self.colours.assign(keys)
             if map_change in ("added", "changed") and self.capability_map is not None:
                 await self.capability_map.replace(map_write)
+            if catalog_change in ("added", "changed") and self.entity_catalog is not None:
+                await self.entity_catalog.replace(catalog_write)
+            for question_id, links in link_writes:
+                await self.findings.set_links(question_id, links)
 
         return PushReport(
             dry_run=dry_run,
@@ -261,6 +311,8 @@ class FindingsService:
             capability_map=map_change,
             unmapped=unmapped,
             map_stale=map_stale,
+            entity_catalog=catalog_change,
+            entity_links_changed=len(link_writes),
         )
 
     async def _faults(self, iteration: VaultIteration, stored: dict[str, dict]) -> list[str]:

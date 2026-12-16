@@ -9,6 +9,10 @@ this after a pass, once the vault is built and consistent: it reads
 - Wiki/problems.json, and the `## Synthesis` of each hub page Wiki/Problems/<Title>.md,
 - Wiki/capability_map.json, when there is one (the domains and capabilities the problems
   are placed under; refs by key, or by title for a problem not pushed yet),
+- Wiki/entities.json and Wiki/entity_links.json, when there are (the entity catalog and
+  each question's cast and events linked to it, curated with the entity-linker skill;
+  a changed catalog or link outdates the composed game documents, so run a compose
+  backfill after the push),
 
 and stores them through `FindingsService.push` (`problems`, `question_findings`,
 `capability_map`), which
@@ -49,6 +53,7 @@ from claude_exam.api.config import database_url
 from claude_exam.api.findings.errors import FindingInvalid, TitleTaken
 from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
+    EntityCatalogRepository,
     ProblemColourRepository,
     ProblemRepository,
     QuestionFindingsRepository,
@@ -118,6 +123,19 @@ def read_vault(vault: str) -> tuple[dict, list[dict], list[str], list[str]]:
     faults += errors
     if cmap is not None:
         data["capability_map"] = {k: cmap[k] for k in ("root", "domains", "relations")}
+    catalog, errors = qlib.load_entities(vault)
+    faults += errors
+    if catalog is not None:
+        data["entity_catalog"] = {"entities": catalog["entities"]}
+    keys = {e["key"] for e in catalog["entities"]} if catalog is not None else None
+    links, errors = qlib.load_entity_links(vault, keys)
+    faults += errors
+    if links is not None:
+        faults += [
+            f"{qlib.ENTITY_LINKS_REL} {i}: no raw question (held or gone from the bank? drop its links)"
+            for i in links if i not in raw_ids
+        ]
+        data["entity_links"] = [{"question_id": i, "entities": v} for i, v in links.items()]
     return data, problems, faults, ungrouped
 
 
@@ -155,6 +173,10 @@ def describe(report: PushReport) -> list[str]:
             lines.append(f"{c.change.upper():8} {kind} {c.title}{what}")
     if report.capability_map in ("added", "changed"):
         lines.append(f"{report.capability_map.upper():8} capability map")
+    if report.entity_catalog in ("added", "changed"):
+        lines.append(f"{report.entity_catalog.upper():8} entity catalog")
+    if report.entity_links_changed:
+        lines.append(f"CHANGED  entity links of {report.entity_links_changed} question(s)")
     lines += [f"UNMAPPED  {t} (place it in {qlib.CAPABILITY_MAP_REL})" for t in report.unmapped]
     lines += [f"STALE MAP {k} (the stored map still places it; push with {qlib.CAPABILITY_MAP_REL})"
               for k in report.map_stale]
@@ -169,8 +191,11 @@ def summary(report: PushReport) -> str:
     moved = f", {report.moved} moved" if report.moved else ""
     colours = f", {report.colours_assigned} new colour(s)" if report.colours_assigned else ""
     cmap = "" if report.capability_map == "none" else f"; capability map: {report.capability_map}"
+    entities = "" if report.entity_catalog == "none" else f"; entity catalog: {report.entity_catalog}"
+    links = f"; entity links: {report.entity_links_changed} changed" if report.entity_links_changed else ""
     return (f"questions: {counts(report.questions, report.unchanged_questions)}; "
-            f"problems: {counts(report.problems, report.unchanged_problems)}{moved}{colours}{cmap}")
+            f"problems: {counts(report.problems, report.unchanged_problems)}{moved}{colours}{cmap}"
+            f"{entities}{links}")
 
 
 def log_push(vault: str, report: PushReport) -> None:
@@ -185,6 +210,7 @@ def service_for(db) -> FindingsService:
         QuestionFindingsRepository(db[collections.QUESTION_FINDINGS]),
         ProblemColourRepository(db[collections.PROBLEM_COLOURS]),
         CapabilityMapRepository(db[collections.CAPABILITY_MAP]),
+        EntityCatalogRepository(db[collections.ENTITY_CATALOG]),
     )
 
 
@@ -207,8 +233,9 @@ async def push(service: FindingsService, vault: str, dry_run: bool) -> int:
         print(f"refused: {exc.detail} (a title clashes with a stored one)")
         return 1
     print("\n".join(describe(report)))
+    redraw = report.entity_catalog in ("added", "changed") or bool(report.entity_links_changed)
     changed = bool(report.questions or report.problems or report.moved
-                   or report.capability_map in ("added", "changed"))
+                   or report.capability_map in ("added", "changed") or redraw)
     if not dry_run:
         if write_keys(vault, problems, report.keys):
             print(f"KEYS     written into {qlib.PROBLEMS_REL}")
@@ -220,6 +247,9 @@ async def push(service: FindingsService, vault: str, dry_run: bool) -> int:
     if changed and not dry_run:
         # Until raw/ carries the pass, import_raw.py reports the vault as ahead (PUSH) and a
         # vault rebuilt from raw/ starts from the pass before.
+        if redraw:
+            # The game documents draw their icons from the catalog and links (compose).
+            print("next: POST /examination/compose/backfill (the game documents draw icons from the catalog)")
         print("next: uv run python scripts/export_raw.py")
     return 0
 

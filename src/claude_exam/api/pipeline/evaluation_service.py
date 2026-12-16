@@ -87,7 +87,9 @@ class EvaluationService:
         """The original question (with its key, whether it is held and the steps it
         still needs) and what the pipeline stored for it."""
         stored = await self.records.load(str(doc["_id"]))
-        result = Result.from_records(doc, stored.decomposition, stored.game_question)
+        result = Result.from_records(
+            doc, stored.decomposition, stored.game_question, stored.entity_catalog, stored.entity_links
+        )
         return EvaluationView(
             original={
                 **original_view(doc, stored.story, stored.objectives),
@@ -106,7 +108,12 @@ class EvaluationService:
 
     async def _dry(self, doc: dict, request: EvaluationRunRequest) -> AsyncIterator[EvaluationEvent]:
         stored = await self.records.load(str(doc["_id"]))
-        result = Result.from_records(doc, stored.decomposition)
+        result = Result.from_records(
+            doc,
+            stored.decomposition,
+            entity_catalog=stored.entity_catalog,
+            entity_links=stored.entity_links,
+        )
         async for step in run_dry(
             self.llm,
             doc,
@@ -143,6 +150,8 @@ class EvaluationService:
 
     async def _stored(self, doc: dict) -> Result:
         stored = await self.records.load(str(doc["_id"]))
-        result = Result.from_records(doc, stored.decomposition, stored.game_question)
+        result = Result.from_records(
+            doc, stored.decomposition, stored.game_question, stored.entity_catalog, stored.entity_links
+        )
         result.beat = (stored.story or {}).get("beat") or ""
         return result

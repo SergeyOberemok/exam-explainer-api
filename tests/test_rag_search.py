@@ -46,8 +46,10 @@ def test_search_filters(env):
 
 
 def test_where_escapes_quotes():
-    assert where_of(chapter="O'Neil") == "chapter = 'O''Neil'"
-    assert where_of() is None
+    assert where_of(chapter="O'Neil") == "kind != 'entity' AND chapter = 'O''Neil'"
+    # The cards' cast rows only when asked for.
+    assert where_of() == "kind != 'entity'"
+    assert where_of("entity") == "kind = 'entity'" and where_of(section_kind="action") == "section_kind = 'action'"
 
 
 def test_resolve_and_similar(env):

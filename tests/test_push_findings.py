@@ -12,6 +12,7 @@ from test_vault_scripts import CATALOG, record, run, write_raw
 
 from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
+    EntityCatalogRepository,
     ProblemRepository,
     QuestionFindingsRepository,
 )
@@ -53,6 +54,7 @@ class Db:
         self.problems = FakeStore(unique=("title",))
         self.findings = FakeStore(unique=("title",))
         self.maps = FakeStore()
+        self.catalog = FakeStore()
 
     def service(self):
         return FindingsService(
@@ -60,6 +62,7 @@ class Db:
             ProblemRepository(self.problems),
             QuestionFindingsRepository(self.findings),
             capability_map=CapabilityMapRepository(self.maps),
+            entity_catalog=EntityCatalogRepository(self.catalog),
         )
 
 
@@ -346,3 +349,49 @@ def test_a_domain_key_is_never_a_mermaid_keyword_or_another_node(vault):
     text = vault.joinpath(*MAP_PAGE).read_text(encoding="utf-8")
     assert "  d_end --> d_s0" in text and "subgraph d_end_c0[" in text
     assert "\n  end[" not in text and "\n  s0[" not in text
+
+
+ENTITY_CATALOG = {"updated": "2026-12-16", "entities": [
+    {"key": "subagent", "name": "Subagent", "kind": "claude", "type": "actor", "icons": ["subagent"],
+     "aliases": [], "summary": ""},
+    {"key": "report", "name": "Report", "kind": "scene", "type": "artifact", "icons": ["report", "summary"],
+     "aliases": ["findings report"], "summary": ""},
+]}
+
+
+async def test_the_entity_catalog_and_links_go_to_the_database_and_back_through_raw(vault, capsys, tmp_path):
+    built(vault)
+    (vault / "Wiki" / "entities.json").write_text(json.dumps(ENTITY_CATALOG), encoding="utf-8")
+    links = {FIRST: [{"ref": "e2", "name": "Refund Reviewer", "key": "subagent"}]}
+    (vault / "Wiki" / "entity_links.json").write_text(json.dumps({"questions": links}), encoding="utf-8")
+    db = Db()
+    mod = script()
+    assert await mod.push(db.service(), str(vault), dry_run=False) == 0
+    out = capsys.readouterr().out
+    assert "ADDED    entity catalog" in out and "CHANGED  entity links of 1 question(s)" in out
+    assert "next: POST /examination/compose/backfill" in out
+    assert [e["key"] for e in db.catalog.docs[0]["entities"]] == ["subagent", "report"]
+    assert {f["question_id"]: f.get("entities") for f in db.findings.docs}[FIRST] == links[FIRST]
+
+    assert await mod.push(db.service(), str(vault), dry_run=False) == 0
+    out = capsys.readouterr().out
+    assert "entity catalog: unchanged" in out and "compose/backfill" not in out
+
+    # The way back: export writes what was pushed in the vault files' shapes.
+    export = importlib.util.spec_from_file_location("export_raw", ROOT / "scripts" / "export_raw.py")
+    exporter = importlib.util.module_from_spec(export)
+    export.loader.exec_module(exporter)
+    raw = exporter.build_entity_catalog(db.catalog.docs[0])
+    assert raw["entities"] == ENTITY_CATALOG["entities"]
+    assert exporter.build_entity_links(db.findings.docs) == {"questions": links}
+
+
+async def test_a_link_to_a_key_the_catalog_lacks_is_refused_before_the_database(vault, capsys):
+    built(vault)
+    (vault / "Wiki" / "entities.json").write_text(json.dumps(ENTITY_CATALOG), encoding="utf-8")
+    bad = {FIRST: [{"ref": "e2", "name": "Refund Reviewer", "key": "nope"}]}
+    (vault / "Wiki" / "entity_links.json").write_text(json.dumps({"questions": bad}), encoding="utf-8")
+    db = Db()
+    assert await script().push(db.service(), str(vault), dry_run=False) == 1
+    assert "nope" in capsys.readouterr().out
+    assert db.catalog.docs == [] and db.problems.docs == []

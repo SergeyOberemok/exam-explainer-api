@@ -1,5 +1,5 @@
 """No answer key in pre-answer content: every step whose output a player sees before
-answering (the decomposition, the icons, the flow, the answer steps, the background,
+answering (the decomposition, the flow, the answer steps, the background,
 the analogy, the beat) builds its messages from
 `KeyFreeQuestion`, which has no field
 for the key, the feedback or the explanation. Sentinel strings in those fields must
@@ -17,7 +17,6 @@ from claude_exam.api.pipeline import (
     beat,
     decompose,
     flow,
-    icons,
     objectives,
     option_flows,
     resolve,
@@ -65,7 +64,6 @@ def test_no_pre_answer_prompt_carries_the_key():
     d = QuestionDecomposition.model_validate(decomposition_reply())
     assert leaks(*decompose.messages(q)) == []
     assert leaks(*flow.flow_messages(q, d)) == []
-    assert leaks(*icons.messages(q, d)) == []
     assert leaks(*beat.messages(q, PLACE)) == []
     assert leaks(*option_flows.messages(q, d)) == []
     assert leaks(*background.messages(q, d)) == []

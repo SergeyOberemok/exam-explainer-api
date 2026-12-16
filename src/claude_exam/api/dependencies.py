@@ -12,6 +12,7 @@ from claude_exam.api.collections import database
 from claude_exam.api.config import Settings, get_settings
 from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
+    EntityCatalogRepository,
     ProblemColourRepository,
     ProblemRepository,
     QuestionFindingsRepository,
@@ -257,15 +258,46 @@ def get_game_question_repository(
 GameQuestionRepoDep = Annotated[GameQuestionRepository, Depends(get_game_question_repository)]
 
 
+def get_async_question_findings_collection(request: Request) -> AsyncCollection:
+    """The vault's titles, tags and entity links of questions, one record per question (`findings/`)."""
+    return database(request)[collections.QUESTION_FINDINGS]
+
+
+AsyncQuestionFindingsCollectionDep = Annotated[
+    AsyncCollection, Depends(get_async_question_findings_collection)
+]
+
+
+def get_async_entity_catalog_collection(request: Request) -> AsyncCollection:
+    """The vault's entity catalog, one document (`findings/`)."""
+    return database(request)[collections.ENTITY_CATALOG]
+
+
+AsyncEntityCatalogCollectionDep = Annotated[
+    AsyncCollection, Depends(get_async_entity_catalog_collection)
+]
+
+
 def get_stores(
     questions: QuestionRepositoryDep,
     objectives: ObjectivesRepoDep,
     story: StoryRepoDep,
     decomposition: DecompositionRepoDep,
     game_question: GameQuestionRepoDep,
+    findings: AsyncQuestionFindingsCollectionDep,
+    entity_catalog: AsyncEntityCatalogCollectionDep,
 ) -> Stores:
-    """Every repository a pipeline job reads and writes."""
-    return Stores(questions, objectives, story, decomposition, game_question)
+    """Every repository a pipeline job reads and writes (and the vault's entity catalog
+    and links, which compose reads)."""
+    return Stores(
+        questions,
+        objectives,
+        story,
+        decomposition,
+        game_question,
+        QuestionFindingsRepository(findings),
+        EntityCatalogRepository(entity_catalog),
+    )
 
 
 StoresDep = Annotated[Stores, Depends(get_stores)]
@@ -338,16 +370,6 @@ def get_async_problems_collection(request: Request) -> AsyncCollection:
 
 
 AsyncProblemsCollectionDep = Annotated[AsyncCollection, Depends(get_async_problems_collection)]
-
-
-def get_async_question_findings_collection(request: Request) -> AsyncCollection:
-    """The vault's titles and tags of questions, one record per question (`findings/`)."""
-    return database(request)[collections.QUESTION_FINDINGS]
-
-
-AsyncQuestionFindingsCollectionDep = Annotated[
-    AsyncCollection, Depends(get_async_question_findings_collection)
-]
 
 
 def get_problem_repository(collection: AsyncProblemsCollectionDep) -> ProblemRepository:

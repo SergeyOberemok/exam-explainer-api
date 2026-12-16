@@ -3,6 +3,10 @@
 from typing import NamedTuple
 
 from claude_exam.api import collections
+from claude_exam.api.findings.repository import (
+    EntityCatalogRepository,
+    QuestionFindingsRepository,
+)
 from claude_exam.api.pipeline.records import (
     DecompositionRepository,
     GameQuestionRepository,
@@ -22,6 +26,9 @@ class Stores(NamedTuple):
     decomposition: DecompositionRepository
     # `game_question`, the composed documents the game serves (`compose.py`).
     game_question: GameQuestionRepository
+    # The vault's findings compose reads: each question's entity links and the catalog.
+    findings: QuestionFindingsRepository
+    entity_catalog: EntityCatalogRepository
 
     @classmethod
     def from_db(cls, db) -> "Stores":
@@ -32,8 +39,17 @@ class Stores(NamedTuple):
             StoryRepository(db[collections.STORY]),
             DecompositionRepository(db[collections.DECOMPOSITION]),
             GameQuestionRepository(db[collections.GAME_QUESTION]),
+            QuestionFindingsRepository(db[collections.QUESTION_FINDINGS]),
+            EntityCatalogRepository(db[collections.ENTITY_CATALOG]),
         )
 
     @property
     def records(self) -> QuestionRecords:
-        return QuestionRecords(self.objectives, self.story, self.decomposition, self.game_question)
+        return QuestionRecords(
+            self.objectives,
+            self.story,
+            self.decomposition,
+            self.game_question,
+            self.findings,
+            self.entity_catalog,
+        )

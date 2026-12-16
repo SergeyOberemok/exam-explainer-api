@@ -9,13 +9,15 @@ A dry decomposition clears what is built on it, as storing it would: the `entiti
 builds the entities and the `briefing` step the briefing (no model call either), with the
 background and analogy a dry `background` / `analogy` step wrote (else the stored ones).
 A dry `analogy_payoff` finishes this run's (or the stored) analogy. The entities are shown
-with the icons of this run or the stored ones laid over them (`Result.drawn_entities`).
+with the icons the game draws for them (`Result.drawn_entities`: the entity catalog and
+the question's links, `entity_catalog.py`), and a dry compose draws with the same.
 """
 
 import time
 from collections.abc import AsyncIterator, Sequence
 from typing import NamedTuple
 
+from claude_exam.api import entity_catalog
 from claude_exam.api.errors import ApiError
 from claude_exam.api.game.domain import answers_of, correct_indices, story_of
 from claude_exam.api.llm.service import InterrogationService
@@ -39,7 +41,6 @@ from claude_exam.api.pipeline.decompose import (
 from claude_exam.api.pipeline.entities import derive_entities, stored_entities, with_picks
 from claude_exam.api.pipeline.errors import NeedsStep, NotProcessable
 from claude_exam.api.pipeline.flow import flow_item, leak_warning, mermaid
-from claude_exam.api.pipeline.icons import pick_icons
 from claude_exam.api.pipeline.option_flows import (
     as_flow,
     option_flows_item,
@@ -82,8 +83,12 @@ class Result:
         self.analogy: Analogy | None = None
         self.analogy_payoff: str = ""
         self.entities: PromptEntities | None = None
-        # The icon picks by id (entities and actions), as the icon step stores them.
+        # The icons the old icon step stored by id (only read now; None after a dry
+        # decomposition, whose ids they no longer name).
         self.icons: QuestionIcons | None = None
+        # The vault's entity catalog and the question's links (`entity_catalog.py`).
+        self.entity_catalog: dict | None = None
+        self.entity_links: list | None = None
         self.flow: DecisionFlow | None = None
         self.resolution: Resolution | None = None
         self.playout: Playout | None = None
@@ -97,9 +102,25 @@ class Result:
         self.game_missing: list[str] = []
         self.steps: list[dict] = []
 
-    def drawn_entities(self) -> PromptEntities | None:
-        """The entities with this run's (or the stored) icon picks laid over them."""
-        return with_picks(self.entities, self.icons) if self.entities is not None else None
+    def drawn_entities(self, doc: dict | None = None) -> PromptEntities | None:
+        """The entities with the icons the game draws for them laid over them (with the
+        question `doc`, also the question's and the answers' icons)."""
+        if self.entities is None:
+            return None
+        picks = self.icons or QuestionIcons()
+        if self.decomposition is not None and doc is not None:
+            drawing = entity_catalog.draw(
+                self.decomposition,
+                doc,
+                len(answers_of(doc)),
+                self.entity_catalog,
+                self.entity_links,
+                {"icons": self.icons.model_dump() if self.icons else None},
+            )
+            picks = QuestionIcons(
+                question=drawing.question, answers=drawing.answers, entities=drawing.cast
+            )
+        return with_picks(self.entities, picks)
 
     def decomposition_record(self, doc: dict) -> dict | None:
         """The pieces above as a `question_decomposition` record, as `compose` reads one."""
@@ -132,8 +153,12 @@ class Result:
         doc: dict,
         decomposition: dict | None,
         game: dict | None = None,
+        entity_catalog: dict | None = None,
+        entity_links: list | None = None,
     ) -> "Result":
         result = cls()
+        result.entity_catalog = entity_catalog
+        result.entity_links = entity_links
         if game:
             result.game = {k: game.get(k) for k in ("public", "key")}
         result.decomposition = read_decomposition(decomposition, doc)
@@ -176,7 +201,7 @@ class Result:
             "background": dump(self.background),
             "analogy": dump(self.analogy),
             "analogy_payoff": self.analogy_payoff,
-            "entities": dump(self.drawn_entities()),
+            "entities": dump(self.drawn_entities(doc)),
             "icons": dump(self.icons),
             "flow": dump(self.flow),
             "resolution": dump(self.resolution),
@@ -281,12 +306,6 @@ async def _beat(c: DryCall):
     return meta
 
 
-async def _icons(c: DryCall):
-    need(c.result.decomposition, "a decomposition")
-    c.result.icons, meta = await pick_icons(c.llm, c.q, c.result.decomposition, c.model)
-    return meta
-
-
 async def _flow(c: DryCall):
     r = c.result
     need(r.decomposition, "a decomposition")
@@ -335,7 +354,12 @@ async def _compose(c: DryCall):
     if c.story_record is not None and r.beat is not None:
         story_for = {**c.story_record, "beat": r.beat}
     game, r.game_missing = compose_document(
-        c.doc, c.objectives_record, story_for, r.decomposition_record(c.doc)
+        c.doc,
+        c.objectives_record,
+        story_for,
+        r.decomposition_record(c.doc),
+        r.entity_catalog,
+        r.entity_links,
     )
     r.game = {k: game[k] for k in ("public", "key")} if game else None
     if game is None:
@@ -353,7 +377,6 @@ _DRY = {
     "analogy_payoff": _analogy_payoff,
     "briefing": _briefing,
     "beat": _beat,
-    "icons": _icons,
     "flow": _flow,
     "option_flows": _option_flows,
     "resolve": _resolve,

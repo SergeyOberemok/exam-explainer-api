@@ -14,6 +14,12 @@ A question note gives one chunk per thing a study question is about:
 - `resolution`: the rule, the requirements and the win / fail lines;
 - `notes`: the learner's own notes, when there are any.
 
+A question's raw export (`kind` "entity") gives one chunk per cast member of its game
+card (`entity`: `Entity: <name> (<type>)`, its aliases and the decomposition's
+description) and per action (`action`: `Action: <name>`), id `<question id>#<kind>#<ref>`.
+No question title in them: they cluster by what the member is, across questions, which
+is what the entity catalog (`scripts/link_entities.py`, `distances --by entity`) needs.
+
 A wiki page gives one chunk per `##` section (its `###` sections, then paragraphs, when it
 is too long); the text before the first `##` is the `overview`, a `## Synthesis` section
 is `synthesis`. Every chunk starts with a breadcrumb (`Question: <title> › <section>`), so
@@ -28,7 +34,7 @@ from dataclasses import dataclass, field
 
 from claude_exam.rag.notes import _WIKILINK, Note
 
-CHUNKER_VERSION = 4
+CHUNKER_VERSION = 5
 
 MAX_CHARS = 2400
 
@@ -242,7 +248,27 @@ class _Builder:
 def chunk_note(note: Note) -> list[Chunk]:
     if note.kind == "question":
         return _question_chunks(note)
+    if note.kind == "entity":
+        return _entity_chunks(note)
     return _page_chunks(note)
+
+
+def _entity_chunks(note: Note) -> list[Chunk]:
+    chunks, seen = [], set()
+    for m in note.members:
+        kind = m["section_kind"]
+        cid = f"{note.question_id}#{kind}#{m['ref']}"
+        if cid in seen:
+            continue
+        seen.add(cid)
+        if kind == "entity":
+            head = f"Entity: {m['name']}" + (f" ({m['type']})" if m.get("type") else "")
+            aliases = [a for a in m.get("aliases") or [] if isinstance(a, str) and a.strip()]
+            text = _join(head, "Also called: " + ", ".join(aliases) if aliases else "", m.get("description") or "")
+        else:
+            text = f"Action: {m['name']}"
+        chunks.append(Chunk(id=cid, section=m["name"], section_kind=kind, text=text, option=m["ref"]))
+    return chunks
 
 
 def _join(*parts: str) -> str:

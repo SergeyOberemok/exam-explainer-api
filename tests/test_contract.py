@@ -226,8 +226,21 @@ V2_DECOMPOSITION = {
 }
 
 
+# The vault's entity catalog (`entity_catalog.py`): the API key is a canonical Claude
+# entity and sending a request an action class, so the card carries their keys.
+V2_ENTITY_CATALOG = {
+    "entities": [
+        {"key": "api-key", "name": "API key", "kind": "claude", "type": "object", "icons": ["credential"]},
+        {"key": "send", "name": "Send", "kind": "action", "icons": ["send"],
+         "aliases": ["sends a request with the key"]},
+    ]
+}
+
+
 def v2_cards() -> list[dict]:
-    composed, lacks = compose.compose(EXAM[0], TAGS[0], STORY[0], V2_DECOMPOSITION)
+    composed, lacks = compose.compose(
+        EXAM[0], TAGS[0], STORY[0], V2_DECOMPOSITION, V2_ENTITY_CATALOG
+    )
     assert lacks == []
     return [{**composed, "_id": ObjectId("65f0000000000000000000f1"), "question_id": str(Q1), "held": False}]
 

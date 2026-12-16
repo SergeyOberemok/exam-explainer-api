@@ -69,15 +69,15 @@ def test_a_dry_run_streams_one_line_per_step_and_writes_nothing():
     mongo, ica = FakeMongo([q]), ScriptedIca()
     client = client_for(mongo, ica)
     before = written(mongo)
-    stages = ["decompose", "briefing", "icons", "flow", "resolve", "playout", "objectives"]
+    stages = ["decompose", "briefing", "flow", "resolve", "playout", "objectives"]
     response = client.post(f"/evaluate/questions/{q['_id']}/run", json={"stages": stages})
     assert response.status_code == 200
     events = lines(response)
     assert [e["stage"] for e in events] == [*stages, "done"]
-    assert [e["status"] for e in events[:6]] == ["ok"] * 6
+    assert [e["status"] for e in events[:5]] == ["ok"] * 5
     # The briefing asks no model.
-    assert [e["attempts"] for e in events[:6]].count(0) == 1 and events[1]["attempts"] == 0
-    assert events[6]["status"].startswith("skipped")
+    assert [e["attempts"] for e in events[:5]].count(0) == 1 and events[1]["attempts"] == 0
+    assert events[5]["status"].startswith("skipped")
     result = events[-1]["result"]
     assert result["decomposition"] and result["parts"][-1]["role"] == "ask"
     assert result["resolution"]["rule"]
@@ -223,10 +223,10 @@ def test_a_persisted_run_that_completes_the_steps_releases_the_question():
     exam = mongo.get_default_database()["examination"].docs
     url = f"/evaluate/questions/{held['_id']}/run"
     client.post(url, json={"stages": ["objectives", "story", "decompose"], "persist": True})
-    assert exam[0]["pipeline_mode"] == "manual"  # entities, briefing, beat, icons... still missing
+    assert exam[0]["pipeline_mode"] == "manual"  # entities, briefing, beat, flow... still missing
     missing = client.get(f"/evaluate/questions/{held['_id']}").json()["original"]["missing"]
-    assert missing[:9] == [
-        "entities", "background", "analogy", "analogy_payoff", "briefing", "beat", "icons", "flow", "option_flows"
+    assert missing[:8] == [
+        "entities", "background", "analogy", "analogy_payoff", "briefing", "beat", "flow", "option_flows"
     ]
     client.post(url, json={"stages": missing, "persist": True})
     assert "pipeline_mode" not in exam[0]

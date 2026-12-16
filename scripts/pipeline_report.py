@@ -31,7 +31,9 @@ from collections import Counter
 
 from pymongo import MongoClient
 
+from claude_exam.api import collections
 from claude_exam.api.config import database_url
+from claude_exam.api.findings.repository import EntityCatalogRepository
 from claude_exam.api.game.domain import correct_indices, has_valid_key, is_playable
 from claude_exam.api.objective_catalog import for_section, normalize_section
 from claude_exam.api.pipeline import compose, decompose, hold
@@ -54,19 +56,35 @@ def stage_states(
     story: dict | None,
     decomposition: dict | None = None,
     game_question: dict | None = None,
+    entity_catalog: dict | None = None,
+    entity_links: list | None = None,
 ) -> dict:
     """For each step of the full pipeline: "current", "outdated" or "missing", by the
-    same rule as the job (`pipeline_keys.state`), on records already read."""
+    same rule as the job (`pipeline_keys.state`), on records already read (the entity
+    catalog and the question's links too, which compose draws the icons from)."""
     records = Records(
         objectives=tags,
         story=story,
         decomposition=decomposition,
         game_question=game_question,
+        entity_catalog=entity_catalog,
+        entity_links=entity_links,
     )
     return {stage: pipeline_keys.state(stage, doc, records) for stage in REPORTED}
 
 
 REPORTED = STAGES["full"]
+
+
+def load_entity_inputs(db) -> tuple[dict | None, dict[str, list]]:
+    """The entity catalog and every question's entity links, as `QuestionRecords.load`
+    reads them for one question (sync, for the report)."""
+    catalog = db[collections.ENTITY_CATALOG].find_one({"key": EntityCatalogRepository.KEY})
+    links = {
+        r["question_id"]: r["entities"]
+        for r in db[collections.QUESTION_FINDINGS].find({"entities": {"$exists": True}})
+    }
+    return catalog, links
 
 
 def main() -> int:
@@ -81,6 +99,7 @@ def main() -> int:
     stories = {r["question_id"]: r for r in db["question_story"].find()}
     decompositions = {r["question_id"]: r for r in db["question_decomposition"].find()}
     games = {r["question_id"]: r for r in db["game_question"].find()}
+    catalog, links = load_entity_inputs(db)
 
     states = {stage: Counter() for stage in REPORTED}
     difficulty: Counter = Counter()
@@ -104,7 +123,13 @@ def main() -> int:
         question_id = str(doc["_id"])
         record = decompositions.get(question_id)
         question_states = stage_states(
-            doc, tags.get(question_id), stories.get(question_id), record, games.get(question_id)
+            doc,
+            tags.get(question_id),
+            stories.get(question_id),
+            record,
+            games.get(question_id),
+            catalog,
+            links.get(question_id),
         )
         for stage, state in question_states.items():
             states[stage][state] += 1

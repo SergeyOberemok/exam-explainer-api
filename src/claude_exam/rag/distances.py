@@ -1,5 +1,11 @@
 """How near or far apart the vault's groupings are: problem hubs, capability-map domains
-and capabilities, category folders, objectives and chapters.
+and capabilities, category folders, objectives, chapters, and the entity catalog.
+
+For `entity` the items are the cards' cast members (`section_kind` `action`: their
+actions), one `entity` row each (from `raw/<id>.json`), grouped by the catalog entity
+their card draws them as (raw `game.cast[].entity`): misfits are members drawn as the
+wrong entity, placements where an undrawn member would go (`scripts/link_entities.py`
+proposes links from them).
 
 Read-only, from stored vectors (no embedding). A question note is the mean of its chunks
 (`section_kind` / `wrong_only` choose which); a group's centroid is the mean of its items.
@@ -26,7 +32,7 @@ import numpy as np
 from claude_exam.rag.search import _items
 from claude_exam.rag.store import VaultIndex, where_of
 
-BY = ("problem", "capability", "domain", "category", "objective", "chapter")
+BY = ("problem", "capability", "domain", "category", "objective", "chapter", "entity")
 PROBLEMS_REL = "Wiki/problems.json"
 CAPABILITY_MAP_REL = "Wiki/capability_map.json"
 
@@ -288,6 +294,39 @@ def _question_items(index: VaultIndex, section_kind: str | None, wrong_only: boo
     return items, rows
 
 
+def drawn_entities(vault: Path) -> dict[str, str]:
+    """`{entity row id: catalog key}` for every cast member and action a card draws as a
+    catalog entity (raw `game.cast` / `game.actions`)."""
+    out = {}
+    for path in sorted((vault / "raw").glob("*.json")):
+        if path.name.startswith("_"):
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        game = (data.get("game") or {}) if isinstance(data, dict) else {}
+        for kind, key in (("entity", "cast"), ("action", "actions")):
+            for m in game.get(key) or []:
+                if isinstance(m, dict) and m.get("entity") and m.get("ref"):
+                    out[f"{data.get('id') or path.stem}#{kind}#{m['ref']}"] = m["entity"]
+    return out
+
+
+def entity_items(index: VaultIndex, vault: Path, section_kind: str) -> tuple[dict[str, _Item], dict[str, list[str]]]:
+    """The cast members (or actions) as items, by row id, and the catalog keys as groups."""
+    rows = index.rows(where_of("entity", section_kind=section_kind), vectors=True)
+    items = {
+        it.key: _Item(it.key, it.row["section"], it.row["path"], it.vector)
+        for it in _items(rows, "chunk")
+    }
+    groups: dict[str, list[str]] = {}
+    for row_id, key in drawn_entities(vault).items():
+        if row_id in items:
+            groups.setdefault(key, []).append(row_id)
+    return items, groups
+
+
 def distances(
     index: VaultIndex,
     vault: Path,
@@ -305,6 +344,9 @@ def distances(
     are problem hubs and the ungrouped ones are the hubs the map does not place."""
     if by not in BY:
         raise ValueError(f"by must be one of {', '.join(BY)}")
+    if by == "entity":
+        items, groups = entity_items(index, vault, section_kind or "entity")
+        return compare(items, groups, by=by, group=group, nearest=nearest, limit=limit)
     notes, rows = _question_items(index, section_kind, wrong_only)
     if by in ("category", "objective", "chapter"):
         first: dict[str, dict] = {}

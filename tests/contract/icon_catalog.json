@@ -136,6 +136,21 @@
     "validate",
     "approve",
     "success",
-    "failure"
+    "failure",
+    "user-file",
+    "private-file",
+    "before-tool",
+    "after-tool",
+    "unlocked",
+    "bookmark",
+    "effort",
+    "model-large",
+    "model-small",
+    "structured-output",
+    "shell",
+    "new-file",
+    "edit-file",
+    "thought",
+    "thinking-adaptive"
   ]
 }

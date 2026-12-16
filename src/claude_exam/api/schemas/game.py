@@ -331,7 +331,11 @@ class GameCastMember(BaseModel):
     type: str
     aliases: list[str] = []
     # Icon key from `icon_catalog.ICONS`; "" when the client should draw its default.
+    # The registry's icon when `entity` is set.
     icon: str = ""
+    # The canonical Claude entity it is (`entity_registry.py`, e.g. "claude-md-project"),
+    # the same key in every question; "" when it is a scenario's own actor or object.
+    entity: str = ""
     # Whether the scenario or the stem names it (False: only an answer does, so a client
     # should show it only on that answer's tool).
     scene: bool = True

@@ -4,7 +4,7 @@ import pytest
 from test_entities import DOC, GOOD_ICONS, FakeIca, reply
 
 from claude_exam.api.errors import ApiError
-from claude_exam.api.icon_catalog import ICON_KEYS, ICONS, KIND_FALLBACK, known
+from claude_exam.api.icon_catalog import ICON_KEYS, ICONS, KIND_FALLBACK, PICKABLE, known
 from claude_exam.api.pipeline.icons import (
     _build_system_message,
     _build_user_message,
@@ -108,7 +108,11 @@ def test_parse_rejects_bad_structure(reply_):
 def test_system_message_lists_the_catalog_and_the_answer_count():
     message = _build_system_message(3)
     assert "{{" not in message
-    assert all(f"- {icon.key}: {icon.meaning}" in message for icon in ICONS)
+    assert all(f"- {icon.key}: {icon.meaning}" in message for icon in PICKABLE)
+    # Keys only the entity registry gives are never offered, so adding one keeps the
+    # icon step's input key.
+    unpicked = [icon for icon in ICONS if not icon.pick]
+    assert unpicked and not any(f"- {icon.key}:" in message for icon in unpicked)
     assert '"<key for C>"' in message and '"<key for D>"' not in message
     assert "exactly 3 keys" in message
 

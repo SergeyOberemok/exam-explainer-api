@@ -32,6 +32,7 @@
           "type": "actor",
           "aliases": [],
           "icon": "test",
+          "entity": "",
           "scene": false
         },
         {
@@ -40,6 +41,7 @@
           "type": "concept",
           "aliases": [],
           "icon": "idea",
+          "entity": "",
           "scene": false
         }
       ],
@@ -241,6 +243,7 @@
             "key"
           ],
           "icon": "credential",
+          "entity": "api-key",
           "scene": true
         },
         {
@@ -249,6 +252,7 @@
           "type": "concept",
           "aliases": [],
           "icon": "idea",
+          "entity": "",
           "scene": false
         },
         {
@@ -257,6 +261,7 @@
           "type": "concept",
           "aliases": [],
           "icon": "parameter",
+          "entity": "",
           "scene": false
         }
       ],

@@ -15,7 +15,9 @@ The document is shaped for how a player meets the question (`schemas.game.GameCa
    unjudged `answer_options[].mechanism`), the `cast` members it is made of
    (`components`: concepts included, which tell the answers apart) and the steps it
    performs (`steps`, from `option_flows.py`: drawn key-free and gated to describe,
-   never judge; empty without them).
+   never judge; empty without them). A cast member that is a canonical Claude entity
+   (`entity_registry.py`) keeps its wording but takes the registry's icon and key
+   (`entity`), so the game draws it the same way in every question.
 3. `map`: the pre-answer flow, unchanged.
 4. After answering, `key.outcomes[answer]`: the answer's verdict, `impact` and
    `consequence` (written by the resolve step), its misconception and its gaps, and
@@ -41,6 +43,8 @@ outdates it, and nothing has to be bumped.
 import json
 
 from pydantic import ValidationError
+
+from claude_exam.api import entity_registry
 
 from claude_exam.api.clock import utc_now
 from claude_exam.api.game.domain import (
@@ -222,17 +226,23 @@ def compose(
 
     picked = _icons(decomposition)
     answer_only = {e.id for e in answer_only_entities(semantic, q)}
-    cast = [
-        GameCastMember(
-            ref=e.id,
-            name=e.name,
-            type=e.type,
-            aliases=list(e.aliases),
-            icon=known(picked.entities.get(e.id)) or TYPE_FALLBACK.get(e.type, KIND_FALLBACK["object"]),
-            scene=e.id not in answer_only,
+    cast = []
+    for e in semantic.entities:
+        # A canonical Claude entity is drawn the same way in every question.
+        canonical = entity_registry.match(e.name)
+        cast.append(
+            GameCastMember(
+                ref=e.id,
+                name=e.name,
+                type=e.type,
+                aliases=list(e.aliases),
+                icon=canonical.icon
+                if canonical
+                else known(picked.entities.get(e.id)) or TYPE_FALLBACK.get(e.type, KIND_FALLBACK["object"]),
+                entity=canonical.key if canonical else "",
+                scene=e.id not in answer_only,
+            )
         )
-        for e in semantic.entities
-    ]
     refs = {member.ref for member in cast}
 
     def ref(value: str | None) -> str:

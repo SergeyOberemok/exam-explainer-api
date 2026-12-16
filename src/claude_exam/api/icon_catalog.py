@@ -8,6 +8,11 @@ stored questions.
 
 `meaning` is what the model reads when it picks (see `icons.py`), so keep it short and
 concrete. Removing a key is safe: stored uses of it are served as "no icon".
+
+A key with `pick=False` is never offered to the model: only the entity registry
+(`entity_registry.py`) gives it, to one canonical Claude entity. Keeping such keys out
+of the icon prompt keeps the icon step's input key, so adding one outdates no
+question's icons.
 """
 
 import re
@@ -18,6 +23,8 @@ class IconDef(NamedTuple):
     key: str
     meaning: str
     lucide: str
+    # False: given only by the entity registry, never listed in the icon prompt.
+    pick: bool = True
 
 
 KEY_PATTERN = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -186,7 +193,26 @@ ICONS: tuple[IconDef, ...] = (
     IconDef("approve", "approve, approval, sign-off", "badge-check"),
     IconDef("success", "success, pass, done, correct result", "circle-check"),
     IconDef("failure", "failure, reject, failed result", "circle-x"),
+    # --- canonical Claude entities only (`entity_registry.py`), never picked ---
+    IconDef("user-file", "a file of one user, the user-level CLAUDE.md", "file-user", pick=False),
+    IconDef("private-file", "a private, uncommitted file such as CLAUDE.local.md", "file-lock", pick=False),
+    IconDef("before-tool", "runs before a tool call, a PreToolUse hook", "arrow-right-to-line", pick=False),
+    IconDef("after-tool", "runs after a tool call, a PostToolUse hook", "arrow-right-from-line", pick=False),
+    IconDef("unlocked", "permission checks bypassed, nothing is asked", "lock-open", pick=False),
+    IconDef("bookmark", "a marked position, a cache breakpoint", "bookmark", pick=False),
+    IconDef("effort", "the effort setting, how hard the model works", "dumbbell", pick=False),
+    IconDef("model-large", "the largest, most capable model tier (Opus)", "crown", pick=False),
+    IconDef("model-small", "the smallest, fastest model tier (Haiku)", "feather", pick=False),
+    IconDef("structured-output", "structured outputs, a reply constrained to a schema", "brackets", pick=False),
+    IconDef("shell", "a shell tool such as Bash", "square-chevron-right", pick=False),
+    IconDef("new-file", "create a whole file, the Write tool", "file-plus", pick=False),
+    IconDef("edit-file", "change part of a file, the Edit tool", "file-pen-line", pick=False),
+    IconDef("thought", "a thinking block, the model's written reasoning", "message-square-more", pick=False),
+    IconDef("thinking-adaptive", "adaptive thinking, the model decides how much to think", "brain-cog", pick=False),
 )
+
+# The icons the model may pick (`icons.py` lists only these).
+PICKABLE: tuple[IconDef, ...] = tuple(icon for icon in ICONS if icon.pick)
 
 ICON_KEYS: frozenset[str] = frozenset(icon.key for icon in ICONS)
 

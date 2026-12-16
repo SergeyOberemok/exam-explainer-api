@@ -270,6 +270,32 @@ async def test_the_cast_and_the_actions_carry_the_icons_the_model_picked():
     assert [t.icon for t in card.tools] == ["write", "plan"] and card.icon == "mode"
 
 
+async def test_a_canonical_claude_entity_takes_the_registry_icon_and_key():
+    # The model drew plan mode as a generic mode and Claude Code as a server in this
+    # question; the registry draws them as everywhere else, under the question's wording.
+    d = decomposition_with_plan_mode()
+    d["entities"].append(
+        {"id": "e5", "name": "Claude Code CLI", "type": "system", "aliases": ["Claude Agent SDK"],
+         "description": "Runs in CI", "source_status": "inferred", "evidence": ""}
+    )
+    picks = {"entities": {"e2": "rule", "e3": "mode", "e5": "server"}, "actions": {},
+             "question": "workflow", "answers": ["write", "plan"]}
+    q = in_chapter(section=TAGGABLE)
+    mongo = FakeMongo([q])
+    job = await run_job(mongo, ScriptedIca(decompose=[reply(d)], icons=[reply(picks)]), [q["_id"]], "full")
+    assert (job.failed, job.errors) == (0, [])
+    card = GameCard.model_validate(mongo.get_default_database()["game_question"].docs[0]["public"])
+
+    cast = {c.ref: c for c in card.cast}
+    assert (cast["e3"].name, cast["e3"].icon, cast["e3"].entity) == ("plan mode", "plan", "plan-mode")
+    # Matched by its name; its own aliases (written by the model) are not looked up.
+    assert (cast["e5"].name, cast["e5"].icon, cast["e5"].entity) == ("Claude Code CLI", "terminal", "claude-code")
+    # A scenario's own entities keep the model's pick and carry no key.
+    assert (cast["e2"].icon, cast["e2"].entity, cast["e1"].entity) == ("rule", "", "")
+    # Only the cast changes: the answer cards keep the model's picks.
+    assert [t.icon for t in card.tools] == ["write", "plan"] and card.icon == "workflow"
+
+
 async def test_icons_stored_only_on_the_visual_entities_are_not_enough():
     # Picked before the icon step stored its picks by id: the backfill picks them again.
     q, mongo, _ = await composed()

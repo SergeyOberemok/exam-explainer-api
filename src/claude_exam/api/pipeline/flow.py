@@ -25,7 +25,7 @@ from collections import defaultdict
 from pydantic import ValidationError
 
 from claude_exam.api.game.domain import correct_indices
-from claude_exam.api.icon_catalog import ICON_KEYS, ICONS
+from claude_exam.api.icon_catalog import ICON_KEYS, PICKABLE
 from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
@@ -161,8 +161,10 @@ def _rules() -> str:
 
 
 def icon_keys() -> str:
-    """The icon catalog as a prompt block: the keys a node's `icon` may take."""
-    catalog = "\n".join(f"- {icon.key}: {icon.meaning}" for icon in ICONS)
+    """The icon catalog as a prompt block: the keys a node's `icon` may take (the
+    pickable ones: a registry-only key is never offered, so adding one keeps the input
+    keys of every step whose prompt holds this block)."""
+    catalog = "\n".join(f"- {icon.key}: {icon.meaning}" for icon in PICKABLE)
     return f"ICON KEYS (the only values icon may have):\n{catalog}"
 
 

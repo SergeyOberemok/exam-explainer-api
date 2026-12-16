@@ -18,8 +18,8 @@ import re
 
 from claude_exam.api.icon_catalog import (
     ACTION_FALLBACK,
-    ICONS,
     KIND_FALLBACK,
+    PICKABLE,
     TYPE_FALLBACK,
     known,
 )
@@ -105,7 +105,7 @@ object when none are listed), keyed by the id before the colon.
 
 
 def _build_system_message(n_answers: int) -> str:
-    catalog = "\n".join(f"- {icon.key}: {icon.meaning}" for icon in ICONS)
+    catalog = "\n".join(f"- {icon.key}: {icon.meaning}" for icon in PICKABLE)
     answers = ", ".join(f'"<key for {chr(65 + i)}>"' for i in range(n_answers))
     return (
         _SYSTEM_MESSAGE.replace("{{CATALOG}}", catalog)

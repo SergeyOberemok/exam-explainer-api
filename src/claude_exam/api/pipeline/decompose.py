@@ -549,6 +549,9 @@ NO_FLOW: dict = {"flow": None, "flow_ica": None, "flow_input_key": None}
 NO_RESOLUTION: dict = {"resolution": None, "resolution_ica": None, "resolution_input_key": None}
 # The play-out (`playout.py`), which continues the resolution.
 NO_PLAYOUT: dict = {"playout": None, "playout_ica": None, "playout_input_key": None}
+# The keywords (`highlights.py`), which read the briefing, resolution and play-out:
+# cleared with every decomposition, flow, resolution and play-out written.
+NO_HIGHLIGHTS: dict = {"highlights": None, "highlights_ica": None, "highlights_input_key": None}
 # What a record holds of the briefing (`briefing.py`) once the decomposition it was
 # built from is gone: written with every decomposition.
 NO_BRIEFING: dict = {"parts": [], "briefing_input_key": None}
@@ -605,6 +608,7 @@ async def store_decomposition(
             **NO_OPTION_FLOWS,
             **NO_RESOLUTION,
             **NO_PLAYOUT,
+            **NO_HIGHLIGHTS,
         },
     )
     return DecompositionRecord(**stored)

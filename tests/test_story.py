@@ -259,6 +259,7 @@ def _stores(docs, stories=()):
         collections.GAME_QUESTION: FakeStore(),
         collections.QUESTION_FINDINGS: FakeStore(),
         collections.ENTITY_CATALOG: FakeStore(),
+        collections.PROBLEMS: FakeStore(),
     }
     return Stores.from_db(db), db[collections.STORY]
 

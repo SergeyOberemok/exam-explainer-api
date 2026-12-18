@@ -20,6 +20,7 @@ from claude_exam.api.game.domain import (
     GAME_MAX_ANSWERS,
     MAX_ROUND_QUESTIONS,
     OVERSAMPLE_FACTOR,
+    context_phrases,
     dedupe,
     game_max_answers,
     pick_secrets,
@@ -53,6 +54,7 @@ from claude_exam.api.schemas.game import (
     GameChapter,
     GameDomainRelation,
     GameFiftyFiftyResult,
+    GameHighlights,
     GameLearned,
     GameMapProblem,
     GameObjective,
@@ -71,6 +73,8 @@ from claude_exam.api.schemas.game import (
     GameStory,
     GameTag,
     GameTagList,
+    SCOPE_CONTEXT,
+    SCOPE_FULL,
 )
 
 logger = logging.getLogger(__name__)
@@ -557,6 +561,30 @@ class CardService(RoundRules):
         result = await super().recorded_answer(round_id, question_id)
         await self._mark_learned(round_id, result, repeat=True)
         return result
+
+    async def highlights(self, round_id: ObjectId, question_id: str) -> GameHighlights:
+        """The keywords of a question in the round, at any time: the game decides when
+        to show them (a power, say). Before the round scored it (a multi-select
+        question: before its scoring pick), only those that give context and never the
+        answer (`domain.context_phrases`, `scope` "context"); once scored, all of them
+        (`scope` "full"). 404 `round_not_found`, `question_not_in_round`. They come from
+        the question's current document while its text is the one the round holds,
+        else from the round's own key (and then none before scoring: the card shown is
+        not the one they would be checked against)."""
+        doc = await self.rounds.get_for_question(round_id, question_id)
+        if doc is None:
+            raise errors.RoundNotFound()
+        entry = (doc.get("questions") or {}).get(question_id)
+        if entry is None:
+            raise errors.QuestionNotInRound()
+        current = await self.cards.highlights(question_id)
+        fits = current is not None and same_text(entry, current)
+        source = current if fits else entry
+        phrases = list(((source or {}).get("key") or {}).get("highlights") or [])
+        if question_id in (doc.get("answers") or {}):
+            return GameHighlights(question_id=question_id, phrases=phrases, scope=SCOPE_FULL)
+        shown = context_phrases(phrases, (current or {}).get("public") or {}) if fits else []
+        return GameHighlights(question_id=question_id, phrases=shown, scope=SCOPE_CONTEXT)
 
     async def fifty_fifty(self, round_id: ObjectId, question_id: str) -> GameFiftyFiftyResult:
         await self._refuse_held(

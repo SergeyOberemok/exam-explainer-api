@@ -31,7 +31,7 @@ from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
-from claude_exam.api.pipeline.decompose import has_resolution, invented_numbers, read_decomposition
+from claude_exam.api.pipeline.decompose import NO_HIGHLIGHTS, has_resolution, invented_numbers, read_decomposition
 from claude_exam.api.pipeline.errors import MissingInput, NotProcessable
 from claude_exam.api.pipeline.flow import (
     compact,
@@ -396,6 +396,7 @@ async def playout_and_store(
             "playout": playout.model_dump(),
             "playout_ica": meta.model_dump(),
             "playout_input_key": playout_input_key(doc, decomposition, resolution, place),
+            **NO_HIGHLIGHTS,
         },
         conflict="decomposition changed while the play-out was written; retry",
     )

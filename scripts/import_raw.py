@@ -11,8 +11,9 @@ Usage: python -I scripts/import_raw.py [vault_dir] [--dry-run] [--force] [--only
   section are SKIPPED unless --force is given. With --force, status and the Notes section are kept.
 - Notes with no raw source are left untouched.
 - --only (repeatable, or comma-separated ids) re-renders just those questions' notes; an id
-  without a raw file aborts the run. Re-rendering replaces hand markup in the body (e.g.
-  ==highlight==), so limit it to the notes whose question changed.
+  without a raw file aborts the run. Re-rendering replaces hand markup in the body (the
+  keyword ==highlights== are written again from raw `game.highlights`), so limit it to the
+  notes whose question changed.
 - Prints PUSH for a note whose file name or tags differ from the title and tags the last
   pushed improvement pass stored (raw `title`, `tags`): the vault is ahead of the database,
   so run push_findings.py. The note keeps its own.

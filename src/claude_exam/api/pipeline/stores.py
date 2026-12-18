@@ -5,6 +5,7 @@ from typing import NamedTuple
 from claude_exam.api import collections
 from claude_exam.api.findings.repository import (
     EntityCatalogRepository,
+    ProblemRepository,
     QuestionFindingsRepository,
 )
 from claude_exam.api.pipeline.records import (
@@ -29,6 +30,8 @@ class Stores(NamedTuple):
     # The vault's findings compose reads: each question's entity links and the catalog.
     findings: QuestionFindingsRepository
     entity_catalog: EntityCatalogRepository
+    # The vault's problem hubs, which the highlights step reads (None: none read).
+    problems: ProblemRepository | None = None
 
     @classmethod
     def from_db(cls, db) -> "Stores":
@@ -41,6 +44,7 @@ class Stores(NamedTuple):
             GameQuestionRepository(db[collections.GAME_QUESTION]),
             QuestionFindingsRepository(db[collections.QUESTION_FINDINGS]),
             EntityCatalogRepository(db[collections.ENTITY_CATALOG]),
+            ProblemRepository(db[collections.PROBLEMS]),
         )
 
     @property
@@ -52,4 +56,5 @@ class Stores(NamedTuple):
             self.game_question,
             self.findings,
             self.entity_catalog,
+            self.problems,
         )

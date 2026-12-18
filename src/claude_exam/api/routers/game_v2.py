@@ -35,6 +35,7 @@ from claude_exam.api.schemas.game import (
     GameCardRoundQuestion,
     GameFiftyFiftyRequest,
     GameFiftyFiftyResult,
+    GameHighlights,
     GameLearned,
     GameLearnedResetRequest,
     GameObjectiveList,
@@ -136,6 +137,19 @@ async def get_round_answer(
     the answer itself, it makes up what a lost response may have left undone: it marks the
     question learned and grants a secret crate's Reveal charge (both idempotent)."""
     return await service.recorded_answer(round_oid, question_id)
+
+
+@router.get("/rounds/{round_id}/highlights/{question_id}")
+async def get_round_highlights(
+    question_id: QuestionIdPath, round_oid: RoundObjectIdDep, service: CardServiceDep
+) -> GameHighlights:
+    """The keywords of a question in this round, at any time (the game decides when to
+    show them): phrases the client finds and highlights in what it shows, by the rule
+    `GameHighlights` describes. Before the round scored the question (a multi-select
+    question: before its scoring pick) `scope` is `context`: only phrases that add
+    context and never point at the correct answer. Once scored it is `full`, every
+    keyword. 404 `round_not_found`, `question_not_in_round`."""
+    return await service.highlights(round_oid, question_id)
 
 
 @router.post("/rounds/{round_id}/fifty-fifty")

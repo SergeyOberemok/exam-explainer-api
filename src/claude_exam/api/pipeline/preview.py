@@ -46,6 +46,12 @@ from claude_exam.api.pipeline.option_flows import (
     option_flows_item,
     option_flows_warnings,
 )
+from claude_exam.api.pipeline.highlights import (
+    highlights_item,
+    highlights_warnings,
+    read_highlights,
+    texts_of,
+)
 from claude_exam.api.pipeline.playout import playout_item, playout_warnings
 from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.pipeline.resolve import resolve_item
@@ -92,6 +98,10 @@ class Result:
         self.flow: DecisionFlow | None = None
         self.resolution: Resolution | None = None
         self.playout: Playout | None = None
+        # The keywords (`highlights.py`) and what the vault's problem hubs say sets the
+        # question apart, which the step reads (`highlights.contrast_of`).
+        self.highlights: list[str] = []
+        self.contrast: list[str] = []
         # The steps of each answer (`option_flows.py`).
         self.option_flows: OptionFlows | None = None
         # The beat written by a dry run (None: the stored story's beat is used).
@@ -142,6 +152,7 @@ class Result:
             "flow": self.flow.model_dump() if self.flow is not None else None,
             "resolution": self.resolution.model_dump() if self.resolution is not None else None,
             "playout": self.playout.model_dump() if self.playout is not None else None,
+            "highlights": {"phrases": self.highlights} if self.highlights else None,
             "option_flows": (
                 self.option_flows.model_dump() if self.option_flows is not None else None
             ),
@@ -155,10 +166,12 @@ class Result:
         game: dict | None = None,
         entity_catalog: dict | None = None,
         entity_links: list | None = None,
+        contrast: list[str] | None = None,
     ) -> "Result":
         result = cls()
         result.entity_catalog = entity_catalog
         result.entity_links = entity_links
+        result.contrast = list(contrast or [])
         if game:
             result.game = {k: game.get(k) for k in ("public", "key")}
         result.decomposition = read_decomposition(decomposition, doc)
@@ -184,6 +197,7 @@ class Result:
                     result.playout = Playout.model_validate(decomposition["playout"])
                 except ValueError:
                     result.playout = None
+            result.highlights = read_highlights(decomposition)
             if decomposition.get("option_flows"):
                 try:
                     result.option_flows = OptionFlows.model_validate(decomposition["option_flows"])
@@ -206,6 +220,8 @@ class Result:
             "flow": dump(self.flow),
             "resolution": dump(self.resolution),
             "playout": dump(self.playout),
+            "highlights": self.highlights,
+            "contrast": self.contrast,
             "option_flows": dump(self.option_flows),
             "beat": self.beat,
             "game": _plain(self.game),
@@ -257,6 +273,7 @@ async def _decompose(c: DryCall):
     r.entities = PromptEntities()
     r.icons = None
     r.flow = r.resolution = r.playout = None
+    r.highlights = []
     r.option_flows = None
     return meta
 
@@ -311,6 +328,7 @@ async def _flow(c: DryCall):
     need(r.decomposition, "a decomposition")
     r.flow, meta = await flow_item(c.llm, c.doc, r.decomposition, c.model)
     r.resolution = r.playout = None
+    r.highlights = []
     warning = leak_warning(c.doc, r.flow)
     if warning:
         c.warnings.append(warning)
@@ -333,6 +351,7 @@ async def _resolve(c: DryCall):
         c.llm, c.doc, r.decomposition, r.flow, c.model, place=c.story
     )
     r.playout = None
+    r.highlights = []
     return meta
 
 
@@ -343,6 +362,19 @@ async def _playout(c: DryCall):
         c.llm, c.doc, r.decomposition, r.resolution, c.model, place=c.story
     )
     c.warnings.extend(playout_warnings(c.doc, r.playout))
+    r.highlights = []
+    return meta
+
+
+async def _highlights(c: DryCall):
+    r = c.result
+    need(r.resolution, "a resolution")
+    record = r.decomposition_record(c.doc)
+    found, meta = await highlights_item(
+        c.llm, c.doc, record, c.model, objectives=c.objectives_record, contrast=r.contrast
+    )
+    r.highlights = list(found.phrases)
+    c.warnings.extend(highlights_warnings(texts_of(c.doc, record, c.objectives_record), r.highlights))
     return meta
 
 
@@ -381,6 +413,7 @@ _DRY = {
     "option_flows": _option_flows,
     "resolve": _resolve,
     "playout": _playout,
+    "highlights": _highlights,
     "compose": _compose,
 }
 DRY_STAGES = tuple(_DRY)

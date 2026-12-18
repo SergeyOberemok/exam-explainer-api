@@ -28,6 +28,7 @@ from claude_exam.api.schemas.decomposition import (
     DecisionFlow,
 )
 from claude_exam.api.schemas.game import GameFlow, GamePart, GameReview
+from claude_exam.api.text import phrase_pattern
 
 logger = logging.getLogger(__name__)
 
@@ -321,3 +322,45 @@ def dedupe(docs: list[dict], key: str) -> list[dict]:
             seen.add(doc_id)
             unique.append(doc)
     return unique
+
+
+# ---------- keywords before answering (`GET .../rounds/{id}/highlights/{question_id}`) ----------
+
+
+def _flow_labels(flow: dict | None) -> list[str]:
+    flow = flow or {}
+    return [x.get("label") or "" for x in (flow.get("nodes") or []) + (flow.get("edges") or [])]
+
+
+def shown_texts(public: dict) -> list[str]:
+    """What a card shows before answering, outside the answer cards: the question, stem,
+    beat, briefing, ask and the pre-answer map's labels."""
+    texts = [public.get("question") or "", public.get("stem") or "", public.get("beat") or ""]
+    texts += [p.get("text") or "" for p in public.get("briefing") or []]
+    texts.append((public.get("ask") or {}).get("text") or "")
+    return texts + _flow_labels(public.get("map"))
+
+
+def card_texts(tool: dict) -> list[str]:
+    """What one answer card shows: its text, label and steps' labels."""
+    return [tool.get("text") or "", tool.get("label") or ""] + _flow_labels(tool.get("steps"))
+
+
+def context_phrases(phrases: list[str], public: dict) -> list[str]:
+    """The keywords a player may see before answering: those the card already shows
+    outside its answer cards (`shown_texts`) that point at no card (they occur in
+    every answer card or in none). The others are left out: a keyword found in some
+    cards only marks those (most often the correct one), and one found nowhere the card
+    shows comes from the explanation and names the fix. So these give context, never
+    the answer."""
+    tools = public.get("tools") or []
+    shown = shown_texts(public)
+    kept = []
+    for phrase in phrases:
+        pattern = phrase_pattern(phrase)
+        if pattern is None or not any(pattern.search(t) for t in shown):
+            continue
+        hits = sum(any(pattern.search(t) for t in card_texts(tool)) for tool in tools)
+        if hits in (0, len(tools)):
+            kept.append(phrase)
+    return kept

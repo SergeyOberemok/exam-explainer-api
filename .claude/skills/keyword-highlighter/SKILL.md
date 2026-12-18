@@ -1,78 +1,124 @@
 ---
 name: keyword-highlighter
-description: Use whenever a Questions/**/*.md card is created or substantively edited, or when the user asks to highlight/re-highlight a card's correlating keywords. Wraps the decision-relevant phrase(s) in a card's Question in `==highlight==`, and the correlating phrase(s) in its Answer/Explanation that resolve them, so a reader can see at a glance which words in the answer answer which words in the question. Never rewords, reorders, adds, or removes any word — markup-only. Never touches frontmatter/tags, References, rating, Notes, code blocks, or existing `**bold**` text.
+description: Use when the user wants a question's keywords highlighted, re-highlighted or checked, in the game or in the study vault's notes (../claude-exam-questions), after new questions were ingested, or when the `highlights` step's report shows missing, outdated, generic or one-place keywords. The keywords are one list of phrases per question, picked by the pipeline's `highlights` step (ICA Sonnet, sees the key) from the question as a whole and the vault's problem hubs, stored in MongoDB, served by the game (before answering only the ones that add context, all of them after) and written into the notes as `==highlight==` by `scripts/apply_highlights.py`. Claude pilots and audits with the claude-exam-vault MCP server; it never hand-edits `==` marks in notes, which the next re-render would drop.
 ---
 
-# Keyword Highlighter
+# Keyword highlighter
 
-Every card already states its Question, Answer, and (usually) Explanation in full — the
-justification is already there, but nothing visually ties the specific words in the
-Question to the words in the Answer/Explanation that resolve them. This skill adds that
-visual link with Obsidian's `==highlight==` syntax. This is a targeted, mechanical
-retrofit: **markup only, nothing else changes.**
+A question's **keywords** are the few phrases that tie its decisive fact (the defect,
+constraint, observed state or value the correct answer turns on) to what resolves it (the
+mechanism or setting in the explanation, feedback, resolution or correct answer). They are
+stored once, as a plain list of strings, and every reader finds them in its own text by
+one matching rule: the game in what it shows, the vault in the notes.
+
+- **Picked by** the pipeline step `highlights` (`src/claude_exam/api/pipeline/highlights.py`):
+  one ICA call per question that reads the question as a whole (scenario, stem, briefing,
+  answers with the key, feedback, explanation, resolution, play-out, analogy payoff, the
+  wrong answers' misconceptions) plus what the vault found: the problem hubs'
+  `### What sets each one apart` lines (`problems.synthesis`, by the note's title). A code
+  gate checks every reply.
+- **Stored** on `question_decomposition` (`highlights.phrases`), composed into the game
+  document's `key.highlights`.
+- **Game**: `GET /v2/game/rounds/{round_id}/highlights/{question_id}` → `{question_id,
+  phrases, scope}` at any time, the game deciding when to show them. Before the round
+  scored the question `scope` is `context`: only phrases the card already shows that
+  mark no answer card (never the answer); after, `full`. The client highlights every
+  match in what it shows.
+- **Vault**: `export_raw.py` writes `game.highlights`; `apply_highlights.py` wraps every
+  match in the note in `==...==`; `new_from_raw.py` / `import_raw.py` render them too, so
+  a re-render keeps them.
+
+**The matching rule** (`highlights.find_spans`, mirrored in `scripts/qlib.py`, the
+`GameHighlights` docstring for Unity): case-insensitive; a phrase's words match with any
+whitespace between them; a match starts and ends at a word boundary; longer phrases
+first; a match overlapping one already taken is skipped.
 
 ## When to run this
 
-- Right after drafting or substantially rewriting a card's Question/Answer/Explanation
-  (new prose has no highlighting yet, or old highlighting no longer tracks the words).
-- When the user names specific card(s) or a topic to (re)highlight.
-- As a batch sweep across `Questions/**/*.md`, e.g. after a bulk content edit.
+- After an ingest (the `full` job already runs the step; check the report), or when the
+  user asks to (re)highlight questions.
+- When `pipeline_report.py` lists highlights missing or outdated (a changed briefing,
+  resolution, play-out, objectives, hub synthesis or vault title outdates them), generic
+  keywords, or many keyword warnings.
+- After `problem-linker` / `duplicate-patterns` rewrote hubs' "What sets each one
+  apart" (that outdates the questions they name).
 
-## Step 1 — read the whole card
+## Step 1: health and state
 
-Read the full file before editing. Note which parts are fenced code blocks (never
-touched) and whether any `**bold**` already exists in the Explanation — this vault uses
-`**bold**` for a separate, pre-existing convention (bolding the one sentence that
-restates the answer). Leave every existing `**bold**` span exactly as it is; don't wrap
-any of it in `==...==` and don't unwrap it.
+```
+uv run python scripts/ica_health.py          # or GET /ica/health; stop if not ok
+uv run python scripts/pipeline_report.py     # "highlights" row, "questions with keywords"
+```
 
-## Step 2 — pick the correlating phrases
+## Step 2: pilot (Claude, on a varied sample)
 
-In `### Question`, identify the phrase(s) that state the decision-relevant fact — the
-specific defect, constraint, or scenario detail the answer actually turns on (not
-generic scene-setting nouns like "agent" or "tool call" just because they're topical).
+Pick 15-20 questions that differ, with the vault MCP rather than by hand:
+`catalog` for kinds and chapters, `distances --by problem` or `groups` for a spread over
+hubs. Include single answers, multi-select ("Select TWO"), developer questions (no
+chapter, feedback split from the explanation) and questions with an analogy. Then:
 
-In `### Answer` and `##### Explanation`, find the phrase(s) that directly resolve or
-justify that fact, and highlight those too, so the two ends of the correlation are both
-visible.
+```
+PYTHONIOENCODING=utf-8 uv run python scripts/run_pipeline.py ID --stages highlights --dry-run --show --out FILE
+```
 
-**Be sparing.** One highlighted span per section is correct — often preferable — when a
-single phrase is the decisive keyword; don't force multiple highlights per section just
-to fill a range. A typical card ends up with 1-3 highlighted spans per section, never
-near-every-word. A multi-paragraph Explanation doesn't need a highlight in every
-paragraph, only where the correlating fact/fix actually appears.
+`--show` prints the hub contrast the step read and, per phrase, every text it occurs in.
+Read each list as a learner would after answering:
 
-## Step 3 — apply with Edit only
+- Does one phrase sit in the question (or briefing) **and** in the explanation or
+  resolution? That is the link the highlight exists for.
+- Is the decisive fact the hub's contrast names among them?
+- Generic topic words ("agent", "Claude Code", "tool") are noise unless the question
+  turns on them; so are phrases that occur in one text only (the warnings).
 
-Use `Edit` with an exact `old_string` → `new_string` pair that only wraps an existing
-exact substring in `==...==` — never reword, reorder, add, or remove any word,
-character, or punctuation outside the two `==` marks inserted. If a phrase is already
-wrapped in `==...==` from a prior pass, leave it as-is rather than re-wrapping or
-double-wrapping. Never touch:
+Fix what the pilot shows in the prompt or gate of `highlights.py` (bump `CODE_VERSION`
+only when the gate or parsing changes what is stored from the same reply) and dry-run the
+pilot again. Do not edit the stored phrases by hand.
 
-- YAML frontmatter (`tags:`, `rating:`)
-- `##### References`
-- an existing `##### Notes` section
-- any existing `**bold**` text
-- anything inside a fenced code block
+## Step 3: bulk (ICA Sonnet)
 
-If a card already has messy or inconsistent highlighting (highlighting filler words,
-mixing with bold, wrapping too much), clean it up to match this sparing style rather
-than leaving it as-is — but still only via markup add/remove, never a wording change.
+```
+POST /examination/highlights/backfill?limit=50        # mode highlights = highlights, compose
+GET  /examination/jobs/{job_id}
+```
+
+Read that batch (`pipeline_report.py`, plus `run_pipeline.py ID --stages highlights --show`
+without `--dry-run` reads the stored ones), then run the backfill without `limit`. A
+failed question holds nothing up (the step is optional); retry it with
+`POST /examination/{id}/highlights`.
+
+## Step 4: audit with the vault (Claude)
+
+- **Generic keywords**: `pipeline_report.py` lists keywords shared by 5 or more
+  questions. For each, decide with `search` (text mode) whether the phrase is the
+  decisive fact of those questions or only their topic; redo the noisy ones after a
+  prompt fix.
+- **Consistency across a hub**: for a hub with 3+ questions, read its questions' phrases
+  side by side (`get_raw` → `game.highlights` after the export, or the report) with
+  `similar` siblings: the same concept should be marked in the same words, and each
+  question's contrast phrase should differ from its siblings'.
+- Redo outliers with `POST /examination/{id}/highlights` (or a backfill after a prompt
+  change). Never hand-edit stored phrases or note markup.
+
+## Step 5: export to the vault
+
+```
+uv run python scripts/export_raw.py
+python -I scripts/apply_highlights.py --dry-run     # CHANGE lines; WORDING means a bug
+python -I scripts/apply_highlights.py
+python -I scripts/apply_highlights.py --check       # exits 0: every note up to date
+uv run --extra rag python -m claude_exam.rag index  # re-chunks, embeds nothing
+```
+
+`apply_highlights.py` only adds and removes `==` marks, in the note's text: never the
+frontmatter, headings, callout titles, fenced blocks (Mermaid's `==>` included), inline
+code, `**bold**` labels, links, References or Notes. It refuses a note whose words would
+change (`WORDING`). The search index drops the marks, so highlighting changes no chunk.
 
 ## Verification
 
-For every touched file, confirm the change is markup-only: stripping `==` (and `\r`, to
-ignore line-ending noise) from the new content must reproduce the pre-edit content with
-the same strip applied.
-
-```
-git diff --name-only -- Questions/ | while IFS= read -r f; do
-  old=$(git show HEAD:"$f" | tr -d '=\r')
-  new=$(cat "$f" | tr -d '=\r')
-  [ "$old" = "$new" ] || echo "WORDING CHANGED: $f"
-done
-```
-
-Any file this flags must be fixed before considering the pass complete. Also spot-check
-with `git diff` that no frontmatter/References/Notes lines were touched.
+- `pipeline_report.py`: the `highlights` row current for the questions run, the keyword
+  warnings read.
+- `apply_highlights.py --check` exits 0, and a second run reports `changed=0`.
+- `index_status` (MCP) or `rag status`: nothing pending after the index run.
+- In the game: an answered question's `GET .../highlights/{question_id}` returns all its
+  phrases (`scope` `full`), and before answering the context ones only (`context`).

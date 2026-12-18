@@ -22,7 +22,9 @@ The document is shaped for how a player meets the question (`schemas.game.GameCa
 3. `map`: the pre-answer flow, unchanged.
 4. After answering, `key.outcomes[answer]`: the answer's verdict, `impact` and
    `consequence` (written by the resolve step), its misconception and its gaps, and
-   the strategy played out (`beats`, `finding`, `next_move`, `playout.py`).
+   the strategy played out (`beats`, `finding`, `next_move`, `playout.py`); and
+   `key.highlights`, the keywords the client finds and highlights in what it shows
+   after answering (`highlights.py`; only stored when there are some).
 
 `public` is everything sent before answering; `key` stays in the round entry. Nothing
 in `public` comes from the answer key: the parts, cast, tools and map are built from
@@ -74,6 +76,7 @@ from claude_exam.api.pipeline.decompose import (
     read_decomposition,
 )
 from claude_exam.api.pipeline.errors import NotProcessable
+from claude_exam.api.pipeline.highlights import read_highlights
 from claude_exam.api.pipeline.leaks import answer_only_entities
 from claude_exam.api.pipeline.option_flows import as_flow, read_option_flows
 from claude_exam.api.pipeline.question_view import key_free, the_ask
@@ -343,10 +346,12 @@ def compose(
         fail=lines["fail"],
         resolution_flow=drawn(game_flow(resolution.flow.model_dump())),
         analogy=_shown_payoff(decomposition, briefing),
+        highlights=read_highlights(decomposition),
     )
-    # Without a payoff the key is dumped as before the analogy existed, so the documents
-    # of questions without one keep their input key (`key_of`).
-    key_dump = key.model_dump(exclude={"analogy"} if not key.analogy else None)
+    # Without a payoff or keywords the key is dumped as before they existed, so the
+    # documents of questions without them keep their input key (`key_of`).
+    empty = {name for name in ("analogy", "highlights") if not getattr(key, name)}
+    key_dump = key.model_dump(exclude=empty or None)
     return {
         "section": card.section,
         "assessment_type": card.assessment_type,

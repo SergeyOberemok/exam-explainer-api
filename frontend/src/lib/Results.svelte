@@ -19,8 +19,38 @@
   const statusTone = (s) => (s.startsWith("ok") ? "ok" : s.startsWith("failed") ? "bad" : "warn");
   const sourceTone = (s) => (s === "explicit" ? "ok" : s === "inferred" ? "warn" : "");
   const list = (a) => (a || []).join(", ");
+  // The matching rule of `highlights.find_spans`: case-free, words with any whitespace
+  // between them, whole words, longest first, no overlaps.
+  const word = "[\\p{L}\\p{N}_]";
+  function segments(text, phrases) {
+    const taken = [];
+    const ordered = [...new Set(phrases.map((p) => p.trim()).filter(Boolean))].sort(
+      (x, y) => y.length - x.length || x.toLowerCase().localeCompare(y.toLowerCase()),
+    );
+    for (const phrase of ordered) {
+      const body = phrase.split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+");
+      const re = new RegExp(`(?<!${word})${body}(?!${word})`, "giu");
+      for (const m of (text || "").matchAll(re)) {
+        const [s, e] = [m.index, m.index + m[0].length];
+        if (!taken.some(([ts, te]) => s < te && ts < e)) taken.push([s, e]);
+      }
+    }
+    taken.sort((x, y) => x[0] - y[0]);
+    const out = [];
+    let at = 0;
+    for (const [s, e] of taken) {
+      out.push({ text: text.slice(at, s) }, { text: text.slice(s, e), mark: true });
+      at = e;
+    }
+    out.push({ text: (text || "").slice(at) });
+    return out;
+  }
   const entityHead = ["name", "kind", "ref", "icon", "aliases"];
 </script>
+
+{#snippet marked(text, phrases)}
+  {#each segments(text, phrases) as seg}{#if seg.mark}<mark>{seg.text}</mark>{:else}{seg.text}{/if}{/each}
+{/snippet}
 
 {#snippet chipCell(c)}
   {#if c && typeof c === "object" && "chip" in c}<Chip tone={c.tone ?? ""}>{c.chip}</Chip>{:else}{c ?? ""}{/if}
@@ -215,6 +245,27 @@
       {#each p.options as o}
         {@render strategy(o, r.resolution?.options.find((x) => x.index === o.index)?.impact)}
       {/each}
+    {/snippet}
+  </Panel>
+
+  <!-- `Keywords`: the phrases the game and the vault highlight after answering
+       (`highlights.py`), found by the same rule as `highlights.find_spans`. -->
+  <Panel id="highlights" title="Keywords (highlighted after answering)" {source} value={r.highlights?.length ? r.highlights : null}>
+    {#snippet children(phrases)}
+      <p>{#each phrases as p}<Chip>{p}</Chip> {/each}</p>
+      {#if r.contrast?.length}
+        <h3>What the problem hubs say sets it apart</h3>
+        <ul>{#each r.contrast as line}<li>{line}</li>{/each}</ul>
+      {/if}
+      {@const o = ui.current?.original}
+      {#if o}
+        <h3>Marked</h3>
+        <p>{@render marked(o.stem || o.question, phrases)}</p>
+        {#each o.answers as a}
+          <p>{LETTER[a.index]}{a.correct ? " ✓" : ""}. {@render marked(a.text, phrases)}</p>
+        {/each}
+        <p>{@render marked(o.explanation, phrases)}</p>
+      {/if}
     {/snippet}
   </Panel>
 

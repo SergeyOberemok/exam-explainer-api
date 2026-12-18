@@ -33,7 +33,7 @@ from claude_exam.api.scenario_catalog import BY_KEY
 pytestmark = pytest.mark.anyio
 # The ICA calls of a "full" job (the parts and entities are built from the
 # decomposition in code and the game document is composed in code, so they make no call).
-FULL = ["objectives", "story", "decompose", "background", "analogy", "beat", "flow", "option_flows", "resolve", "playout"]
+FULL = ["objectives", "story", "decompose", "background", "analogy", "beat", "flow", "option_flows", "resolve", "playout", "highlights"]
 
 
 @pytest.fixture
@@ -74,9 +74,10 @@ async def test_full_job_run_again_does_only_what_is_missing():
     q = ready()
     mongo, ica = FakeMongo([q]), ScriptedIca(flow=[ApiError("x")])
     first = await run_job(mongo, ica, [q["_id"]], "full")
-    # The flow failed; the answer steps do not need it and ran, the resolution and the
-    # play-out do and did not, and the game document could not be composed without it.
-    assert ica.calls == [c for c in FULL if c not in ("resolve", "playout")]
+    # The flow failed; the answer steps do not need it and ran, the resolution, the
+    # play-out and the keywords do and did not, and the game document could not be
+    # composed without it.
+    assert ica.calls == [c for c in FULL if c not in ("resolve", "playout", "highlights")]
     assert first.failed == 1 and first.stages_failed == {"flow": 1, "compose": 1}
     assert [e.stage for e in first.errors] == ["flow", "compose"]
     assert "flow" in first.errors[1].detail
@@ -84,7 +85,7 @@ async def test_full_job_run_again_does_only_what_is_missing():
 
     ica.calls.clear()
     again = await run_job(mongo, ica, [q["_id"]], "full", only_missing=True)
-    assert ica.calls == ["flow", "resolve", "playout"] and (again.succeeded, again.skipped) == (1, 0)
+    assert ica.calls == ["flow", "resolve", "playout", "highlights"] and (again.succeeded, again.skipped) == (1, 0)
 
     ica.calls.clear()
     done = await run_job(mongo, ica, [q["_id"]], "full", only_missing=True)
@@ -98,7 +99,7 @@ async def test_a_failed_step_does_not_stop_the_steps_that_do_not_need_it():
     q = outsider()
     mongo, ica = FakeMongo([q]), ScriptedIca()
     job = await run_job(mongo, ica, [q["_id"]], "full")
-    assert ica.calls == ["decompose", "background", "analogy", "flow", "option_flows", "resolve", "playout"]
+    assert ica.calls == ["decompose", "background", "analogy", "flow", "option_flows", "resolve", "playout", "highlights"]
     assert (job.status, job.failed) == ("completed", 1)
     assert job.stages_failed == {"objectives": 1, "story": 1, "compose": 1}
     assert [e.status_code for e in job.errors] == [422, 422, 422]

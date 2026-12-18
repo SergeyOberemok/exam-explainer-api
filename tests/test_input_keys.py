@@ -74,7 +74,7 @@ async def test_a_changed_upstream_result_outdates_what_was_built_from_it():
     record = await db["question_decomposition"].find_one(question_id)
     record["semantic"]["entities"][0]["name"] = "Another thing"
     await db["question_decomposition"].update_one(question_id, {"$set": {"semantic": record["semantic"]}})
-    assert await outdated(mongo, q) == ["entities", "briefing", "option_flows", "resolve", "playout", "compose"]
+    assert await outdated(mongo, q) == ["entities", "briefing", "option_flows", "resolve", "playout", "highlights", "compose"]
 
 
 async def test_another_decomposition_outdates_the_flow_and_its_resolution():
@@ -84,7 +84,7 @@ async def test_another_decomposition_outdates_the_flow_and_its_resolution():
     # The entities and the briefing are built from the decomposition and the flow's
     # messages show it; the decomposition was asked from the same messages, so it stays
     # current.
-    assert await outdated(mongo, q) == ["entities", "briefing", "flow", "resolve", "playout"]
+    assert await outdated(mongo, q) == ["entities", "briefing", "flow", "resolve", "playout", "highlights"]
 
 
 async def test_a_repaired_reply_keeps_the_key_of_the_first_messages():

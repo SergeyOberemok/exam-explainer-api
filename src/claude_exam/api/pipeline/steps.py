@@ -28,6 +28,7 @@ from claude_exam.api.pipeline import (
     decompose,
     entities,
     flow,
+    highlights,
     objectives,
     option_flows,
     playout,
@@ -163,6 +164,28 @@ async def _run_playout(call: StepCall):
         call.model_id,
         call.max_tokens,
         place=await _place(call),
+    )
+
+
+def _highlights_key(doc: dict, records: Records, found: QuestionDecomposition) -> str | None:
+    return highlights.input_key(
+        doc,
+        records.decomposition,
+        records.objectives,
+        highlights.contrast_of(records.problems, records.title),
+    )
+
+
+async def _run_highlights(call: StepCall):
+    records = await call.stores.records.load(call.question_id)
+    return await highlights.highlights_and_store(
+        call.llm,
+        call.stores.decomposition,
+        call.doc,
+        call.model_id,
+        call.max_tokens,
+        objectives=records.objectives,
+        contrast=highlights.contrast_of(records.problems, records.title),
     )
 
 
@@ -331,6 +354,16 @@ _STEPS = (
         result=lambda r: _decomposition(r).get("playout"),
         expected=on_decomposition(_playout_key),
         run=_run_playout,
+        needs="resolve",
+        chained=True,
+    ),
+    Step(
+        "highlights",
+        "decomposition",
+        "highlights_input_key",
+        result=lambda r: _decomposition(r).get("highlights"),
+        expected=on_decomposition(_highlights_key),
+        run=_run_highlights,
         needs="resolve",
         chained=True,
     ),

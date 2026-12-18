@@ -136,6 +136,33 @@ class GameRevealRequest(BaseModel):
     question_id: GameQuestionId
 
 
+SCOPE_CONTEXT = "context"
+SCOPE_FULL = "full"
+
+
+class GameHighlights(BaseModel):
+    """The keywords of a question in a round (`pipeline/highlights.py`): plain phrases
+    the client finds in the texts it shows (briefing, ask, cards, outcomes, rule,
+    play-out, review) and highlights, whenever the game chooses to (a power, say).
+
+    `scope` says what the list holds. `context`, before the round scored the question
+    (a multi-select question: before its scoring pick): only phrases the card already
+    shows outside its answer cards that occur in every answer card or in none. They add
+    context and never reveal the correct answer: a phrase that marks some cards only,
+    or one from the explanation, is left out. `full`, once scored: every keyword,
+    answer side included.
+
+    The rule: case-insensitive; a phrase's words match with any whitespace between
+    them; a match starts and ends at a word boundary (no letter, digit or `_` just
+    before or after it); longer phrases first, and a match overlapping one already
+    taken is skipped. `phrases` is empty when the question has none (in `context`, none
+    safe to show)."""
+
+    question_id: str
+    phrases: list[str] = []
+    scope: str = SCOPE_FULL
+
+
 class GameRevealResult(BaseModel):
     """The correct answer a Reveal shows (one not picked yet on a multi-select question),
     and the Reveal charges the round has left."""
@@ -457,6 +484,11 @@ class GameCardKey(BaseModel):
     # The line that finishes the briefing's analogy with the correct mechanism
     # (`pipeline/analogy_payoff.py`; "" without one). Stored only when there is one.
     analogy: str = ""
+    # The keywords (`pipeline/highlights.py`): phrases the client finds and highlights
+    # in what it shows (`GET .../rounds/{id}/highlights/{question_id}`: all of them once
+    # scored, before only the ones `domain.context_phrases` keeps).
+    # Stored only when there are some.
+    highlights: list[str] = []
 
 
 class GameCardList(BaseModel):

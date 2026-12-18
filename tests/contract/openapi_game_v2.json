@@ -864,6 +864,59 @@
         ]
       }
     },
+    "/v2/game/rounds/{round_id}/highlights/{question_id}": {
+      "get": {
+        "description": "The keywords of a question in this round, at any time (the game decides when to\nshow them): phrases the client finds and highlights in what it shows, by the rule\n`GameHighlights` describes. Before the round scored the question (a multi-select\nquestion: before its scoring pick) `scope` is `context`: only phrases that add\ncontext and never point at the correct answer. Once scored it is `full`, every\nkeyword. 404 `round_not_found`, `question_not_in_round`.",
+        "operationId": "get_round_highlights_v2_game_rounds__round_id__highlights__question_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{24}$",
+              "title": "Question Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "round_id",
+            "required": true,
+            "schema": {
+              "title": "Round Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameHighlights"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Round Highlights",
+        "tags": [
+          "game v2"
+        ]
+      }
+    },
     "/v2/game/rounds/{round_id}/questions": {
       "post": {
         "description": "Add a served question (a search result) to the round. 404 `question_not_found`\nfor an unknown id, 422 `question_not_playable` for one the game does not serve, 409\n`question_changed` for one the round has from before it was edited.",
@@ -2325,6 +2378,33 @@
         }
       },
       "title": "GameFlow",
+      "type": "object"
+    },
+    "GameHighlights": {
+      "description": "The keywords of a question in a round (`pipeline/highlights.py`): plain phrases\nthe client finds in the texts it shows (briefing, ask, cards, outcomes, rule,\nplay-out, review) and highlights, whenever the game chooses to (a power, say).\n\n`scope` says what the list holds. `context`, before the round scored the question\n(a multi-select question: before its scoring pick): only phrases the card already\nshows outside its answer cards that occur in every answer card or in none. They add\ncontext and never reveal the correct answer: a phrase that marks some cards only,\nor one from the explanation, is left out. `full`, once scored: every keyword,\nanswer side included.\n\nThe rule: case-insensitive; a phrase's words match with any whitespace between\nthem; a match starts and ends at a word boundary (no letter, digit or `_` just\nbefore or after it); longer phrases first, and a match overlapping one already\ntaken is skipped. `phrases` is empty when the question has none (in `context`, none\nsafe to show).",
+      "properties": {
+        "phrases": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Phrases",
+          "type": "array"
+        },
+        "question_id": {
+          "title": "Question Id",
+          "type": "string"
+        },
+        "scope": {
+          "default": "full",
+          "title": "Scope",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question_id"
+      ],
+      "title": "GameHighlights",
       "type": "object"
     },
     "GameLearned": {

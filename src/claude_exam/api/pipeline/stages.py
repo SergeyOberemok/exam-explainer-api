@@ -23,7 +23,8 @@ from claude_exam.api.schemas.jobs import JobMode, JobStage
 # the decomposition, whose answer-only entities its leak check uses. The answer steps
 # (key-free, one diagram per answer) read only the decomposition. The resolution sets
 # its per-answer consequences in the story, so it comes after the story; the play-out of
-# the strategies continues it. The last step
+# the strategies continues it, and the keywords (`highlights.py`) are picked from
+# all of it. The last step
 # composes the game document (`compose.py`) from all of them.
 STAGES: dict[JobMode, tuple[JobStage, ...]] = {
     "full": (
@@ -40,6 +41,7 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
         "option_flows",
         "resolve",
         "playout",
+        "highlights",
         "compose",
     ),
     "compose": ("compose",),
@@ -54,12 +56,15 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
         "option_flows",
         "resolve",
         "playout",
+        "highlights",
     ),
-    "flow": ("flow", "resolve", "playout"),
-    "resolve": ("resolve", "playout"),
+    "flow": ("flow", "resolve", "playout", "highlights"),
+    "resolve": ("resolve", "playout", "highlights"),
     # Unlike the other step modes this one composes (no model call), so a backfill of
     # play-outs reaches the game without asking any upstream step again.
-    "playout": ("playout", "compose"),
+    "playout": ("playout", "highlights", "compose"),
+    # The keywords (with the key, from everything stored), then the game document.
+    "highlights": ("highlights", "compose"),
     # The same for the answer steps: drawn from the stored decomposition, then composed.
     "option_flows": ("option_flows", "compose"),
     # And for the briefing (no model call at all): rebuilt, then composed.

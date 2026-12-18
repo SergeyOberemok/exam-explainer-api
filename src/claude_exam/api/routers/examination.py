@@ -485,6 +485,49 @@ async def backfill_playouts(
     )
 
 
+@router.post("/{question_id}/highlights")
+async def pick_highlights(
+    doc: ExaminationDocDep,
+    pipeline: PipelineServiceDep,
+    _exclusive: ExclusiveRunDep,
+    model_id: ModelIdQuery = DEFAULT_MODEL,
+    max_tokens: MaxTokensQuery = None,
+) -> DecompositionRecord:
+    """(Re)pick the keywords of a resolved question (sees the key, `highlights.py`):
+    phrases the game and the vault highlight after answering. 404 without a resolution,
+    409 while a job runs. The game document (`compose`) is outdated until the next
+    full, highlights or compose job."""
+    return await pipeline.run_step("highlights", doc, model_id, max_tokens)
+
+
+@router.post("/highlights/backfill", status_code=202)
+async def backfill_highlights(
+    pipeline: PipelineServiceDep,
+    model_id: ModelIdQuery = DEFAULT_MODEL,
+    only_missing: Annotated[
+        bool, Query(description="Skip questions whose keywords and game document are current")
+    ] = True,
+    source: SourceQuery = None,
+    limit: LimitQuery = None,
+    include_manual: IncludeManualQuery = False,
+) -> BackfillStarted:
+    """
+    Start a background job (mode "highlights") that picks the keywords of resolved
+    questions and composes their game documents; no upstream step is asked again. Track
+    it via `GET /examination/jobs/{job_id}`.
+    """
+    return await pipeline.backfill(
+        "highlights",
+        model_id,
+        label="highlights-backfill",
+        only_missing=only_missing,
+        include_manual=include_manual,
+        query={"source": source} if source else None,
+        limit=limit,
+        decomposed_only=True,
+    )
+
+
 @router.post("/{question_id}/objectives")
 async def tag_question_objectives(
     doc: ExaminationDocDep,

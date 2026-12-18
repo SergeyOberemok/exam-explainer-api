@@ -39,6 +39,7 @@ def test_the_job_and_the_keys_read_the_table():
         "option_flows": "decompose",
         "resolve": "flow",
         "playout": "resolve",
+        "highlights": "resolve",
     }
     assert keys.KEY_FIELD["entities"] == ("decomposition", "entities_input_key")
     assert keys.KEY_FIELD["compose"] == ("game_question", "input_key")
@@ -62,6 +63,7 @@ def test_a_new_decomposition_clears_every_step_stored_on_its_record():
         **decompose.NO_OPTION_FLOWS,
         **decompose.NO_RESOLUTION,
         **decompose.NO_PLAYOUT,
+        **decompose.NO_HIGHLIGHTS,
     }
     on_record = {s.key_path for s in STEPS.values() if s.record == "decomposition" and s.name != "decompose"}
     assert on_record <= set(cleared)

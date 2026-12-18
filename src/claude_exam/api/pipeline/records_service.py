@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from claude_exam.api.findings.repository import (
     EntityCatalogRepository,
+    ProblemRepository,
     QuestionFindingsRepository,
 )
 from claude_exam.api.pipeline.errors import MissingInput
@@ -31,6 +32,7 @@ class QuestionRecords:
         game_question: GameQuestionRepository,
         findings: QuestionFindingsRepository,
         entity_catalog: EntityCatalogRepository,
+        problems: ProblemRepository | None = None,
     ) -> None:
         self.objectives = objectives
         self.story = story
@@ -38,6 +40,7 @@ class QuestionRecords:
         self.game_question = game_question
         self.findings = findings
         self.entity_catalog = entity_catalog
+        self.problems = problems
 
     async def load(self, question_id: str) -> Records:
         """The question's stored records (None where it has none)."""
@@ -49,6 +52,8 @@ class QuestionRecords:
             game_question=await self.game_question.get(question_id),
             entity_catalog=await self.entity_catalog.get(),
             entity_links=await self.findings.links(question_id),
+            problems=await self.problems.with_question(question_id) if self.problems else None,
+            title=((await self.findings.get(question_id)) or {}).get("title"),
         )
 
     async def decomposition_record(self, question_id: str) -> DecompositionRecord:

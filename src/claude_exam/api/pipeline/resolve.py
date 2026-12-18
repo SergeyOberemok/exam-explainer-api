@@ -19,6 +19,7 @@ from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
 from claude_exam.api.pipeline.decompose import (
+    NO_HIGHLIGHTS,
     NO_PLAYOUT,
     has_flow,
 )
@@ -409,5 +410,6 @@ async def resolve_and_store(
             "resolution_ica": meta.model_dump(),
             "resolution_input_key": resolve_input_key(doc, decomposition, flow, place),
             **NO_PLAYOUT,
+            **NO_HIGHLIGHTS,
         },
     )

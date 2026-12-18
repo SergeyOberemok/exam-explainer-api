@@ -223,6 +223,9 @@ V2_DECOMPOSITION = {
     # Q1's tools carry their steps; the multi-select and developer cards have none, as
     # a question composed before the step ran.
     "option_flows": option_flows_reply(3),
+    # The keywords (`/rounds/{id}/highlights/{question_id}`): all of them after answering,
+    # the ones that only add context before.
+    "highlights": {"phrases": ["API key", "request header"]},
 }
 
 
@@ -289,9 +292,13 @@ def test_game_v2_flow_responses(client_v2):
     check("v2_round.json", {**game_round, "round_id": ROUND_ID})
     base = f"/v2/game/rounds/{rid}"
     check("fifty_fifty.json", client.post(f"{base}/fifty-fifty", json={"question_id": str(Q1)}).json())
+    # Before answering, only the keywords that add context: "request header" is shown
+    # nowhere before answering.
+    check("v2_highlights_context.json", client.get(f"{base}/highlights/{Q1}").json())
     check("v2_answer.json", client.post(
         f"{base}/answers", json={"question_id": str(Q1), "answer_index": 1}
     ).json())
+    check("v2_highlights.json", client.get(f"{base}/highlights/{Q1}").json())
     conflict = client.post(f"{base}/answers", json={"question_id": str(Q1), "answer_index": 2})
     assert conflict.status_code == 409
     check("error_already_answered.json", conflict.json())

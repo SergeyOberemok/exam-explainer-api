@@ -278,6 +278,14 @@ AsyncEntityCatalogCollectionDep = Annotated[
 ]
 
 
+def get_async_problems_collection(request: Request) -> AsyncCollection:
+    """The vault's problem groups (`findings/`)."""
+    return database(request)[collections.PROBLEMS]
+
+
+AsyncProblemsCollectionDep = Annotated[AsyncCollection, Depends(get_async_problems_collection)]
+
+
 def get_stores(
     questions: QuestionRepositoryDep,
     objectives: ObjectivesRepoDep,
@@ -286,6 +294,7 @@ def get_stores(
     game_question: GameQuestionRepoDep,
     findings: AsyncQuestionFindingsCollectionDep,
     entity_catalog: AsyncEntityCatalogCollectionDep,
+    problems: AsyncProblemsCollectionDep,
 ) -> Stores:
     """Every repository a pipeline job reads and writes (and the vault's entity catalog
     and links, which compose reads)."""
@@ -297,6 +306,7 @@ def get_stores(
         game_question,
         QuestionFindingsRepository(findings),
         EntityCatalogRepository(entity_catalog),
+        ProblemRepository(problems),
     )
 
 
@@ -364,12 +374,6 @@ def get_evaluation_service(
 EvaluationServiceDep = Annotated[EvaluationService, Depends(get_evaluation_service)]
 
 
-def get_async_problems_collection(request: Request) -> AsyncCollection:
-    """The vault's problem groups (`findings/`)."""
-    return database(request)[collections.PROBLEMS]
-
-
-AsyncProblemsCollectionDep = Annotated[AsyncCollection, Depends(get_async_problems_collection)]
 
 
 def get_problem_repository(collection: AsyncProblemsCollectionDep) -> ProblemRepository:

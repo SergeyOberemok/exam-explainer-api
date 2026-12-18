@@ -154,6 +154,7 @@ class FakeMongo:
             "simplification_jobs": Coll(),
             "question_findings": Coll(),
             "entity_catalog": Coll(),
+            "problems": Coll(),
         }
 
     def get_default_database(self):
@@ -356,6 +357,40 @@ def option_flows_reply(n_answers=2):
     }
 
 
+def highlights_reply(prompt):
+    """Phrases that pass the highlights gate for the question in `prompt`: a word the
+    question shares with its correct answer, explanation or resolution, and one more."""
+    import re as _re
+
+    blocks = {}
+    for chunk in prompt.split("\n\n"):
+        title, _, body = chunk.partition(":\n")
+        blocks[title.split(" (")[0].strip()] = body
+    briefing = "\n".join(line.partition(": ")[2] for line in blocks.get("BRIEFING", "").splitlines())
+    question = "\n".join([blocks.get("SCENARIO", ""), blocks.get("QUESTION", ""), briefing])
+    correct = " ".join(line for line in blocks.get("ANSWERS", "").splitlines() if "[CORRECT]" in line)
+    resolving = " ".join([correct.replace("[CORRECT]", ""), blocks.get("OFFICIAL EXPLANATION", ""), blocks.get("RESOLUTION", "")])
+
+    small = {"which", "what", "this", "that", "with", "from", "rule", "requirement", "consequence", "correct", "incorrect", "feedback", "the", "a", "an", "of", "to", "in", "on", "and", "is", "its"}
+
+    def runs(text):
+        # Per line, so a run never straddles two texts the prompt lists apart.
+        out = []
+        for line in text.splitlines():
+            for piece in _re.split(r"[.;:!?\"()]", line):
+                words = _re.findall(r"[A-Za-z][A-Za-z_]+", piece)
+                out += [f"{a} {b}" for a, b in zip(words, words[1:]) if a.lower() not in small and b.lower() not in small]
+        return out
+
+    def has(text, phrase):
+        return _re.search(r"(?<!\w)" + r"\s+".join(map(_re.escape, phrase.split())) + r"(?!\w)", text, _re.I)
+
+    shared = [r for r in runs(question) if has(resolving, r)]
+    first = shared[0] if shared else (runs(question) or ["the question"])[0]
+    second = next((r for r in runs(question) + runs(resolving) if r.lower() != first.lower() and not has(first, r) and not has(r, first)), first)
+    return {"phrases": [first, second]}
+
+
 class ScriptedIca(OverIca):
     """Answers the calls of each pipeline step from separate queues (an
     Exception item is raised); defaults to good replies once a queue is empty. Records
@@ -372,6 +407,8 @@ class ScriptedIca(OverIca):
         "analogy": lambda: {"setup": "", "mapping": []},
         "analogy_payoff": lambda: {"text": ""},
     }
+    # Kinds whose default reply is built from the prompt.
+    FROM_PROMPT = {"highlights": highlights_reply}
 
     def __init__(
         self,
@@ -387,6 +424,7 @@ class ScriptedIca(OverIca):
         background=(),
         analogy=(),
         analogy_payoff=(),
+        highlights=(),
     ):
         self.queues = {
             "icons": list(icons),
@@ -401,6 +439,7 @@ class ScriptedIca(OverIca):
             "background": list(background),
             "analogy": list(analogy),
             "analogy_payoff": list(analogy_payoff),
+            "highlights": list(highlights),
         }
         self.calls = []
         self.prompts = []
@@ -419,6 +458,8 @@ class ScriptedIca(OverIca):
             return playout_reply(len(letters))
         if kind == "option_flows":
             return option_flows_reply(len(letters))
+        if kind in self.FROM_PROMPT:
+            return self.FROM_PROMPT[kind](prompt)
         payload = copy.deepcopy(self.DEFAULTS[kind]())
         if kind == "icons" and letters:
             # One answer icon per answer of the question asked about.
@@ -439,6 +480,7 @@ class ScriptedIca(OverIca):
             else "background" if "You write the background knowledge" in system
             else "analogy" if "You write one everyday analogy" in system
             else "analogy_payoff" if "You write its payoff" in system
+            else "highlights" if "You mark the keywords" in system
             else "icons" if "icon catalog" in system
             else "objectives" if "learning objective" in system
             else "story" if "story of a quiz game" in system
@@ -491,7 +533,7 @@ async def test_decompose_mode_stores_parts_entities_flow_and_resolution():
     mongo, ica = FakeMongo([q]), ScriptedIca(decompose=[reply(decomposition_with_plan_mode())])
     job = await run_job(mongo, ica, [q["_id"]], "decompose")
     # No icon call: compose draws every icon from the entity catalog.
-    assert ica.calls == ["decompose", "background", "analogy", "flow", "option_flows", "resolve", "playout"]
+    assert ica.calls == ["decompose", "background", "analogy", "flow", "option_flows", "resolve", "playout", "highlights"]
     assert (job.mode, job.status, job.succeeded, job.failed) == ("decompose", "completed", 1, 0)
     record = await decomposed(mongo, q)
     # Parts and entities are built in code: no call of their own.
@@ -781,7 +823,7 @@ def test_an_import_takes_its_kind_from_the_uploader_or_the_file_name():
 @pytest.mark.parametrize(
     ("params", "calls"),
     [
-        ({}, ["objectives", "story", "decompose", "background", "analogy", "beat", "flow", "option_flows", "resolve", "playout"]),
+        ({}, ["objectives", "story", "decompose", "background", "analogy", "beat", "flow", "option_flows", "resolve", "playout", "highlights"]),
         ({"simplify": "false"}, []),
     ],
 )

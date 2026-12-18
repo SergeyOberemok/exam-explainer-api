@@ -51,6 +51,7 @@ from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
 from claude_exam.api.logging_config import configure_logging
 from claude_exam.api.pipeline.flow import mermaid
+from claude_exam.api.pipeline.highlights import contrast_of, occurs, texts_of
 from claude_exam.api.pipeline.jobs import JobRepository
 from claude_exam.api.pipeline.option_flows import as_flow
 from claude_exam.api.pipeline.preview import Result, run_dry
@@ -92,7 +93,11 @@ async def dry_run(args, llm: InterrogationService, db, doc: dict) -> Result:
     records = await Stores.from_db(db).records.load(str(doc["_id"]))
     story = records.story
     result = Result.from_records(
-        doc, records.decomposition, entity_catalog=records.entity_catalog, entity_links=records.entity_links
+        doc,
+        records.decomposition,
+        entity_catalog=records.entity_catalog,
+        entity_links=records.entity_links,
+        contrast=contrast_of(records.problems, records.title),
     )
     async for step in run_dry(
         llm, doc, result, story, args.stage_list, args.model, objectives_record=records.objectives
@@ -114,7 +119,12 @@ async def real_run(args, llm: InterrogationService, db, doc: dict) -> Result:
     print(f"  job {job.id}: {job.status}")
     records = await stores.records.load(str(doc["_id"]))
     result = Result.from_records(
-        doc, records.decomposition, records.game_question, records.entity_catalog, records.entity_links
+        doc,
+        records.decomposition,
+        records.game_question,
+        records.entity_catalog,
+        records.entity_links,
+        contrast_of(records.problems, records.title),
     )
     result.beat = (records.story or {}).get("beat") or ""
     failed = {e.stage: e for e in job.errors}
@@ -236,6 +246,16 @@ def show(doc: dict, result: Result) -> None:
                 print(f"      {beat.kind:<8}{beat.text}")
             print(f"      {'finding':<8}{o.finding}")
             print(f"      {'next':<8}{o.next_move}")
+    if result.contrast:
+        print("\nCONTRAST (problem hubs)")
+        for line in result.contrast:
+            print(f"  {line}")
+    if result.highlights:
+        print("\nHIGHLIGHTS (after answering)")
+        texts = texts_of(doc, result.decomposition_record(doc))
+        for phrase in result.highlights:
+            where = [t.where for t in texts if occurs(t.text, phrase)]
+            print(f"  {phrase!r}: {', '.join(where) or '(nowhere)'}")
     if result.game:
         card = result.game["public"]
         print("\nGAME CARD (compose)")

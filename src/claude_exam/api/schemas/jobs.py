@@ -17,7 +17,7 @@ class BackfillStarted(BaseModel):
 # Job modes (`stages.STAGES` lists the steps of each):
 # "full": everything the game needs for a question, in the order objectives -> story ->
 # decompose -> entities -> background -> analogy -> analogy_payoff -> briefing -> beat -> flow -> option_flows ->
-# resolve -> playout -> compose
+# resolve -> playout -> highlights -> compose
 # (the `game_question` document the game serves, `compose.py`). This is what an import
 # starts. With `only_missing` each step is skipped where its result is current, so the
 # same job resumes a broken one.
@@ -30,6 +30,7 @@ class BackfillStarted(BaseModel):
 # "entities": the visual entities (no model call, `entities.py`), then the game document.
 # "briefing": the semantic parts (no model call, `briefing.py`), then the game document.
 # "analogy": the analogy (key-free) and its payoff, the briefing, the game document.
+# "highlights": the keywords (`highlights.py`), then the game document.
 # "compose": only the game document, from the stored records.
 # "objectives", "story": tag questions with learning objectives, or place them in their
 # chapter's stages; each writes its own collection and needs its catalog first.
@@ -47,6 +48,7 @@ JobMode = Literal[
     "background",
     "analogy",
     "entities",
+    "highlights",
     "compose",
 ]
 # Which step a per-question job error comes from.
@@ -64,6 +66,7 @@ JobStage = Literal[
     "resolve",
     "playout",
     "option_flows",
+    "highlights",
     "compose",
 ]
 

@@ -43,6 +43,12 @@ from claude_exam.api.pipeline.briefing import briefing_warnings, read_analogy, r
 from claude_exam.api.pipeline.flow import leak_warning
 from claude_exam.api.pipeline.records import Records
 from claude_exam.api.pipeline.option_flows import option_flows_warnings
+from claude_exam.api.pipeline.highlights import (
+    contrast_of,
+    highlights_warnings,
+    read_highlights,
+    texts_of,
+)
 from claude_exam.api.pipeline.playout import playout_warnings
 from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.pipeline.stages import STAGES
@@ -58,6 +64,8 @@ def stage_states(
     game_question: dict | None = None,
     entity_catalog: dict | None = None,
     entity_links: list | None = None,
+    problems: list | None = None,
+    title: str | None = None,
 ) -> dict:
     """For each step of the full pipeline: "current", "outdated" or "missing", by the
     same rule as the job (`pipeline_keys.state`), on records already read (the entity
@@ -69,6 +77,8 @@ def stage_states(
         game_question=game_question,
         entity_catalog=entity_catalog,
         entity_links=entity_links,
+        problems=problems,
+        title=title,
     )
     return {stage: pipeline_keys.state(stage, doc, records) for stage in REPORTED}
 
@@ -100,6 +110,12 @@ def main() -> int:
     decompositions = {r["question_id"]: r for r in db["question_decomposition"].find()}
     games = {r["question_id"]: r for r in db["game_question"].find()}
     catalog, links = load_entity_inputs(db)
+    # What the highlights step reads of the vault's passes: the hubs and the titles.
+    hubs: dict[str, list] = {}
+    for problem in db[collections.PROBLEMS].find():
+        for qid in problem.get("question_ids") or []:
+            hubs.setdefault(qid, []).append(problem)
+    titles = {r["question_id"]: r.get("title") for r in db[collections.QUESTION_FINDINGS].find()}
 
     states = {stage: Counter() for stage in REPORTED}
     difficulty: Counter = Counter()
@@ -118,6 +134,9 @@ def main() -> int:
     with_analogy = 0
     telling_background: list[tuple[str, str]] = []
     views: Counter = Counter()
+    with_highlights = 0
+    keyword_use: Counter = Counter()
+    loose_keywords: list[tuple[str, str]] = []
 
     for doc in docs:
         question_id = str(doc["_id"])
@@ -130,6 +149,8 @@ def main() -> int:
             games.get(question_id),
             catalog,
             links.get(question_id),
+            hubs.get(question_id),
+            titles.get(question_id),
         )
         for stage, state in question_states.items():
             states[stage][state] += 1
@@ -172,6 +193,12 @@ def main() -> int:
         with_analogy += found is not None and read_analogy(record) is not None
         if found is not None:
             unbriefed += [(question_id, w) for w in briefing_warnings(found, key_free(doc))]
+        phrases = read_highlights(record) if found is not None else []
+        if phrases:
+            with_highlights += 1
+            keyword_use.update({p.lower() for p in phrases})
+            texts = texts_of(doc, record, tags.get(question_id))
+            loose_keywords += [(question_id, w) for w in highlights_warnings(texts, phrases)]
         held += hold.is_held(doc)
         unplayable += not is_playable(doc) and not hold.is_held(doc)
         # Composed whatever its number of answers; the game serves at most 4 of them.
@@ -196,6 +223,7 @@ def main() -> int:
     print("\n  difficulty: " + ", ".join(f"{d or 'untagged'}: {difficulty[d]}" for d in (1, 2, 3, 0)))
     print(f"  questions with background facts: {with_background}")
     print(f"  questions with an analogy: {with_analogy}")
+    print(f"  questions with keywords: {with_highlights}")
     print("  flow views: " + (", ".join(f"{v} {c}" for v, c in views.most_common()) or "(none)"))
 
     todo = sum(states[s]["outdated"] + states[s]["missing"] for s in STAGES["full"])
@@ -223,6 +251,20 @@ def main() -> int:
     for question_id, warning in telling_background:
         print(f"    {question_id}: {warning}")
     shown = 20
+    # For reading only: a keyword many questions share marks the topic, not the decisive
+    # fact; redo one with `POST /examination/{id}/highlights`.
+    common = [(k, n) for k, n in keyword_use.most_common(shown) if n >= 5]
+    print(f"  keywords shared by 5 or more questions: {len(common)}")
+    for keyword, count in common:
+        print(f"    {keyword!r}: {count} questions")
+    print(
+        f"  keyword warnings: {len({q for q, _ in loose_keywords})} questions, "
+        f"{len(loose_keywords)} warnings"
+    )
+    for question_id, warning in loose_keywords[:shown]:
+        print(f"    {question_id}: {warning}")
+    if len(loose_keywords) > shown:
+        print(f"    ... and {len(loose_keywords) - shown} more")
     print(
         f"  briefings that leave out a stated value or condition: "
         f"{len({q for q, _ in unbriefed})} questions, {len(unbriefed)} warnings"

@@ -42,6 +42,11 @@ class Records(NamedTuple):
     # it (`question_findings.entities`): what compose draws the icons from.
     entity_catalog: dict | None = None
     entity_links: list | None = None
+    # The problem hubs the question is in (`problems`, with their synthesis) and its
+    # vault title (`question_findings.title`): what the highlights step reads of the
+    # vault's passes (`highlights.contrast_of`).
+    problems: list | None = None
+    title: str | None = None
 
 
 def upsert_fields(fields: dict, now: datetime) -> dict:

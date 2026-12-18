@@ -19,7 +19,7 @@ from claude_exam.api.dependencies import (
     get_async_rounds_collection,
 )
 from claude_exam.api.game.card_service import CardService, card_entry
-from claude_exam.api.game.domain import STREAK_FOR_CHARGE, is_playable
+from claude_exam.api.game.domain import STREAK_FOR_CHARGE, context_phrases, is_playable
 from claude_exam.api.game.repository import RoundRepository
 from claude_exam.api.main import app
 from claude_exam.api.pipeline import compose
@@ -268,3 +268,41 @@ def test_streak_grants_a_charge_at_the_scoring_pick(client, rounds):
     assert first["correct_streak"] == STREAK_FOR_CHARGE - 1
     scored = pick(client, base, 2).json()
     assert scored["fifty_fifty_remaining"] == 2 and scored["correct_streak"] == 0
+
+
+def test_keywords_give_context_until_the_scoring_pick(client, rounds):
+    """The game may ask for the keywords at any time. Before the scoring pick it gets
+    only those the card already shows that mark no answer card; the scoring pick opens
+    the rest."""
+    card = multi_card()
+    every = ["support agent", "keep the key", "the key", "secret store", "billing team"]
+    card["key"]["highlights"] = every
+    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection([card])
+    base = start(client)
+    url = f"{base}/highlights/{QID}"
+    # "the key" marks "Print the key" only, "secret store" not shown before answering
+    # and only on its own card, "billing team" nowhere the card shows.
+    context = {"question_id": QID, "phrases": ["support agent", "keep the key"], "scope": "context"}
+    assert client.get(url).json() == context
+    assert not pick(client, base, 2).json()["scored"]
+    assert client.get(url).json() == context
+    assert pick(client, base, 0).json()["scored"]
+    assert client.get(url).json() == {"question_id": QID, "phrases": every, "scope": "full"}
+    assert client.get(f"{base}/highlights/{'0' * 24}").json()["code"] == "question_not_in_round"
+
+
+def test_context_keywords_point_at_no_card():
+    public = {
+        "question": "The agent retries the call.",
+        "briefing": [{"text": "Each retry sends the same request."}],
+        "ask": {"text": "Why does the request fail?"},
+        "map": {"nodes": [{"label": "Request sent"}], "edges": []},
+        "tools": [
+            {"text": "Fix the request header", "label": "", "steps": {"nodes": [], "edges": []}},
+            {"text": "Retry the request", "label": "", "steps": {"nodes": [{"label": "same request"}]}},
+        ],
+    }
+    phrases = ["same request", "the request", "request sent", "retries the call", "a deny rule"]
+    # "same request" is in card 1's steps only; "the request" in both cards; "a deny
+    # rule" nowhere shown.
+    assert context_phrases(phrases, public) == ["the request", "request sent", "retries the call"]

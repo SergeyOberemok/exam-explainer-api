@@ -399,6 +399,14 @@ class AnalogyPayoff(BaseModel):
     text: str
 
 
+class Highlights(BaseModel):
+    """The keywords of a question (`pipeline/highlights.py`): phrases copied word for word
+    from its texts, highlighted after answering wherever they occur. Part of the answer
+    key."""
+
+    phrases: list[str]
+
+
 class QuestionIcons(BaseModel):
     """The icon step's picks by decomposition id (`icons.py`): every entity of the
     decomposition (concepts included) and every scenario event (an action), plus the
@@ -466,6 +474,10 @@ class DecompositionRecord(BaseModel):
     analogy_payoff: AnalogyPayoff | None = None
     analogy_payoff_ica: CallMeta | None = None
     analogy_payoff_input_key: str | None = None
+    # The keywords (`highlights.py`; sees the key, in the answer key).
+    highlights: Highlights | None = None
+    highlights_ica: CallMeta | None = None
+    highlights_input_key: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -477,6 +489,7 @@ class DecompositionRecord(BaseModel):
         "background",
         "analogy",
         "analogy_payoff",
+        "highlights",
         mode="wrap",
     )
     @classmethod

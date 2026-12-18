@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 
 from claude_exam.rag.notes import _WIKILINK, Note
 
-CHUNKER_VERSION = 5
+CHUNKER_VERSION = 6
 
 MAX_CHARS = 2400
 
@@ -64,6 +64,9 @@ _MISCONCEPTION_ITEM = re.compile(r"^-\s+\*\*([a-z])\*\*:\s+(.*)$", re.MULTILINE)
 _STRATEGY_BELIEF = re.compile(r"\*\*Misconception:\*\*\s*(.+)")
 _CONFUSED_WITH = re.compile(r"\s*·\s*confused with .*$")
 _BLANKS = re.compile(r"\n{3,}")
+# A keyword highlight (`==text==`, `scripts/apply_highlights.py`): only its text is kept,
+# so highlighting a note changes no chunk's text and embeds nothing. Never Mermaid's `==>`.
+_HIGHLIGHT = re.compile(r"==(?=[^\s=>])(.+?)(?<=[^\s=])==(?!>)")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 _SLUG = re.compile(r"[^a-z0-9]+")
 
@@ -104,7 +107,7 @@ def links_of(markdown: str) -> list[str]:
 def clean(markdown: str) -> str:
     """Markdown as plain enough text to embed: no comments (the generated markers), no
     Mermaid diagrams, callouts as their title and body, wikilinks as their text and
-    escaped tags (`\\<example>`) as written."""
+    escaped tags (`\\<example>`) as written, keyword highlights as their text."""
     text = _COMMENT.sub("", markdown)
     text = _MERMAID.sub("", text)
     out = []
@@ -122,6 +125,7 @@ def clean(markdown: str) -> str:
     text = "\n".join(out)
     text = _WIKILINK.sub(lambda m: (m.group(2) or m.group(1)).strip(), text)
     text = text.replace("\\<", "<")
+    text = _HIGHLIGHT.sub(r"\1", text)
     return _BLANKS.sub("\n\n", text).strip()
 
 

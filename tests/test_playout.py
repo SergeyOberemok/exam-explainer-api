@@ -143,7 +143,7 @@ async def test_the_play_out_backfill_asks_nothing_upstream():
     client = client_for(mongo, ica)
     assert client.post("/examination/playout/backfill", params={"source": "other"}).json()["total"] == 0
     assert client.post("/examination/playout/backfill").json()["total"] == 1
-    assert ica.calls == ["playout"]
+    assert ica.calls == ["playout", "highlights"]
     game = mongo.get_default_database()["game_question"].docs[0]
     assert game["key"]["outcomes"][0]["finding"]
     assert client.post("/examination/playout/backfill").json()["total"] == 0

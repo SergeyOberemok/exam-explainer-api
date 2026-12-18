@@ -31,6 +31,7 @@ from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
 from claude_exam.api.pipeline.decompose import (
+    NO_HIGHLIGHTS,
     NO_PLAYOUT,
     NO_RESOLUTION,
     invented_numbers,
@@ -582,6 +583,7 @@ async def flow_and_store(
             "flow_input_key": flow_input_key(doc, decomposition),
             **NO_RESOLUTION,
             **NO_PLAYOUT,
+            **NO_HIGHLIGHTS,
         },
     )
 

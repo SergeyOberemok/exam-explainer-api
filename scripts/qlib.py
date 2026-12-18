@@ -874,4 +874,147 @@ def load_template(vault):
 
 def render_template(tpl, d, title, tags, rating):
     ctx, blocks = build_context(d, title, tags, rating)
-    return "\n".join(_render(tpl.split("\n"), ctx, blocks)).rstrip("\n") + "\n"
+    text = "\n".join(_render(tpl.split("\n"), ctx, blocks)).rstrip("\n") + "\n"
+    return mark_note(text, highlights_of(d))
+
+
+# ---------- keyword highlights (`api/pipeline/highlights.py`) ----------
+#
+# The same matching rule as the API's `highlights.find_spans` (tests/test_highlights.py
+# pins that they agree): case-insensitive, a phrase's words match with any whitespace
+# between them, a match starts and ends at a word boundary, longer phrases first, a match
+# overlapping one already taken skipped.
+
+
+def phrase_pattern(phrase):
+    words = phrase.split()
+    if not words:
+        return None
+    body = r"\s+".join(re.escape(w) for w in words)
+    return re.compile(rf"(?<!\w){body}(?!\w)", re.IGNORECASE)
+
+
+def find_spans(text, phrases):
+    ordered = sorted({p.strip() for p in phrases if p and p.strip()}, key=lambda p: (-len(p), p.lower()))
+    taken = []
+    for phrase in ordered:
+        pattern = phrase_pattern(phrase)
+        if pattern is None:
+            continue
+        for match in pattern.finditer(text):
+            start, end = match.span()
+            if any(start < t_end and t_start < end for t_start, t_end in taken):
+                continue
+            taken.append((start, end))
+    return sorted(taken)
+
+
+def highlights_of(d):
+    """The keywords a raw question carries (`game.highlights`; [] without)."""
+    game = d.get("game") if isinstance(d, dict) else None
+    phrases = (game or {}).get("highlights") if isinstance(game, dict) else None
+    return [p for p in phrases if isinstance(p, str) and p.strip()] if isinstance(phrases, list) else []
+
+
+# A highlight as `_mark_plain` writes it: `==text==`, no space just inside the marks,
+# and no word character, `=`, `\` or `>` right outside them (a match starts and ends at
+# a word boundary, and `_mark_plain` skips one next to `\`, `=` or `>`). So text such
+# as `a===b`, `x==1 or y==2` or `stop_reason == "end_turn"` is never taken for one, and
+# every mark written is one this removes. Marks are read in plain text only (never in
+# a `_PROTECTED` span). Mermaid's `==>` lives in fenced blocks, which are never touched.
+_MARK = re.compile(r"(?<![\w=\\])==(?=[^\s=>])(.+?)(?<=[^\s=])==(?![\w=>])")
+# What a highlight never goes into: inline code, bold labels, wikilinks, comments,
+# links, bare URLs and escaped tags (`\<thinking>`, `md`'s escape; a mark inside one
+# would split the `\<` from its tag).
+_PROTECTED = re.compile(
+    r"(`[^`\n]*`|\*\*[^*\n]+\*\*|\[\[[^\]\n]*\]\]|<!--.*?-->|\[[^\]\n]*\]\([^)\n]*\)|https?://\S+"
+    r"|\\<(?:[^<>\n]*>)?)"
+)
+# A match is not marked where the mark would not read back as one (`_MARK`): right
+# after `\` (it would escape the `=`) or `=`, or right before `>` or `=`.
+_UNMARKABLE_BEFORE = ("\\", "=")
+_UNMARKABLE_AFTER = (">", "=")
+_QUOTE = re.compile(r"^(?:\s*>)*\s?")
+# Sections whose text is left exactly as it is.
+_UNTOUCHED_SECTIONS = ("references", "notes")
+
+
+def _mark_plain(text, phrases):
+    out, at = [], 0
+    for start, end in find_spans(text, phrases):
+        before = text[start - 1] if start else ""
+        if before in _UNMARKABLE_BEFORE or text[end:end + 1] in _UNMARKABLE_AFTER:
+            continue
+        out.append(text[at:start])
+        out.append(f"=={text[start:end]}==")
+        at = end
+    out.append(text[at:])
+    return "".join(out)
+
+
+def _unmark_plain(text):
+    return _MARK.sub(r"\1", text)
+
+
+def _each_plain(line, edit):
+    """`line` with `edit` applied to its plain text only, never to a protected span."""
+    parts = _PROTECTED.split(line)
+    # `split` with one group: plain text at even positions, protected spans at odd ones.
+    return "".join(p if i % 2 else edit(p) for i, p in enumerate(parts))
+
+
+def _mark_line(line, phrases):
+    return _each_plain(line, lambda p: _mark_plain(_unmark_plain(p), phrases) if phrases else _unmark_plain(p))
+
+
+def _note_lines(text):
+    """Yield (line, editable) for each line of a note: False for the frontmatter, fenced
+    blocks, headings, callout titles and the References and Notes sections."""
+    lines = text.split("\n")
+    fm_end = -1
+    if lines and lines[0].strip() == "---":
+        fm_end = next((i for i in range(1, len(lines)) if lines[i].strip() == "---"), -1)
+    fence = untouched = False
+    for i, line in enumerate(lines):
+        if i <= fm_end:
+            yield line, False
+            continue
+        body = line[len(_QUOTE.match(line).group(0)):]
+        if body.lstrip().startswith("```"):
+            fence = not fence
+            yield line, False
+            continue
+        if fence:
+            yield line, False
+            continue
+        if body.startswith("#"):
+            untouched = body.lstrip("#").strip().lower() in _UNTOUCHED_SECTIONS
+            yield line, False
+            continue
+        if untouched or body.lstrip().startswith("[!"):
+            yield line, False
+            continue
+        yield line, True
+
+
+def unmark_note(text):
+    """The note without the highlights in its editable lines' plain text."""
+    return "\n".join(_each_plain(line, _unmark_plain) if ok else line for line, ok in _note_lines(text))
+
+
+def same_words(a, b):
+    """Whether two versions of a note differ by highlight marks alone: the same once
+    their marks are removed, and the same but for `=`, so a literal `==` that `_MARK`
+    took for a mark can never be lost unnoticed."""
+    return unmark_note(a) == unmark_note(b) and a.replace("=", "") == b.replace("=", "")
+
+
+def mark_note(text, phrases):
+    """The note with its old highlights removed and every match of `phrases` (by the
+    rule above) highlighted, in its editable lines' plain text only. Markup only:
+    `same_words(result, text)`."""
+    phrases = [p for p in phrases if p and p.strip()]
+    out = []
+    for line, ok in _note_lines(text):
+        out.append(_mark_line(line, phrases) if ok else line)
+    return "\n".join(out)

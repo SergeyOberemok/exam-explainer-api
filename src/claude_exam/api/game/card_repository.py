@@ -182,6 +182,14 @@ class CardRepository:
         cursor = self.cards.find({"question_id": {"$in": list(question_ids)}}, _NO_KEY)
         return {d["question_id"]: d for d in await cursor.to_list()}
 
+    async def highlights(self, question_id: str) -> dict | None:
+        """A document's `text_hash`, keywords (`key.highlights`) and `public` (what the
+        keywords a player may see before answering are checked against), served or not."""
+        return await self.cards.find_one(
+            {"question_id": question_id},
+            {"_id": 0, "text_hash": 1, "key.highlights": 1, "public": 1},
+        )
+
     async def is_held(self, question_id: str) -> bool:
         """True for a document that exists and is held."""
         query = {"question_id": question_id, "held": True}

@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
 from claude_exam.api.pipeline import hold
+from claude_exam.api.pipeline.highlights import contrast_of
 from claude_exam.api.pipeline.hold_service import HoldService
 from claude_exam.api.pipeline.preview import DRY_STAGES, Result, original_view, run_dry
 from claude_exam.api.pipeline.records_service import QuestionRecords
@@ -88,7 +89,12 @@ class EvaluationService:
         still needs) and what the pipeline stored for it."""
         stored = await self.records.load(str(doc["_id"]))
         result = Result.from_records(
-            doc, stored.decomposition, stored.game_question, stored.entity_catalog, stored.entity_links
+            doc,
+            stored.decomposition,
+            stored.game_question,
+            stored.entity_catalog,
+            stored.entity_links,
+            contrast_of(stored.problems, stored.title),
         )
         return EvaluationView(
             original={
@@ -113,6 +119,7 @@ class EvaluationService:
             stored.decomposition,
             entity_catalog=stored.entity_catalog,
             entity_links=stored.entity_links,
+            contrast=contrast_of(stored.problems, stored.title),
         )
         async for step in run_dry(
             self.llm,
@@ -151,7 +158,12 @@ class EvaluationService:
     async def _stored(self, doc: dict) -> Result:
         stored = await self.records.load(str(doc["_id"]))
         result = Result.from_records(
-            doc, stored.decomposition, stored.game_question, stored.entity_catalog, stored.entity_links
+            doc,
+            stored.decomposition,
+            stored.game_question,
+            stored.entity_catalog,
+            stored.entity_links,
+            contrast_of(stored.problems, stored.title),
         )
         result.beat = (stored.story or {}).get("beat") or ""
         return result

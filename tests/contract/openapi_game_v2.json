@@ -296,6 +296,62 @@
         ]
       }
     },
+    "/v2/game/players/{player_id}/rounds": {
+      "get": {
+        "description": "The player's rounds a device saved, with the last save of each, the most recently\nsaved first: how a reinstalled game takes its boards up again (then\n`GET /rounds/{round_id}` reads each back). Rounds expire as always, 30 days after they\nwere last played.",
+        "operationId": "list_saved_rounds_v2_game_players__player_id__rounds_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "player_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{16,64}$",
+              "title": "Player Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameSavedRoundList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Saved Rounds",
+        "tags": [
+          "game v2"
+        ]
+      }
+    },
     "/v2/game/problems": {
       "get": {
         "description": "The vault's problem groups in its order, with how many served questions each lists:\nkey, title, order and crate colour only (a problem's summary and synthesis name the\nfix). Send a key as `problem` to start a round of them.",
@@ -806,6 +862,93 @@
           }
         },
         "summary": "Next Round Batch",
+        "tags": [
+          "game v2"
+        ]
+      }
+    },
+    "/v2/game/rounds/{round_id}/device": {
+      "delete": {
+        "description": "Drop the device's save of the board (a game finished or deleted on the device), so\na reinstalled game doesn't list it. The round stays; 404 `round_not_found`.",
+        "operationId": "forget_round_device_v2_game_rounds__round_id__device_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "round_id",
+            "required": true,
+            "schema": {
+              "title": "Round Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Forget Round Device",
+        "tags": [
+          "game v2"
+        ]
+      },
+      "put": {
+        "description": "Keep the device's save of the board (its `BoardProgress` JSON, stored as it comes)\non the round, so a reinstalled game finds it under its player\n(`GET /players/{player_id}/rounds`). Replaces the last save and restarts the round's\nexpiry. 404 `round_not_found`.",
+        "operationId": "save_round_device_v2_game_rounds__round_id__device_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "round_id",
+            "required": true,
+            "schema": {
+              "title": "Round Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameRoundSaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameRoundSaveResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Round Device",
         "tags": [
           "game v2"
         ]
@@ -2999,6 +3142,40 @@
       "title": "GameRoundRevealed",
       "type": "object"
     },
+    "GameRoundSaveRequest": {
+      "description": "What the device keeps of a board being played (its `BoardProgress` as JSON), kept\non the round so the board can be taken up again on another install. The server stores\nit as it comes and never reads it.",
+      "properties": {
+        "progress": {
+          "maxLength": 65536,
+          "minLength": 1,
+          "title": "Progress",
+          "type": "string"
+        }
+      },
+      "required": [
+        "progress"
+      ],
+      "title": "GameRoundSaveRequest",
+      "type": "object"
+    },
+    "GameRoundSaveResult": {
+      "properties": {
+        "round_id": {
+          "title": "Round Id",
+          "type": "string"
+        },
+        "saved_at": {
+          "title": "Saved At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "round_id",
+        "saved_at"
+      ],
+      "title": "GameRoundSaveResult",
+      "type": "object"
+    },
     "GameRoundState": {
       "description": "A round read back to be played on: its cards in the order added, the results of the\nanswered questions only (so no key of an open one), and the round's counters.",
       "properties": {
@@ -3084,6 +3261,47 @@
         "remaining"
       ],
       "title": "GameRoundState",
+      "type": "object"
+    },
+    "GameSavedRound": {
+      "description": "A round of the player with the device's last save of it.",
+      "properties": {
+        "progress": {
+          "title": "Progress",
+          "type": "string"
+        },
+        "round_id": {
+          "title": "Round Id",
+          "type": "string"
+        },
+        "saved_at": {
+          "title": "Saved At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "round_id",
+        "saved_at",
+        "progress"
+      ],
+      "title": "GameSavedRound",
+      "type": "object"
+    },
+    "GameSavedRoundList": {
+      "description": "The player's saved rounds, the most recently saved first.",
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/components/schemas/GameSavedRound"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "GameSavedRoundList",
       "type": "object"
     },
     "GameSearchRequest": {

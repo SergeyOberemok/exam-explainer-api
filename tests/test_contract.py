@@ -562,6 +562,22 @@ def test_game_v2_learned_responses(client_v2):
     ).json())
 
 
+def test_game_v2_device_save_responses(client_v2):
+    """The device's board save kept on a round, and the player's saved rounds read back
+    after a reinstall (the round id and the time are fixed for the snapshot)."""
+    client = client_v2
+    rid = client.post("/v2/game/rounds", json={"count": 2, "player_id": PLAYER}).json()["round_id"]
+    progress = '{"roundId":"%s","request":"board","questionIds":["%s"],"done":false}' % (ROUND_ID, Q1)
+    saved = client.put(f"/v2/game/rounds/{rid}/device", json={"progress": progress}).json()
+    assert saved["round_id"] == rid and saved["saved_at"].endswith("Z")
+    check("v2_round_device_saved.json", {"round_id": ROUND_ID, "saved_at": "2026-12-18T10:00:00.000Z"})
+    listed = client.get(f"/v2/game/players/{PLAYER}/rounds").json()
+    assert [(i["round_id"], i["progress"]) for i in listed["items"]] == [(rid, progress)]
+    check("v2_saved_rounds.json", {
+        "items": [{**i, "round_id": ROUND_ID, "saved_at": "2026-12-18T10:00:00.000Z"} for i in listed["items"]]
+    })
+
+
 def test_validation_error_response(client_v2):
     check("error_validation.json", client_v2.post("/v2/game/rounds", json={"count": 0}).json())
 

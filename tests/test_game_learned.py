@@ -164,6 +164,52 @@ def test_search_lists_the_learned_hits(game):
     assert anonymous["learned_ids"] == []
 
 
+def cards():
+    """The game documents the client reads (the same dicts on every call)."""
+    return app.dependency_overrides[get_async_game_question_collection]().docs
+
+
+def test_a_mark_counts_only_for_the_text_it_was_learned_on(game, learned):
+    ids, client = game
+    for doc in cards():
+        doc["text_hash"] = "old"
+    round_id = start(client, player_id=PLAYER)["round_id"]
+    answer(client, round_id, ids[0], RIGHT)
+    assert learned.docs[0]["text_hash"] == "old"
+    assert learned_counts(client)["total"] == 1
+
+    # The question is corrected: it is new again for the counts, rounds and search.
+    next(d for d in cards() if d["question_id"] == ids[0])["text_hash"] = "new"
+    assert learned_counts(client)["total"] == 0
+    assert start(client, player_id=PLAYER, new_only=True)["total"] == 4
+    found = client.post("/v2/search/game-questions", json={"q": "which mode", "player_id": PLAYER}).json()
+    assert found["learned_ids"] == []
+    # Answered right on the new text, it is learned again, still one record.
+    fresh = start(client, player_id=PLAYER)["round_id"]
+    answer(client, fresh, ids[0], RIGHT)
+    assert [d["text_hash"] for d in learned.docs] == ["new"]
+    assert learned_counts(client)["total"] == 1
+
+
+def test_a_mark_made_before_text_hashes_still_counts(game, learned):
+    ids, client = game
+    learned.docs.append({"player_id": PLAYER, "question_id": ids[1], "kind": "architect"})
+    assert learned_counts(client)["total"] == 1
+    assert start(client, player_id=PLAYER, new_only=True)["total"] == 3
+
+
+def test_a_question_no_longer_served_is_not_counted_until_it_is_back(game, learned):
+    ids, client = game
+    round_id = start(client, player_id=PLAYER)["round_id"]
+    answer(client, round_id, ids[0], RIGHT)
+    held = next(d for d in cards() if d["question_id"] == ids[0])
+    held["held"] = True
+    assert learned_counts(client)["total"] == 0
+    assert len(learned.docs) == 1
+    held["held"] = False
+    assert learned_counts(client)["total"] == 1
+
+
 def test_a_bad_player_id_is_refused(game):
     _, client = game
     assert client.post("/v2/game/rounds", json={"player_id": "x"}).status_code == 422
@@ -238,3 +284,61 @@ def test_the_story_total_counts_every_playable_question(game):
     for qid in ids:
         answer(client, round_id, qid, RIGHT)
     assert client.get("/v2/game/story", params=params).json()["total"] == 0
+
+
+# ---------- device saves: a reinstalled game finds its boards again ----------
+
+
+def save(client, round_id, progress):
+    return client.put(f"/v2/game/rounds/{round_id}/device", json={"progress": progress})
+
+
+def saved(client, player=PLAYER, **params):
+    response = client.get(f"/v2/game/players/{player}/rounds", params=params)
+    assert response.status_code == 200, response.json()
+    return response.json()["items"]
+
+
+def test_a_device_save_is_listed_under_its_player_newest_first(game):
+    _, client = game
+    first = start(client, player_id=PLAYER)["round_id"]
+    second = start(client, player_id=PLAYER)["round_id"]
+    other = start(client, player_id=OTHER)["round_id"]
+    anonymous = start(client)["round_id"]
+    unsaved = start(client, player_id=PLAYER)["round_id"]
+
+    response = save(client, first, '{"roundId":"a"}')
+    assert response.status_code == 200
+    assert response.json()["round_id"] == first
+    assert response.json()["saved_at"].endswith("Z")
+    save(client, second, '{"roundId":"b"}')
+    save(client, other, '{"roundId":"c"}')
+    save(client, anonymous, '{"roundId":"d"}')
+    # A later save replaces the round's last one and puts it first.
+    save(client, first, '{"roundId":"a2"}')
+
+    items = saved(client)
+    assert [(i["round_id"], i["progress"]) for i in items] == [(first, '{"roundId":"a2"}'), (second, '{"roundId":"b"}')]
+    assert unsaved not in {i["round_id"] for i in items}
+    assert [i["round_id"] for i in saved(client, OTHER)] == [other]
+    assert len(saved(client, limit=1)) == 1
+    assert saved(client, "0" * 32) == []
+
+    # A game finished or deleted on the device is no longer listed; the round stays.
+    assert client.delete(f"/v2/game/rounds/{second}/device").status_code == 204
+    assert [i["round_id"] for i in saved(client)] == [first]
+    assert client.delete(f"/v2/game/rounds/{second}/device").status_code == 204
+    assert client.get(f"/v2/game/rounds/{second}").status_code == 200
+
+
+def test_a_device_save_is_refused_for_an_unknown_round_or_too_big(game):
+    _, client = game
+    missing = save(client, str(ObjectId()), "{}")
+    assert (missing.status_code, missing.json()["code"]) == (404, "round_not_found")
+    gone = client.delete(f"/v2/game/rounds/{ObjectId()}/device")
+    assert (gone.status_code, gone.json()["code"]) == (404, "round_not_found")
+    round_id = start(client, player_id=PLAYER)["round_id"]
+    assert save(client, round_id, "").status_code == 422
+    assert save(client, round_id, "x" * 65537).status_code == 422
+    assert client.get(f"/v2/game/players/{PLAYER}/rounds", params={"limit": 0}).status_code == 422
+    assert client.get("/v2/game/players/short/rounds").status_code == 422

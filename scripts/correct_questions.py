@@ -26,6 +26,8 @@ hash changes, the file also updates:
 
 The pipeline is not run. Every step written for the old text is outdated (by
 `text_hash` or by input key), and `run_pipeline.py` or a backfill writes them again.
+Players' learned marks of a question with new text stop counting once it is recomposed
+(they were learned on the old text); the script reports how many.
 
 Usage: uv run python scripts/correct_questions.py [DATABASE_URL] [--file F] [--dry-run]
 Without DATABASE_URL the one from the environment or `.env` is used. A log of what
@@ -41,6 +43,7 @@ from pathlib import Path
 from pydantic import ValidationError
 from pymongo import AsyncMongoClient
 
+from claude_exam.api import collections
 from claude_exam.api.config import database_url
 from claude_exam.api.ids import object_id_or_none
 from claude_exam.api.pipeline.stores import Stores
@@ -235,6 +238,20 @@ async def correct(stores: Stores, items: list[dict], dry_run: bool) -> tuple[lis
     return changes, lost
 
 
+async def outdated_marks(db, question_ids: list[str]) -> dict[str, int]:
+    """How many players' learned marks the new text of `question_ids` outdates (a mark
+    counts only for the text it was learned on, `learned_repository.current_learned`);
+    {} when none. Nothing is deleted: the mark counts again if the text comes back."""
+    if not question_ids:
+        return {}
+    marks = await db[collections.LEARNED].find(
+        {"question_id": {"$in": list(question_ids)}}, {"player_id": 1}
+    ).to_list()
+    if not marks:
+        return {}
+    return {"marks": len(marks), "players": len({m["player_id"] for m in marks})}
+
+
 def _diff(old: dict, change: dict) -> list[str]:
     lines = [f"== {change['id']} ({', '.join(change['fields'])})" + (f" -> {change['title']}" if change["title"] else "")]
     new = change["prompt"]
@@ -293,6 +310,12 @@ async def main() -> int:
             f"{len(renamed)} with new text (new hash), {len(changes) - len(renamed)} explanation/feedback only; "
             f"seed items repointed {seeded}; source items {sum(n for _, n in sources.values())}"
         )
+        outdated = await outdated_marks(mongo.get_default_database(), [c["id"] for c in changes if c["old_hash"] in renamed])
+        if outdated:
+            print(
+                f"learned marks outdated: {outdated['marks']} of {outdated['players']} player(s): once the "
+                "pipeline recomposes these questions they count as new until answered right again"
+            )
         if dry_run:
             return 0
 

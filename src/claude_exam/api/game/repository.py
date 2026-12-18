@@ -38,12 +38,20 @@ A `game_rounds` document:
       "secrets_earned": [question_id, ...],   # secret crates whose skill was earned
       "reveal_remaining": int,                # Reveal charges (one per skill earned)
       "revealed": {question_id: index},       # the correct answer a Reveal showed
+      "device": str,                          # the device's board save (`BoardProgress`
+                                              # JSON), opaque; only once a device saved it
+      "device_saved_at": datetime,            # when it was saved
     }
+
+A player's saved rounds are listed by `filters.player` and `device_saved_at` (index), so a
+reinstalled game (same player id) finds its boards again.
 
 `question_id` keys are validated ObjectId hex strings (`GameQuestionId`), so they are safe
 inside field paths.
 """
 
+
+from datetime import datetime
 
 from bson import ObjectId
 from pymongo import ReturnDocument
@@ -109,6 +117,40 @@ class RoundRepository:
             {"$set": {"touched_at": utc_now()}},
             return_document=ReturnDocument.AFTER,
         )
+
+    async def save_device(self, round_id: ObjectId, progress: str) -> datetime | None:
+        """Keeps the device's board save on the round (replacing the last one); saving
+        counts as playing, so the round doesn't expire. The time saved; None if no round."""
+        now = utc_now()
+        doc = await self.rounds.find_one_and_update(
+            {"_id": round_id},
+            {"$set": {"device": progress, "device_saved_at": now, "touched_at": now}},
+            projection={"_id": 1},
+        )
+        return None if doc is None else now
+
+    async def forget_device(self, round_id: ObjectId) -> bool:
+        """Drops the device's board save (a finished or deleted game), so a reinstalled
+        game doesn't list it; the round itself stays. False if no round."""
+        doc = await self.rounds.find_one_and_update(
+            {"_id": round_id},
+            {"$unset": {"device": "", "device_saved_at": ""}},
+            projection={"_id": 1},
+        )
+        return doc is not None
+
+    async def saved_for_player(self, player_id: str, limit: int) -> list[dict]:
+        """The player's rounds a device saved, the most recently saved first: `_id`,
+        `device`, `device_saved_at`."""
+        cursor = (
+            self.rounds.find(
+                {"filters.player": player_id, "device": {"$exists": True}},
+                {"device": 1, "device_saved_at": 1},
+            )
+            .sort([("device_saved_at", -1)])
+            .limit(limit)
+        )
+        return await cursor.to_list()
 
     async def get_for_question(self, round_id: ObjectId, question_id: str) -> dict | None:
         """The round's state for one question (and the 50/50 charges and streak); None if

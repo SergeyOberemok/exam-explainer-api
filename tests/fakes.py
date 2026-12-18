@@ -163,6 +163,21 @@ class FakeCursor:
         return docs()
 
 
+class _SortedCursor(FakeCursor):
+    """A cursor whose `sort` applies plain `[(field, direction), ...]` keys; a document
+    without the field sorts first ascending, as MongoDB's null."""
+
+    def sort(self, keys, direction=None):
+        if isinstance(keys, str):
+            keys = [(keys, direction or 1)]
+        for field, way in reversed(list(keys)):
+            present = [d for d in self.docs if get_path(d, field) is not MISSING]
+            absent = [d for d in self.docs if get_path(d, field) is MISSING]
+            present.sort(key=lambda d: get_path(d, field), reverse=way == -1)
+            self.docs = absent + present if way != -1 else present + absent
+        return self
+
+
 class FakeCollection:
     """`examination` (or any collection the tests read). `$sample` keeps the stored order (and its
     duplicates, as `$sample` may), so tests are deterministic."""
@@ -225,6 +240,10 @@ class FakeRounds:
         doc = self.docs.get(query["_id"])
         return copy.deepcopy(doc) if doc and matches(doc, query) else None
 
+    def find(self, query=None, projection=None):
+        """Rounds matching `query`, sorted as asked (`_SortedCursor`)."""
+        return _SortedCursor([copy.deepcopy(d) for d in self.docs.values() if matches(d, query or {})])
+
     async def find_one_and_update(self, query, update, projection=None, return_document=False):
         doc = self.docs.get(query["_id"])
         if doc is None or not matches(doc, query):
@@ -234,6 +253,11 @@ class FakeRounds:
             set_path(doc, path, value)
         for path, value in update.get("$inc", {}).items():
             set_path(doc, path, get_path(doc, path) + value)
+        for path in update.get("$unset", {}):
+            *parents, last = path.split(".")
+            parent = get_path(doc, ".".join(parents)) if parents else doc
+            if isinstance(parent, dict):
+                parent.pop(last, None)
         for path, value in update.get("$push", {}).items():
             items = value["$each"] if isinstance(value, dict) and "$each" in value else [value]
             current = get_path(doc, path)

@@ -7,7 +7,7 @@ from claude_exam.api.game.card_findings import CardFindings
 from claude_exam.api.game.card_repository import CardRepository, Scope
 from claude_exam.api.game.card_service import card_of
 from claude_exam.api.game.domain import ASSESSMENT_ANY, GAME_MAX_ANSWERS, ids_filter
-from claude_exam.api.game.learned_repository import LearnedRepository
+from claude_exam.api.game.learned_repository import LearnedRepository, current_learned
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.questions.search import build_filter
 from claude_exam.api.schemas.game import GameCardList
@@ -49,6 +49,6 @@ class CardSearch:
             items = [index.enrich(c) for c in items]
         learned: list[str] = []
         if player_id and self.learned is not None and items:
-            known = set(await self.learned.ids(player_id))
+            known = set(await current_learned(self.learned, self.cards, player_id))
             learned = [c.id for c in items if c.id in known]
         return GameCardList(items=items, total=len(items), learned_ids=learned)

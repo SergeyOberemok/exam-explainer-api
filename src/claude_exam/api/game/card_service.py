@@ -12,12 +12,15 @@ from collections.abc import Callable
 
 from bson import ObjectId
 
+from claude_exam.api.clock import iso_utc
 from claude_exam.api.game import errors
 from claude_exam.api.game.card_findings import CardFindings, FindingsIndex
 from claude_exam.api.game.card_repository import CardRepository, Scope, card_query
 from claude_exam.api.game.domain import (
+    ASSESSMENT_ANY,
     FIFTY_FIFTY_CHARGES,
     GAME_MAX_ANSWERS,
+    GAME_MAX_ANSWERS_LIMIT,
     MAX_ROUND_QUESTIONS,
     OVERSAMPLE_FACTOR,
     context_phrases,
@@ -25,7 +28,7 @@ from claude_exam.api.game.domain import (
     game_max_answers,
     pick_secrets,
 )
-from claude_exam.api.game.learned_repository import LearnedRepository
+from claude_exam.api.game.learned_repository import LearnedRepository, current_learned
 from claude_exam.api.game.repository import RoundRepository
 from claude_exam.api.game.service import (
     RoundRules,
@@ -67,7 +70,10 @@ from claude_exam.api.schemas.game import (
     GameRevealResult,
     GameRoundEliminated,
     GameRoundRevealed,
+    GameRoundSaveResult,
     GameRoundState,
+    GameSavedRound,
+    GameSavedRoundList,
     GameSharedProblems,
     GameStage,
     GameStory,
@@ -249,11 +255,18 @@ class CardService(RoundRules):
 
     # ---------- learned questions ----------
 
-    async def learned_ids(self, player_id: str) -> list[str]:
-        """The questions `player_id` has learned ([] without a player or a store)."""
+    async def _current_learned(self, player_id: str) -> dict[str, str]:
+        """Question id -> exam of the marks of `player_id` that still count (the text they
+        were learned on is the question's text; `current_learned`); {} without a player
+        or a store."""
         if not player_id or self.learned is None:
-            return []
-        return await self.learned.ids(player_id)
+            return {}
+        return await current_learned(self.learned, self.cards, player_id)
+
+    async def learned_ids(self, player_id: str) -> list[str]:
+        """The questions `player_id` has learned, as they read now ([] without a player
+        or a store)."""
+        return list(await self._current_learned(player_id))
 
     async def _left_out(self, filters: dict, in_round: list[str]) -> list[str]:
         """What a round's picks and counts leave out: its own questions, and for a "new
@@ -271,12 +284,17 @@ class CardService(RoundRules):
         return scope._replace(exclude=tuple(await self.learned_ids(player_id)))
 
     async def learned_counts(self, player_id: str) -> GameLearned:
-        counts = await self.learned.counts(player_id) if self.learned is not None else {}
-        return GameLearned(
-            total=sum(counts.values()),
-            architect=counts.get("architect", 0),
-            developer=counts.get("developer", 0),
-        )
+        """How many questions the player has learned that the game serves now (any kind of
+        question, the most answer cards a client lays out), per exam: the questions the
+        count routes count, so this never exceeds what the map shows. A mark of a question
+        held, withdrawn or edited since stays stored and counts again when it is back."""
+        marks = await self._current_learned(player_id)
+        served = set(await self.cards.served_ids(Scope(ASSESSMENT_ANY, "", GAME_MAX_ANSWERS_LIMIT)))
+        counts = dict.fromkeys(("architect", "developer"), 0)
+        for question_id, kind in marks.items():
+            if question_id in served and kind in counts:
+                counts[kind] += 1
+        return GameLearned(total=sum(counts.values()), **counts)
 
     async def reset_learned(self, player_id: str, kind: str = "") -> GameLearned:
         """Forgets what the player learned (one exam, or every exam with `kind` ""), so
@@ -315,9 +333,44 @@ class CardService(RoundRules):
                 created = layout.get("created_at")
                 if reset is not None and (created is None or created <= reset):
                     return
-            await self.learned.mark(player, result.question_id, kind)
+            # Learned on the text the round holds its key for (an older round's entry has
+            # no hash: the card's text).
+            entries = await self.rounds.get_entries(round_id, [result.question_id]) or {}
+            entry = entries.get(result.question_id) or {}
+            text = entry.get("text_hash") or (doc or {}).get("text_hash") or ""
+            await self.learned.mark(player, result.question_id, kind, text)
         except Exception:
             logger.exception("question %s not marked learned", result.question_id)
+
+    # ---------- device saves ----------
+
+    async def save_device(self, round_id: ObjectId, progress: str) -> GameRoundSaveResult:
+        """Keeps the device's board save on the round. 404 `round_not_found`."""
+        saved = await self.rounds.save_device(round_id, progress)
+        if saved is None:
+            raise errors.RoundNotFound()
+        return GameRoundSaveResult(round_id=str(round_id), saved_at=iso_utc(saved))
+
+    async def forget_device(self, round_id: ObjectId) -> None:
+        """Drops the device's board save of the round. 404 `round_not_found`."""
+        if not await self.rounds.forget_device(round_id):
+            raise errors.RoundNotFound()
+
+    async def saved_rounds(self, player_id: str, limit: int) -> GameSavedRoundList:
+        """The player's rounds with the device's last save of each, the most recently
+        saved first (none for a player nobody has seen). A round that expired is gone."""
+        docs = await self.rounds.saved_for_player(player_id, limit)
+        return GameSavedRoundList(
+            items=[
+                GameSavedRound(
+                    round_id=str(d["_id"]),
+                    saved_at=iso_utc(d.get("device_saved_at")),
+                    progress=d.get("device") or "",
+                )
+                for d in docs
+                if d.get("device")
+            ]
+        )
 
     # ---------- rounds ----------
 

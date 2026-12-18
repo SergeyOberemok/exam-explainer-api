@@ -320,17 +320,53 @@ async def test_learned_questions_mark_once_count_and_reset(db):
     assert await learned.last_reset(player, "architect") is None
     a, b, c = (str(ObjectId()) for _ in range(3))
     for question_id, kind in ((a, "architect"), (a, "architect"), (b, "architect"), (c, "developer")):
-        await learned.mark(player, question_id, kind)
+        await learned.mark(player, question_id, kind, "h1")
     await learned.mark("q" * 32, a, "architect")
-    assert sorted(await learned.ids(player)) == sorted([a, b, c])
-    assert await learned.counts(player) == {"architect": 2, "developer": 1}
+
+    def kinds(marks):
+        return sorted((m["question_id"], m["kind"]) for m in marks)
+
+    assert kinds(await learned.marks(player)) == sorted([(a, "architect"), (b, "architect"), (c, "developer")])
+    # Learning it again on a new text brings the mark's text up to date, still one record.
+    await learned.mark(player, a, "architect", "h2")
+    assert {m["question_id"]: m["text_hash"] for m in await learned.marks(player)}[a] == "h2"
+    assert await collection.count_documents({"player_id": player}) == 3
     await learned.clear(player, "developer")
-    assert await learned.counts(player) == {"architect": 2, "developer": 0}
+    assert kinds(await learned.marks(player)) == sorted([(a, "architect"), (b, "architect")])
     assert await learned.last_reset(player, "architect") is None
     developer = await learned.last_reset(player, "developer")
     assert developer is not None
     await learned.clear(player)
     assert await learned.last_reset(player, "architect") is not None
     assert await learned.last_reset(player, "developer") >= developer
-    assert await learned.ids(player) == []
-    assert await learned.ids("q" * 32) == [a]
+    assert await learned.marks(player) == []
+    assert [m["question_id"] for m in await learned.marks("q" * 32)] == [a]
+
+
+async def test_device_saves_are_listed_per_player_newest_first(db):
+    """`save_device` keeps the device's board save on the round, and `saved_for_player`
+    lists the player's saved rounds by the index `ensure_indexes` makes."""
+    from claude_exam.api.indexes import ensure_indexes
+
+    await ensure_indexes(db)
+    rounds = RoundRepository(db[collections.ROUNDS])
+    player, other = "p" * 32, "q" * 32
+    first = await rounds.create({"player": player}, {})
+    second = await rounds.create({"player": player}, {})
+    theirs = await rounds.create({"player": other}, {})
+    await rounds.create({"player": player}, {})  # never saved
+    assert await rounds.save_device(ObjectId(first), "a") is not None
+    await rounds.save_device(ObjectId(second), "b")
+    await rounds.save_device(ObjectId(theirs), "c")
+    await rounds.save_device(ObjectId(first), "a2")
+    assert await rounds.save_device(ObjectId(), "x") is None
+
+    listed = await rounds.saved_for_player(player, 20)
+    assert [(str(d["_id"]), d["device"]) for d in listed] == [(first, "a2"), (second, "b")]
+    assert len(await rounds.saved_for_player(player, 1)) == 1
+    assert await rounds.forget_device(ObjectId(second))
+    assert [str(d["_id"]) for d in await rounds.saved_for_player(player, 20)] == [first]
+    plan = await db[collections.ROUNDS].find(
+        {"filters.player": player, "device": {"$exists": True}}
+    ).sort([("device_saved_at", -1)]).explain()
+    assert "filters.player_1_device_saved_at_-1" in str(plan)

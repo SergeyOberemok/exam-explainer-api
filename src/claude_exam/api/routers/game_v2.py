@@ -25,6 +25,7 @@ from claude_exam.api.game.card_repository import Scope
 from claude_exam.api.schemas.game import (
     OBJECT_ID_PATTERN,
     PLAYER_ID_PATTERN,
+    SAVED_ROUNDS_LIMIT,
     GameAnswerRequest,
     GameCapabilityMap,
     GameCard,
@@ -45,7 +46,10 @@ from claude_exam.api.schemas.game import (
     GameRoundBatchRequest,
     GameRoundQuestionRequest,
     GameRoundRequest,
+    GameRoundSaveRequest,
+    GameRoundSaveResult,
     GameRoundState,
+    GameSavedRoundList,
     GameSearchRequest,
     GameSectionList,
     GameStory,
@@ -107,6 +111,24 @@ async def get_round_state(round_oid: RoundObjectIdDep, service: CardServiceDep) 
     of the answered questions (never the key of an open one), the 50/50s used and the
     charges and streak. Restarts the round's expiry. 404 `round_not_found`."""
     return await service.round_state(round_oid)
+
+
+@router.put("/rounds/{round_id}/device")
+async def save_round_device(
+    body: GameRoundSaveRequest, round_oid: RoundObjectIdDep, service: CardServiceDep
+) -> GameRoundSaveResult:
+    """Keep the device's save of the board (its `BoardProgress` JSON, stored as it comes)
+    on the round, so a reinstalled game finds it under its player
+    (`GET /players/{player_id}/rounds`). Replaces the last save and restarts the round's
+    expiry. 404 `round_not_found`."""
+    return await service.save_device(round_oid, body.progress)
+
+
+@router.delete("/rounds/{round_id}/device", status_code=204)
+async def forget_round_device(round_oid: RoundObjectIdDep, service: CardServiceDep) -> None:
+    """Drop the device's save of the board (a game finished or deleted on the device), so
+    a reinstalled game doesn't list it. The round stays; 404 `round_not_found`."""
+    await service.forget_device(round_oid)
 
 
 @router.post("/rounds/{round_id}/batches")
@@ -277,6 +299,19 @@ async def get_learned(player_id: PlayerIdPath, service: CardServiceDep) -> GameL
     """How many questions the player has learned (a correct scored answer in one of their
     rounds), in all and per exam. A player nobody has seen has learned none."""
     return await service.learned_counts(player_id)
+
+
+@router.get("/players/{player_id}/rounds", dependencies=[Depends(round_rate_limit)])
+async def list_saved_rounds(
+    player_id: PlayerIdPath,
+    service: CardServiceDep,
+    limit: Annotated[int, Query(ge=1, le=SAVED_ROUNDS_LIMIT)] = 20,
+) -> GameSavedRoundList:
+    """The player's rounds a device saved, with the last save of each, the most recently
+    saved first: how a reinstalled game takes its boards up again (then
+    `GET /rounds/{round_id}` reads each back). Rounds expire as always, 30 days after they
+    were last played."""
+    return await service.saved_rounds(player_id, limit)
 
 
 @router.post("/players/{player_id}/learned/reset", dependencies=[Depends(round_rate_limit)])

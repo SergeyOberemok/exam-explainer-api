@@ -178,6 +178,8 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
         (collections.LEARNED_RESETS, [("player_id", 1), ("kind", 1)], {"unique": True}),
         # Rounds are kept while a game may be resumed; Mongo drops one left untouched.
         (collections.ROUNDS, "touched_at", {"expireAfterSeconds": ROUND_TTL_SECONDS}),
+        # A player's saved rounds, the most recently saved first (`saved_for_player`).
+        (collections.ROUNDS, [("filters.player", 1), ("device_saved_at", -1)], {}),
     ]
     for collection, keys, options in specs:
         try:

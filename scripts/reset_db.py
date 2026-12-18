@@ -3,9 +3,10 @@
 not derived), so the pipeline starts again from the imported questions alone.
 
 Emptied (documents deleted, indexes kept, so a running API needs no restart): every
-collection of the database but `examination`, the findings and those named with `--keep`; today that is
-the pipeline's records (`question_objectives`, `question_story`, `question_decomposition`,
-`game_question`), the jobs (`simplification_jobs`) and the game rounds (`game_rounds`).
+collection of the database but `examination`, the findings, the players' data
+(`learned_questions`, `learned_resets`, `game_rounds`) and those named with `--keep`;
+today that is the pipeline's records (`question_objectives`, `question_story`,
+`question_decomposition`, `game_question`) and the jobs (`simplification_jobs`).
 
 The questions themselves are not touched (their `text_hash` stays, and so does a
 manual-mode hold unless `--unhold`). The story seed lives in `question_story`, so load it
@@ -36,6 +37,9 @@ CURATED = (
     collections.CAPABILITY_MAP,
     collections.ENTITY_CATALOG,
 )
+# Kept too: what the players did (learned questions, their resets, and the rounds a
+# reinstalled game resumes). A round whose question's text changed leaves it out.
+PLAYERS = (collections.LEARNED, collections.LEARNED_RESETS, collections.ROUNDS)
 
 
 def parse(argv: list[str]) -> tuple[list[str], set[str]]:
@@ -59,7 +63,7 @@ def main() -> int:
     argv = sys.argv[1:]
     args, keep = parse(argv)
     db = MongoClient(database_url(args[0] if args else None)).get_default_database()
-    kept = {KEPT, *CURATED, *keep}
+    kept = {KEPT, *CURATED, *PLAYERS, *keep}
 
     names = sorted(n for n in db.list_collection_names() if not n.startswith("system.") and n not in kept)
     print(f"database {db.name!r}: {db[KEPT].count_documents({})} questions in {KEPT!r} are kept")

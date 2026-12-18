@@ -578,6 +578,40 @@ class GameRoundRevealed(BaseModel):
     revealed_index: int
 
 
+# The most a device's board save may hold (`PUT /v2/game/rounds/{id}/device`).
+DEVICE_SAVE_MAX_CHARS = 65536
+# The most saves `GET /v2/game/players/{id}/rounds` lists (the game keeps 20).
+SAVED_ROUNDS_LIMIT = 50
+
+
+class GameRoundSaveRequest(BaseModel):
+    """What the device keeps of a board being played (its `BoardProgress` as JSON), kept
+    on the round so the board can be taken up again on another install. The server stores
+    it as it comes and never reads it."""
+
+    progress: str = Field(min_length=1, max_length=DEVICE_SAVE_MAX_CHARS)
+
+
+class GameRoundSaveResult(BaseModel):
+    round_id: str
+    # When the server stored it (UTC, ISO 8601).
+    saved_at: str
+
+
+class GameSavedRound(BaseModel):
+    """A round of the player with the device's last save of it."""
+
+    round_id: str
+    saved_at: str
+    progress: str
+
+
+class GameSavedRoundList(BaseModel):
+    """The player's saved rounds, the most recently saved first."""
+
+    items: list[GameSavedRound]
+
+
 class GameRoundState(BaseModel):
     """A round read back to be played on: its cards in the order added, the results of the
     answered questions only (so no key of an open one), and the round's counters."""

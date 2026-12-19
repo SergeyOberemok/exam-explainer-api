@@ -2,11 +2,27 @@
   "items": [
     {
       "key": "domain-2",
-      "count": 1
+      "count": 1,
+      "title": "",
+      "icon": ""
+    },
+    {
+      "key": "pattern/near-twin",
+      "count": 1,
+      "title": "Near twin",
+      "icon": "pattern-near-twin"
+    },
+    {
+      "key": "pattern/partial",
+      "count": 1,
+      "title": "Partial fix",
+      "icon": "pattern-partial"
     },
     {
       "key": "tools-and-mcps",
-      "count": 1
+      "count": 1,
+      "title": "",
+      "icon": ""
     }
   ]
 }

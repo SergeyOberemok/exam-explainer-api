@@ -31,6 +31,7 @@ from claude_exam.api.dependencies import (
     get_async_rounds_collection,
 )
 from claude_exam.api.main import app
+from claude_exam.api import pattern_catalog as pc
 from claude_exam.api.pipeline import batch
 
 FOUR = ["acceptEdits mode", "plan mode", "auto mode", "bypass mode"]
@@ -608,7 +609,9 @@ def _with_findings(bank_ids):
          "question_ids": [a, b], "see": ["FIX-PAGE"], "synthesis": "FIX-SYNTHESIS"},
     ]
     findings = [
-        {"question_id": a, "title": "FIX-TITLE a", "tags": ["support", "domain-1", "pattern/near-twin"]},
+        {"question_id": a, "title": "FIX-TITLE a", "tags": ["support", "domain-1", "pattern/near-twin"],
+         # The classifier's per-question detail names wrong letters: never served.
+         "patterns": [{"label": "near-twin", "options": ["FIX-OPTION"], "why": "FIX-WHY"}]},
         {"question_id": c, "title": "FIX-TITLE c", "tags": ["support"]},
         {"question_id": held, "title": "FIX-TITLE held", "tags": ["support"]},
     ]
@@ -648,28 +651,38 @@ def test_cards_carry_their_problems_and_tags_but_nothing_that_names_the_fix(foun
     _no_leak(client.get("/v2/game/questions").json())
 
 
-def test_pattern_tags_stay_off_the_cards_and_come_with_the_scored_answer(found):
-    """A `pattern/*` tag was chosen with the key in view: never on a card, in the answer
-    result once scored; a round asked for by it (the player's choice) still serves it."""
+def test_pattern_tags_come_on_the_cards_as_patterns_and_with_the_scored_answer(found):
+    """A `pattern/*` tag names the question's shape: on the card as `patterns` (title,
+    icon, generic summary; never the classifier's options or why), out of `tags`, and
+    repeated in the scored answer result."""
     ids, client = found
-    body = client.post("/v2/game/rounds", json={"count": 10}).json()
+    near_twin = {
+        "key": "near-twin",
+        "title": "Near twin",
+        "icon": "pattern-near-twin",
+        "summary": pc.BY_KEY["near-twin"].summary,
+    }
+    body = _no_leak(client.post("/v2/game/rounds", json={"count": 10}).json())
+    by_id = {c["id"]: c for c in body["items"]}
+    assert by_id[ids[0]]["patterns"] == [near_twin]
+    assert by_id[ids[1]]["patterns"] == []
     for card in body["items"]:
         assert not any(t.startswith("pattern/") for t in card["tags"])
-    assert "pattern/" not in json.dumps(client.get(f"/v2/game/questions/{ids[0]}").json())
-    assert "pattern/" not in json.dumps(client.get("/v2/game/questions").json())
+    assert client.get(f"/v2/game/questions/{ids[0]}").json()["patterns"] == [near_twin]
     tagged = client.post("/v2/game/rounds", json={"count": 10, "tag": "pattern/near-twin"}).json()
     assert [c["id"] for c in tagged["items"]] == [ids[0]]
-    assert "pattern/" not in json.dumps(tagged["items"])
     rid = body["round_id"]
     url = f"/v2/game/rounds/{rid}/answers"
     result = client.post(url, json={"question_id": ids[0], "answer_index": 0}).json()
     assert result["scored"] and result["patterns"] == ["pattern/near-twin"]
     other = client.post(url, json={"question_id": ids[1], "answer_index": 0}).json()
     assert other["patterns"] == []
-    state = client.get(f"/v2/game/rounds/{rid}").json()
-    assert "pattern/" not in json.dumps(state["items"])
-    tags = {t["key"]: t["count"] for t in client.get("/v2/game/tags").json()["items"]}
-    assert tags["pattern/near-twin"] == 1
+    state = _no_leak(client.get(f"/v2/game/rounds/{rid}").json())
+    assert {c["id"]: c["patterns"] for c in state["items"]}[ids[0]] == [near_twin]
+    tags = {t["key"]: t for t in client.get("/v2/game/tags").json()["items"]}
+    assert tags["pattern/near-twin"] == {
+        "key": "pattern/near-twin", "count": 1, "title": "Near twin", "icon": "pattern-near-twin"
+    }
 
 
 def test_a_problem_round_serves_only_its_questions_in_every_batch(found):
@@ -705,9 +718,9 @@ def test_problem_and_tag_lists_count_served_questions(found):
     ]
     tags = client.get("/v2/game/tags").json()["items"]
     assert tags == [
-        {"key": "domain-1", "count": 1},
-        {"key": "pattern/near-twin", "count": 1},
-        {"key": "support", "count": 2},
+        {"key": "domain-1", "count": 1, "title": "", "icon": ""},
+        {"key": "pattern/near-twin", "count": 1, "title": "Near twin", "icon": "pattern-near-twin"},
+        {"key": "support", "count": 2, "title": "", "icon": ""},
     ]
 
 

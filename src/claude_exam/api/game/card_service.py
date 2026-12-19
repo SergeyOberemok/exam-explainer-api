@@ -14,7 +14,7 @@ from bson import ObjectId
 
 from claude_exam.api.clock import iso_utc
 from claude_exam.api.game import errors
-from claude_exam.api.game.card_findings import CardFindings, FindingsIndex
+from claude_exam.api.game.card_findings import CardFindings, FindingsIndex, game_pattern
 from claude_exam.api.game.card_repository import CardRepository, Scope, card_query
 from claude_exam.api.game.domain import (
     ASSESSMENT_ANY,
@@ -40,10 +40,13 @@ from claude_exam.api.game.service import (
 )
 from claude_exam.api.kinds import kind_of
 from claude_exam.api.objective_catalog import OBJECTIVES
+from claude_exam.api.pattern_catalog import is_pattern
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.scenario_catalog import COMPANY, COMPANY_INTRO, SCENARIOS, STAGES
 from claude_exam.api.schemas.findings import MAP_ROOT
 from claude_exam.api.schemas.game import (
+    SCOPE_CONTEXT,
+    SCOPE_FULL,
     GameCapability,
     GameCapabilityDomain,
     GameCapabilityMap,
@@ -66,8 +69,8 @@ from claude_exam.api.schemas.game import (
     GamePrincipleLink,
     GameProblem,
     GameProblemList,
-    GameReview,
     GameRevealResult,
+    GameReview,
     GameRoundEliminated,
     GameRoundRevealed,
     GameRoundSaveResult,
@@ -79,8 +82,6 @@ from claude_exam.api.schemas.game import (
     GameStory,
     GameTag,
     GameTagList,
-    SCOPE_CONTEXT,
-    SCOPE_FULL,
 )
 
 logger = logging.getLogger(__name__)
@@ -117,6 +118,14 @@ def card_of(doc: dict) -> GameCard:
     """The public card, with the exam the document is filed under (`kind`, which a card
     composed before the field existed lacks until `indexes.ensure_game_kinds` runs)."""
     return GameCard.model_validate({**doc["public"], "kind": kind_of(doc)})
+
+
+def game_tag(key: str, count: int) -> GameTag:
+    """A tag with its count; a `pattern/*` one also with its title and icon."""
+    if not is_pattern(key):
+        return GameTag(key=key, count=count)
+    pattern = game_pattern(key)
+    return GameTag(key=key, count=count, title=pattern.title, icon=pattern.icon)
 
 
 def card_entry(doc: dict, patterns: list[str] | None = None) -> dict:
@@ -822,7 +831,7 @@ class CardService(RoundRules):
             if qid in served:
                 for t in set(tags):
                     counts[t] = counts.get(t, 0) + 1
-        return GameTagList(items=[GameTag(key=k, count=counts[k]) for k in sorted(counts)])
+        return GameTagList(items=[game_tag(k, counts[k]) for k in sorted(counts)])
 
     async def story(self, scope: Scope = Scope()) -> GameStory:
         counts: dict[tuple, int] = {}

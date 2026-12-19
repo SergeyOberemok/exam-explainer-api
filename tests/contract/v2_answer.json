@@ -209,5 +209,8 @@
     ]
   },
   "analogy": "The guard reads the pass only in its own slot.",
-  "patterns": []
+  "patterns": [
+    "pattern/near-twin",
+    "pattern/partial"
+  ]
 }

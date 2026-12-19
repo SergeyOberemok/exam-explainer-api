@@ -183,7 +183,8 @@
         ]
       },
       "problems": [],
-      "tags": []
+      "tags": [],
+      "patterns": []
     },
     {
       "id": "65f0000000000000000000a1",
@@ -545,7 +546,8 @@
         ]
       },
       "problems": [],
-      "tags": []
+      "tags": [],
+      "patterns": []
     }
   ],
   "answers": [

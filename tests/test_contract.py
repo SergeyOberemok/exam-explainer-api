@@ -280,7 +280,7 @@ def client_v2():
         "relations": [{"source": "api", "target": "security", "label": "keys authenticate requests"}],
     }])
     app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection([
-        {"question_id": str(Q1), "title": "Send the key in a header", "tags": ["tools-and-mcps", "domain-2"]},
+        {"question_id": str(Q1), "title": "Send the key in a header", "tags": ["tools-and-mcps", "domain-2", "pattern/partial", "pattern/near-twin"]},
     ])
     return TestClient(app)
 

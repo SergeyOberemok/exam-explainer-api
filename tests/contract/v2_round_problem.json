@@ -371,6 +371,20 @@
       "tags": [
         "tools-and-mcps",
         "domain-2"
+      ],
+      "patterns": [
+        {
+          "key": "near-twin",
+          "title": "Near twin",
+          "icon": "pattern-near-twin",
+          "summary": "A wrong answer nearly copies a right one; one clause decides."
+        },
+        {
+          "key": "partial",
+          "title": "Partial fix",
+          "icon": "pattern-partial",
+          "summary": "A tempting answer makes the symptom go away but loses a guarantee."
+        }
       ]
     }
   ],

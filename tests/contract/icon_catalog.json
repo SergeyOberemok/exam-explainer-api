@@ -151,6 +151,13 @@
     "new-file",
     "edit-file",
     "thought",
-    "thinking-adaptive"
+    "thinking-adaptive",
+    "pattern-version-trap",
+    "pattern-near-twin",
+    "pattern-one-clause",
+    "pattern-read-the-trace",
+    "pattern-partial",
+    "pattern-real-name-misused",
+    "pattern-evident"
   ]
 }

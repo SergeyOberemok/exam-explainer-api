@@ -8,8 +8,10 @@ Each question in `raw/` (`export_raw.py`, key included) is sent to the model (IC
 `ICA_*` settings) with the definitions below; its labels go to the ledger
 `Wiki/pattern_labels.json` (`{id: {hash, labels: [{label, options, why}], applied,
 rejected}}`), then the note's `pattern/*` tags are brought in line with it (`reconcile`).
-Push with `push_findings.py`, then `export_raw.py`, as for any tag. The game never shows
-these tags before an answer (they were chosen with the key in view).
+Push with `push_findings.py`, then `export_raw.py`, as for any tag. The game shows these
+tags on the card before an answer (a shape, not the fix; title, icon and summary from
+`claude_exam.api.pattern_catalog`, whose keys must match `TAGS`); `options` and `why`
+stay in the ledger.
 
 Which questions are sent: those not in the ledger or whose message changed since (`hash`
 over everything the model is sent: the type, question, options with their feedback, key

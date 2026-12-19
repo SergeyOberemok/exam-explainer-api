@@ -6,11 +6,12 @@ and a question's `tags`. A problem's `summary`, `synthesis` and `see` pages and 
 `title` name the fix, and the game sends everything it gets before the answer.
 
 The `pattern/*` tags (`scripts/classify_patterns.py`) were chosen by a model that saw the
-key ("near-twin" says a wrong option nearly copies a correct one), so they never go on a
-card: `patterns` gives them to the round entry, and the answer result sends them once the
-question is scored. A round the player asks for by such a tag (`tag` filter) does tell its
-questions' shape, by the player's own choice, like the Reveal; `GET /v2/game/tags` counts
-them, which says nothing about any one question.
+key, but they name the question's shape, not its fix ("near-twin": a wrong option nearly
+copies a correct one). By the user's decision the card shows them before answering, as the
+player's context (like the Reveal): `enrich` moves them out of `tags` into `patterns`, with
+the title, icon and generic summary of `pattern_catalog.py`. The classifier ledger's
+per-question `options` (wrong letters) and `why` are key and never reach this module.
+`patterns` also gives them to the round entry, and the scored answer result repeats them.
 
 The one exception is the capability map (`load_map`, served by `/v2/game/capability-map`),
 which the game shows outside play: it places each problem under the capability that fixes it
@@ -26,13 +27,26 @@ from claude_exam.api.findings.repository import (
     ProblemRepository,
     QuestionFindingsRepository,
 )
-from claude_exam.api.schemas.game import GameCard, GameProblemRef
+from claude_exam.api.pattern_catalog import (
+    BY_KEY,
+    is_pattern,
+    key_of,
+    sort_key,
+    title_of,
+)
+from claude_exam.api.schemas.game import GameCard, GamePattern, GameProblemRef
 
-PATTERN_PREFIX = "pattern/"
 
-
-def is_pattern(tag: str) -> bool:
-    return tag.startswith(PATTERN_PREFIX)
+def game_pattern(tag: str) -> GamePattern:
+    """A `pattern/*` tag as the card shows it (an unknown one: a title from its key)."""
+    key = key_of(tag)
+    known = BY_KEY.get(key)
+    return GamePattern(
+        key=key,
+        title=title_of(key),
+        icon=known.icon if known else "",
+        summary=known.summary if known else "",
+    )
 
 
 @dataclass
@@ -49,13 +63,17 @@ class FindingsIndex:
     def enrich(self, card: GameCard) -> GameCard:
         problems = self.by_question.get(card.id, [])
         tags = [t for t in self.tags.get(card.id, []) if not is_pattern(t)]
-        if not problems and not tags:
+        patterns = [game_pattern(t) for t in self.patterns(card.id)]
+        if not problems and not tags and not patterns:
             return card
-        return card.model_copy(update={"problems": list(problems), "tags": list(tags)})
+        return card.model_copy(
+            update={"problems": list(problems), "tags": tags, "patterns": patterns}
+        )
 
     def patterns(self, question_id: str) -> list[str]:
-        """The question's `pattern/*` tags: part of the key, never on the card."""
-        return [t for t in self.tags.get(question_id, []) if is_pattern(t)]
+        """The question's `pattern/*` tags, once each, in the catalog's display order."""
+        found = {t for t in self.tags.get(question_id, []) if is_pattern(t) and key_of(t)}
+        return sorted(found, key=sort_key)
 
     def ids_for_problem(self, key: str) -> list[str] | None:
         """The question ids under a problem; None for an unknown key."""

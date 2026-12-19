@@ -285,6 +285,24 @@ class GameCapabilityMap(BaseModel):
 class GameTag(BaseModel):
     key: str
     count: int = 0
+    # Set for a `pattern/*` tag from `pattern_catalog.py` ("" for the others): what the
+    # game shows for it.
+    title: str = ""
+    icon: str = ""
+
+
+class GamePattern(BaseModel):
+    """A question-shape pattern (`pattern_catalog.py`) as the card shows it before
+    answering: the shape, never the fix. The classifier's per-question `options` and
+    `why` are key and never come here."""
+
+    # Without the `pattern/` prefix: "near-twin".
+    key: str
+    title: str
+    # An icon-catalog key; "" when the catalog has none for it.
+    icon: str = ""
+    # One generic line on the shape, the same for every question that has it.
+    summary: str = ""
 
 
 class GameTagList(BaseModel):
@@ -439,11 +457,12 @@ class GameCard(BaseModel):
     tools: list[GameTool] = []
     map: GameFlow = Field(default_factory=lambda: GameFlow())
     # From the vault's last pushed pass (`findings/`): the problems listing the question
-    # (vault order) and its tags. Never the question's vault title, which names the answer,
-    # nor its `pattern/*` tags, which a model chose with the key in view (they come in the
-    # answer result's `patterns`).
+    # (vault order) and its tags. Never the question's vault title, which names the answer.
+    # The `pattern/*` tags are left out of `tags` and come as `patterns` (display order):
+    # the question's shape, shown before answering by the user's decision.
     problems: list[GameProblemRef] = []
     tags: list[str] = []
+    patterns: list[GamePattern] = []
 
 
 class GameOutcome(BaseModel):
@@ -568,8 +587,8 @@ class GameCardAnswerResult(BaseModel):
     # The line that finishes the briefing's `analogy` part with the correct mechanism
     # ("" without an analogy, and before a multi-select question is scored).
     analogy: str = ""
-    # The question's `pattern/*` tags (its shape: "pattern/near-twin", ...), held back
-    # from the card because they were chosen with the key in view; [] before scoring.
+    # The question's `pattern/*` tags (its shape: "pattern/near-twin", ...), as the round
+    # entry holds them; [] before scoring. The card carries them already, as `patterns`.
     patterns: list[str] = []
 
 

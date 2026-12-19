@@ -2013,6 +2013,14 @@
           "title": "Objectives",
           "type": "array"
         },
+        "patterns": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GamePattern"
+          },
+          "title": "Patterns",
+          "type": "array"
+        },
         "pick_count": {
           "default": 1,
           "title": "Pick Count",
@@ -2798,6 +2806,35 @@
       "title": "GamePart",
       "type": "object"
     },
+    "GamePattern": {
+      "description": "A question-shape pattern (`pattern_catalog.py`) as the card shows it before\nanswering: the shape, never the fix. The classifier's per-question `options` and\n`why` are key and never come here.",
+      "properties": {
+        "icon": {
+          "default": "",
+          "title": "Icon",
+          "type": "string"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "summary": {
+          "default": "",
+          "title": "Summary",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "title"
+      ],
+      "title": "GamePattern",
+      "type": "object"
+    },
     "GamePrincipleLink": {
       "description": "How many of a domain's problems rest on a principle.",
       "properties": {
@@ -3472,8 +3509,18 @@
           "title": "Count",
           "type": "integer"
         },
+        "icon": {
+          "default": "",
+          "title": "Icon",
+          "type": "string"
+        },
         "key": {
           "title": "Key",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "title": "Title",
           "type": "string"
         }
       },

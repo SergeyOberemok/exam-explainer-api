@@ -224,6 +224,14 @@ ICONS: tuple[IconDef, ...] = (
     IconDef("edit-file", "change part of a file, the Edit tool", "file-pen-line", pick=False),
     IconDef("thought", "a thinking block, the model's written reasoning", "message-square-more", pick=False),
     IconDef("thinking-adaptive", "adaptive thinking, the model decides how much to think", "brain-cog", pick=False),
+    # The question-shape patterns (`pattern_catalog.py`); only that catalog gives them.
+    IconDef("pattern-version-trap", "a trap that was true on an older version", "history", pick=False),
+    IconDef("pattern-near-twin", "two answers that nearly match", "equal-not", pick=False),
+    IconDef("pattern-one-clause", "one clause decides", "quote", pick=False),
+    IconDef("pattern-read-the-trace", "evidence to read closely", "scan-search", pick=False),
+    IconDef("pattern-partial", "a fix that only covers the symptom", "bandage", pick=False),
+    IconDef("pattern-real-name-misused", "a real name in the wrong role", "badge-alert", pick=False),
+    IconDef("pattern-evident", "answers bad on their face", "eye", pick=False),
 )
 
 # The icons a flow prompt offers its model (`flow.icon_keys`).

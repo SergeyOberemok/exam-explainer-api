@@ -17,7 +17,7 @@ from test_jobs import (
     run_job,
 )
 
-from claude_exam.api.pipeline import background, batch, briefing, compose, decompose
+from claude_exam.api.pipeline import background, background_check, batch, briefing, compose, decompose
 from claude_exam.api.pipeline.hold import OPTIONAL_STAGES
 from claude_exam.api.pipeline.preview import DRY_STAGES
 from claude_exam.api.pipeline.question_view import key_free
@@ -210,7 +210,14 @@ def test_the_step_is_optional_and_comes_between_the_decomposition_and_the_briefi
     assert "background" in OPTIONAL_STAGES
     full = STAGES["full"]
     assert full.index("decompose") < full.index("background") < full.index("briefing")
-    assert STAGES["background"] == ("background", "analogy", "analogy_payoff", "briefing", "compose")
+    assert STAGES["background"] == (
+        "background",
+        "background_check",
+        "analogy",
+        "analogy_payoff",
+        "briefing",
+        "compose",
+    )
     assert batch._NEEDS["background"] == "decompose"
     assert "background" in DRY_STAGES
     assert set(decompose.NO_BACKGROUND) == {"background", "background_ica", "background_input_key"}
@@ -291,7 +298,7 @@ async def test_the_backfill_rebuilds_the_briefing_and_composes():
     for record in db["question_decomposition"].docs:
         record.update(background=None, background_ica=None, background_input_key=None)
     got = client_for(mongo, ica).post("/examination/background/backfill")
-    assert got.status_code == 202 and ica.calls == ["background", "analogy"]
+    assert got.status_code == 202 and ica.calls == ["background", "background_check", "analogy"]
     card = GameCard.model_validate(db["game_question"].docs[0]["public"])
     assert [p.text for p in card.briefing if p.role == "background"] == [FACT]
 
@@ -303,3 +310,107 @@ def test_a_fact_naming_a_short_stems_components_is_no_repeat():
     fact = "web_fetch runs on Anthropic's servers, so it cannot reach a site on a private network."
     assert not briefing.restates(fact, [stem])
     assert briefing.restates("web_fetch cannot reach the site.", [stem])
+
+
+# --- the check (`background_check.py`) ----------------------------------------------------
+
+STALE = "When thinking is enabled, a tool_choice that forces a specific tool is not supported."
+
+
+def test_an_unqualified_version_sensitive_claim_is_dropped_in_code():
+    assert background_check.version_fault(STALE).startswith("code:")
+    assert background_check.version_fault(
+        "Thinking is not compatible with modified temperature settings."
+    )
+    # Qualified by model, or no claim of support: kept.
+    assert not background_check.version_fault(
+        "Some Claude models reject requests that set temperature to a non-default value."
+    )
+    assert not background_check.version_fault(
+        "Temperature controls how random token sampling is; it does not change the context window."
+    )
+    assert not background_check.version_fault(FACT)
+    # A setting current models no longer take, described without a model: dropped.
+    assert background_check.version_fault(
+        "With thinking type enabled, budget_tokens sets the maximum number of tokens Claude may use."
+    )
+    assert not background_check.version_fault(
+        "On Claude 4.5 and earlier models, budget_tokens sets the maximum thinking tokens."
+    )
+
+
+def test_the_check_sees_the_key_and_the_model_the_question_names():
+    doc = in_chapter(section=TAGGABLE)
+    doc["prompt"]["question"] = "The service runs on Claude Opus 5.5. " + doc["prompt"]["question"]
+    _, user = background_check.messages(doc, Background.model_validate(facts(FACT)))
+    assert "OFFICIAL EXPLANATION" in user and "[CORRECT]" in user
+    assert "MODEL THE QUESTION NAMES: Claude Opus 5.5" in user
+    assert f"1. {FACT}" in user
+
+
+def test_the_gate_wants_one_verdict_per_fact_and_a_reason_for_each_drop():
+    ok = {"verdicts": [{"fact": 1, "keep": True, "reason": ""}, {"fact": 2, "keep": False, "reason": "wrong"}]}
+    assert background_check.check_errors(2, ok) == []
+    assert background_check.check_errors(3, ok)
+    no_reason = {"verdicts": [{"fact": 1, "keep": False, "reason": " "}]}
+    assert "without a reason" in background_check.check_errors(1, no_reason)[0]
+
+
+def test_the_briefing_reads_only_the_kept_facts_of_a_check_of_the_same_facts():
+    stored = facts(FACT, STALE)
+    check = {"verdicts": [{"text": FACT, "keep": True, "reason": ""}, {"text": STALE, "keep": False, "reason": "code: x"}]}
+    record = {"background": stored, "background_check": check}
+    assert [f.text for f in briefing.read_background(record).facts] == [FACT]
+    assert len(briefing.read_background(record, checked=False).facts) == 2
+    # A check made of other facts is ignored.
+    other = {"background": facts(FACT, "Another fact about the named server."), "background_check": check}
+    assert len(briefing.read_background(other).facts) == 2
+
+
+def test_without_a_check_of_the_same_facts_the_briefing_still_drops_by_the_code_rule():
+    # No check yet, a failed one (optional stage), or one of facts rewritten since.
+    for record in (
+        {"background": facts(FACT, STALE)},
+        {"background": facts(FACT, STALE), "background_check": {"verdicts": "malformed"}},
+        {"background": facts(FACT, STALE), "background_check": {"verdicts": [
+            {"text": "An older fact.", "keep": True, "reason": ""}]}},
+    ):
+        assert [f.text for f in briefing.read_background(record).facts] == [FACT]
+        assert len(briefing.read_background(record, checked=False).facts) == 2
+
+
+async def test_a_full_job_drops_the_stale_fact_from_the_game_briefing_without_asking_about_it():
+    q, mongo, job, ica = await done(background=[reply(facts(FACT, STALE, ids=("e1",)))])
+    assert job.failed == 0 and "background_check" in ica.calls
+    # Only the fact the code rule kept was asked about.
+    asked = ica.prompts[ica.calls.index("background_check")]
+    assert FACT in asked and STALE not in asked.split("FACTS TO CHECK:")[1]
+    db = mongo.get_default_database()
+    record = db["question_decomposition"].docs[0]
+    assert [v["keep"] for v in record["background_check"]["verdicts"]] == [True, False]
+    card = GameCard.model_validate(db["game_question"].docs[0]["public"])
+    assert [p.text for p in card.briefing if p.role == "background"] == [FACT]
+    assert await is_current("background_check", Stores.from_db(db), q)
+
+
+async def test_the_model_drops_a_fact_the_explanation_contradicts():
+    verdict = {"verdicts": [{"fact": 1, "keep": False, "reason": "the explanation says otherwise"}]}
+    q, mongo, job, ica = await done(
+        background=[reply(facts(FACT, ids=("e1",)))], background_check=[reply(verdict)]
+    )
+    db = mongo.get_default_database()
+    record = db["question_decomposition"].docs[0]
+    assert record["background_check"]["verdicts"][0]["reason"].startswith("model:")
+    card = GameCard.model_validate(db["game_question"].docs[0]["public"])
+    assert [p for p in card.briefing if p.role == "background"] == []
+    # The check sees the key: neither its reasons nor the dropped fact reach the game.
+    game = json.dumps(db["game_question"].docs[0], default=str)
+    assert "the explanation says otherwise" not in game and FACT not in game
+
+
+def test_a_new_background_clears_its_check():
+    assert set(decompose.NO_BACKGROUND_CHECK) == {
+        "background_check",
+        "background_check_ica",
+        "background_check_input_key",
+    }

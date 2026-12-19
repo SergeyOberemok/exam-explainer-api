@@ -5,6 +5,13 @@ Only a whitelist leaves this module: a problem's `key`, `title`, `order` and `co
 and a question's `tags`. A problem's `summary`, `synthesis` and `see` pages and a question's vault
 `title` name the fix, and the game sends everything it gets before the answer.
 
+The `pattern/*` tags (`scripts/classify_patterns.py`) were chosen by a model that saw the
+key ("near-twin" says a wrong option nearly copies a correct one), so they never go on a
+card: `patterns` gives them to the round entry, and the answer result sends them once the
+question is scored. A round the player asks for by such a tag (`tag` filter) does tell its
+questions' shape, by the player's own choice, like the Reveal; `GET /v2/game/tags` counts
+them, which says nothing about any one question.
+
 The one exception is the capability map (`load_map`, served by `/v2/game/capability-map`),
 which the game shows outside play: it places each problem under the capability that fixes it
 and names its principles (the problem's `see` pages, `FindingsIndex.see`), by the user's
@@ -21,6 +28,12 @@ from claude_exam.api.findings.repository import (
 )
 from claude_exam.api.schemas.game import GameCard, GameProblemRef
 
+PATTERN_PREFIX = "pattern/"
+
+
+def is_pattern(tag: str) -> bool:
+    return tag.startswith(PATTERN_PREFIX)
+
 
 @dataclass
 class FindingsIndex:
@@ -35,10 +48,14 @@ class FindingsIndex:
 
     def enrich(self, card: GameCard) -> GameCard:
         problems = self.by_question.get(card.id, [])
-        tags = self.tags.get(card.id, [])
+        tags = [t for t in self.tags.get(card.id, []) if not is_pattern(t)]
         if not problems and not tags:
             return card
         return card.model_copy(update={"problems": list(problems), "tags": list(tags)})
+
+    def patterns(self, question_id: str) -> list[str]:
+        """The question's `pattern/*` tags: part of the key, never on the card."""
+        return [t for t in self.tags.get(question_id, []) if is_pattern(t)]
 
     def ids_for_problem(self, key: str) -> list[str] | None:
         """The question ids under a problem; None for an unknown key."""

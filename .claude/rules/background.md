@@ -1,6 +1,7 @@
 ---
 paths:
   - "src/claude_exam/api/pipeline/background.py"
+  - "src/claude_exam/api/pipeline/background_check.py"
   - "tests/test_background.py"
 ---
 
@@ -28,5 +29,15 @@ The decomposition may not write such facts (it records only what the question sa
   - `POST /examination/{id}/background`;
   - `POST /examination/background/backfill` (`only_missing`, `source`, `limit`, `include_manual`; mode `background`);
   - the dry run (`run_pipeline.py --stages background,briefing --dry-run --show`; the evaluation page's "Background" panel).
+
+## The check (`background_check.py`, its own optional step, sees the key)
+
+The background is written key-free from what the model knows, which can be stale for the model the question names. On `6b1d6e68…e8d` (Opus 5.5) it said forcing a tool is unsupported "when thinking is enabled" and that temperature is "not compatible with thinking": on Opus 5.5 both are rejected on every request, and the player picked "turn thinking off" (2026-12-19). The user's choices (2026-12-19): a code rule plus a key-seeing check; the explanation is used to **verify only**, so the step only drops facts and never writes text.
+
+- **Code rule** `version_fault`: a fact that claims a version-sensitive setting (forced `tool_choice`, temperature/`top_p`/`top_k`, `budget_tokens`, prefill, thinking on/off) is supported, rejected or incompatible, or that describes a setting current models no longer take (`budget_tokens`, thinking `type: enabled`), without naming the models it holds for is dropped (`code: ...`). On the bank (2026-12-19) it hits exactly the 4 known stale facts (`…292e8d` x2, `…a60188`, `…ebf562`); prefill is left out of the second form, since its hits were a definition and a mechanism fact.
+- **Model check**: the facts the code rule kept, numbered, with `flow.key_block` (key, feedback, explanation) and `named_models(doc)`; the reply is keep/drop per fact number with a reason (`model: ...`). Drop rules: contradicts the explanation; wrong for the named model (in a migration, the model it moves to); a premise the explanation refutes; a setting described as usable that the explanation says the model rejects; true only under a left-out condition an option turns on ("unless temperature is set low"). Gate `check_errors`: one verdict per fact, a reason for each drop, at most 30 words. No call when no fact is left to ask about. A random sample of 36 facts dropped none; it kept `…ebf562`'s "With thinking type enabled, budget_tokens sets…" (conditional, read as true), which is why the code rule covers retired settings.
+- **Stored** on the decomposition record: `background_check` (`BackgroundCheck {verdicts: [{text, keep, reason}]}`, one per fact, with its text), `background_check_ica` (None without a call), `background_check_input_key`. Writing a background clears it (`decompose.NO_BACKGROUND_CHECK`), and so does a decomposition.
+- **Applied** by `briefing.read_background(record)` (`checked=True` by default): the briefing, the analogy and their input keys read only the kept facts, so a question where nothing is dropped keeps its keys. Without a check of the same facts (none yet, a malformed one, a failed check (the stage is optional), or a background rewritten since), it still drops the facts the code rule flags (`pipeline/version_facts.py`, where `version_fault` lives so the briefing can import it); on the bank (2026-12-19) every background has its check, so this changed no stored key. `read_background(record, checked=False)` is the background as written (what the check reads).
+- **Running it**: `POST /examination/{id}/background-check`; `POST /examination/background-check/backfill` (mode `background_check`: `background_check, analogy, analogy_payoff, briefing, compose`; with `only_missing` the analogy is asked again only where a drop changed its input). In `full`, `decompose` and `background` modes it runs right after `background`. Optional (`hold.OPTIONAL_STAGES`). Dry run: `run_pipeline.py ID --stages background_check,briefing --dry-run --show` (drops listed as warnings). `pipeline_report.py` lists every dropped fact with its reason.
 
 Tests: `tests/test_background.py`.

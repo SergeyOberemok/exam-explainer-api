@@ -334,8 +334,8 @@ def test_the_step_is_required_and_comes_right_after_the_decomposition_and_backgr
     # come first, right after the decomposition.
     assert STAGES["full"].index("background") == STAGES["full"].index("entities") + 1
     assert STAGES["full"].index("briefing") == STAGES["full"].index("analogy_payoff") + 1
-    assert STAGES["decompose"][:6] == (
-        "decompose", "entities", "background", "analogy", "analogy_payoff", "briefing"
+    assert STAGES["decompose"][:7] == (
+        "decompose", "entities", "background", "background_check", "analogy", "analogy_payoff", "briefing"
     )
     assert STAGES["briefing"] == ("briefing", "compose")
     assert batch._NEEDS["briefing"] == "decompose"
@@ -416,3 +416,36 @@ async def test_a_dry_run_builds_the_briefing_and_writes_nothing():
     steps = [s async for s in run_dry(ScriptedIca(), q, result, None, ["briefing"], MODEL)]
     assert steps[0]["status"] == "ok"
     assert [p.model_dump() for p in result.parts] == stored["parts"]
+
+
+def test_a_task_goal_and_an_answer_count_are_not_briefing_facts():
+    for text in (
+        "Choose a change to the evaluation",
+        "A routing implementation is chosen",
+        "Two actions chosen for the team to take",
+        "Platform team takes the right action for this setup",
+        "The change is applied in the most appropriate way",
+        "Decide what the team should do first",
+        "Identify the two findings the review should flag",
+        "Identify which two statements about the retry loop are accurate",
+        "Determine where the fault lies and the correct diagnosis",
+        "Identify the command she should run",
+        "Change to make to the eval setup is chosen",
+        "A task decomposition strategy chosen for this work",
+        "Two controls are chosen to implement",
+    ):
+        assert briefing.is_task_goal(text), text
+    for text in (
+        "Every file mentioning the study is identified before citing it",
+        "Every response conforms to the schema",
+        "Support tickets are routed within five minutes",
+        # A state the scenario wants, though it says "selected" or "identify".
+        "A cheaper model is selected for simple requests",
+        "Identify fraudulent claims within 2 seconds",
+        "Determine the refund amount within one minute",
+        "The selected region is used for every request",
+    ):
+        assert not briefing.is_task_goal(text), text
+    assert briefing.is_answer_count("Exactly two practices must be selected")
+    assert not briefing.is_answer_count("Each order must be charged exactly once")
+    assert not briefing.is_answer_count("Parser accepts exactly one review-findings tool call per run")

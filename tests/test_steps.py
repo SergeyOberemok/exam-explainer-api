@@ -32,6 +32,7 @@ def test_the_job_and_the_keys_read_the_table():
         "beat": "story",
         "entities": "decompose",
         "background": "decompose",
+        "background_check": "background",
         "analogy": "decompose",
         "analogy_payoff": "analogy",
         "briefing": "decompose",
@@ -55,6 +56,7 @@ def test_a_new_decomposition_clears_every_step_stored_on_its_record():
     cleared = {
         **decompose.NO_ENTITIES,
         **decompose.NO_BACKGROUND,
+        **decompose.NO_BACKGROUND_CHECK,
         **decompose.NO_ANALOGY,
         **decompose.NO_ANALOGY_PAYOFF,
         **decompose.NO_BRIEFING,

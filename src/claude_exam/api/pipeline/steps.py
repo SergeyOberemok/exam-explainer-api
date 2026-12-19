@@ -22,6 +22,7 @@ from claude_exam.api.pipeline import (
     analogy,
     analogy_payoff,
     background,
+    background_check,
     beat,
     briefing,
     compose,
@@ -116,6 +117,13 @@ def _playout_key(doc: dict, records: Records, found: QuestionDecomposition) -> s
     if resolution is None:
         return None
     return playout.playout_input_key(doc, found, resolution, story_of(doc, records.story))
+
+
+def _background_check_key(doc: dict, records: Records, found: QuestionDecomposition) -> str | None:
+    if not _decomposition(records).get("background_ica"):
+        return None
+    written = briefing.read_background(records.decomposition, checked=False)
+    return None if written is None else background_check.input_key(doc, written)
 
 
 async def _place(call: StepCall) -> dict:
@@ -273,6 +281,16 @@ _STEPS = (
         expected=on_decomposition(lambda doc, r, found: background.input_key(doc, found)),
         run=_model_step(background.background_and_store),
         needs="decompose",
+    ),
+    Step(
+        "background_check",
+        "decomposition",
+        "background_check_input_key",
+        # Stored with every fact's verdict, also without a call (no facts to ask about).
+        result=lambda r: _decomposition(r).get("background_check"),
+        expected=on_decomposition(_background_check_key),
+        run=_model_step(background_check.check_and_store),
+        needs="background",
     ),
     Step(
         "analogy",

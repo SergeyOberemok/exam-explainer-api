@@ -585,7 +585,8 @@
           }
         ]
       },
-      "analogy": "The guard reads the pass only in its own slot."
+      "analogy": "The guard reads the pass only in its own slot.",
+      "patterns": []
     }
   ],
   "picks": [],

@@ -391,6 +391,13 @@ def highlights_reply(prompt):
     return {"phrases": [first, second]}
 
 
+def background_check_reply(prompt):
+    """Keeps every fact the check is asked about (the numbered lines after FACTS TO CHECK)."""
+    listed = prompt.split("FACTS TO CHECK:", 1)[-1]
+    count = len(re.findall(r"(?m)^\s+\d+\. ", listed))
+    return {"verdicts": [{"fact": n, "keep": True, "reason": ""} for n in range(1, count + 1)]}
+
+
 class ScriptedIca(OverIca):
     """Answers the calls of each pipeline step from separate queues (an
     Exception item is raised); defaults to good replies once a queue is empty. Records
@@ -408,7 +415,7 @@ class ScriptedIca(OverIca):
         "analogy_payoff": lambda: {"text": ""},
     }
     # Kinds whose default reply is built from the prompt.
-    FROM_PROMPT = {"highlights": highlights_reply}
+    FROM_PROMPT = {"highlights": highlights_reply, "background_check": background_check_reply}
 
     def __init__(
         self,
@@ -425,6 +432,7 @@ class ScriptedIca(OverIca):
         analogy=(),
         analogy_payoff=(),
         highlights=(),
+        background_check=(),
     ):
         self.queues = {
             "icons": list(icons),
@@ -437,6 +445,7 @@ class ScriptedIca(OverIca):
             "playout": list(playout),
             "option_flows": list(option_flows),
             "background": list(background),
+            "background_check": list(background_check),
             "analogy": list(analogy),
             "analogy_payoff": list(analogy_payoff),
             "highlights": list(highlights),
@@ -478,6 +487,7 @@ class ScriptedIca(OverIca):
             else "playout" if "You play out the strategies" in system
             else "option_flows" if "You draw the steps of each answer" in system
             else "background" if "You write the background knowledge" in system
+            else "background_check" if "You check the background facts" in system
             else "analogy" if "You write one everyday analogy" in system
             else "analogy_payoff" if "You write its payoff" in system
             else "highlights" if "You mark the keywords" in system

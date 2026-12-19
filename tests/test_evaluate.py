@@ -225,8 +225,16 @@ def test_a_persisted_run_that_completes_the_steps_releases_the_question():
     client.post(url, json={"stages": ["objectives", "story", "decompose"], "persist": True})
     assert exam[0]["pipeline_mode"] == "manual"  # entities, briefing, beat, flow... still missing
     missing = client.get(f"/evaluate/questions/{held['_id']}").json()["original"]["missing"]
-    assert missing[:8] == [
-        "entities", "background", "analogy", "analogy_payoff", "briefing", "beat", "flow", "option_flows"
+    assert missing[:9] == [
+        "entities",
+        "background",
+        "background_check",
+        "analogy",
+        "analogy_payoff",
+        "briefing",
+        "beat",
+        "flow",
+        "option_flows",
     ]
     client.post(url, json={"stages": missing, "persist": True})
     assert "pipeline_mode" not in exam[0]

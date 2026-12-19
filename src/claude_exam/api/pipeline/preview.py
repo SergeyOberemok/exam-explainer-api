@@ -24,6 +24,7 @@ from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.pipeline.analogy import analogy_item
 from claude_exam.api.pipeline.analogy_payoff import payoff_item, read_payoff
 from claude_exam.api.pipeline.background import background_item, background_warnings
+from claude_exam.api.pipeline.background_check import check_item, check_warnings
 from claude_exam.api.pipeline.beat import beat_item
 from claude_exam.api.pipeline.briefing import (
     briefing_warnings,
@@ -291,6 +292,21 @@ async def _background(c: DryCall):
     return meta
 
 
+async def _background_check(c: DryCall):
+    # This run's background (else the stored one, already checked) loses the facts the
+    # check drops; the dropped ones are listed as warnings.
+    r = c.result
+    need(r.decomposition, "a decomposition")
+    if r.background is None:
+        return None
+    check, meta = await check_item(c.llm, c.doc, r.background, c.model)
+    c.warnings.extend(check_warnings(check))
+    r.background = type(r.background)(
+        facts=[f for f, v in zip(r.background.facts, check.verdicts) if v.keep]
+    )
+    return meta
+
+
 async def _analogy(c: DryCall):
     r = c.result
     need(r.decomposition, "a decomposition")
@@ -405,6 +421,7 @@ _DRY = {
     "decompose": _decompose,
     "entities": _entities,
     "background": _background,
+    "background_check": _background_check,
     "analogy": _analogy,
     "analogy_payoff": _analogy_payoff,
     "briefing": _briefing,

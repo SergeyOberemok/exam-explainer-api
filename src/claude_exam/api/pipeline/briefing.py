@@ -11,7 +11,10 @@ the key-free question, so the backfill then rebuilds every briefing.
 What it reads is `decompose.scenario_view` (no answer option and no entity only an
 answer names), so it may be shown before answering; a part that gives an answer away
 (`leaks.leak`) is dropped, and so is one that says again what an earlier part said
-(`_repeats`). The ask, the question's own words, is always the last part.
+(`_repeats`). The ask, the question's own words, is always the last part. A goal that
+is the exam task itself ("Choose a change to the evaluation", `is_task_goal`) and a
+condition that only says how many answers to pick ("Exactly two changes must be
+selected", `is_answer_count`) are never candidates: the ask already says both.
 
 Which facts make it: the facts the question turns on keep their place first: the first problem, the first goal, every explicit condition
 (an observed state the answers compete over, such as a stop reason, is often recorded
@@ -39,6 +42,7 @@ leaks, in the input key only when there is one.
 """
 
 import json
+import re
 
 from claude_exam.api.pipeline.decompose import read_decomposition, scenario_view
 from claude_exam.api.pipeline.errors import MissingInput
@@ -52,9 +56,11 @@ from claude_exam.api.pipeline.question_view import (
 )
 from claude_exam.api.pipeline.records import DecompositionRepository
 from claude_exam.api.pipeline.step_key import step_key
+from claude_exam.api.pipeline.version_facts import version_fault
 from claude_exam.api.schemas.decomposition import (
     Analogy,
     Background,
+    BackgroundCheck,
     DecompositionRecord,
     QuestionDecomposition,
     SemanticPart,
@@ -62,12 +68,58 @@ from claude_exam.api.schemas.decomposition import (
 from claude_exam.api.text import content_words, normalize
 
 # Bump when the rules change what is built from the same decomposition.
-CODE_VERSION = "3"
+CODE_VERSION = "5"
 # The ask included.
 MAX_PARTS = 8
 # Facts that are not protected fill the briefing up to this many (the ask not counted);
 # only protected facts take it beyond, up to `MAX_PARTS`.
 FILL_PARTS = 5
+
+# A goal that is the exam task itself ("Choose a change to the evaluation", "A routing
+# implementation is chosen", "Identify the two findings the review should flag"): it
+# restates the ask, which is always shown, and pushes out a scenario fact. About 430
+# of the bank's goals were of this kind (2026-12-19). Only wording about picking an
+# answer counts: a state the scenario wants ("A cheaper model is selected for simple
+# requests", "Identify fraudulent claims within 2 seconds") stays a goal.
+_ANSWER_NOUN = (
+    r"(?:changes?|designs?|fix(?:es)?|configurations?|approach(?:es)?|strateg(?:y|ies)|plans?"
+    r"|ways?|mechanisms?|implementations?|handling|decisions?|actions?|controls?|corrections?"
+    r"|options?|answers?|solutions?|methods?|choices?|statements?|findings?|steps?|commands?"
+    r"|explanations?|diagnos[ie]s|tasks?|phases?|fault|origin)"
+)
+_TASK_GOAL = re.compile(
+    # An imperative to pick: "Choose ...", "Decide what the team should do first".
+    r"^\s*(?:choose|select|pick|decide|recommend)\b"
+    # "Identify" / "determine" what to answer: a question word, or the answer it names
+    # ("Identify the two accurate statements", "Identify the command she should run").
+    r"|^\s*(?:identify|determine)\s+(?:which|what|where|how|whether|why|when)\b"
+    rf"|^\s*(?:identify|determine)\s+the\s+(?:\w+\s+){{0,2}}?{_ANSWER_NOUN}\b"
+    # A passive pick whose subject is an answer ("A hook design is chosen", "Two controls
+    # are chosen to implement"), or a count of picks ("Two decisions chosen ...").
+    rf"|^\s*(?:an?|the|one|two|three|four)?\s*(?:[\w-]+\s+){{0,3}}?{_ANSWER_NOUN}"
+    r"(?:\s+[\w-]+){0,6}?\s+(?:(?:is|are)\s+)?(?:chosen|selected|picked)\b"
+    r"|\btakes?\s+the\s+(?:right|correct|best)\s+action\b"
+    r"|\bin\s+the\s+most\s+appropriate\s+way\b",
+    re.IGNORECASE,
+)
+# A condition that only says how many answers to pick ("Exactly two changes must be
+# selected"): it is the multi-select's instruction, not the scenario.
+_ANSWER_COUNT = re.compile(
+    r"\bexactly\s+(?:one|two|three|four|\d+)\b[^.]*\b(?:selected|chosen|picked)\b",
+    re.IGNORECASE,
+)
+
+
+def is_task_goal(text: str) -> bool:
+    """Whether a goal is the exam task (choosing an answer) rather than the state the
+    scenario wants."""
+    return bool(_TASK_GOAL.search(text))
+
+
+def is_answer_count(text: str) -> bool:
+    """Whether a condition only states how many answers the question asks for."""
+    return bool(_ANSWER_COUNT.search(text))
+
 
 def _mentioned(text: str, entities: list) -> list[str]:
     """The ids of the entities `text` names (by name or alias, as `names_entity`)."""
@@ -138,11 +190,13 @@ def _candidates(view: QuestionDecomposition) -> list[_Fact]:
     ]
     found += [("problem", f.text, "problem") for f in view.problem.symptoms]
     found += [("consequence", f.text, "consequence") for f in view.problem.consequences]
-    found += [("goal", f.text, "goal") for f in view.context.desired_state]
+    found += [
+        ("goal", f.text, "goal") for f in view.context.desired_state if not is_task_goal(f.text)
+    ]
     found += [
         ("constraint", c.description, "condition")
         for c in view.conditions
-        if c.source_status == "explicit"
+        if c.source_status == "explicit" and not is_answer_count(c.description)
     ]
     return [_Fact(role, text, i, kind) for i, (role, text, kind) in enumerate(found)]
 
@@ -274,16 +328,29 @@ def _select(
     return chosen, ask, values, left_out
 
 
-def read_background(record: dict | None) -> Background | None:
+def read_background(record: dict | None, checked: bool = True) -> Background | None:
     """The stored background of a decomposition record (`background.py`; None without
-    one, or a malformed one)."""
+    one, or a malformed one). With `checked` (what the briefing and the analogy read),
+    the facts its stored check dropped are left out (`background_check.py`); without a
+    check of these facts (none, a malformed one, or one made of other facts) the facts
+    the check's code rule drops are left out (`version_facts.version_fault`)."""
     stored = (record or {}).get("background")
     if not stored:
         return None
     try:
-        return Background.model_validate(stored)
+        background = Background.model_validate(stored)
     except ValueError:
         return None
+    if not checked:
+        return background
+    unchecked = Background(facts=[f for f in background.facts if not version_fault(f.text)])
+    try:
+        check = BackgroundCheck.model_validate((record or {}).get("background_check") or {"verdicts": []})
+    except ValueError:
+        return unchecked
+    if [v.text for v in check.verdicts] != [f.text for f in background.facts]:
+        return unchecked
+    return Background(facts=[f for f, v in zip(background.facts, check.verdicts) if v.keep])
 
 
 def read_analogy(record: dict | None) -> Analogy | None:

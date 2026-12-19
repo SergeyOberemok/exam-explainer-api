@@ -16,7 +16,8 @@ from claude_exam.api.schemas.jobs import JobMode, JobStage
 # the background
 # (how the components it names work, key-free) and the analogy (an everyday picture of
 # the problem, key-free, after the background it mirrors; its payoff, written with the
-# key, right after) that the briefing shows, the briefing
+# key, right after) that the briefing shows (the background checked against the
+# explanation in between, `background_check.py`), the briefing
 # (built in code, `briefing.py`), the pre-answer flow and the resolution that continues
 # it (icons are no step: compose draws them from the entity catalog). The
 # beat (key-free, the line before the question) needs the story's stage and comes after
@@ -33,6 +34,7 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
         "decompose",
         "entities",
         "background",
+        "background_check",
         "analogy",
         "analogy_payoff",
         "briefing",
@@ -49,6 +51,7 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
         "decompose",
         "entities",
         "background",
+        "background_check",
         "analogy",
         "analogy_payoff",
         "briefing",
@@ -74,7 +77,17 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
     # The background (key-free, from the stored decomposition) goes into the briefing,
     # so both are written again, then composed.
     # The analogy reads the background, so it is written again too.
-    "background": ("background", "analogy", "analogy_payoff", "briefing", "compose"),
+    "background": (
+        "background",
+        "background_check",
+        "analogy",
+        "analogy_payoff",
+        "briefing",
+        "compose",
+    ),
+    # The check of the stored background (sees the key, only drops facts): the analogy
+    # and the briefing read the checked facts, so they follow when a fact was dropped.
+    "background_check": ("background_check", "analogy", "analogy_payoff", "briefing", "compose"),
     # The analogy (key-free) goes into the briefing and its payoff (with the key) into
     # the game document's key; then both are composed. The background stays as stored.
     "analogy": ("analogy", "analogy_payoff", "briefing", "compose"),

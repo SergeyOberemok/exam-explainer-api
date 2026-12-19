@@ -54,6 +54,7 @@ from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
 from claude_exam.api.pipeline.briefing import restates
 from claude_exam.api.pipeline.decompose import (
+    NO_BACKGROUND_CHECK,
     invented_numbers,
     read_decomposition,
     scenario_view,
@@ -287,6 +288,8 @@ async def background_and_store(
             "background": background.model_dump(),
             "background_ica": meta.model_dump(),
             "background_input_key": input_key(doc, decomposition),
+            # The check was made of the facts this replaces.
+            **NO_BACKGROUND_CHECK,
         },
         conflict="decomposition changed while the background was written; retry",
     )

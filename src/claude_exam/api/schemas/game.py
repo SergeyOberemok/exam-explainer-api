@@ -439,7 +439,9 @@ class GameCard(BaseModel):
     tools: list[GameTool] = []
     map: GameFlow = Field(default_factory=lambda: GameFlow())
     # From the vault's last pushed pass (`findings/`): the problems listing the question
-    # (vault order) and its tags. Never the question's vault title, which names the answer.
+    # (vault order) and its tags. Never the question's vault title, which names the answer,
+    # nor its `pattern/*` tags, which a model chose with the key in view (they come in the
+    # answer result's `patterns`).
     problems: list[GameProblemRef] = []
     tags: list[str] = []
 
@@ -489,6 +491,10 @@ class GameCardKey(BaseModel):
     # scored, before only the ones `domain.context_phrases` keeps).
     # Stored only when there are some.
     highlights: list[str] = []
+    # The question's `pattern/*` vault tags (`scripts/classify_patterns.py`, labelled with
+    # the key in view), as the findings stood when the question entered the round. Not
+    # stored on the card document: the round entry adds them (`card_service.card_entry`).
+    patterns: list[str] = []
 
 
 class GameCardList(BaseModel):
@@ -562,6 +568,9 @@ class GameCardAnswerResult(BaseModel):
     # The line that finishes the briefing's `analogy` part with the correct mechanism
     # ("" without an analogy, and before a multi-select question is scored).
     analogy: str = ""
+    # The question's `pattern/*` tags (its shape: "pattern/near-twin", ...), held back
+    # from the card because they were chosen with the key in view; [] before scoring.
+    patterns: list[str] = []
 
 
 class GameRoundEliminated(BaseModel):

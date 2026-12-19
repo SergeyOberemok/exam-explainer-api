@@ -119,11 +119,13 @@ def card_of(doc: dict) -> GameCard:
     return GameCard.model_validate({**doc["public"], "kind": kind_of(doc)})
 
 
-def card_entry(doc: dict) -> dict:
+def card_entry(doc: dict, patterns: list[str] | None = None) -> dict:
     """What a round keeps for one question: the fields the round rules read (`correct`,
-    `correct_indices`, `count`), the answer key, and the hash of the text and answers the
-    key belongs to."""
+    `correct_indices`, `count`), the answer key (with the question's `pattern/*` tags,
+    `FindingsIndex.patterns`), and the hash of the text and answers the key belongs to."""
     key = GameCardKey.model_validate(doc["key"])
+    if patterns:
+        key = key.model_copy(update={"patterns": list(patterns)})
     return {
         "correct": key.correct,
         "correct_indices": key.correct_indices or [key.correct],
@@ -218,6 +220,7 @@ def card_answer_result(
         answer_requirements=key.answer_requirements,
         resolution_flow=key.resolution_flow,
         analogy=key.analogy,
+        patterns=list(key.patterns),
     )
 
 
@@ -451,7 +454,9 @@ class CardService(RoundRules):
         # ask for more secrets than its questions earn.
         secrets = pick_secrets(docs, min(board_size, max(total, len(docs))))
         round_id = await self.rounds.create(
-            filters, {d["question_id"]: card_entry(d) for d in docs}, secrets
+            filters,
+            {d["question_id"]: card_entry(d, index.patterns(d["question_id"])) for d in docs},
+            secrets,
         )
         return GameCardRound(
             round_id=round_id,
@@ -508,12 +513,13 @@ class CardService(RoundRules):
         docs = await self._pick(filters, left_out, min(count, room))
         if not docs:
             return GameCardBatch(batch_index=batch_index, items=[], remaining=0)
-        entries = {d["question_id"]: card_entry(d) for d in docs}
+        index = await self._findings()
+        entries = {d["question_id"]: card_entry(d, index.patterns(d["question_id"])) for d in docs}
         if not await self.rounds.add_batch(round_id, batch_index, entries):
             raise errors.RoundChanged()
         return GameCardBatch(
             batch_index=batch_index,
-            items=await self._cards(docs),
+            items=[index.enrich(card_of(d)) for d in docs],
             remaining=await self.cards.count(card_query(filters, left_out + list(entries))),
         )
 
@@ -531,7 +537,10 @@ class CardService(RoundRules):
             if self.questions is not None and await self.questions.exists(question_id):
                 raise errors.QuestionNotPlayable()
             raise errors.QuestionNotFound()
-        if not await self.rounds.add_question(round_id, question_id, card_entry(doc)):
+        index = await self._findings()
+        if not await self.rounds.add_question(
+            round_id, question_id, card_entry(doc, index.patterns(question_id))
+        ):
             stored = await self.rounds.get_entries(round_id, [question_id])
             if stored is None:
                 raise errors.RoundNotFound()
@@ -540,7 +549,7 @@ class CardService(RoundRules):
                 raise errors.RoundFull()
             if not same_text(entry, doc):
                 raise errors.QuestionChanged()
-        return GameCardRoundQuestion(item=(await self._cards([doc]))[0])
+        return GameCardRoundQuestion(item=index.enrich(card_of(doc)))
 
     async def round_state(self, round_id: ObjectId) -> GameRoundState:
         """The round as it stands, for a client that comes back to it: its cards in the

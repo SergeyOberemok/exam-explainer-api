@@ -21,6 +21,7 @@ OPTIONAL_STAGES: frozenset[str] = frozenset(
         "playout",
         "option_flows",
         "background",
+        "background_check",
         "analogy",
         "analogy_payoff",
         "entities",

@@ -369,6 +369,52 @@ async def backfill_background(
     )
 
 
+@router.post("/{question_id}/background-check")
+async def check_background(
+    doc: ExaminationDocDep,
+    pipeline: PipelineServiceDep,
+    _exclusive: ExclusiveRunDep,
+    model_id: ModelIdQuery = DEFAULT_MODEL,
+    max_tokens: MaxTokensQuery = None,
+) -> DecompositionRecord:
+    """Check the background of a decomposed question against its explanation and the
+    model it names (`background_check.py`; sees the key, only drops facts, never shown).
+    404 without a current decomposition or background, 409 while a job runs. The
+    analogy, the briefing and the game document are outdated until the next background,
+    background_check or full job when a fact was dropped."""
+    return await pipeline.run_step("background_check", doc, model_id, max_tokens)
+
+
+@router.post("/background-check/backfill", status_code=202)
+async def backfill_background_check(
+    pipeline: PipelineServiceDep,
+    model_id: ModelIdQuery = DEFAULT_MODEL,
+    only_missing: Annotated[
+        bool,
+        Query(description="Skip questions whose check, analogy, briefing and game document are current"),
+    ] = True,
+    source: SourceQuery = None,
+    limit: LimitQuery = None,
+    include_manual: IncludeManualQuery = False,
+) -> BackfillStarted:
+    """
+    Start a background job (mode "background_check") that checks the stored background
+    of decomposed questions, then writes their analogy and payoff again where the
+    checked facts changed, rebuilds their briefings and composes their game documents.
+    Track it via `GET /examination/jobs/{job_id}`.
+    """
+    return await pipeline.backfill(
+        "background_check",
+        model_id,
+        label="background-check-backfill",
+        only_missing=only_missing,
+        include_manual=include_manual,
+        query={"source": source} if source else None,
+        limit=limit,
+        decomposed_only=True,
+    )
+
+
 @router.post("/{question_id}/analogy")
 async def write_analogy(
     doc: ExaminationDocDep,

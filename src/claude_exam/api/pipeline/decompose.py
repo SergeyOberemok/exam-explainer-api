@@ -570,6 +570,12 @@ NO_OPTION_FLOWS: dict = {
 # What a record holds of the background (`background.py`) once the decomposition it was
 # written from is gone: written with every decomposition (only).
 NO_BACKGROUND: dict = {"background": None, "background_ica": None, "background_input_key": None}
+# The check of the background (`background_check.py`): writing a background clears it.
+NO_BACKGROUND_CHECK: dict = {
+    "background_check": None,
+    "background_check_ica": None,
+    "background_check_input_key": None,
+}
 # The same for the analogy (`analogy.py`) and its payoff (`analogy_payoff.py`); writing an
 # analogy clears its payoff too.
 NO_ANALOGY: dict = {"analogy": None, "analogy_ica": None, "analogy_input_key": None}
@@ -600,6 +606,7 @@ async def store_decomposition(
             # Every step built on this decomposition has its own fields and key.
             **NO_ENTITIES,
             **NO_BACKGROUND,
+            **NO_BACKGROUND_CHECK,
             **NO_ANALOGY,
             **NO_ANALOGY_PAYOFF,
             **NO_BRIEFING,

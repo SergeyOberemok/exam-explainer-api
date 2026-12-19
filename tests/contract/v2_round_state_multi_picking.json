@@ -253,7 +253,8 @@
         "nodes": [],
         "edges": []
       },
-      "analogy": ""
+      "analogy": "",
+      "patterns": []
     }
   ],
   "eliminated": [],

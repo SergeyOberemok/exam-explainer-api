@@ -2152,6 +2152,14 @@
           "title": "Outcomes",
           "type": "array"
         },
+        "patterns": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Patterns",
+          "type": "array"
+        },
         "picked": {
           "default": [],
           "items": {

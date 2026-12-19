@@ -39,6 +39,7 @@ from claude_exam.api.objective_catalog import for_section, normalize_section
 from claude_exam.api.pipeline import compose, decompose, hold
 from claude_exam.api.pipeline import keys as pipeline_keys
 from claude_exam.api.pipeline.background import background_warnings
+from claude_exam.api.pipeline.background_check import check_warnings
 from claude_exam.api.pipeline.briefing import briefing_warnings, read_analogy, read_background
 from claude_exam.api.pipeline.flow import leak_warning
 from claude_exam.api.pipeline.records import Records
@@ -53,7 +54,7 @@ from claude_exam.api.pipeline.playout import playout_warnings
 from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.pipeline.stages import STAGES
 from claude_exam.api.scenario_catalog import unknown_paragraph
-from claude_exam.api.schemas.decomposition import DecisionFlow, OptionFlows, Playout
+from claude_exam.api.schemas.decomposition import BackgroundCheck, DecisionFlow, OptionFlows, Playout
 
 
 def stage_states(
@@ -133,6 +134,8 @@ def main() -> int:
     with_background = 0
     with_analogy = 0
     telling_background: list[tuple[str, str]] = []
+    # Background facts the check (`background_check.py`) dropped, with its reason.
+    dropped_background: list[tuple[str, str]] = []
     views: Counter = Counter()
     with_highlights = 0
     keyword_use: Counter = Counter()
@@ -182,6 +185,13 @@ def main() -> int:
                 ]
         found = decompose.read_decomposition(record, doc)
         stored = read_background(record) if found is not None else None
+        if found is not None and record.get("background_check"):
+            try:
+                check = BackgroundCheck.model_validate(record["background_check"])
+            except ValueError:
+                check = None
+            if check is not None:
+                dropped_background += [(question_id, w) for w in check_warnings(check)]
         if stored is not None and stored.facts:
             with_background += 1
             if has_valid_key(doc):
@@ -247,6 +257,9 @@ def main() -> int:
     for question_id, warning in telling:
         print(f"    {question_id}: {warning}")
     # For reading only: redo one with `POST /examination/{id}/background`.
+    print(f"  background facts the check dropped: {len(dropped_background)}")
+    for question_id, warning in dropped_background:
+        print(f"    {question_id}: {warning}")
     print(f"  backgrounds that may point at the correct answer: {len(telling_background)}")
     for question_id, warning in telling_background:
         print(f"    {question_id}: {warning}")

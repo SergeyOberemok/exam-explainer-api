@@ -375,6 +375,36 @@ class Background(BaseModel):
     facts: list[BackgroundFact]
 
 
+class BackgroundVerdict(BaseModel):
+    """The check of one background fact (`pipeline/background_check.py`): the fact's text
+    as it was checked, whether the briefing may show it, and why not."""
+
+    text: str
+    keep: bool
+    # "" when kept; else why it was dropped, starting with who dropped it ("code: ..."
+    # for the version rule, "model: ..." for the key-seeing check).
+    reason: str = ""
+
+
+class BackgroundCheck(BaseModel):
+    """The check of a question's background against its explanation and the model it
+    names (`pipeline/background_check.py`): one verdict per fact, in order. Only removes
+    facts; written with the key in view, so it is never shown, only applied."""
+
+    verdicts: list[BackgroundVerdict]
+
+
+class BackgroundCheckReply(BaseModel):
+    """What the key-seeing check answers: one verdict per fact number (from 1)."""
+
+    class Item(BaseModel):
+        fact: int
+        keep: bool
+        reason: str
+
+    verdicts: list[Item]
+
+
 class AnalogyLink(BaseModel):
     """One everyday element of an analogy's setup (its words in the setup) and the id of
     the scenario entity it stands for."""
@@ -466,6 +496,12 @@ class DecompositionRecord(BaseModel):
     background: Background | None = None
     background_ica: CallMeta | None = None
     background_input_key: str | None = None
+    # The background's facts checked against the explanation and the model the question
+    # names (`background_check.py`; sees the key, only drops facts). The briefing and the
+    # analogy read the background through it (`briefing.read_background`).
+    background_check: BackgroundCheck | None = None
+    background_check_ica: CallMeta | None = None
+    background_check_input_key: str | None = None
     # An everyday analogy of the scenario (`analogy.py`; key-free, shown in the
     # briefing) and its payoff (`analogy_payoff.py`; sees the key, in the answer key).
     analogy: Analogy | None = None
@@ -487,6 +523,7 @@ class DecompositionRecord(BaseModel):
         "playout",
         "option_flows",
         "background",
+        "background_check",
         "analogy",
         "analogy_payoff",
         "highlights",

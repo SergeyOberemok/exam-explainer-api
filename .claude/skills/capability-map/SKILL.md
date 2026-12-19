@@ -1,6 +1,7 @@
 ---
 name: capability-map
-description: Use when the study vault's capability map (the main diagram, `Wiki/capability_map.json` drawn into `Wiki/Synthesis/Claude capability map.md` in ../claude-exam-questions) has to be updated. Typical triggers: `build_wiki.py` or `push_findings.py` list UNMAPPED hubs or STALE MAP keys, hubs were added, renamed, split or dropped, a domain or capability has to be added, revived or removed, or the user wants the main diagram or the game's `/v2/game/capability-map` brought up to date. The skill places every hub under one capability of one domain, checks the placement with `distances`, rewrites the map page's own prose, then pushes and exports, so the vault, `raw/` and the database hold the same map. Not for grouping questions into hubs (problem-linker) or for near-duplicates (duplicate-patterns): run this one after them.
+description: >-
+  Use when the study vault's capability map (the main diagram, `Wiki/capability_map.json` drawn into `Wiki/Synthesis/Claude capability map.md` in ../claude-exam-questions) has to be updated. Typical triggers: `build_wiki.py` or `push_findings.py` list UNMAPPED hubs or STALE MAP keys, hubs were added, renamed, split or dropped, a domain or capability has to be added, revived or removed, or the user wants the main diagram or the game's `/v2/game/capability-map` brought up to date. The skill places every hub under one capability of one domain, checks the placement with `distances`, rewrites the map page's own prose, then pushes and exports, so the vault, `raw/` and the database hold the same map. Not for grouping questions into hubs (problem-linker) or for near-duplicates (duplicate-patterns): run this one after them.
 ---
 
 # Capability map

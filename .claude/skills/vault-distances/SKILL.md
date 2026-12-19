@@ -1,6 +1,7 @@
 ---
 name: vault-distances
-description: Use when the user asks how near or far apart the study vault's groupings are (../claude-exam-questions): problem hubs, capability-map domains or capabilities, question categories (folders), main objectives or chapters; which questions sit in the wrong hub, which hubs overlap or could merge, where an ungrouped question or an unmapped hub belongs, or whether a domain is missing from the capability map. Runs the `distances` read of the claude-exam-vault MCP server (or `rag distances`), reads the suggestions against the notes, and reports or applies them through the owning workflow. Measures only; moves go through problems.json (problem-linker rules), domain placement through the capability map's iteration. Not for clustering new groups (use problem-linker) or near-duplicate questions and recurring beliefs (use duplicate-patterns).
+description: >-
+  Use when the user asks how near or far apart the study vault's groupings are (../claude-exam-questions): problem hubs, capability-map domains or capabilities, question categories (folders), main objectives or chapters; which questions sit in the wrong hub, which hubs overlap or could merge, where an ungrouped question or an unmapped hub belongs, or whether a domain is missing from the capability map. Runs the `distances` read of the claude-exam-vault MCP server (or `rag distances`), reads the suggestions against the notes, and reports or applies them through the owning workflow. Measures only; moves go through problems.json (problem-linker rules), domain placement through the capability map's iteration. Not for clustering new groups (use problem-linker) or near-duplicate questions and recurring beliefs (use duplicate-patterns).
 ---
 
 # Vault distances

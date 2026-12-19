@@ -236,7 +236,7 @@ Repeat steps 2-4, then ask Claude to ingest. All the scripts can be run again:
 
 - `Questions/<Topic>/<Title>.md`: Q&A cards (format in CLAUDE.md); `Templates/` holds the card template.
 - `public/roadmap.yaml` is the study roadmap. Regenerate the `roadmap/` notes with `uv run python -m claude_exam.roadmap_gen` (this wipes and rewrites `roadmap/`).
-- Claude Code skills in `.claude/skills/`: `roadmap-linker`, `keyword-highlighter`, `promote-staged-cards`, `ingest-exam`.
+- Claude Code skills in `.claude/skills/`: `ingest-exam`, `problem-linker`, `duplicate-patterns`, `capability-map`, `entity-linker`, `keyword-highlighter`, `vault-distances`.
 
 ## The vault MCP server
 

@@ -1,17 +1,19 @@
 ---
 name: ingest-exam
-description: Use when the user wants to add practice-exam questions to the game's question bank, asks to import or upload a practice-exam JSON file, to process, classify, simplify or "adapt to the game" new questions, to resume or check an import job, or to apply a changed prompt or catalog to stored questions. Runs the ingest end to end through the local API (dry run, import, job, report) and says what to do for each kind of finding. Not for looking up or explaining a question (use the question-answer skills).
+description: Use when the user wants to add practice-exam questions to the game's question bank, asks to import or upload a practice-exam JSON file, to process, classify, simplify or "adapt to the game" new questions, to resume or check an import job, or to apply a changed prompt or catalog to stored questions. Runs the ingest end to end through the local API (dry run, import, job, report) and says what to do for each kind of finding. Not for looking up or explaining a question (use the `claude-exam-vault` MCP server).
 ---
 
 # Ingest practice-exam questions
 
 One upload does everything for a new question: learning objectives, its place in the
-game's story, its decomposition (with semantic parts and visual entities built from it),
-the story line shown before it (the beat, written without the key), icons, the flow
-shown before answering, the resolution shown after (with a story consequence and an
-impact per answer), the strategies played out (what the player lives through when
-trying each answer), and last the game document the game serves (`compose`: the
-question as briefing, ask, tools, map and outcomes, put together in code). Your job is
+game's story, its decomposition and what is built on it (visual entities, background
+facts, an analogy, the briefing), the story line shown before it (the beat, written
+without the key), the flow shown before answering and each answer's steps, the
+resolution shown after (with a story consequence and an impact per answer), the
+strategies played out (what the player lives through when trying each answer), the
+keyword highlights, and last the game document the game serves (`compose`: the
+question as briefing, ask, tools, map and outcomes, put together in code, every icon
+drawn from the entity catalog). Your job is
 to run it, read the report, and fix what the report names. Do not hand-write
 records for questions: if the pipeline cannot do something, the fix is a catalog or a
 prompt, so the next upload needs no hand work either.
@@ -51,7 +53,7 @@ Nothing is stored. Read the result before going on:
 | Field | Meaning | What to do |
 |---|---|---|
 | `new` / `duplicates` | Questions that would be stored / that the bank already holds (same text and answers) | Nothing. Uploading a file twice is safe. |
-| `unplayable` | Not pick-one with 2-4 answers | Nothing. They are stored for the study routes; the game leaves them out. Tell the user the count. |
+| `unplayable` | Questions the game cannot serve: no valid answer key, or more answers than the game lays out (`game.domain.is_playable`) | Nothing. They are stored for the study routes; the game leaves them out. Tell the user the count. |
 | `chapters`, `without_scenario` | New questions per chapter, and how many have no `SCENARIO:` paragraph | Nothing. The story step picks a chapter for those without a paragraph. |
 | `unknown_scenarios` | Scenario paragraphs no chapter claims | Step 2 before importing, or import now and do step 2 afterwards. |
 | `unknown_sections` | Sections without learning objectives | Step 3, same choice. |
@@ -61,8 +63,10 @@ Nothing is stored. Read the result before going on:
 After the import (the script reads stored questions): `uv run python scripts/propose_scenarios.py`
 prints each unclaimed paragraph, its question count, sample questions and a
 `ScenarioDef(...)` skeleton. Add a chapter to `src/claude_exam/api/scenario_catalog.py`:
-a team of the same company wanting that system, an intro in the company's words, two
-named people in `cast`, and a `marker` (lower-case words of the paragraph found in no
+a team of the same company wanting that system, an intro in the company's words, an
+empty `cast` (chapters get people only once characters are designed; a cast puts names
+into the story, beat and resolution prompts and outdates that chapter's records), and a
+`marker` (lower-case words of the paragraph found in no
 other). Show the user the new chapter; it is theirs to approve. Other chapters are not
 redone.
 
@@ -102,8 +106,8 @@ the job polling below; the report of step 6 counts the held questions.
 ### The job
 
 It returns `job_id`. Poll `GET /examination/jobs/<job_id>` until `status` is `completed`
-or `failed` (about 25 seconds per question with the default three at a time; eight
-model calls each, more when a gate asks for a repair; the compose step makes none). In the job: `succeeded`, `failed`, `stages_failed` (failures per step) and
+or `failed` (about 25 seconds per question with the default three at a time; about a
+dozen model calls each, more when a gate asks for a repair; entities, briefing and compose make none). In the job: `succeeded`, `failed`, `stages_failed` (failures per step) and
 `errors` (question, step, status, detail).
 
 - 422 errors are the catalog gaps of steps 2 and 3. Fix the catalog, then step 5. A 422
@@ -183,7 +187,8 @@ export. Once the job is done, bring the new questions into the study vault
 2. Follow the vault's own `CLAUDE.md`, the **Ingest** workflow: `new_from_raw.py`,
    `build_wiki.py`, then the `problem-linker` skill to put the new questions into problems,
    then the `duplicate-patterns` skill (near-duplicates, recurring wrong beliefs, what sets
-   the siblings in a hub apart).
+   the siblings in a hub apart), then `capability-map` (place new or renamed hubs) and
+   `entity-linker` (link the new cards' cast and actions to the entity catalog).
 3. The pass ends with `push_findings.py` (dry run first) and `export_raw.py` again. That
    stores the titles, tags and problems (with the hubs' synthesis) in the database, so the next import starts from
    them.

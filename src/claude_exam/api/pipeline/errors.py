@@ -38,6 +38,14 @@ class NeedsStep(ApiError):
     detail = "run the step this one needs first"
 
 
+class StepDisabled(ApiError):
+    """The step is switched off (`PIPELINE_DISABLED_STEPS`)."""
+
+    status_code = 409
+    code = "step_disabled"
+    detail = "this step is switched off (PIPELINE_DISABLED_STEPS)"
+
+
 class JobRunning(ApiError):
     """A route that asks the model on its own shares the job lock: while a job runs it
     answers this instead of waiting."""

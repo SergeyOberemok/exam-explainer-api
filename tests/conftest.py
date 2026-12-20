@@ -15,7 +15,15 @@ from claude_exam.api.dependencies import (
     get_async_story_collection,
 )
 from claude_exam.api.main import app
+from claude_exam.api.pipeline import hold
 from claude_exam.api.security import ALL_RATE_LIMITS
+
+
+@pytest.fixture(autouse=True)
+def every_step_on(monkeypatch):
+    """Tests run every pipeline step, whatever `PIPELINE_DISABLED_STEPS` the machine sets;
+    a test of the switch sets `hold.DISABLED` itself."""
+    monkeypatch.setattr(hold, "DISABLED", frozenset())
 
 
 @pytest.fixture(autouse=True)

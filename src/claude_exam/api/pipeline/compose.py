@@ -346,7 +346,9 @@ def compose(
         fail=lines["fail"],
         resolution_flow=drawn(game_flow(resolution.flow.model_dump())),
         analogy=_shown_payoff(decomposition, briefing),
-        highlights=read_highlights(decomposition),
+        # Left out while the keywords step is switched off (`hold.DISABLED`); the stored
+        # phrases stay on the decomposition record.
+        highlights=[] if hold.is_disabled("highlights") else read_highlights(decomposition),
     )
     # Without a payoff or keywords the key is dumped as before they existed, so the
     # documents of questions without them keep their input key (`key_of`).

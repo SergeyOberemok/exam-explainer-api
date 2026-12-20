@@ -5,6 +5,8 @@ description: Use when the user wants a question's keywords highlighted, re-highl
 
 # Keyword highlighter
 
+> **Switched off since 2026-12-20** (`PIPELINE_DISABLED_STEPS`, default `highlights`; `.claude/rules/highlights.md`): no job runs the step, its routes answer 409 `step_disabled` and the game shows no keywords. Run this skill only after the user turns the step back on (`PIPELINE_DISABLED_STEPS=` in `.env`, restart the API).
+
 A question's **keywords** are the few phrases that tie its decisive fact (the defect,
 constraint, observed state or value the correct answer turns on) to what resolves it (the
 mechanism or setting in the explanation, feedback, resolution or correct answer). They are

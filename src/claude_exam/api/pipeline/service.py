@@ -17,6 +17,7 @@ from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
 from claude_exam.api.pipeline import hold
 from claude_exam.api.pipeline.batch import run_simplification_job, run_step
+from claude_exam.api.pipeline.errors import StepDisabled
 from claude_exam.api.pipeline.jobs import JobRepository
 from claude_exam.api.pipeline.stages import missing_stages
 from claude_exam.api.pipeline.stores import Stores
@@ -111,7 +112,10 @@ class PipelineService:
     ):
         """Run one step for one question now (the single-step routes) and return what it
         stored. The caller holds the job lock. A step built in code (entities, briefing,
-        compose) ignores the model arguments."""
+        compose) ignores the model arguments. 409 `step_disabled` for a step switched off
+        (`hold.DISABLED`)."""
+        if hold.is_disabled(stage):
+            raise StepDisabled(f"step {stage!r} is switched off (PIPELINE_DISABLED_STEPS)")
         return await run_step(stage, self.llm, self.stores, doc, model_id, max_tokens)
 
     async def backfill(
@@ -129,7 +133,10 @@ class PipelineService:
         """Start a `mode` job for the stored questions matching `query` (held ones only
         with `include_manual`; with `decomposed_only`, only questions with a
         decomposition record). With `only_missing`, only those that still need a step of
-        `mode` (`missing_stages`). At most `limit` questions."""
+        `mode` (`missing_stages`). At most `limit` questions. A mode named after a step
+        switched off (`hold.DISABLED`) is 409 `step_disabled`."""
+        if hold.is_disabled(mode):
+            raise StepDisabled(f"step {mode!r} is switched off (PIPELINE_DISABLED_STEPS)")
         question_ids: list[ObjectId] = []
         async for doc in self._candidates(query or {}, include_manual, decomposed_only):
             if only_missing and not await missing_stages(mode, self.stores, doc):

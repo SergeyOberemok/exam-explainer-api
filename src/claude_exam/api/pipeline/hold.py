@@ -30,6 +30,45 @@ OPTIONAL_STAGES: frozenset[str] = frozenset(
 )
 
 
+
+
+def parse_disabled(value: str) -> frozenset[str]:
+    """The steps a `PIPELINE_DISABLED_STEPS` value names; ValueError for a step that is
+    not optional (a required one would leave the game document without its inputs)."""
+    names = frozenset(s.strip() for s in value.split(",") if s.strip())
+    wrong = names - OPTIONAL_STAGES
+    if wrong:
+        raise ValueError(
+            f"PIPELINE_DISABLED_STEPS may name only optional steps "
+            f"({', '.join(sorted(OPTIONAL_STAGES))}), got {', '.join(sorted(wrong))}"
+        )
+    return names
+
+
+def _from_settings() -> frozenset[str]:
+    from claude_exam.api.config import get_settings
+
+    try:
+        value = get_settings().pipeline_disabled_steps
+    except Exception:  # no settings (a script or test without .env): the default
+        value = "highlights"
+    return parse_disabled(value)
+
+
+# Optional steps switched off (`Settings.pipeline_disabled_steps`, read once). Read it as
+# `hold.DISABLED` (not imported by name) so tests can replace it.
+DISABLED: frozenset[str] = _from_settings()
+
+
+def is_disabled(stage: str) -> bool:
+    return stage in DISABLED
+
+
+def enabled(stages):
+    """`stages` without the switched-off ones, in order."""
+    return tuple(s for s in stages if s not in DISABLED)
+
+
 def is_held(doc: dict) -> bool:
     return doc.get(FIELD) == MANUAL
 

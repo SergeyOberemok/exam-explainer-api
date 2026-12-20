@@ -9,6 +9,7 @@ from claude_exam.api.errors import ApiError
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import ModelId
 from claude_exam.api.logging_config import bind, clip
+from claude_exam.api.pipeline import hold
 from claude_exam.api.pipeline.errors import MissingInput
 from claude_exam.api.pipeline.hold_service import HoldService
 from claude_exam.api.pipeline.jobs import JobRepository
@@ -102,7 +103,8 @@ async def _process(
     """Run the steps of `mode` for one question and record the outcome on the job.
     Never raises. Returns whether anything was stored or was already there."""
     question_id = str(object_id)
-    stages = stages or STAGES[mode]
+    # A step switched off (`hold.DISABLED`) is not run, even when named.
+    stages = hold.enabled(stages or STAGES[mode])
     stored = skipped = 0
     blocked: set[JobStage] = set()
     errors: list[dict] = []
@@ -242,7 +244,7 @@ async def run_simplification_job(
                 model_id,
                 only_missing,
                 concurrency,
-                ",".join(stages or STAGES[mode]),
+                ",".join(hold.enabled(stages or STAGES[mode])),
             )
         async with lock:
             with bind(job_id=job_id):

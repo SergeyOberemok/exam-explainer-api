@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     # Questions a pipeline job sends to ICA at the same time. Lower it when ICA
     # answers with rate limits; 1 processes one question after the other.
     pipeline_concurrency: int = 3
+    # Optional pipeline steps switched off (comma list; `pipeline.hold.OPTIONAL_STAGES`
+    # only): no job runs them, the reports show them "off" and compose leaves out what
+    # they stored. Their stored results stay. "" turns every step on.
+    pipeline_disabled_steps: str = "highlights"
     # Logging of the `claude_exam` loggers (`logging_config.configure_logging`): stdout,
     # text lines or JSON lines.
     log_level: str = "INFO"

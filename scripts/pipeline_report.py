@@ -52,7 +52,7 @@ from claude_exam.api.pipeline.highlights import (
 )
 from claude_exam.api.pipeline.playout import playout_warnings
 from claude_exam.api.pipeline.question_view import key_free
-from claude_exam.api.pipeline.stages import STAGES
+from claude_exam.api.pipeline.stages import STAGES, stages_of
 from claude_exam.api.scenario_catalog import unknown_paragraph
 from claude_exam.api.schemas.decomposition import BackgroundCheck, DecisionFlow, OptionFlows, Playout
 
@@ -235,14 +235,16 @@ def main() -> int:
     print(f"  {'step':<16}{'current':>9}{'outdated':>10}{'missing':>9}")
     for stage in REPORTED:
         c = states[stage]
-        print(f"  {stage:<16}{c['current']:>9}{c['outdated']:>10}{c['missing']:>9}")
+        off = "   off (PIPELINE_DISABLED_STEPS)" if hold.is_disabled(stage) else ""
+        print(f"  {stage:<16}{c['current']:>9}{c['outdated']:>10}{c['missing']:>9}{off}")
     print("\n  difficulty: " + ", ".join(f"{d or 'untagged'}: {difficulty[d]}" for d in (1, 2, 3, 0)))
     print(f"  questions with background facts: {with_background}")
     print(f"  questions with an analogy: {with_analogy}")
     print(f"  questions with keywords: {with_highlights}")
     print("  flow views: " + (", ".join(f"{v} {c}" for v, c in views.most_common()) or "(none)"))
 
-    todo = sum(states[s]["outdated"] + states[s]["missing"] for s in STAGES["full"])
+    # A step switched off (`hold.DISABLED`) is never run, so it is no work to do.
+    todo = sum(states[s]["outdated"] + states[s]["missing"] for s in stages_of("full"))
     print("\nNEEDS WORK")
     print(f"  game steps to run (POST /examination/pipeline/backfill): {todo}")
     for part, count in uncomposed.most_common():

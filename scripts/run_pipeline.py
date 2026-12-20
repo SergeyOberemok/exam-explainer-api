@@ -56,7 +56,7 @@ from claude_exam.api.pipeline.jobs import JobRepository
 from claude_exam.api.pipeline.option_flows import as_flow
 from claude_exam.api.pipeline.preview import Result, run_dry
 from claude_exam.api.pipeline.service import PipelineService
-from claude_exam.api.pipeline.stages import STAGES
+from claude_exam.api.pipeline.stages import STAGES, stages_of
 from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.questions.normalization import clean_plain, clean_question
 from claude_exam.api.schemas.jobs import JobMode, JobStage
@@ -76,7 +76,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--out")
     args = parser.parse_args(argv)
     known = set(get_args(JobStage))
-    args.stage_list = tuple(s.strip() for s in args.stages.split(",") if s.strip()) or STAGES[args.mode]
+    args.stage_list = tuple(s.strip() for s in args.stages.split(",") if s.strip()) or stages_of(args.mode)
     unknown = [s for s in args.stage_list if s not in known]
     if unknown:
         parser.error(f"unknown stage(s): {', '.join(unknown)}; known: {', '.join(sorted(known))}")

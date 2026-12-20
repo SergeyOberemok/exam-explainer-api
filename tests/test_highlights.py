@@ -318,3 +318,55 @@ def test_near_duplicate_notes_are_left_out_of_the_contrast():
     assert highlights.contrast_of([{"title": "H", "synthesis": synthesis}], "Deny wins") == [
         "This question: a bare deny. → Keep it."
     ]
+
+
+# ---------- switched off (`PIPELINE_DISABLED_STEPS`) ----------
+
+
+def test_only_optional_steps_can_be_switched_off():
+    from claude_exam.api.pipeline import hold
+
+    assert hold.parse_disabled(" highlights , ") == {"highlights"}
+    assert hold.parse_disabled("") == frozenset()
+    with pytest.raises(ValueError, match="resolve"):
+        hold.parse_disabled("highlights,resolve")
+
+
+@pytest.mark.anyio
+async def test_a_switched_off_step_is_not_run_not_needed_not_composed_and_refused(monkeypatch):
+    import asyncio
+
+    from claude_exam.api.pipeline import hold
+    from claude_exam.api.pipeline.errors import StepDisabled
+    from claude_exam.api.pipeline.jobs import JobRepository
+    from claude_exam.api.pipeline.service import PipelineService
+    from claude_exam.api.pipeline.stages import missing_stages, stages_of
+
+    # Stored with the step on: the record keeps its phrases.
+    q, mongo, _, job = await _full()
+    db = mongo.get_default_database()
+    phrases = db["question_decomposition"].docs[0]["highlights"]["phrases"]
+    assert phrases
+
+    monkeypatch.setattr(hold, "DISABLED", frozenset({"highlights"}))
+    assert "highlights" not in stages_of("full")
+    assert stages_of("highlights") == ("compose",)
+    # Outdating the keywords leaves nothing to do but compose (which now drops them).
+    db["question_findings"].docs[0]["title"] = "Renamed"
+    stores = Stores.from_db(db)
+    assert await missing_stages("full", stores, q) == ["compose"]
+
+    script = ScriptedIca()
+    job = await run_job(mongo, script, [q["_id"]], "full", only_missing=True)
+    assert (job.failed, job.errors) == (0, [])
+    assert "highlights" not in script.calls
+    doc = db["game_question"].docs[0]
+    assert "highlights" not in doc["key"]
+    assert db["question_decomposition"].docs[0]["highlights"]["phrases"] == phrases
+    assert await missing_stages("full", stores, q) == []
+
+    service = PipelineService(stores, JobRepository.from_db(db), script, asyncio.Semaphore(1))
+    with pytest.raises(StepDisabled):
+        await service.run_step("highlights", q)
+    with pytest.raises(StepDisabled):
+        await service.backfill("highlights", "claude-sonnet-5-5", label="x")

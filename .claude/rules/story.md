@@ -2,6 +2,8 @@
 paths:
   - "src/claude_exam/api/pipeline/story.py"
   - "src/claude_exam/api/pipeline/beat.py"
+  - "src/claude_exam/api/pipeline/frame.py"
+  - "tests/test_frame.py"
   - "src/claude_exam/api/scenario_catalog.py"
   - "scripts/load_story_seed.py"
   - "scripts/sync_story_seed.py"
@@ -12,6 +14,9 @@ paths:
 ---
 
 ## The game's story (main scenario)
+
+- **Since 2026-12-20 the story and beat steps are switched off; the `frame` step places and introduces each question** (the user's choice: the win / fail lines were barely read, and the chapter text in the prompts reran steps on every chapter move or reskin). `api/pipeline/frame.py` (key-free, one call, after the briefing in `full` and `decompose`; mode `frame` = `frame, compose`; `POST /examination/frame/backfill`, `POST /examination/{id}/frame`): from `KeyFreeQuestion` (stem and answers), the stage list and, for a question without a scenario paragraph (`story.needs_chapter_pick`), the paragraph chapters' keys and markers, never the company, an intro or other skin text, it returns `FrameReply {stage, beat}` (`FramePickReply` adds `scenario`); gate `frame_errors` (a known stage and chapter, plus `beat.beat_errors`: one line, no widened fact, `leaks.leak_errors` with the decomposition). `frame_and_store` writes the `question_story` record: a usable one (`usable_story`) keeps its `stage`, `order`, `origin` and a model-picked chapter, gets the `beat`, and has its chapter set again from the text or the hub's domain (`story.record_fields`); without one it creates a record with `origin: "frame"`, the frame's stage and chapter and `order` `ICA_ORDER` plus the objectives' difficulty. Fields `beat`, `frame_ica`, `frame_input_key`; the key covers the messages, `leaks.terms_key` and the chapter placed by domain (`chapter:<key>`), so a hub moved to another domain frames the question again. A seed record with a beat is current as it is (`keys.is_current`). `QuestionStory.win` / `fail` default to "" and `scripts/prune_step_data.py` removes them with the story and beat steps' calls; `sync_story_seed.py` then keeps the seed file's own lines. `story_coverage.py` checks the frame instead of the story while the story is off. The sections below describe the switched-off steps as they were. Tests: `tests/test_frame.py`.
+
 
 The game frames the bank as one story: the player is the Claude architect of one company, each exam scenario is a chapter, and every chapter has the same five stages. A chapter's stage is one stop on the game's (planned) map.
 

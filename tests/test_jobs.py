@@ -424,6 +424,7 @@ class ScriptedIca(OverIca):
         objectives=(),
         story=(),
         beat=(),
+        frame=(),
         decompose=(),
         flow=(),
         resolve=(),
@@ -440,6 +441,7 @@ class ScriptedIca(OverIca):
             "objectives": list(objectives),
             "story": list(story),
             "beat": list(beat),
+            "frame": list(frame),
             "decompose": list(decompose),
             "flow": list(flow),
             "resolve": list(resolve),
@@ -458,6 +460,10 @@ class ScriptedIca(OverIca):
 
     def default(self, kind, prompt, system):
         letters, correct = answer_letters(prompt)
+        if kind == "frame":
+            # The chapter only when the prompt asks for one (no scenario paragraph).
+            picked = {"scenario": "support"} if '"scenario":' in system else {}
+            return {**picked, "stage": "build", "beat": "The team cannot agree on a working mode."}
         if kind == "decompose":
             return decomposition_reply(len(letters), states=prompt_values(prompt))
         if kind == "flow":
@@ -495,6 +501,7 @@ class ScriptedIca(OverIca):
             else "icons" if "icon catalog" in system
             else "objectives" if "learning objective" in system
             else "story" if "story of a quiz game" in system
+            else "frame" if "You frame one multiple-choice" in system
             else "beat" if "the line shown just BEFORE" in system
             else None
         )
@@ -544,7 +551,7 @@ async def test_decompose_mode_stores_parts_entities_flow_and_resolution():
     mongo, ica = FakeMongo([q]), ScriptedIca(decompose=[reply(decomposition_with_plan_mode())])
     job = await run_job(mongo, ica, [q["_id"]], "decompose")
     # No icon call: compose draws every icon from the entity catalog.
-    assert ica.calls == ["decompose", "background", "analogy", "flow", "option_flows", "resolve", "playout", "highlights"]
+    assert ica.calls == ["decompose", "background", "analogy", "frame", "flow", "option_flows", "resolve", "playout", "highlights"]
     assert (job.mode, job.status, job.succeeded, job.failed) == ("decompose", "completed", 1, 0)
     record = await decomposed(mongo, q)
     # Parts and entities are built in code: no call of their own.
@@ -834,7 +841,7 @@ def test_an_import_takes_its_kind_from_the_uploader_or_the_file_name():
 @pytest.mark.parametrize(
     ("params", "calls"),
     [
-        ({}, ["objectives", "story", "decompose", "background", "analogy", "beat", "flow", "option_flows", "resolve", "playout", "highlights"]),
+        ({}, ["objectives", "story", "decompose", "background", "analogy", "frame", "beat", "flow", "option_flows", "resolve", "playout", "highlights"]),
         ({"simplify": "false"}, []),
     ],
 )

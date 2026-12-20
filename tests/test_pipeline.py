@@ -33,7 +33,7 @@ from claude_exam.api.scenario_catalog import BY_KEY, PARAGRAPH_SCENARIOS
 pytestmark = pytest.mark.anyio
 # The ICA calls of a "full" job (the parts and entities are built from the
 # decomposition in code and the game document is composed in code, so they make no call).
-FULL = ["objectives", "story", "decompose", "background", "analogy", "beat", "flow", "option_flows", "resolve", "playout", "highlights"]
+FULL = ["objectives", "story", "decompose", "background", "analogy", "frame", "beat", "flow", "option_flows", "resolve", "playout", "highlights"]
 
 
 @pytest.fixture
@@ -101,8 +101,8 @@ async def test_a_failed_step_does_not_stop_the_steps_that_do_not_need_it():
     job = await run_job(mongo, ica, [q["_id"]], "full")
     assert ica.calls == ["decompose", "background", "analogy", "flow", "option_flows", "resolve", "playout", "highlights"]
     assert (job.status, job.failed) == ("completed", 1)
-    assert job.stages_failed == {"objectives": 1, "story": 1, "compose": 1}
-    assert [e.status_code for e in job.errors] == [422, 422, 422]
+    assert job.stages_failed == {"objectives": 1, "story": 1, "frame": 1, "compose": 1}
+    assert [e.status_code for e in job.errors] == [422, 422, 422, 422]
 
     # Without a decomposition there is no flow or resolution; the beat does not
     # need one.

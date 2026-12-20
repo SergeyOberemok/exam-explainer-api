@@ -28,6 +28,10 @@ from claude_exam.api.schemas.jobs import JobMode, JobStage
 # the strategies continues it, and the keywords (`highlights.py`) are picked from
 # all of it. The last step
 # composes the game document (`compose.py`) from all of them.
+# Since 2026-12-20 the story, beat, resolve, play-out and keyword steps are switched off
+# (`PIPELINE_DISABLED_STEPS`, `stages_of`): the frame (`frame.py`, key-free, after the
+# decomposition its leak gate reads and the objectives whose difficulty orders a new
+# record) writes the beat and the place in the story instead.
 STAGES: dict[JobMode, tuple[JobStage, ...]] = {
     "full": (
         "objectives",
@@ -39,6 +43,7 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
         "analogy",
         "analogy_payoff",
         "briefing",
+        "frame",
         "beat",
         "flow",
         "option_flows",
@@ -56,6 +61,7 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
         "analogy",
         "analogy_payoff",
         "briefing",
+        "frame",
         "flow",
         "option_flows",
         "resolve",
@@ -95,6 +101,9 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
     "objectives": ("objectives",),
     "story": ("story", "beat"),
     "beat": ("beat",),
+    # The frame (key-free: the beat and the place in the story, `frame.py`), then the
+    # game document. It replaces the story and beat steps, switched off since 2026-12-20.
+    "frame": ("frame", "compose"),
 }
 
 

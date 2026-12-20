@@ -19,7 +19,7 @@ from typing import NamedTuple
 
 from claude_exam.api import entity_catalog
 from claude_exam.api.errors import ApiError
-from claude_exam.api.game.domain import answers_of, correct_indices, story_of
+from claude_exam.api.game.domain import answers_of, correct_indices, difficulty_of, story_of
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.pipeline.analogy import analogy_item
 from claude_exam.api.pipeline.analogy_payoff import payoff_item, read_payoff
@@ -42,6 +42,7 @@ from claude_exam.api.pipeline.decompose import (
 from claude_exam.api.pipeline.entities import derive_entities, stored_entities, with_picks
 from claude_exam.api.pipeline.errors import NeedsStep, NotProcessable
 from claude_exam.api.pipeline.flow import flow_item, leak_warning, mermaid
+from claude_exam.api.pipeline.frame import frame_item, placement
 from claude_exam.api.pipeline.option_flows import (
     as_flow,
     option_flows_item,
@@ -339,6 +340,22 @@ async def _beat(c: DryCall):
     return meta
 
 
+async def _frame(c: DryCall):
+    # The beat and, without a stored story record, the place this run gives the question
+    # (`frame.placement`; a chapter placed by domain is left out: the dry run does not
+    # read the hubs), which a dry compose then uses.
+    framed, meta = await frame_item(c.llm, c.doc, c.model, decomposition=c.result.decomposition)
+    c.result.beat = framed["beat"]
+    c.story["beat"] = framed["beat"]
+    if c.story_record is None:
+        c.story["stage"] = framed["stage"]
+        c.story["framed_record"] = {
+            **placement(c.doc, None, framed, difficulty=difficulty_of(c.objectives_record)),
+            "beat": framed["beat"],
+        }
+    return meta
+
+
 async def _flow(c: DryCall):
     r = c.result
     need(r.decomposition, "a decomposition")
@@ -398,7 +415,7 @@ async def _compose(c: DryCall):
     # From the pieces of this run and the stored objectives and story (with the beat
     # this run wrote, if it wrote one).
     r = c.result
-    story_for = c.story_record
+    story_for = c.story_record or c.story.get("framed_record")
     if c.story_record is not None and r.beat is not None:
         story_for = {**c.story_record, "beat": r.beat}
     game, r.game_missing = compose_document(
@@ -425,6 +442,7 @@ _DRY = {
     "analogy": _analogy,
     "analogy_payoff": _analogy_payoff,
     "briefing": _briefing,
+    "frame": _frame,
     "beat": _beat,
     "flow": _flow,
     "option_flows": _option_flows,

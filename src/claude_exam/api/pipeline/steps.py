@@ -30,6 +30,7 @@ from claude_exam.api.pipeline import (
     decompose,
     entities,
     flow,
+    frame,
     highlights,
     objectives,
     option_flows,
@@ -186,6 +187,26 @@ async def _run_playout(call: StepCall):
     )
 
 
+def _frame_key(doc: dict, records: Records) -> str | None:
+    return frame.input_key(
+        doc, decompose.read_decomposition(records.decomposition, doc), _story_chapter(doc, records)
+    )
+
+
+async def _run_frame(call: StepCall):
+    records = await call.stores.records.load(call.question_id)
+    return await frame.frame_and_store(
+        call.llm,
+        call.stores.story,
+        call.doc,
+        call.model_id,
+        call.max_tokens,
+        decomposition=decompose.read_decomposition(records.decomposition, call.doc),
+        chapter=_story_chapter(call.doc, records),
+        difficulty=difficulty_of(records.objectives),
+    )
+
+
 def _highlights_key(doc: dict, records: Records, found: QuestionDecomposition) -> str | None:
     return highlights.input_key(
         doc,
@@ -262,6 +283,17 @@ _STEPS = (
         ),
         run=_run_beat,
         needs="story",
+    ),
+    Step(
+        # The beat and the place in the story (key-free), on the story record; it
+        # replaces the story and beat steps (switched off since 2026-12-20).
+        "frame",
+        "story",
+        "frame_input_key",
+        result=lambda r: (r.story or {}).get("frame_input_key"),
+        expected=_frame_key,
+        run=_run_frame,
+        needs="decompose",
     ),
     Step(
         "decompose",

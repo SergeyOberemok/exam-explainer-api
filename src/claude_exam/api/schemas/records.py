@@ -60,9 +60,12 @@ class QuestionStory(BaseModel):
     # Shown before the question: hand-written in a seed record, else written by the
     # key-free beat step (`beat.py`); "" until then (writing the story clears it).
     beat: str = ""
-    win: str
-    fail: str
-    origin: Literal["seed", "ica"]
+    # Shown after a correct / wrong answer; written by the story step, switched off and
+    # pruned since 2026-12-20 ("" then).
+    win: str = ""
+    fail: str = ""
+    # "frame": created by the frame step (`frame.py`) for a question without a record.
+    origin: Literal["seed", "ica", "frame"]
     # `step_key.py`: what a model-written record was written from (None for a seed).
     input_key: str | None = None
     # None for a seed record.
@@ -70,5 +73,9 @@ class QuestionStory(BaseModel):
     # The beat step's call and input key (None for a seed beat and before it ran).
     beat_ica: CallMeta | None = None
     beat_input_key: str | None = None
+    # The frame step's call and input key (`frame.py`: the beat and, for a new record,
+    # the stage), None before it ran.
+    frame_ica: CallMeta | None = None
+    frame_input_key: str | None = None
     created_at: datetime
     updated_at: datetime

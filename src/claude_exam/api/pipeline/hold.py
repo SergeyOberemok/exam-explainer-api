@@ -16,8 +16,15 @@ HELD: dict = {FIELD: MANUAL}
 # Steps of the "full" job a held question may still lack when it is released: the
 # play-out, the keywords, the answer steps, the background, the analogy with its payoff and the visual
 # entities, which the game document (`compose.py`, the last step) can do without. It needs every other one.
+# The story, beat and resolution are listed too: since 2026-12-20 they can be switched off
+# (the frame step writes the story record, compose builds the verdicts from the key), and
+# a held question is released without them only while they are off (an "on" step stays
+# needed by compose).
 OPTIONAL_STAGES: frozenset[str] = frozenset(
     {
+        "story",
+        "beat",
+        "resolve",
         "playout",
         "option_flows",
         "background",
@@ -28,8 +35,6 @@ OPTIONAL_STAGES: frozenset[str] = frozenset(
         "highlights",
     }
 )
-
-
 
 
 def parse_disabled(value: str) -> frozenset[str]:
@@ -45,13 +50,17 @@ def parse_disabled(value: str) -> frozenset[str]:
     return names
 
 
+# The user's choice (2026-12-20): the steps whose results were barely read are off.
+DEFAULT_DISABLED = "highlights,story,beat,resolve,playout"
+
+
 def _from_settings() -> frozenset[str]:
     from claude_exam.api.config import get_settings
 
     try:
         value = get_settings().pipeline_disabled_steps
     except Exception:  # no settings (a script or test without .env): the default
-        value = "highlights"
+        value = DEFAULT_DISABLED
     return parse_disabled(value)
 
 

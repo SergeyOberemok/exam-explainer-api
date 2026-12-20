@@ -1,5 +1,8 @@
 """Highlight each question note's keywords (`==...==`) from its raw export.
 
+Retired since 2026-12-20: the keywords step is switched off and its phrases were removed
+(`prune_step_data.py`), so `raw/` carries none and a run only clears old marks.
+
 Usage: python -I scripts/apply_highlights.py [vault] [--only ID[,ID...]] [--dry-run] [--check]
 (vault defaults to VAULT_PATH, else ../claude-exam-questions)
 

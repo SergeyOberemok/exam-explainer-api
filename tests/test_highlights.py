@@ -328,8 +328,14 @@ def test_only_optional_steps_can_be_switched_off():
 
     assert hold.parse_disabled(" highlights , ") == {"highlights"}
     assert hold.parse_disabled("") == frozenset()
-    with pytest.raises(ValueError, match="resolve"):
-        hold.parse_disabled("highlights,resolve")
+    # The steps whose results were barely read can go too (2026-12-20); the frame, the
+    # objectives (the knowledge graph reads them) and what compose builds on cannot.
+    assert hold.parse_disabled(hold.DEFAULT_DISABLED) == {
+        "highlights", "story", "beat", "resolve", "playout"
+    }
+    for required in ("frame", "objectives", "decompose", "flow", "briefing", "compose"):
+        with pytest.raises(ValueError, match=required):
+            hold.parse_disabled(f"highlights,{required}")
 
 
 @pytest.mark.anyio

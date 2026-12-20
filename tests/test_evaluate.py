@@ -232,9 +232,9 @@ def test_a_persisted_run_that_completes_the_steps_releases_the_question():
         "analogy",
         "analogy_payoff",
         "briefing",
+        "frame",
         "beat",
         "flow",
-        "option_flows",
     ]
     client.post(url, json={"stages": missing, "persist": True})
     assert "pipeline_mode" not in exam[0]

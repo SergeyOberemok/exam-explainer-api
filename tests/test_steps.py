@@ -30,6 +30,7 @@ def test_what_a_step_needs_comes_before_it_in_the_full_job():
 def test_the_job_and_the_keys_read_the_table():
     assert batch._NEEDS == {
         "beat": "story",
+        "frame": "decompose",
         "entities": "decompose",
         "background": "decompose",
         "background_check": "background",

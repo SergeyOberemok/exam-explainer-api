@@ -459,7 +459,7 @@ async def test_decompose_job_stores_flow_and_resolution_and_resumes():
     q = review_question()
     mongo, ica = FakeMongo([q]), ScriptedIca(flow=[ApiError("x")])
     job = await run_job(mongo, ica, [q["_id"]], "decompose")
-    assert ica.calls == ["decompose", "background", "analogy", "flow", "option_flows"] and job.stages_failed == {"flow": 1}
+    assert ica.calls == ["decompose", "background", "analogy", "frame", "flow", "option_flows"] and job.stages_failed == {"flow": 1}
     db = mongo.get_default_database()
     record = await db["question_decomposition"].find_one({"question_id": str(q["_id"])})
     assert record["semantic"]["question_intent"]["question_task"] and record["flow"] is None
@@ -481,12 +481,12 @@ async def test_decompose_job_stores_flow_and_resolution_and_resumes():
     class Spy(ScriptedIca):
         async def chat_model(self, model_id, prompt, system=None, **kwargs):
             system = system or ""
-            kind = "decompose" if "decomposition engine" in system else "flow" if "draw the flow" in system else "steps" if "draw the steps of each answer" in system else "icons" if "icon catalog" in system else "background" if "background knowledge" in system else "analogy" if "everyday analogy" in system else "resolve"
+            kind = "decompose" if "decomposition engine" in system else "flow" if "draw the flow" in system else "steps" if "draw the steps of each answer" in system else "icons" if "icon catalog" in system else "background" if "background knowledge" in system else "analogy" if "everyday analogy" in system else "frame" if "You frame one" in system else "resolve"
             seen.setdefault(kind, prompt)
             return await super().chat_model(model_id, prompt, system=system, **kwargs)
 
     await run_job(FakeMongo([q]), Spy(), [q["_id"]], "decompose")
-    pre_answer = seen["decompose"] + seen["flow"] + seen["steps"] + seen["background"] + seen["analogy"]
+    pre_answer = seen["decompose"] + seen["flow"] + seen["steps"] + seen["background"] + seen["analogy"] + seen["frame"]
     assert "[CORRECT]" not in pre_answer and "Correct. b" not in pre_answer
     assert "[CORRECT]" in seen["resolve"]
 

@@ -34,6 +34,7 @@ The layer that is to turn the bank into a navigable memory palace. The design an
     - 39 of 70 hubs appear in 2+ chapters;
     - only the 360 architect questions have a chapter; the 630 developer questions have none.
 - **Developer chapters (2026-12-20, user's decision: the graph's main purpose is to give every question a chapter; developer questions first, architect later):** 320 of the 630 developer questions sat in hubs with no architect question, so they got new chapters from capability-map domains rather than the 6 existing ones: five groups of neighbouring domains (`scripts/propose_dev_chapters.py`: the domain pairs the graph links through developer questions, Leiden on the domain graph, adjusted by hand; ICA drafted the texts, the user approved them) in `scenario_catalog.DOMAIN_SCENARIOS` (`story.md`).
+- **What the graph reads, kept when the after-answer steps went off (2026-12-20)**: the objectives records (keys, main first: TEACHES; each wrong answer's `confused_with`: CONFUSED_WITH), the story record's `stage` with the chapter (SET_IN, now written by the frame step for new questions), the hubs, `pattern/*` tags, the game documents' catalog entities and the capability map. None of it comes from the resolution, play-out, win / fail lines or keywords, which `scripts/prune_step_data.py` removed.
 - **Next phases:** the ICA `case` step, curated `Wiki/relations.json` with its push, objective tiers, chapter routes, and a next-step route.
 
 Tests: `tests/test_knowledge_graph.py`.

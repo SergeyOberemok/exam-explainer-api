@@ -622,6 +622,53 @@ async def backfill_objectives(
     )
 
 
+@router.post("/frame/backfill", status_code=202)
+async def backfill_frame(
+    pipeline: PipelineServiceDep,
+    model_id: ModelIdQuery = DEFAULT_MODEL,
+    only_missing: Annotated[
+        bool,
+        Query(description="Skip questions whose frame and game document are current"),
+    ] = True,
+    source: SourceQuery = None,
+    limit: LimitQuery = None,
+    include_manual: IncludeManualQuery = False,
+) -> BackfillStarted:
+    """
+    Start a background job (mode "frame") that frames decomposed questions, key-free: the
+    beat shown before the question and, for a question without a usable story record,
+    its stage (and chapter), on its `question_story` record; then composes their game
+    documents. Track it via `GET /examination/jobs/{job_id}`.
+    """
+    return await pipeline.backfill(
+        "frame",
+        model_id,
+        label="frame-backfill",
+        only_missing=only_missing,
+        include_manual=include_manual,
+        query={"source": source} if source else None,
+        limit=limit,
+        decomposed_only=True,
+    )
+
+
+@router.post("/{question_id}/frame")
+async def write_question_frame(
+    doc: ExaminationDocDep,
+    pipeline: PipelineServiceDep,
+    _exclusive: ExclusiveRunDep,
+    model_id: ModelIdQuery = DEFAULT_MODEL,
+    max_tokens: MaxTokensQuery = None,
+) -> QuestionStory:
+    """
+    (Re)frame one question through the model, key-free: the beat shown before it and,
+    without a usable story record, its stage (and chapter), on its `question_story`
+    record (`frame.py`). The leak gate reads the decomposition when there is one. 422
+    for a scenario paragraph no chapter claims; 409 while a job runs.
+    """
+    return await pipeline.run_step("frame", doc, model_id, max_tokens)
+
+
 @router.post("/{question_id}/story")
 async def write_question_story(
     doc: ExaminationDocDep,

@@ -50,9 +50,11 @@ def expected_key(stage: JobStage, doc: dict, records: Records) -> str | None:
 
 def is_current(stage: JobStage, doc: dict, records: Records) -> bool:
     """Whether `stage`'s stored result was written from today's inputs. A seed story
-    record and its beat are current as they are (they were written by hand)."""
+    record and its beat are current as they are (they were written by hand), and so is
+    the frame of a seed record with a beat."""
     seed = (records.story or {}).get("origin") == "seed"
-    if stage == "story" and seed or stage == "beat" and seed and _has_result(stage, records):
+    seed_beat = seed and bool((records.story or {}).get("beat"))
+    if stage == "story" and seed or stage in ("beat", "frame") and seed_beat:
         return True
     stored = stored_key(stage, records)
     return stored is not None and stored == expected_key(stage, doc, records)

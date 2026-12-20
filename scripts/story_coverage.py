@@ -26,6 +26,7 @@ from claude_exam.api.game.domain import (
     objectives_of,
     usable_story,
 )
+from claude_exam.api.pipeline import hold
 from claude_exam.api.pipeline import keys as pipeline_keys
 from claude_exam.api.pipeline.records import Records
 from claude_exam.api.scenario_catalog import (
@@ -89,8 +90,17 @@ def main() -> int:
         nodes[(chapter, record["stage"])] += 1
         origins[record.get("origin")] += 1
         picked += record.get("scenario_origin") == "model"
-        placing = Records(story=record, problems=hubs.get(question_id), capability_map=capability_map)
-        if not pipeline_keys.is_current("story", doc, placing):
+        placing = Records(
+            story=record,
+            problems=hubs.get(question_id),
+            capability_map=capability_map,
+            decomposition=decompositions.get(question_id),
+        )
+        if hold.is_disabled("story"):
+            # The frame step (`frame.py`) writes the beat and places new questions.
+            if not pipeline_keys.is_current("frame", doc, placing):
+                outdated.append(question_id)
+        elif not pipeline_keys.is_current("story", doc, placing):
             outdated.append(question_id)
         elif not pipeline_keys.is_current(
             "beat", doc, Records(story=record, decomposition=decompositions.get(question_id))
@@ -100,7 +110,8 @@ def main() -> int:
     print(
         f"{len(questions)} playable "
         f"questions, {sum(nodes.values())} with a story "
-        f"({origins['seed']} seed, {origins['ica']} written by the model; "
+        f"({origins['seed']} seed, {origins['ica']} written by the story step, "
+        f"{origins['frame']} placed by the frame step; "
         f"{picked} in a chapter the model picked)\n"
     )
     print(f"  {'chapter':<12}" + "".join(f"{s.key:>10}" for s in STAGES) + f"{'total':>8}")

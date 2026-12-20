@@ -25,8 +25,10 @@ class Settings(BaseSettings):
     pipeline_concurrency: int = 3
     # Optional pipeline steps switched off (comma list; `pipeline.hold.OPTIONAL_STAGES`
     # only): no job runs them, the reports show them "off" and compose leaves out what
-    # they stored. Their stored results stay. "" turns every step on.
-    pipeline_disabled_steps: str = "highlights"
+    # they stored. Their stored results stay. "" turns every step on. Default: the
+    # steps whose results were barely read (2026-12-20; the frame step replaces the story
+    # and the beat).
+    pipeline_disabled_steps: str = "highlights,story,beat,resolve,playout"
     # Logging of the `claude_exam` loggers (`logging_config.configure_logging`): stdout,
     # text lines or JSON lines.
     log_level: str = "INFO"

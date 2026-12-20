@@ -16,6 +16,7 @@ from typing import Any, NamedTuple
 from pydantic import ValidationError
 
 from claude_exam.api.game.domain import difficulty_of, story_of
+from claude_exam.api.kinds import has_domain_chapters
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import ModelId
 from claude_exam.api.pipeline import (
@@ -38,6 +39,7 @@ from claude_exam.api.pipeline import (
 )
 from claude_exam.api.pipeline.records import Records
 from claude_exam.api.pipeline.stores import Stores
+from claude_exam.api.scenario_catalog import domain_chapter
 from claude_exam.api.schemas.decomposition import DecisionFlow, QuestionDecomposition
 from claude_exam.api.schemas.jobs import JobStage
 
@@ -131,15 +133,24 @@ async def _place(call: StepCall) -> dict:
     return story_of(call.doc, await call.stores.story.get(call.question_id))
 
 
+def _story_chapter(doc: dict, records: Records) -> str:
+    """The chapter placed by domain the story step gives a question of such a kind
+    (developer questions), from its hubs and the capability map; "" for another kind."""
+    if not has_domain_chapters(doc):
+        return ""
+    return domain_chapter(records.problems, records.capability_map)
+
+
 async def _run_story(call: StepCall):
-    tags = await call.stores.objectives.get(call.question_id)
+    records = await call.stores.records.load(call.question_id)
     return await story.story_and_store(
         call.llm,
         call.stores.story,
         call.doc,
         call.model_id,
         call.max_tokens,
-        difficulty=difficulty_of(tags),
+        difficulty=difficulty_of(records.objectives),
+        chapter=_story_chapter(call.doc, records),
     )
 
 
@@ -238,7 +249,7 @@ _STEPS = (
         "story",
         "input_key",
         result=lambda r: r.story,
-        expected=lambda doc, r: story.input_key(doc),
+        expected=lambda doc, r: story.input_key(doc, _story_chapter(doc, r)),
         run=_run_story,
     ),
     Step(

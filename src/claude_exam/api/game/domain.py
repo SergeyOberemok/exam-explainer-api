@@ -13,7 +13,7 @@ from pydantic import ValidationError
 
 from claude_exam.api.icon_catalog import known as known_icon
 from claude_exam.api.ids import object_id_or_none
-from claude_exam.api.kinds import has_chapters
+from claude_exam.api.kinds import has_chapters, has_domain_chapters
 from claude_exam.api.objective_catalog import known as known_objective
 from claude_exam.api.pipeline import decompose, hold
 from claude_exam.api.scenario_catalog import (
@@ -203,9 +203,14 @@ def chapter_of(original: dict, record: dict | None) -> str:
     """The key of the question's chapter, "" when it has none. A scenario paragraph
     decides it; a question without a paragraph belongs to the chapter its (usable)
     story record names, which the model picked. A paragraph no chapter claims gives
-    none, whatever a record says, and so does a kind without chapters (`kinds.py`)."""
+    none, whatever a record says. A kind with chapters placed by domain (`kinds.py`:
+    developer questions) takes the chapter its usable story record names, which the
+    story step stored from the question's hub and domain; another kind without chapters
+    has none."""
     if not has_chapters(original):
-        return ""
+        if not has_domain_chapters(original):
+            return ""
+        return known_scenario((usable_story(original, record) or {}).get("scenario")) or ""
     scenario = scenario_of(original)
     if scenario is not None:
         return scenario.key

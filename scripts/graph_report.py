@@ -1,0 +1,158 @@
+"""Read-only report on the knowledge graph derived from the stored records.
+
+Builds the graph (`claude_exam.knowledge.graph`) from the playable questions, their
+objectives, story places, tags and drawn entities, the problem hubs and the capability
+map, then prints:
+
+- the graph's size by node kind and edge type;
+- coverage: questions without a hub, a main objective or a chapter;
+- the capability map's domain relations as a prerequisite graph: a cycle, or the tiers
+  and the relations a transitive reduction would drop;
+- Leiden communities on the questions joined by what they share **without** the hubs
+  (main objective, pattern tags, entities), at a few resolutions, against the hubs,
+  domains and chapters (NMI: 1 = the same partition, near 0 = unrelated);
+- per chapter, its stations (hubs with questions in it) and the hubs found in several
+  chapters (the palace's passages);
+- the most frequent objective confusions and hub pairs linked by them (candidates for
+  the `CONTRASTS_WITH` relation proposals).
+
+Usage: uv run python scripts/graph_report.py [DATABASE_URL] [--resolutions 1,2,4]
+                                             [--seed 7] [--top 15] [--check]
+  --check   exit 1 when something needs work: a question without a main objective,
+            or a cycle in the domain relations (questions in no hub are only listed).
+Without DATABASE_URL the one from the environment or `.env` is used. Writes nothing.
+"""
+
+import argparse
+import sys
+from collections import Counter
+
+from pymongo import MongoClient
+
+from claude_exam.api.config import database_url
+from claude_exam.api.game.domain import chapter_of, is_playable, usable_story
+from claude_exam.api.objective_catalog import BY_KEY
+from claude_exam.knowledge import graph as kg
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("database_url", nargs="?")
+    p.add_argument("--resolutions", default="1,2,4")
+    p.add_argument("--seed", type=int, default=7)
+    p.add_argument("--top", type=int, default=15)
+    p.add_argument("--check", action="store_true")
+    return p.parse_args(argv)
+
+
+def load(db) -> kg.GraphInputs:
+    stories = {r["question_id"]: r for r in db["question_story"].find({}, {"ica": 0, "beat_ica": 0})}
+    questions = {}
+    for doc in db["examination"].find():
+        if not is_playable(doc):
+            continue
+        qid = str(doc["_id"])
+        record = stories.get(qid)
+        usable = usable_story(doc, record) or {}
+        questions[qid] = {"chapter": chapter_of(doc, record), "stage": usable.get("stage", "")}
+    entities = {}
+    for d in db["game_question"].find({}, {"question_id": 1, "public.cast.entity": 1, "public.actions.entity": 1}):
+        public = d.get("public") or {}
+        keys = [m.get("entity") for m in (public.get("cast") or []) + (public.get("actions") or [])]
+        entities[d["question_id"]] = [k for k in keys if k]
+    return kg.GraphInputs(
+        questions=questions,
+        objectives={r["question_id"]: r for r in db["question_objectives"].find({}, {"ica": 0})},
+        problems=list(db["problems"].find({}, {"synthesis": 0}).sort("order", 1)),
+        capability_map=db["capability_map"].find_one({"key": "claude"}),
+        tags={r["question_id"]: r.get("tags") or [] for r in db["question_findings"].find({}, {"tags": 1, "question_id": 1})},
+        entities=entities,
+        objective_titles={k: o.title for k, o in BY_KEY.items()},
+    )
+
+
+def title(g, name: str) -> str:
+    return g.nodes[name].get("title", name)
+
+
+def main(argv: list[str]) -> int:
+    args = parse_args(argv)
+    db = MongoClient(database_url(args.database_url)).get_default_database()
+    g = kg.build_graph(load(db))
+    faults = 0
+
+    kinds = Counter(k for _, k in g.nodes(data="kind"))
+    types = Counter(t for _, _, t in g.edges(data="type"))
+    print(f"graph: {g.number_of_nodes()} nodes, {g.number_of_edges()} edges")
+    print("  nodes: " + ", ".join(f"{k} {n}" for k, n in kinds.most_common()))
+    print("  edges: " + ", ".join(f"{t} {n}" for t, n in types.most_common()))
+
+    questions = kg.nodes_of(g, "q")
+    no_hub = [q for q in questions if not kg.targets(g, q, "POSES")]
+    no_obj = [q for q in questions if not kg.targets(g, q, "TEACHES", main=True)]
+    no_chapter = [q for q in questions if kg.question_chapter(g, q) is None]
+    multi_hub = [q for q in questions if len(kg.targets(g, q, "POSES")) > 1]
+    print("\ncoverage")
+    print(f"  questions: {len(questions)}; in 2+ hubs: {len(multi_hub)}; without a chapter: {len(no_chapter)} (developer questions have none)")
+    print(f"  without a hub: {len(no_hub)}  {' '.join(q[2:] for q in no_hub[:10])}")
+    print(f"  without a main objective: {len(no_obj)}  {' '.join(q[2:] for q in no_obj[:10])}")
+    # A question in no hub is only listed (some stay ungrouped by choice), as the push does.
+    faults += bool(no_obj)
+    unplaced = [h for h in kg.nodes_of(g, "hub") if not kg.targets(g, h, "PART_OF")]
+    print(f"  hubs the capability map does not place: {len(unplaced)}")
+
+    print("\ndomain relations as prerequisites (source before the domain that builds on it)")
+    check = kg.dag_check(kg.domain_dag(g))
+    if check["cycle"]:
+        faults += 1
+        print("  CYCLE: " + " -> ".join(title(g, u) for u, _ in check["cycle"]))
+    else:
+        for i, tier in enumerate(check["tiers"]):
+            print(f"  tier {i}: " + ", ".join(title(g, d) for d in tier))
+        for u, v in check["redundant"]:
+            print(f"  redundant (implied by a longer path): {title(g, u)} -> {title(g, v)}")
+
+    hub_labels = {q: h for q in questions if (h := kg.question_hub(g, q))}
+    domain_labels = {}
+    for q, h in hub_labels.items():
+        for cap in kg.targets(g, h, "PART_OF"):
+            for dom in kg.targets(g, cap, "PART_OF"):
+                domain_labels[q] = dom
+    chapter_labels = {q: c for q in questions if (c := kg.question_chapter(g, q))}
+    qg = kg.question_graph(g)
+    print(f"\nLeiden on questions joined without hubs ({qg.number_of_edges()} weighted pairs: main objective, pattern, entity)")
+    print("  resolution  communities  largest  NMI hubs  NMI domains  NMI chapters")
+    for r in [float(x) for x in args.resolutions.split(",") if x]:
+        parts = kg.communities(qg, resolution=r, seed=args.seed)
+        labels = kg.labels_of(parts)
+        print(
+            f"  {r:>10}  {len(parts):>11}  {len(parts[0]):>7}  {kg.nmi(labels, hub_labels):>8.3f}"
+            f"  {kg.nmi(labels, domain_labels):>11.3f}  {kg.nmi(labels, chapter_labels):>12.3f}"
+        )
+    print(f"  for scale, NMI hubs vs domains: {kg.nmi(hub_labels, domain_labels):.3f}, hubs vs chapters: {kg.nmi(hub_labels, chapter_labels):.3f}")
+
+    stations = kg.chapter_stations(g)
+    print("\nchapters as routes (stations = hubs with questions in the chapter)")
+    in_chapters: Counter = Counter()
+    for ch, hubs in sorted(stations.items()):
+        in_chapters.update(hubs.keys())
+        top = ", ".join(f"{title(g, h)} ({n})" for h, n in hubs.most_common(3))
+        print(f"  {title(g, ch)}: {len(hubs)} stations; busiest: {top}")
+    passages = [h for h, n in in_chapters.items() if n > 1]
+    print(f"  hubs in 2+ chapters (passages): {len(passages)} of {len(kg.nodes_of(g, 'hub'))}; in all {len(stations)}: {sum(1 for n in in_chapters.values() if n == len(stations))}")
+
+    print(f"\nmost frequent objective confusions (main objective <- a wrong answer right for)")
+    for (main, other), n in kg.confusion_pairs(g).most_common(args.top):
+        print(f"  {n:>3}  {title(g, main)} <- {title(g, other)}")
+    print(f"\nhub pairs linked by confusions (CONTRASTS_WITH candidates)")
+    for (a, b), n in kg.hub_confusions(g).most_common(args.top):
+        print(f"  {n:>3}  {title(g, a)}  <->  {title(g, b)}")
+
+    if args.check and faults:
+        print("\nNEEDS WORK")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

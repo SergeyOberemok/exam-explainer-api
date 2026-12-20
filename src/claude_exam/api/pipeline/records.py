@@ -47,6 +47,9 @@ class Records(NamedTuple):
     # vault's passes (`highlights.contrast_of`).
     problems: list | None = None
     title: str | None = None
+    # The vault's capability map (`capability_map` document): with `problems`, what places
+    # a developer question in its chapter (`scenario_catalog.domain_chapter`).
+    capability_map: dict | None = None
 
 
 def upsert_fields(fields: dict, now: datetime) -> dict:

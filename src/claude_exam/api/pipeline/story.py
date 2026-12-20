@@ -2,8 +2,10 @@
 before and after it (a model call of its own, or the hand-written seed).
 
 The chapter comes from the question's text (`scenario_catalog.scenario_of`); for a
-question without a scenario paragraph the model picks one of the chapters, and a kind
-without chapters (`kinds.py`: a developer question) gets none, only a stage. This step
+question without a scenario paragraph the model picks one of the chapters that claim a
+paragraph. A kind with chapters placed by domain (`kinds.py`: a developer question) is
+given its chapter by the caller (`scenario_catalog.domain_chapter`, from the question's
+hub and the capability map), or none, only a stage, when no such chapter holds it. This step
 adds the `stage` of the chapter and the `win` / `fail` line shown after the answer; it
 reads the key, which those lines need. The `beat` shown before the question is written
 by its own key-free step (`beat.py`) onto the same record, and writing the story clears
@@ -24,7 +26,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from claude_exam.api.game.domain import answers_of, correct_indices
-from claude_exam.api.kinds import has_chapters
+from claude_exam.api.kinds import has_chapters, has_domain_chapters
 from claude_exam.api.llm.ask import ask_validated, parse_keeping_reply
 from claude_exam.api.llm.errors import ReplyRejected
 from claude_exam.api.llm.service import InterrogationService
@@ -35,8 +37,9 @@ from claude_exam.api.pipeline.records import StoryRepository
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
 from claude_exam.api.scenario_catalog import (
     COMPANY,
+    BY_KEY,
     COMPANY_INTRO,
-    SCENARIOS,
+    PARAGRAPH_SCENARIOS,
     STAGES,
     ScenarioDef,
     known_scenario,
@@ -160,9 +163,17 @@ _NO_CHAPTER = (
 )
 
 
-def _build_system_message(doc: dict) -> str:
-    scenario = scenario_of(doc)
-    if not has_chapters(doc):
+def domain_place(doc: dict, chapter: str) -> ScenarioDef | None:
+    """The chapter placed by domain that a question of such a kind (`kinds.py`) is
+    given (`scenario_catalog.domain_chapter`, computed by the caller from the vault's
+    hubs and map), None when it has none or its kind takes no such chapter."""
+    scenario = BY_KEY.get(chapter or "")
+    return scenario if scenario and scenario.domains and has_domain_chapters(doc) else None
+
+
+def _build_system_message(doc: dict, chapter: str = "") -> str:
+    scenario = scenario_of(doc) or domain_place(doc, chapter)
+    if not has_chapters(doc) and scenario is None:
         chapter, has_cast, pick, field = _NO_CHAPTER, False, "- ", ""
     elif scenario is not None:
         chapter = (
@@ -172,18 +183,18 @@ def _build_system_message(doc: dict) -> str:
         has_cast = bool(scenario.cast)
         pick, field = "- ", ""
     else:
-        has_cast = any(s.cast for s in SCENARIOS)
+        has_cast = any(s.cast for s in PARAGRAPH_SCENARIOS)
         header = "key: what the team builds. People" if has_cast else "key: what the team builds"
         chapter = f'CHAPTERS - "{header}"\n' + "\n".join(
             f"- {s.key}: {s.intro}" + (f" People: {people(s)}" if s.cast else "")
-            for s in SCENARIOS
+            for s in PARAGRAPH_SCENARIOS
         )
         pick = (
             '- "scenario": the key of the one chapter whose system the question is '
             "about. When the question names no system, take the chapter where its "
             "situation would most naturally come up.\n- "
         )
-        field = "  \"scenario\": " + " | ".join(f'"{s.key}"' for s in SCENARIOS) + ",\n"
+        field = "  \"scenario\": " + " | ".join(f'"{s.key}"' for s in PARAGRAPH_SCENARIOS) + ",\n"
     return (
         _SYSTEM_MESSAGE.replace("{{COMPANY_INTRO}}", COMPANY_INTRO)
         .replace("{{COMPANY}}", COMPANY)
@@ -235,7 +246,7 @@ def parse_story(
     fields: dict = {"stage": stage}
     if pick_chapter:
         scenario = known_scenario(parsed.get("scenario"))
-        if scenario is None:
+        if scenario is None or not BY_KEY[scenario].marker:
             raise bad(f"'scenario' must be a chapter key, got {parsed.get('scenario')!r}")
         fields["scenario"] = scenario
     names = ("beat", "win", "fail") if with_beat else ("win", "fail")
@@ -261,15 +272,17 @@ def parse_story(
     return fields
 
 
-def record_fields(doc: dict, fields: dict, origin: str, order: int) -> dict:
+def record_fields(doc: dict, fields: dict, origin: str, order: int, chapter: str = "") -> dict:
     """What a `question_story` record holds besides its dates and call metadata. The
-    chapter is the one the question's text names, else the one in `fields`."""
+    chapter is the one the question's text names, else the one in `fields`; for a kind
+    with chapters placed by domain, `chapter` (`domain_place`)."""
     fields = dict(fields)
     picked = fields.pop("scenario", None)
     scenario = scenario_of(doc)
     key = scenario.key if scenario else picked
     if not has_chapters(doc):
-        key, scenario_origin = "", "none"
+        placed = domain_place(doc, chapter)
+        key, scenario_origin = (placed.key, "map") if placed else ("", "none")
     else:
         scenario_origin = "text" if scenario else "model"
     return {
@@ -277,23 +290,24 @@ def record_fields(doc: dict, fields: dict, origin: str, order: int) -> dict:
         "text_hash": text_hash(doc),
         "scenario": key,
         # "text": read from the scenario paragraph; "model": picked for a question
-        # without one; "none": a kind without chapters, placed by stage alone.
+        # without one; "map": placed by the question's hub and its capability-map
+        # domain; "none": a kind without chapters, placed by stage alone.
         "scenario_origin": scenario_origin,
         "order": order,
         "origin": origin,
     }
 
 
-def messages(doc: dict) -> tuple[str, str]:
-    """The (system, user) messages that write the story of `doc`; 422 when it cannot
-    have one."""
+def messages(doc: dict, chapter: str = "") -> tuple[str, str]:
+    """The (system, user) messages that write the story of `doc` (`chapter`: its chapter
+    placed by domain, "" for none); 422 when it cannot have one."""
     correct = correct_indices(doc)
     # Not retried by a job (unlike 502): asking again cannot help.
     if not answers_of(doc) or not correct:
         raise NotProcessable("question has no answers or no answer key")
     if unknown_paragraph(doc):
         raise NotProcessable("the question's scenario is not in scenario_catalog.py")
-    return _build_system_message(doc), _build_user_message(doc, correct)
+    return _build_system_message(doc, chapter), _build_user_message(doc, correct)
 
 
 class StoryReply(BaseModel):
@@ -308,20 +322,24 @@ class StoryReply(BaseModel):
 class StoryPickReply(StoryReply):
     """The same, for a question with no scenario paragraph: the model picks the chapter."""
 
-    scenario: Literal[tuple(s.key for s in SCENARIOS)]
+    scenario: Literal[tuple(s.key for s in PARAGRAPH_SCENARIOS)]
 
 
-def input_key(doc: dict) -> str | None:
+def input_key(doc: dict, chapter: str = "") -> str | None:
     """The input key of a model-written story of `doc` (`step_key.py`); None when it
     cannot have one. Seed records have none: they are current as they are."""
-    return key_or_none(lambda: step_key(CODE_VERSION, *messages(doc)))
+    return key_or_none(lambda: step_key(CODE_VERSION, *messages(doc, chapter)))
 
 
 async def write_story(
-    llm: InterrogationService, doc: dict, model_id: ModelId, max_tokens: int | None = None
+    llm: InterrogationService,
+    doc: dict,
+    model_id: ModelId,
+    max_tokens: int | None = None,
+    chapter: str = "",
 ) -> tuple[dict, CallMeta]:
     """Ask the model for the story fields of one `examination` question."""
-    system, user = messages(doc)
+    system, user = messages(doc, chapter)
 
     def parse(parsed: dict) -> dict:
         return parse_story(
@@ -363,17 +381,19 @@ async def story_and_store(
     model_id: ModelId,
     max_tokens: int | None = None,
     difficulty: int = 0,
+    chapter: str = "",
 ) -> QuestionStory:
     """Write the story of one `examination` question and store it, replacing an earlier
     record of the same question (a seed record too: load the seed again to restore it).
     `difficulty` (1-3, 0 when unknown) places it among the model-written records of its
-    stage. Errors propagate and leave the earlier record as it was."""
-    fields, meta = await write_story(llm, doc, model_id, max_tokens)
+    stage. `chapter` is its chapter placed by domain ("" for none). Errors propagate and
+    leave the earlier record as it was."""
+    fields, meta = await write_story(llm, doc, model_id, max_tokens, chapter)
     stored = await story.upsert(
         str(doc["_id"]),
         {
-            **record_fields(doc, fields, "ica", ICA_ORDER + difficulty),
-            "input_key": input_key(doc),
+            **record_fields(doc, fields, "ica", ICA_ORDER + difficulty, chapter),
+            "input_key": input_key(doc, chapter),
             # The beat was written for the old stage: `beat.py` writes it again.
             "beat": "",
             "beat_ica": None,

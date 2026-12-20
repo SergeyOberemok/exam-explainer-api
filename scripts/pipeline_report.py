@@ -67,6 +67,7 @@ def stage_states(
     entity_links: list | None = None,
     problems: list | None = None,
     title: str | None = None,
+    capability_map: dict | None = None,
 ) -> dict:
     """For each step of the full pipeline: "current", "outdated" or "missing", by the
     same rule as the job (`pipeline_keys.state`), on records already read (the entity
@@ -80,6 +81,7 @@ def stage_states(
         entity_links=entity_links,
         problems=problems,
         title=title,
+        capability_map=capability_map,
     )
     return {stage: pipeline_keys.state(stage, doc, records) for stage in REPORTED}
 
@@ -113,10 +115,13 @@ def main() -> int:
     catalog, links = load_entity_inputs(db)
     # What the highlights step reads of the vault's passes: the hubs and the titles.
     hubs: dict[str, list] = {}
-    for problem in db[collections.PROBLEMS].find():
+    # In the vault's order, as `ProblemRepository.with_question` gives them to the job.
+    for problem in db[collections.PROBLEMS].find().sort([("order", 1), ("key", 1)]):
         for qid in problem.get("question_ids") or []:
             hubs.setdefault(qid, []).append(problem)
     titles = {r["question_id"]: r.get("title") for r in db[collections.QUESTION_FINDINGS].find()}
+    # With the hubs, what places a developer question in its chapter (the story step).
+    capability_map = db[collections.CAPABILITY_MAP].find_one({"key": "claude"})
 
     states = {stage: Counter() for stage in REPORTED}
     difficulty: Counter = Counter()
@@ -154,6 +159,7 @@ def main() -> int:
             links.get(question_id),
             hubs.get(question_id),
             titles.get(question_id),
+            capability_map,
         )
         for stage, state in question_states.items():
             states[stage][state] += 1

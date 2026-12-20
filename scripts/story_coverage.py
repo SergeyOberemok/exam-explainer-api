@@ -47,6 +47,12 @@ def main() -> int:
 
     questions = {str(d["_id"]): d for d in db["examination"].find() if is_playable(d)}
     records = {r["question_id"]: r for r in db["question_story"].find()}
+    # What places a developer question in its chapter: its hubs (vault order) and the map.
+    hubs: dict[str, list] = {}
+    for problem in db["problems"].find().sort([("order", 1), ("key", 1)]):
+        for qid in problem.get("question_ids") or []:
+            hubs.setdefault(qid, []).append(problem)
+    capability_map = db["capability_map"].find_one({"key": "claude"})
     tags = {t["question_id"]: t for t in db["question_objectives"].find()}
     # The beat's key covers the answer-only entities of the decomposition.
     decompositions = {
@@ -83,7 +89,8 @@ def main() -> int:
         nodes[(chapter, record["stage"])] += 1
         origins[record.get("origin")] += 1
         picked += record.get("scenario_origin") == "model"
-        if not pipeline_keys.is_current("story", doc, Records(story=record)):
+        placing = Records(story=record, problems=hubs.get(question_id), capability_map=capability_map)
+        if not pipeline_keys.is_current("story", doc, placing):
             outdated.append(question_id)
         elif not pipeline_keys.is_current(
             "beat", doc, Records(story=record, decomposition=decompositions.get(question_id))

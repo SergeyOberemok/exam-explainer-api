@@ -6,6 +6,7 @@ the job (`batch`), the examination routes and the evaluation page read back.
 from pydantic import ValidationError
 
 from claude_exam.api.findings.repository import (
+    CapabilityMapRepository,
     EntityCatalogRepository,
     ProblemRepository,
     QuestionFindingsRepository,
@@ -33,6 +34,7 @@ class QuestionRecords:
         findings: QuestionFindingsRepository,
         entity_catalog: EntityCatalogRepository,
         problems: ProblemRepository | None = None,
+        capability_map: CapabilityMapRepository | None = None,
     ) -> None:
         self.objectives = objectives
         self.story = story
@@ -41,6 +43,7 @@ class QuestionRecords:
         self.findings = findings
         self.entity_catalog = entity_catalog
         self.problems = problems
+        self.capability_map = capability_map
 
     async def load(self, question_id: str) -> Records:
         """The question's stored records (None where it has none)."""
@@ -54,6 +57,7 @@ class QuestionRecords:
             entity_links=await self.findings.links(question_id),
             problems=await self.problems.with_question(question_id) if self.problems else None,
             title=((await self.findings.get(question_id)) or {}).get("title"),
+            capability_map=await self.capability_map.get() if self.capability_map else None,
         )
 
     async def decomposition_record(self, question_id: str) -> DecompositionRecord:

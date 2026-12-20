@@ -28,7 +28,7 @@ from claude_exam.api.pipeline.story import ICA_ORDER
 from claude_exam.api.pipeline.story import _build_system_message as story_system
 from claude_exam.api.questions.import_plan import plan_import
 from claude_exam.api.questions.normalization import normalize_result
-from claude_exam.api.scenario_catalog import BY_KEY
+from claude_exam.api.scenario_catalog import BY_KEY, PARAGRAPH_SCENARIOS
 
 pytestmark = pytest.mark.anyio
 # The ICA calls of a "full" job (the parts and entities are built from the
@@ -187,7 +187,9 @@ async def test_the_model_picks_the_chapter_of_a_question_without_a_paragraph():
     q = question(section=TAGGABLE)
     system = story_system(q)
     assert "CHAPTERS" in system and '"scenario": "dev-tools" | "support"' in system
-    assert all(f"- {key}: " in system for key in BY_KEY)
+    # Only the chapters that claim a paragraph are offered; those placed by domain never.
+    assert all(f"- {s.key}: " in system for s in PARAGRAPH_SCENARIOS)
+    assert not any(f"- {k}: " in system for k, s in BY_KEY.items() if s.domains)
     assert "CHAPTERS" not in story_system(in_chapter()) and '"scenario"' not in story_system(in_chapter())
 
     # A reply without a chapter is rejected and asked again.

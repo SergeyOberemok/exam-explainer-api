@@ -22,6 +22,7 @@ Each area's reference lives in `.claude/rules/<topic>.md`, which loads when you 
 | Decomposition, briefing, entities, flow, resolution, leaks | `decomposition-briefing-flow.md` |
 | Play-out, answer steps, background facts, analogy, keyword highlights | `playout.md`, `option-flows.md`, `background.md`, `analogy.md`, `highlights.md` |
 | Entity catalog and icons, learning objectives, the story | `entity-catalog.md`, `objectives.md`, `story.md` |
+| Knowledge graph, memory-palace layer, `graph_report.py` | `knowledge-graph.md` |
 
 ## Rules that hold everywhere
 

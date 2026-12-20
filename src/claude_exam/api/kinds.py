@@ -6,8 +6,10 @@ The bank holds questions of more than one exam, and they are not shaped alike:
   QUESTION: <stem>`, where the paragraph is one of a few repeated word for word, so it
   names the question's chapter of the game's story (`scenario_catalog.scenario_of`).
 - `developer` (Claude Certified Developer practice exams): a bare stem with its own
-  situation and no shared paragraph. Such a question belongs to no chapter: the story
-  step gives it a stage only, and the whole question is its stem.
+  situation and no shared paragraph. The whole question is its stem. Its chapter comes
+  from the vault's curation instead of its text: its problem hub's capability-map domain
+  names one of the chapters placed by domain (`scenario_catalog.domain_chapter`); a
+  question whose hub no such chapter holds is placed by stage alone.
 
 `questions/mappers.py` sets `kind` when a file is imported (the kind the uploader gives,
 else the one the file name names; never guessed from the shape, since a developer file
@@ -35,11 +37,14 @@ class KindRules(NamedTuple):
     # without one gets a chapter picked by the model. False: no chapter at all; the
     # story places the question by stage only, and its stem is the whole question.
     chapters: bool
+    # True: the chapter follows the question's problem hub and its capability-map domain
+    # (`scenario_catalog.domain_chapter`), decided in code and stored on the story record.
+    domain_chapters: bool = False
 
 
 RULES: dict[str, KindRules] = {
     ARCHITECT: KindRules(chapters=True),
-    DEVELOPER: KindRules(chapters=False),
+    DEVELOPER: KindRules(chapters=False, domain_chapters=True),
 }
 
 
@@ -57,4 +62,11 @@ def rules_of(doc: Any) -> KindRules:
 
 
 def has_chapters(doc: Any) -> bool:
+    """True when the chapter is read from the question's scenario paragraph (or picked by
+    the model for one without)."""
     return rules_of(doc).chapters
+
+
+def has_domain_chapters(doc: Any) -> bool:
+    """True when the chapter follows the question's hub and its domain."""
+    return rules_of(doc).domain_chapters

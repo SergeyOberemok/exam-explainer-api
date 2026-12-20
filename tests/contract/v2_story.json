@@ -211,6 +211,181 @@
           "count": 0
         }
       ]
+    },
+    {
+      "key": "dev-api",
+      "title": "Run the Engine Room",
+      "district": "The Engine Room",
+      "intro": "The web team wants one shared service that calls Claude directly from Copperline's applications: a live shopping assistant, large overnight catalogue jobs and a move to newer models. Replies must feel quick, failures must be traceable, and finance wants a bill that stops surprising it.",
+      "outro": "The shopping assistant answers fast, the overnight jobs cost less, and when a request fails, the team can find it and say why.",
+      "count": 0,
+      "stages": [
+        {
+          "key": "design",
+          "title": "Design",
+          "count": 0
+        },
+        {
+          "key": "build",
+          "title": "Build",
+          "count": 0
+        },
+        {
+          "key": "team",
+          "title": "Team",
+          "count": 0
+        },
+        {
+          "key": "incident",
+          "title": "Incident",
+          "count": 0
+        },
+        {
+          "key": "scale",
+          "title": "Scale",
+          "count": 0
+        }
+      ]
+    },
+    {
+      "key": "dev-release",
+      "title": "Prove It Before Launch",
+      "district": "The Test Bench",
+      "intro": "The quality team wants a release process for everything Copperline builds on Claude: prompts, evaluations, and services whose output other systems read. Teams keep asking whether their work is ready to ship, and so far the answer has been that it looked fine.",
+      "outro": "Teams ship with evidence in hand and a way back ready, and the code downstream reads what Claude sends.",
+      "count": 0,
+      "stages": [
+        {
+          "key": "design",
+          "title": "Design",
+          "count": 0
+        },
+        {
+          "key": "build",
+          "title": "Build",
+          "count": 0
+        },
+        {
+          "key": "team",
+          "title": "Team",
+          "count": 0
+        },
+        {
+          "key": "incident",
+          "title": "Incident",
+          "count": 0
+        },
+        {
+          "key": "scale",
+          "title": "Scale",
+          "count": 0
+        }
+      ]
+    },
+    {
+      "key": "dev-agents",
+      "title": "Mind the Back Office",
+      "district": "The Warehouse",
+      "intro": "The operations team wants an agent that works through long jobs on its own: reconciling orders against stock, chasing carriers, preparing forecasts and reports. It uses tools into inventory, shipping and billing, and subagents for the heavy reading. Some jobs run for hours, and some are picked up days later.",
+      "outro": "Long jobs finish, resume and hand over without losing their thread, and the agent reaches only for what the job needs.",
+      "count": 0,
+      "stages": [
+        {
+          "key": "design",
+          "title": "Design",
+          "count": 0
+        },
+        {
+          "key": "build",
+          "title": "Build",
+          "count": 0
+        },
+        {
+          "key": "team",
+          "title": "Team",
+          "count": 0
+        },
+        {
+          "key": "incident",
+          "title": "Incident",
+          "count": 0
+        },
+        {
+          "key": "scale",
+          "title": "Scale",
+          "count": 0
+        }
+      ]
+    },
+    {
+      "key": "dev-guardrails",
+      "title": "Fit the Locks",
+      "district": "The Vault",
+      "intro": "The security and integrations team wants a shared layer that connects Claude agents to Copperline's payments, orders and customer data, one that many teams can reuse. Card numbers, refunds and customer records all pass through it, and the auditors are already asking questions.",
+      "outro": "Agents reach only what they need, the rules hold on every call, and nobody relies on a prompt to keep a secret.",
+      "count": 0,
+      "stages": [
+        {
+          "key": "design",
+          "title": "Design",
+          "count": 0
+        },
+        {
+          "key": "build",
+          "title": "Build",
+          "count": 0
+        },
+        {
+          "key": "team",
+          "title": "Team",
+          "count": 0
+        },
+        {
+          "key": "incident",
+          "title": "Incident",
+          "count": 0
+        },
+        {
+          "key": "scale",
+          "title": "Scale",
+          "count": 0
+        }
+      ]
+    },
+    {
+      "key": "dev-setup",
+      "title": "Write the House Rules",
+      "district": "The Rulebook",
+      "intro": "The developer experience team wants Claude Code configured the same way across twenty teams: shared conventions, skills for repeat chores, room for personal preferences, and unattended runs in CI. Every team has its own habits, and none of them agree.",
+      "outro": "Every team starts from the same setup, personal tweaks stay personal, and the unattended runs finish without anyone watching.",
+      "count": 0,
+      "stages": [
+        {
+          "key": "design",
+          "title": "Design",
+          "count": 0
+        },
+        {
+          "key": "build",
+          "title": "Build",
+          "count": 0
+        },
+        {
+          "key": "team",
+          "title": "Team",
+          "count": 0
+        },
+        {
+          "key": "incident",
+          "title": "Incident",
+          "count": 0
+        },
+        {
+          "key": "scale",
+          "title": "Scale",
+          "count": 0
+        }
+      ]
     }
   ],
   "total": 1

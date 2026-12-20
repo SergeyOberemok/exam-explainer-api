@@ -286,6 +286,16 @@ def get_async_problems_collection(request: Request) -> AsyncCollection:
 AsyncProblemsCollectionDep = Annotated[AsyncCollection, Depends(get_async_problems_collection)]
 
 
+def get_async_capability_map_collection(request: Request) -> AsyncCollection:
+    """The vault's capability map (`findings/`)."""
+    return database(request)[collections.CAPABILITY_MAP]
+
+
+AsyncCapabilityMapCollectionDep = Annotated[
+    AsyncCollection, Depends(get_async_capability_map_collection)
+]
+
+
 def get_stores(
     questions: QuestionRepositoryDep,
     objectives: ObjectivesRepoDep,
@@ -295,9 +305,11 @@ def get_stores(
     findings: AsyncQuestionFindingsCollectionDep,
     entity_catalog: AsyncEntityCatalogCollectionDep,
     problems: AsyncProblemsCollectionDep,
+    capability_map: AsyncCapabilityMapCollectionDep,
 ) -> Stores:
     """Every repository a pipeline job reads and writes (and the vault's entity catalog
-    and links, which compose reads)."""
+    and links, which compose reads; the hubs and the capability map, which place a
+    developer question in its chapter)."""
     return Stores(
         questions,
         objectives,
@@ -307,6 +319,7 @@ def get_stores(
         QuestionFindingsRepository(findings),
         EntityCatalogRepository(entity_catalog),
         ProblemRepository(problems),
+        CapabilityMapRepository(capability_map),
     )
 
 
@@ -400,16 +413,6 @@ def get_problem_colour_repository(
 
 
 ProblemColourRepoDep = Annotated[ProblemColourRepository, Depends(get_problem_colour_repository)]
-
-
-def get_async_capability_map_collection(request: Request) -> AsyncCollection:
-    """The vault's capability map (`findings/`)."""
-    return database(request)[collections.CAPABILITY_MAP]
-
-
-AsyncCapabilityMapCollectionDep = Annotated[
-    AsyncCollection, Depends(get_async_capability_map_collection)
-]
 
 
 def get_capability_map_repository(

@@ -50,9 +50,10 @@ class QuestionStory(BaseModel):
     text_hash: str
     scenario: str
     # "text": the chapter the question's scenario paragraph names. "model": picked by
-    # the model for a question without a paragraph. "none": a kind without chapters
-    # (`kinds.py`), placed by stage alone (`scenario` is "").
-    scenario_origin: Literal["text", "model", "none"] = "text"
+    # the model for a question without a paragraph. "map": a chapter placed by the
+    # question's hub and its capability-map domain (`scenario_catalog.domain_chapter`).
+    # "none": a kind without chapters (`kinds.py`), placed by stage alone (`scenario` is "").
+    scenario_origin: Literal["text", "model", "map", "none"] = "text"
     stage: str
     # Position inside the stage, lowest first.
     order: int

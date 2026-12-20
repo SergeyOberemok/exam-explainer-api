@@ -155,6 +155,7 @@ class FakeMongo:
             "question_findings": Coll(),
             "entity_catalog": Coll(),
             "problems": Coll(),
+            "capability_map": Coll(),
         }
 
     def get_default_database(self):

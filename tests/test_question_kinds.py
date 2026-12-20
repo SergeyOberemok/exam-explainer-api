@@ -398,3 +398,84 @@ def test_architect_questions_are_tagged_from_the_architect_objectives_only():
     assert "dev-apps-messages" in dev_system and "agents-hooks" in dev_system
     arch_keys = objectives.reply_schema(question(section=TAGGABLE)).model_json_schema()
     assert "dev-apps-messages" not in json.dumps(arch_keys)
+
+
+# --- chapters placed by domain (developer questions) ---------------------------------
+
+from claude_exam.api.kinds import has_domain_chapters  # noqa: E402
+from claude_exam.api.scenario_catalog import (  # noqa: E402
+    BY_KEY,
+    DOMAIN_SCENARIOS,
+    PARAGRAPH_SCENARIOS,
+    SKIN,
+    domain_chapter,
+    domain_of,
+)
+
+MAP = {
+    "domains": [
+        {"key": "tools", "order": 1, "capabilities": [{"title": "t", "problem_keys": ["h-tools", "h-both"]}]},
+        {"key": "api", "order": 0, "capabilities": [{"title": "a", "problem_keys": ["h-api", "h-both"]}]},
+        {"key": "nowhere", "order": 2, "capabilities": [{"title": "n", "problem_keys": ["h-lost"]}]},
+    ]
+}
+
+
+def test_structure_and_skin_are_kept_apart():
+    assert set(SKIN) == set(BY_KEY)
+    assert all(s.marker and not s.domains for s in PARAGRAPH_SCENARIOS)
+    assert all(s.domains and not s.marker for s in DOMAIN_SCENARIOS)
+    assert all(s.key.startswith("dev-") for s in DOMAIN_SCENARIOS)
+
+
+def test_a_hub_sits_under_the_first_domain_in_map_order():
+    assert domain_of("h-both", MAP) == "api"  # order 0 comes first, not list order
+    assert domain_of("h-tools", MAP) == "tools"
+    assert domain_of("h-missing", MAP) == "" and domain_of("h-api", None) == ""
+
+
+def test_the_first_hub_whose_domain_a_chapter_holds_decides():
+    api_chapter = next(s.key for s in DOMAIN_SCENARIOS if "api" in s.domains)
+    tools_chapter = next(s.key for s in DOMAIN_SCENARIOS if "tools" in s.domains)
+    assert domain_chapter([{"key": "h-tools"}, {"key": "h-api"}], MAP) == tools_chapter
+    assert domain_chapter([{"key": "h-lost"}, {"key": "h-api"}], MAP) == api_chapter
+    assert domain_chapter([{"key": "h-lost"}], MAP) == "" and domain_chapter(None, MAP) == ""
+
+
+def test_a_developer_story_is_written_in_its_domain_chapter():
+    q = developer()
+    chapter = DOMAIN_SCENARIOS[0]
+    assert has_domain_chapters(q) and not has_domain_chapters(question())
+    system, _ = story.messages(q, chapter.key)
+    assert f'THIS QUESTION\'S CHAPTER - "{chapter.title}"' in system and chapter.intro in system
+    assert '"scenario"' not in system and "CHAPTERS" not in system
+    # Without a chapter, and for a chapter that claims a paragraph, nothing changes.
+    assert story.messages(q, "") == story.messages(q)
+    assert story.messages(q, PARAGRAPH_SCENARIOS[0].key) == story.messages(q)
+    assert story.input_key(q, chapter.key) != story.input_key(q)
+    fields = story.parse_story({"stage": "build", "win": "It works.", "fail": "It breaks."}, ["a", "b"], correct=[1])
+    record = story.record_fields(q, fields, "ica", 1001, chapter.key)
+    assert (record["scenario"], record["scenario_origin"]) == (chapter.key, "map")
+    # The stored record reads back (the job validates it after writing).
+    from datetime import datetime, timezone
+
+    from claude_exam.api.schemas.records import QuestionStory
+
+    now = datetime.now(timezone.utc)
+    QuestionStory(**record, question_id="q", created_at=now, updated_at=now)
+    assert domain.chapter_of(q, record) == chapter.key
+    assert domain.story_of(q, record)["scenario"] == chapter.key
+
+
+def test_an_architect_question_ignores_a_domain_chapter():
+    q = in_chapter()
+    assert story.messages(q, DOMAIN_SCENARIOS[0].key) == story.messages(q)
+    assert story.messages(question(), DOMAIN_SCENARIOS[0].key) == story.messages(question())
+
+
+def test_the_model_never_picks_a_domain_chapter():
+    with pytest.raises(Exception):
+        story.parse_story(
+            {"stage": "build", "win": "w", "fail": "f", "scenario": DOMAIN_SCENARIOS[0].key},
+            ["a", "b"], correct=[1], pick_chapter=True,
+        )

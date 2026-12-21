@@ -22,7 +22,7 @@ from claude_exam.rag.embed import Embedder, EmbedError
 from claude_exam.rag.indexer import status_report
 from claude_exam.rag.notes import parse_note
 from claude_exam.rag.store import VaultIndex
-from claude_exam.vault_mcp import notes_io
+from claude_exam.vault_mcp import graph_view, notes_io
 from claude_exam.vault_mcp.freshness import IndexGuard
 from claude_exam.vault_mcp.models import (
     CatalogOut,
@@ -57,7 +57,9 @@ hit's `path` to read it (`sections` keeps only some headings, e.g. ["Play-throug
 beliefs across questions; `distances` measures how near the problem hubs, capability-map
 domains, categories, objectives or chapters are (cohesion, misfits, closest pairs, where
 ungrouped items would go); `catalog` lists chapters, stages and objectives with counts
-(their titles are the `chapter` / `objective` filters). `get_raw` gives one question as
+(their titles are the `chapter` / `objective` filters). `graph` shows the curated
+relations around a hub or objective (or a summary) and a hub's nearest unrelated hubs.
+`get_raw` gives one question as
 structured JSON, as exported from the database (key, objectives, story, and the game
 play-through under `game`).
 
@@ -444,6 +446,31 @@ def build_server(
         except notes_io.NoteError as exc:
             raise ToolError(str(exc)) from exc
         return RawOut(id=question_id, path=path, keys=list(data), data=chosen)
+
+    @mcp.tool(title="The knowledge graph around a hub or objective", annotations=READ)
+    def graph(
+        ref: Annotated[
+            str | None,
+            Field(description="A problem hub or learning objective, by key or title; omit for a summary."),
+        ] = None,
+        reviewed_only: Annotated[
+            bool, Field(description="Only reviewed relations (what the game may use).")
+        ] = False,
+    ) -> graph_view.GraphNodeOut | graph_view.GraphSummaryOut:
+        """The curated relations between problem hubs and between learning objectives
+        (Wiki/relations.json, as the vault holds them, proposed ones included), seen from
+        one hub or objective: each relation with its type, direction, why, status and
+        evidence; a hub's nearest other hubs by the bank's own signals (confusions between
+        their wrong answers, shared main objectives) and whether a relation joins them; its
+        questions per chapter; its learning tier. Without `ref`: counts by type and status,
+        the objective tiers, any cycle, the hubs no relation touches. The whys name fixes:
+        study material, like the hubs' synthesis."""
+        try:
+            if ref:
+                return graph_view.node_view(vault, ref, reviewed_only)
+            return graph_view.summary_view(vault, reviewed_only)
+        except graph_view.GraphRefError as exc:
+            raise ToolError(str(exc)) from exc
 
     @mcp.tool(title="Chapters, stages and objectives", annotations=READ)
     def catalog() -> CatalogOut:

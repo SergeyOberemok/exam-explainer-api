@@ -35,7 +35,7 @@ def test_the_messages_are_key_free_and_carry_no_theme_text():
     assert COMPANY not in sent and COMPANY_INTRO not in sent
     assert '"scenario"' not in system  # the paragraph names the chapter
 
-    picked, _ = frame.messages(key_free(question()), pick_chapter=True)
+    picked, _ = frame.messages(key_free(question()), frame.chapter_pick(question()))
     assert '"scenario": "dev-tools"' in picked and "- support: customer support resolution agent" in picked
 
 
@@ -44,8 +44,11 @@ def test_the_gate_wants_a_known_stage_a_chapter_when_asked_and_a_good_beat():
     good = {"stage": "build", "beat": "Edits land before anyone reads them."}
     assert frame.frame_errors(q, good) == []
     assert "stage" in frame.frame_errors(q, {**good, "stage": "launch"})[0]
-    assert "scenario" in frame.frame_errors(q, good, pick_chapter=True)[0]
-    assert frame.frame_errors(q, {**good, "scenario": "support"}, pick_chapter=True) == []
+    pick = frame.chapter_pick(question())
+    assert "scenario" in frame.frame_errors(q, good, pick=pick)[0]
+    assert frame.frame_errors(q, {**good, "scenario": "support"}, pick=pick) == []
+    # A chapter placed by domain is not among those a paragraph-less question picks.
+    assert "scenario" in frame.frame_errors(q, {**good, "scenario": "dev-api"}, pick=pick)[0]
     assert any("longer than" in e for e in frame.frame_errors(q, {**good, "beat": "word " * 30}))
 
 
@@ -55,6 +58,43 @@ def test_the_key_covers_the_chapter_placed_by_domain():
     assert len(keys) == 3
     # A chapter claiming a paragraph is no domain chapter: not in the key.
     assert frame.input_key(in_chapter(), None, "support") == frame.input_key(in_chapter(), None, "")
+
+
+MAP = {"domains": [{"key": "api", "title": "Messages API"}, {"key": "cost", "title": "Cost and throughput"}]}
+
+
+def test_a_developer_question_in_no_hub_picks_a_chapter_placed_by_domain():
+    dev = question(kind="developer", section="Applications and Integration")
+    assert frame.chapter_pick(dev, "dev-api", MAP) is None  # its hub places it
+    pick = frame.chapter_pick(dev, "", MAP)
+    assert pick.keys == ("dev-api", "dev-release", "dev-agents", "dev-guardrails", "dev-setup")
+    system, _ = frame.messages(key_free(dev), pick)
+    assert "- dev-api: Messages API, Cost and throughput" in system
+    assert '"scenario": "dev-api" | ' in system
+    assert COMPANY not in system  # domain titles, no skin text
+    q = key_free(dev)
+    good = {"stage": "build", "beat": "Edits land before anyone reads them."}
+    assert "scenario" in frame.frame_errors(q, {**good, "scenario": "support"}, pick=pick)[0]
+    assert frame.frame_errors(q, {**good, "scenario": "dev-agents"}, pick=pick) == []
+    # The domain titles are in the key: a renamed domain frames it again.
+    renamed = {"domains": [{"key": "api", "title": "The Messages API"}]}
+    assert frame.input_key(dev, None, "", MAP) != frame.input_key(dev, None, "", renamed)
+    # A question its hub places does not read the titles.
+    assert frame.input_key(dev, None, "dev-api", MAP) == frame.input_key(dev, None, "dev-api", renamed)
+
+
+def test_the_picked_domain_chapter_is_stored_and_a_hub_replaces_it():
+    dev = question(kind="developer", section="Applications and Integration")
+    framed = {"stage": "build", "beat": "x", "scenario": "dev-agents"}
+    fields = frame.placement(dev, None, framed)
+    assert (fields["scenario"], fields["scenario_origin"]) == ("dev-agents", "model")
+    # Later placed in a hub: the map's chapter wins and the pick is dropped.
+    record = {**fields, "beat": "x"}
+    moved = frame.placement(dev, record, {"stage": "build", "beat": "y"}, chapter="dev-api")
+    assert (moved["scenario"], moved["scenario_origin"]) == ("dev-api", "map")
+    # Taken out of the hub again: a chapter the map gave is not kept as a pick.
+    out = frame.placement(dev, {**moved, "beat": "y"}, {**framed, "scenario": "dev-setup"})
+    assert (out["scenario"], out["scenario_origin"]) == ("dev-setup", "model")
 
 
 def test_a_seed_record_with_a_beat_needs_no_frame():

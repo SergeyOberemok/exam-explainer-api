@@ -461,8 +461,14 @@ class ScriptedIca(OverIca):
     def default(self, kind, prompt, system):
         letters, correct = answer_letters(prompt)
         if kind == "frame":
-            # The chapter only when the prompt asks for one (no scenario paragraph).
-            picked = {"scenario": "support"} if '"scenario":' in system else {}
+            # The chapter only when the prompt asks for one (no scenario paragraph: the
+            # paragraph chapters, "support" among them; a developer question in no hub:
+            # the chapters placed by domain, the first one offered).
+            offered = re.search(r'"scenario": "([^"]+)"', system)
+            if offered:
+                picked = {"scenario": "support" if '"support"' in system else offered.group(1)}
+            else:
+                picked = {}
             return {**picked, "stage": "build", "beat": "The team cannot agree on a working mode."}
         if kind == "decompose":
             return decomposition_reply(len(letters), states=prompt_values(prompt))

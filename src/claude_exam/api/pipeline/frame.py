@@ -6,8 +6,11 @@ after the answer) and the beat step (`beat.py`, which read the company and the c
 intro), both switched off since 2026-12-20 (`PIPELINE_DISABLED_STEPS`): the lines after
 the answer were barely read, and the chapter text in the prompts reran steps on every
 chapter move or reskin. The model sees only the `KeyFreeQuestion` (stem and the answers
-the player will see), the stage list and, for a question without a scenario paragraph,
-the chapters that claim one (keys and markers, no skin text). Never the correct answer,
+the player will see), the stage list and, when its chapter is not known otherwise
+(`chapter_pick`), the chapters it may be set in: for a question without a scenario
+paragraph the chapters that claim one (keys and markers), for a developer question in no
+problem hub the chapters placed by domain (keys and their capability-map domain titles).
+No skin text either way. Never the correct answer,
 the feedback or the explanation.
 
 A reply must pass `frame_errors`: the beat gate (`beat.beat_errors`: one line, no widened
@@ -23,11 +26,13 @@ to another domain moves the question too. Without a usable record one is created
 """
 
 import logging
-from typing import Literal
+from functools import lru_cache
+from typing import Literal, NamedTuple
 
-from pydantic import BaseModel
+from pydantic import BaseModel, create_model
 
 from claude_exam.api.game.domain import usable_story
+from claude_exam.api.kinds import has_domain_chapters
 from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
@@ -45,7 +50,7 @@ from claude_exam.api.pipeline.story import (
     record_fields,
 )
 from claude_exam.api.scenario_catalog import (
-    BY_KEY,
+    DOMAIN_SCENARIOS,
     PARAGRAPH_SCENARIOS,
     STAGES,
     known_scenario,
@@ -111,33 +116,83 @@ markdown fences, no prose, no comments. Exactly this schema:
 """
 
 
-def _chapters() -> str:
-    """The chapters a question without a scenario paragraph may be set in: their keys
-    and markers (the structure, not the theme's text)."""
-    return '\nCHAPTERS - "key: the system its team builds"\n' + "\n".join(
-        f"- {s.key}: {s.marker}" for s in PARAGRAPH_SCENARIOS
+class ChapterPick(NamedTuple):
+    """The chapters the model picks from, and how the prompt presents them."""
+
+    # (key, what sets the chapter apart), in catalog order.
+    choices: tuple[tuple[str, str], ...]
+    header: str
+    instruction: str
+
+    @property
+    def keys(self) -> tuple[str, ...]:
+        return tuple(k for k, _ in self.choices)
+
+
+# A question without a scenario paragraph: the chapters that claim one, by marker.
+_PARAGRAPH_HEADER = "key: the system its team builds"
+_PARAGRAPH_INSTRUCTION = (
+    '- "scenario": the key of the one chapter whose system the question is about. '
+    "When the question names no system, take the chapter where its situation would "
+    "most naturally come up.\n"
+)
+# A question of a kind placed by domain that sits in no problem hub (so no domain places
+# it): the chapters placed by domain, by the capability-map domains they hold.
+_DOMAIN_HEADER = "key: the topics its questions are about"
+_DOMAIN_INSTRUCTION = (
+    '- "scenario": the key of the one chapter whose topics the question is mostly '
+    "about.\n"
+)
+
+
+def chapter_pick(doc: dict, chapter: str = "", capability_map: dict | None = None) -> ChapterPick | None:
+    """The chapters the model picks the question's chapter from, None when its chapter
+    is known otherwise (its paragraph, or its hub's domain: `chapter`). A question
+    without a paragraph picks among the chapters claiming one; a developer question in
+    no hub among the chapters placed by domain, shown by the domain titles of
+    `capability_map` (the structure, never skin text)."""
+    if needs_chapter_pick(doc):
+        return ChapterPick(
+            tuple((s.key, s.marker) for s in PARAGRAPH_SCENARIOS),
+            _PARAGRAPH_HEADER,
+            _PARAGRAPH_INSTRUCTION,
+        )
+    if has_domain_chapters(doc) and domain_place(doc, chapter) is None:
+        titles = {
+            d["key"]: squash(d.get("title") or d["key"])
+            for d in (capability_map or {}).get("domains") or []
+            if isinstance(d, dict) and isinstance(d.get("key"), str)
+        }
+        return ChapterPick(
+            tuple((s.key, ", ".join(titles.get(k, k) for k in s.domains)) for s in DOMAIN_SCENARIOS),
+            _DOMAIN_HEADER,
+            _DOMAIN_INSTRUCTION,
+        )
+    return None
+
+
+def _chapters(pick: ChapterPick) -> str:
+    """The chapters the question may be set in: their keys and what sets them apart
+    (the structure, not the theme's text)."""
+    return f'\nCHAPTERS - "{pick.header}"\n' + "\n".join(
+        f"- {key}: {text}" for key, text in pick.choices
     ) + "\n"
 
 
-def messages(q: KeyFreeQuestion, pick_chapter: bool = False) -> tuple[str, str]:
-    """The (system, user) messages that frame a question; with `pick_chapter` the model
-    also picks the chapter (a question without a scenario paragraph). 422 without
-    answers."""
+def messages(q: KeyFreeQuestion, pick: ChapterPick | None = None) -> tuple[str, str]:
+    """The (system, user) messages that frame a question; with `pick` the model also
+    picks the chapter (`chapter_pick`). 422 without answers."""
     if not q.answers:
         raise NotProcessable("question has no answers")
-    if pick_chapter:
-        pick = (
-            '- "scenario": the key of the one chapter whose system the question is about. '
-            "When the question names no system, take the chapter where its situation would "
-            "most naturally come up.\n"
-        )
-        field = '  "scenario": ' + " | ".join(f'"{s.key}"' for s in PARAGRAPH_SCENARIOS) + ",\n"
+    if pick:
+        instruction = pick.instruction
+        field = '  "scenario": ' + " | ".join(f'"{k}"' for k in pick.keys) + ",\n"
     else:
-        pick, field = "", ""
+        instruction, field = "", ""
     system = (
         _SYSTEM_MESSAGE.replace("{{STAGES}}", "\n".join(f"- {s.key}: {s.description}" for s in STAGES))
-        .replace("{{CHAPTERS}}", _chapters() if pick_chapter else "")
-        .replace("{{PICK}}", pick)
+        .replace("{{CHAPTERS}}", _chapters(pick) if pick else "")
+        .replace("{{PICK}}", instruction)
         .replace("{{SCENARIO_FIELD}}", field)
         .replace("{{STAGE_KEYS}}", " | ".join(f'"{s.key}"' for s in STAGES))
         .replace("{{LINE_WORDS}}", str(PROMPT_LINE_WORDS))
@@ -158,18 +213,22 @@ def _domain_chapter(doc: dict, chapter: str) -> str:
 
 
 def input_key(
-    doc: dict, decomposition: QuestionDecomposition | None = None, chapter: str = ""
+    doc: dict,
+    decomposition: QuestionDecomposition | None = None,
+    chapter: str = "",
+    capability_map: dict | None = None,
 ) -> str | None:
     """The input key of the frame of `doc` (`step_key.py`); None when it cannot have one.
     It covers the answer-only entities the leak gate tested (`leaks.terms_key`) and the
     chapter placed by domain (`chapter`, from the question's hub), which the frame
-    stores: a hub moved to another domain frames the question again."""
+    stores: a hub moved to another domain frames the question again. A developer question
+    in no hub picks its chapter (`chapter_pick`, in the messages)."""
     if unknown_paragraph(doc):
         return None
     q = key_free(doc)
 
     def build() -> str:
-        parts = list(messages(q, needs_chapter_pick(doc)))
+        parts = list(messages(q, chapter_pick(doc, chapter, capability_map)))
         terms = terms_key(answer_only(q, decomposition).narrow())
         placed = _domain_chapter(doc, chapter)
         return step_key(
@@ -186,7 +245,7 @@ def frame_errors(
     q: KeyFreeQuestion,
     parsed: dict,
     decomposition: QuestionDecomposition | None = None,
-    pick_chapter: bool = False,
+    pick: ChapterPick | None = None,
 ) -> list[str]:
     """What makes a reply unusable (empty when it passes)."""
     errors = []
@@ -194,13 +253,10 @@ def frame_errors(
         errors.append(
             f'"stage" must be one of {", ".join(s.key for s in STAGES)}, got {parsed.get("stage")!r}'
         )
-    if pick_chapter:
-        picked = known_scenario(parsed.get("scenario"))
-        if picked is None or not BY_KEY[picked].marker:
-            errors.append(
-                '"scenario" must be one of '
-                f"{', '.join(s.key for s in PARAGRAPH_SCENARIOS)}, got {parsed.get('scenario')!r}"
-            )
+    if pick and parsed.get("scenario") not in pick.keys:
+        errors.append(
+            f'"scenario" must be one of {", ".join(pick.keys)}, got {parsed.get("scenario")!r}'
+        )
     return errors + beat_errors(q, parsed, decomposition)
 
 
@@ -212,10 +268,10 @@ class FrameReply(BaseModel):
     beat: str
 
 
-class FramePickReply(FrameReply):
-    """The same, for a question with no scenario paragraph: the model picks the chapter."""
-
-    scenario: Literal[tuple(s.key for s in PARAGRAPH_SCENARIOS)]
+@lru_cache
+def _pick_reply(keys: tuple[str, ...]) -> type[FrameReply]:
+    """The reply shape when the model picks the chapter among `keys`."""
+    return create_model("FramePickReply", __base__=FrameReply, scenario=(Literal[keys], ...))
 
 
 async def frame_item(
@@ -224,14 +280,16 @@ async def frame_item(
     model_id: ModelId,
     max_tokens: int | None = None,
     decomposition: QuestionDecomposition | None = None,
+    chapter: str = "",
+    capability_map: dict | None = None,
 ) -> tuple[dict, CallMeta]:
-    """The frame of one question: `beat`, `stage` and, for a question without a scenario
-    paragraph, `scenario` (502 when the last reply still fails `frame_errors`; 422 for a
-    paragraph no chapter claims)."""
+    """The frame of one question: `beat`, `stage` and, when its chapter is not known
+    otherwise (`chapter_pick`), `scenario` (502 when the last reply still fails
+    `frame_errors`; 422 for a paragraph no chapter claims)."""
     if unknown_paragraph(doc):
         raise NotProcessable("the question's scenario is not in scenario_catalog.py")
     q = key_free(doc)
-    pick = needs_chapter_pick(doc)
+    pick = chapter_pick(doc, chapter, capability_map)
     system, user = messages(q, pick)
     parsed, meta = await ask_validated(
         llm,
@@ -239,7 +297,7 @@ async def frame_item(
         user,
         system=system,
         what="frame",
-        schema=FramePickReply if pick else FrameReply,
+        schema=_pick_reply(pick.keys) if pick else FrameReply,
         validate=lambda parsed: frame_errors(q, parsed, decomposition, pick),
         max_attempts=MAX_ATTEMPTS,
         max_tokens=max_tokens,
@@ -247,7 +305,7 @@ async def frame_item(
     )
     fields = {"beat": squash(parsed["beat"]), "stage": known_stage(parsed["stage"])}
     if pick:
-        fields["scenario"] = known_scenario(parsed["scenario"])
+        fields["scenario"] = parsed["scenario"]
     return fields, meta
 
 
@@ -263,7 +321,9 @@ def placement(
         stage = usable["stage"]
         order = usable.get("order") if isinstance(usable.get("order"), int) else ICA_ORDER + difficulty
         origin = usable.get("origin") or ORIGIN
-        picked = known_scenario(usable.get("scenario")) or framed.get("scenario")
+        # A chapter placed by domain is set again below; only a picked one is kept.
+        kept = usable.get("scenario") if usable.get("scenario_origin") != "map" else None
+        picked = known_scenario(kept) or framed.get("scenario")
     else:
         stage, order, origin = framed["stage"], ICA_ORDER + difficulty, ORIGIN
         picked = framed.get("scenario")
@@ -280,18 +340,22 @@ async def frame_and_store(
     decomposition: QuestionDecomposition | None = None,
     chapter: str = "",
     difficulty: int = 0,
+    capability_map: dict | None = None,
 ) -> QuestionStory:
     """Frame one question and store it on its story record (`placement`). `chapter` is
     its chapter placed by domain ("" for none), `difficulty` (1-3, 0 when unknown) orders
-    a new record. 409 when a usable record changed meanwhile."""
+    a new record; `capability_map` names the domains of the chapters a developer question
+    in no hub picks from. 409 when a usable record changed meanwhile."""
     question_id = str(doc["_id"])
     record = await story.get(question_id)
-    framed, meta = await frame_item(llm, doc, model_id, max_tokens, decomposition)
+    framed, meta = await frame_item(
+        llm, doc, model_id, max_tokens, decomposition, chapter, capability_map
+    )
     fields = {
         **placement(doc, record, framed, chapter, difficulty),
         "beat": framed["beat"],
         "frame_ica": meta.model_dump(),
-        "frame_input_key": input_key(doc, decomposition, chapter),
+        "frame_input_key": input_key(doc, decomposition, chapter, capability_map),
     }
     if usable_story(doc, record) is not None:
         stored = await story.set_if_unchanged(

@@ -1,5 +1,6 @@
 """MongoDB access to the vault's findings: the only code that touches `problems`,
-`question_findings`, `problem_colours`, `capability_map` and `entity_catalog`.
+`question_findings`, `problem_colours`, `capability_map`, `entity_catalog` and
+`knowledge_relations`.
 
 A problem (`problems`, unique `key`, and title where it is a string):
 
@@ -48,6 +49,16 @@ The entity catalog (`entity_catalog`, one document, unique `key`):
         "key": str, "name": str, "kind": "claude" | "scene" | "action", "type": str,
         "icons": [str], "aliases": [str], "summary": str,
       }],
+      "created_at", "updated_at": datetime,
+    }
+
+The curated relations (`knowledge_relations`, one document, unique `key`):
+
+    {
+      "key": "claude",
+      "hubs": [{"source": str, "target": str, "type": str, "why": str,
+                "evidence": [str], "status": "proposed" | "reviewed"}],   # problem keys
+      "objectives": [{...the same, objective keys, no evidence}],
       "created_at", "updated_at": datetime,
     }
 
@@ -213,6 +224,29 @@ class EntityCatalogRepository:
         return await self.collection.find_one_and_update(
             {"key": self.KEY},
             upsert_fields({"entities": entities}, utc_now()),
+            upsert=True,
+            return_document=ReturnDocument.AFTER,
+        )
+
+
+class KnowledgeRelationRepository:
+    """`knowledge_relations`: the vault's curated relations between problem hubs and
+    between learning objectives, one document."""
+
+    KEY = "claude"
+    FIELDS = ("hubs", "objectives")
+
+    def __init__(self, collection: AsyncCollection) -> None:
+        self.collection = collection
+
+    async def get(self) -> dict | None:
+        return await self.collection.find_one({"key": self.KEY})
+
+    async def replace(self, fields: dict) -> dict:
+        """Store the relations (`FIELDS`), keeping `created_at`."""
+        return await self.collection.find_one_and_update(
+            {"key": self.KEY},
+            upsert_fields(fields, utc_now()),
             upsert=True,
             return_document=ReturnDocument.AFTER,
         )

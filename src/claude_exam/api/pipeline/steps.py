@@ -189,7 +189,10 @@ async def _run_playout(call: StepCall):
 
 def _frame_key(doc: dict, records: Records) -> str | None:
     return frame.input_key(
-        doc, decompose.read_decomposition(records.decomposition, doc), _story_chapter(doc, records)
+        doc,
+        decompose.read_decomposition(records.decomposition, doc),
+        _story_chapter(doc, records),
+        records.capability_map,
     )
 
 
@@ -204,6 +207,7 @@ async def _run_frame(call: StepCall):
         decomposition=decompose.read_decomposition(records.decomposition, call.doc),
         chapter=_story_chapter(call.doc, records),
         difficulty=difficulty_of(records.objectives),
+        capability_map=records.capability_map,
     )
 
 

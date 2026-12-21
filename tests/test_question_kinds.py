@@ -323,16 +323,17 @@ def no_backoff(monkeypatch):
 
 
 @pytest.mark.anyio
-async def test_a_full_job_composes_a_developer_question_without_a_chapter(no_backoff):
+async def test_a_full_job_composes_a_developer_question_in_no_hub(no_backoff):
+    # No hub places it: the frame step picks one of the chapters placed by domain.
     q = developer(section=TAGGABLE)
     mongo = FakeMongo([q])
     job = await run_job(mongo, ScriptedIca(), [q["_id"]], "full")
     assert (job.failed, job.errors) == (0, [])
     db = mongo.get_default_database()
     record = await db["question_story"].find_one({"question_id": str(q["_id"])})
-    assert (record["scenario"], record["scenario_origin"]) == ("", "none")
+    assert (record["scenario"], record["scenario_origin"]) == ("dev-api", "model")
     doc = db["game_question"].docs[0]
-    assert (doc["scenario"], doc["stage"], doc["held"]) == ("", "build", False)
+    assert (doc["scenario"], doc["stage"], doc["held"]) == ("dev-api", "build", False)
     assert doc["public"]["stem"] == "Which mode?"
 
 

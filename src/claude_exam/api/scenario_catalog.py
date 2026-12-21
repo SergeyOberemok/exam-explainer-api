@@ -32,8 +32,8 @@ outdates the story records that read the changed intros (a story backfill).
 developer questions) gets its chapter from the vault's curation instead: the question's
 first problem hub (vault order), the capability-map domain that hub sits under (the first
 capability listing it, as the game places it) and the chapter whose `domains` include
-that domain (`domain_chapter`). Such chapters have no marker; the model never picks
-them. Their groups and drafts come from `scripts/propose_dev_chapters.py`
+that domain (`domain_chapter`). Such chapters have no marker; the model picks one
+only for a question in no hub (`frame.chapter_pick`, shown by its domains' titles). Their groups and drafts come from `scripts/propose_dev_chapters.py`
 (`docs/narrative_knowledge_graph_report.md`).
 """
 

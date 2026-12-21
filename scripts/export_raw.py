@@ -13,7 +13,8 @@ catalogs, `_problems.json` the problem groups (with each hub's synthesis and its
 colour in the game: the slot and its hex, so the vault's diagrams paint a problem like its
 crate), `_capability_map.json` the capability map as Wiki/capability_map.json holds it (when
 one was pushed), `_entities.json` and `_entity_links.json` the entity catalog and each
-question's links as Wiki/entities.json and Wiki/entity_links.json hold them (when pushed).
+question's links as Wiki/entities.json and Wiki/entity_links.json hold them (when pushed),
+`_relations.json` the curated relations as Wiki/relations.json holds them (when pushed).
 `game.cast` and `game.actions` are the card's cast and actions with the catalog entity each
 was drawn as (`entity_catalog.py`): what `link_entities.py` and the search index's
 `entity` rows read. Read-only on the database; a file is rewritten only when its content changed,
@@ -41,7 +42,11 @@ from pymongo import MongoClient
 
 from claude_exam.api import collections
 from claude_exam.api.config import database_url
-from claude_exam.api.findings.repository import CapabilityMapRepository, EntityCatalogRepository
+from claude_exam.api.findings.repository import (
+    CapabilityMapRepository,
+    EntityCatalogRepository,
+    KnowledgeRelationRepository,
+)
 from claude_exam.api.game.domain import chapter_of, correct_indices, usable_story
 from claude_exam.api.kinds import kind_of
 from claude_exam.api.objective_catalog import BY_KEY as OBJECTIVE_BY_KEY, OBJECTIVES
@@ -69,6 +74,7 @@ PROBLEMS_FILE = "_problems.json"
 CAPABILITY_MAP_FILE = "_capability_map.json"
 ENTITIES_FILE = "_entities.json"
 ENTITY_LINKS_FILE = "_entity_links.json"
+RELATIONS_FILE = "_relations.json"
 
 
 def _text(value: object) -> str:
@@ -322,6 +328,19 @@ def build_capability_map(doc: dict | None) -> dict | None:
     }
 
 
+def build_relations(doc: dict | None) -> dict | None:
+    """The stored relations in Wiki/relations.json's shape (`qlib.load_relations`); None
+    when none were pushed."""
+    if not doc:
+        return None
+    fields = ("source", "target", "type", "why", "evidence", "status")
+    return {
+        side: [{f: e.get(f, [] if f == "evidence" else "") for f in fields}
+               for e in doc.get(side) or [] if isinstance(e, dict)]
+        for side in ("hubs", "objectives")
+    }
+
+
 def build_entity_catalog(doc: dict | None) -> dict | None:
     """The stored entity catalog in Wiki/entities.json's shape (`qlib.load_entities`);
     None when none was pushed."""
@@ -456,6 +475,9 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
     if entity_catalog is not None:
         write_if_changed(out / ENTITIES_FILE, render(entity_catalog))
         write_if_changed(out / ENTITY_LINKS_FILE, render(build_entity_links(findings.values())))
+    relations = build_relations(db[collections.KNOWLEDGE_RELATIONS].find_one({"key": KnowledgeRelationRepository.KEY}))
+    if relations is not None:
+        write_if_changed(out / RELATIONS_FILE, render(relations))
 
     if clean:
         for path in out.glob("*.json"):

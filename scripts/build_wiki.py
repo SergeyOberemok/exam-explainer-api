@@ -7,10 +7,13 @@ Writes, under the vault:
 - Wiki/Story/<Company>.md        the company, the stages and the chapters in play order
 - Wiki/Chapters/<Title>.md       one per chapter: intro, outro, its questions per stage in story order
 - Wiki/Objectives/<Title>.md     one per learning objective: its questions by difficulty, the
-                                 misconceptions of their wrong answers, what is confused with it
+                                 misconceptions of their wrong answers, what is confused with it,
+                                 the objectives it requires and that require it (Wiki/relations.json)
 - Wiki/Misconceptions.md         every misconception by objective, the most frequent confusions
 - Wiki/Problems/<Title>.md       one hub per problem in Wiki/problems.json (curated by Claude with
-                                 the problem-linker skill): its questions, objectives and chapters
+                                 the problem-linker skill): its questions, objectives and chapters,
+                                 and its relations to other hubs (Wiki/relations.json, named in
+                                 plain text so the graph view still clusters by hub)
 - Wiki/Synthesis/Claude capability map.md
                                  the diagrams of Wiki/capability_map.json (curated by Claude): a
                                  mindmap of domains, capabilities and problems, how the domains
@@ -32,14 +35,16 @@ by the `id` in their frontmatter (renaming a note is fine; run this again afterw
 When Wiki/problems.json is missing and raw/_problems.json (the problems of the last pushed
 improvement pass, export_raw.py) exists, it is written from there first (RESTORE), and so is
 Wiki/capability_map.json from raw/_capability_map.json, and Wiki/entities.json and
-Wiki/entity_links.json from raw/_entities.json and raw/_entity_links.json; a hub
+Wiki/entity_links.json from raw/_entities.json and raw/_entity_links.json, and
+Wiki/relations.json from raw/_relations.json; a hub
 page without a synthesis gets the pushed one: a vault rebuilt from raw/ starts from the last
 pass. Only a hub page being created gets it (a renamed hub too, matched by key), so a
 synthesis the vault cleared stays cleared. What the vault has is never overwritten.
 
 Exits 1 without writing when a wiki page would share its name with a question note, or when
 Wiki/problems.json is malformed or names a question raw/ does not have, or when
-Wiki/capability_map.json is malformed, names a problem problems.json lacks or places one twice.
+Wiki/capability_map.json is malformed, names a problem problems.json lacks or places one twice,
+or when Wiki/relations.json is malformed or names a problem key or objective that does not exist.
 Prints STALE for a problem page the mapping no longer names (never deleted), UNGROUPED for each
 question in no problem and UNMAPPED for each problem the capability map places nowhere, and
 STALE for an entity page the catalog no longer has.
@@ -56,6 +61,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I removes it
 import qlib  # noqa: E402
 
 DIFFICULTY = {1: "Easy", 2: "Medium", 3: "Hard"}
+# How a relation reads from each end: (from the source, from the target).
+RELATION_WORDS = {
+    "REQUIRES": ("Needs first", "Needed first by"),
+    "CONTRASTS_WITH": ("Contrasts with", "Contrasts with"),
+    "SAME_PRINCIPLE": ("Same principle as", "Same principle as"),
+    "LEADS_TO": ("Its fix leads to", "Follows from the fix of"),
+    "ADVANCED_OF": ("Harder case of", "Has a harder case in"),
+}
 
 
 def _summary(d, limit=110):
@@ -65,8 +78,9 @@ def _summary(d, limit=110):
 
 class Wiki:
     def __init__(self, vault, catalog, records, notes, problems=(), capability_map=None, hexes=None,
-                 entities=None):
+                 entities=None, relations=None):
         self.vault, self.catalog, self.records = vault, catalog, records
+        self.relations = relations or {"hubs": [], "objectives": []}  # qlib.load_relations
         self.entities = entities  # qlib.load_entities, or None
         self.capability_map = capability_map  # qlib.load_capability_map, or None
         self.hexes = hexes or {}  # problem key -> crate colour (raw/_problems.json)
@@ -188,6 +202,7 @@ class Wiki:
                           "Wrong answers that would be right if the question were about this objective:"]
                 for d, x in confused:
                     lines.append(f"- {self.q(d)}, answer {x['answer']}: {qlib.md(x['misconception'])}")
+            lines += self.relation_lines(key, "objectives", self.obj_link, "Learning order")
             props = {"type": "objective", "key": key, "section": o["section"], "questions": len(main)}
             self.add(f"Wiki/Objectives/{qlib.page_name(o['title'])}.md", props, o["title"], lines)
 
@@ -214,6 +229,36 @@ class Wiki:
                 lines.append(f"- {qlib.md(x['misconception'])} ({self.q(d)}, answer {x['answer']})")
         total = sum(len(v) for v in by_obj.values())
         self.add("Wiki/Misconceptions.md", {"type": "overview", "misconceptions": total}, "Misconceptions", lines)
+
+    @property
+    def hub_titles(self):
+        return {p["key"]: p["title"] for p in self.problem_defs if p.get("key")}
+
+    def relation_lines(self, key, side, name, heading):
+        """The relations of `side` touching `key`, one line each (its type read from this
+        end, the other end by `name`, the why; a proposed one marked so)."""
+        if not key:
+            return []
+        lines = []
+        for e in self.relations[side]:
+            if key not in (e["source"], e["target"]) or e["source"] == e["target"]:
+                continue
+            out = e["source"] == key
+            words = RELATION_WORDS.get(e["type"], (e["type"], e["type"]))[0 if out else 1]
+            other = e["target"] if out else e["source"]
+            mark = " _(proposed)_" if e["status"] != "reviewed" else ""
+            lines.append(f"- {words} **{name(other)}**{mark}: {qlib.md(e['why'])}")
+        return ["", f"## {heading}", *lines] if lines else []
+
+    def relation_errors(self):
+        """Relations naming a problem key or an objective that does not exist."""
+        known = {"hubs": set(self.hub_titles), "objectives": set(self.objectives)}
+        what = {"hubs": "problem key", "objectives": "objective"}
+        return [
+            f"{qlib.RELATIONS_REL} {side}: no {what[side]} '{k}' ({e['source']} -{e['type']}-> {e['target']})"
+            for side in ("hubs", "objectives") for e in self.relations[side]
+            for k in (e["source"], e["target"]) if k not in known[side]
+        ]
 
     def problems(self):
         """One hub page per curated problem. It links only its questions (chapters, objectives and
@@ -248,6 +293,8 @@ class Wiki:
                 lines += [f"- {t}: {n}" for t, n in sorted(chapters.items(), key=lambda x: (-x[1], x[0]))]
             if p["see"]:
                 lines += ["", "See also: " + ", ".join(p["see"])]
+            lines += self.relation_lines(p.get("key"), "hubs", lambda k: self.hub_titles.get(k, f"`{k}`"),
+                                         "Related problems")
             props = {"type": "problem", "questions": len(members)}
             self.add(os.path.join(qlib.PROBLEMS_DIR, f"{p['title']}.md").replace(os.sep, "/"), props, p["title"], lines)
 
@@ -489,6 +536,7 @@ class Wiki:
         self.capability_page()
         self.entity_pages()
         self.index()
+        self.errors += self.relation_errors()
         return self.pages
 
 
@@ -547,6 +595,23 @@ def restore_entities(vault, dry):
         print(f"RESTORE {rel} from {raw_rel}")
         if not dry:
             write(path, raw)
+
+
+def restore_relations(vault, dry):
+    """Write Wiki/relations.json from raw/_relations.json when the vault has none; returns
+    what it restored (None when nothing). Exits on a malformed raw file."""
+    path = os.path.join(vault, qlib.RELATIONS_REL)
+    if os.path.exists(path) or not os.path.exists(os.path.join(vault, qlib.RAW_RELATIONS_REL)):
+        return None
+    raw, errors = qlib.load_relations(vault, qlib.RAW_RELATIONS_REL)
+    if errors or raw is None:
+        print("\n".join(f"ERROR  {e}" for e in errors))
+        sys.exit(f"aborted: fix {qlib.RAW_RELATIONS_REL} (run export_raw.py), nothing written")
+    print(f"RESTORE {qlib.RELATIONS_REL} from {qlib.RAW_RELATIONS_REL}")
+    if not dry:
+        raw["extra"] = {"updated": datetime.date.today().isoformat()}
+        qlib.write_relations_file(path, raw)
+    return raw
 
 
 def raw_hexes(vault):
@@ -637,13 +702,19 @@ def main():
     if dry and entities is None and not entity_errors and os.path.exists(os.path.join(vault, qlib.RAW_ENTITIES_REL)):
         entities, entity_errors = qlib.load_entities(vault, rel=qlib.RAW_ENTITIES_REL)  # what the restore writes
     problem_errors += entity_errors
+    raw_relations = restore_relations(vault, dry)
+    relations, relation_errors = qlib.load_relations(vault)
+    if dry and relations is None and raw_relations is not None:
+        relations = raw_relations  # what the restore would write
+    problem_errors += relation_errors
 
-    wiki = Wiki(vault, catalog, records, notes, problems, capability_map, raw_hexes(vault), entities)
+    wiki = Wiki(vault, catalog, records, notes, problems, capability_map, raw_hexes(vault), entities, relations)
     pages = wiki.build()
     problem_errors += wiki.errors
     if problem_errors:
         print("\n".join(f"ERROR  {e}" for e in problem_errors))
-        sys.exit("aborted: fix Wiki/problems.json, Wiki/capability_map.json or Wiki/entities.json, nothing written")
+        sys.exit("aborted: fix Wiki/problems.json, Wiki/capability_map.json, Wiki/entities.json or "
+                 "Wiki/relations.json, nothing written")
     names = collections.Counter(os.path.splitext(os.path.basename(rel))[0].lower() for rel in pages)
     synth_dir = os.path.join(vault, "Wiki", "Synthesis")
     synthesis = [os.path.splitext(f)[0] for f in (os.listdir(synth_dir) if os.path.isdir(synth_dir) else []) if f.endswith(".md")]

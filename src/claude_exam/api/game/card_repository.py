@@ -33,7 +33,9 @@ from claude_exam.api.game.domain import (
     game_max_answers,
 )
 from claude_exam.api.kinds import DEFAULT_KIND, KINDS
+from claude_exam.api.pipeline.story import ICA_ORDER
 from claude_exam.api.scenario_catalog import BY_KEY, STAGE_KEYS
+from claude_exam.knowledge.tiers import tier_of
 
 # What every read of a card asks for, by id too: not held. How many answers it may have
 # depends on the client (`served_query`'s `max_answers`).
@@ -97,13 +99,19 @@ def _position(keys: tuple[str, ...], key: object) -> int:
     return keys.index(key) if key in keys else len(keys)
 
 
-def story_order(doc: dict) -> tuple:
-    """Where a document stands in the story: chapter, stage, `order`, then question id
-    so the order is stable."""
+def story_order(doc: dict, tiers: dict[str, int] | None = None) -> tuple:
+    """Where a document stands in the story: chapter, stage, then the hand-placed (seed)
+    ones in their `order`, then the model-placed ones (`order` `ICA_ORDER` plus the
+    difficulty) by the learning tier of their main objective (`knowledge/tiers.py`;
+    0 without `tiers`) and `order`, then question id so the order is stable."""
+    order = doc.get("order") or 0
+    placed = order >= ICA_ORDER
     return (
         _position(tuple(BY_KEY), doc.get("scenario")),
         _position(STAGE_KEYS, doc.get("stage")),
-        doc.get("order") or 0,
+        placed,
+        tier_of(doc.get("objectives"), tiers or {}) if placed else 0,
+        order,
         str(doc.get("question_id")),
     )
 
@@ -156,10 +164,11 @@ class CardRepository:
         """Up to `size` random documents, with their keys (for a round)."""
         return await self._fetch(query, size, shuffle=True, key=True)
 
-    async def in_story_order(self, query: dict) -> list[dict]:
+    async def in_story_order(self, query: dict, tiers: dict[str, int] | None = None) -> list[dict]:
         """Every matching document in story order (a story round's pool is one chapter or
-        stage)."""
-        return sorted(await self.cards.find(query).to_list(), key=story_order)
+        stage), learning tiers first inside a stage (`story_order`)."""
+        docs = await self.cards.find(query).to_list()
+        return sorted(docs, key=lambda d: story_order(d, tiers))
 
     async def browse(self, query: dict, size: int, shuffle: bool) -> tuple[list[dict], int]:
         """Up to `size` documents without their keys, and how many match in all."""

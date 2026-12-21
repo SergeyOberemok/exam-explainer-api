@@ -18,6 +18,7 @@ from claude_exam.api.findings.errors import FindingInvalid
 from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
     EntityCatalogRepository,
+    KnowledgeRelationRepository,
     ProblemColourRepository,
     ProblemRepository,
     QuestionFindingsRepository,
@@ -55,6 +56,7 @@ class Db:
         self.colours = FakeStore()
         self.maps = FakeStore()
         self.catalog = FakeStore()
+        self.relations = FakeStore()
 
     def service(self):
         return FindingsService(
@@ -64,6 +66,7 @@ class Db:
             ProblemColourRepository(self.colours),
             CapabilityMapRepository(self.maps),
             EntityCatalogRepository(self.catalog),
+            KnowledgeRelationRepository(self.relations),
         )
 
     def colour_of(self):

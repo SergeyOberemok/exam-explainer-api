@@ -3,9 +3,16 @@ follow `scripts/qlib.py` `safe_filename`/`page_name` (`tests/test_findings.py` p
 together), and a question title may not be the name of a page the vault builds."""
 
 import re
+from typing import get_args
 
 from claude_exam.api.objective_catalog import OBJECTIVES
 from claude_exam.api.scenario_catalog import COMPANY, SCENARIOS
+from claude_exam.api.schemas.findings import (
+    ORDERED_RELATIONS,
+    SYMMETRIC_RELATIONS,
+    HubRelationType,
+    ObjectiveRelationType,
+)
 
 # Characters `qlib.safe_filename` removes: illegal on Windows or awkward in wikilinks.
 _FORBIDDEN = re.compile(r'[\\/:*?"<>|\[\]#^\x00-\x1f]')
@@ -196,4 +203,78 @@ def entity_link_faults(links, catalog, known_ids: set[str]) -> list[str]:
                     faults.append(
                         f"{where}: {entity.key!r} and {other!r} share the icon {entity.icons[0]!r}"
                     )
+    return faults
+
+
+def _cycle(edges: list[tuple[str, str]]) -> list[str] | None:
+    """One cycle of the directed graph `edges` (its nodes, first repeated last), or None."""
+    succ: dict[str, list[str]] = {}
+    for s, t in edges:
+        succ.setdefault(s, []).append(t)
+    state: dict[str, int] = {}  # 1 on the path, 2 done
+    path: list[str] = []
+
+    def visit(n: str) -> list[str] | None:
+        state[n] = 1
+        path.append(n)
+        for m in succ.get(n, []):
+            if state.get(m) == 1:
+                return path[path.index(m):] + [m]
+            if m not in state:
+                found = visit(m)
+                if found:
+                    return found
+        state[n] = 2
+        path.pop()
+        return None
+
+    for n in sorted(succ):
+        if n not in state:
+            found = visit(n)
+            if found:
+                return found
+    return None
+
+
+def relation_faults(relations, hub_questions: dict[str, set[str]], objective_keys: set[str]) -> list[str]:
+    """Why pushed relations (`KnowledgeRelations`) cannot be stored (empty when they can).
+    `hub_questions`: each problem key of the pass with its question ids; `objective_keys`:
+    the objective catalog's keys. An edge joins two different known keys of its side with
+    a type of that side and a non-empty `why`; a pair carries a type once (a symmetric
+    type in either direction); a hub edge's evidence is questions of its two hubs; the
+    ordered types (`REQUIRES`, `ADVANCED_OF`) form no cycle, per side and type."""
+    faults: list[str] = []
+    sides = (
+        ("hub", relations.hubs, set(hub_questions), set(get_args(HubRelationType))),
+        ("objective", relations.objectives, objective_keys, set(get_args(ObjectiveRelationType))),
+    )
+    for side, edges, known, types in sides:
+        seen: set[tuple[str, str, str]] = set()
+        for e in edges:
+            where = f"{side} relation {e.source!r} -{e.type}-> {e.target!r}"
+            unknown = [k for k in (e.source, e.target) if k not in known]
+            if unknown:
+                faults.append(f"{where}: no {side} {', '.join(map(repr, unknown))}")
+            if e.source == e.target:
+                faults.append(f"{where}: a {side} cannot relate to itself")
+            if e.type not in types:
+                faults.append(f"{where}: the type must be one of {', '.join(sorted(types))}")
+            if not e.why.strip():
+                faults.append(f"{where}: no 'why'")
+            pair = (e.source, e.target, e.type)
+            mirror = (e.target, e.source, e.type)
+            if pair in seen or (e.type in SYMMETRIC_RELATIONS and mirror in seen):
+                faults.append(f"{where}: listed twice")
+            seen.add(pair)
+            if side == "hub" and not unknown:
+                both = hub_questions[e.source] | hub_questions[e.target]
+                stray = [i for i in e.evidence if i not in both]
+                if stray:
+                    faults.append(f"{where}: evidence {', '.join(stray)} is in neither hub")
+            elif side == "objective" and e.evidence:
+                faults.append(f"{where}: an objective relation carries no evidence")
+        for kind in ORDERED_RELATIONS:
+            cycle = _cycle([(e.source, e.target) for e in edges if e.type == kind and e.source != e.target])
+            if cycle:
+                faults.append(f"{side} relations {kind} form a cycle: {' -> '.join(cycle)}")
     return faults

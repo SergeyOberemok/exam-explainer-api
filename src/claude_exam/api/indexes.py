@@ -172,6 +172,8 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
         (collections.CAPABILITY_MAP, "key", {"unique": True}),
         # One entity catalog (`key` "claude").
         (collections.ENTITY_CATALOG, "key", {"unique": True}),
+        # One set of curated relations (`key` "claude").
+        (collections.KNOWLEDGE_RELATIONS, "key", {"unique": True}),
         # One record per player and question; makes marking a question learned race-safe.
         (collections.LEARNED, [("player_id", 1), ("question_id", 1)], {"unique": True}),
         # One reset time per player and exam.

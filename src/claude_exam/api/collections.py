@@ -38,6 +38,10 @@ CAPABILITY_MAP = "capability_map"
 # question's cast and events are linked to (one document, pushed with the pass; curated).
 # Each question's links are on its `question_findings` record (`entities`).
 ENTITY_CATALOG = "entity_catalog"
+# The curated relations between problem hubs and between learning objectives (one
+# document, pushed with the pass from Wiki/relations.json; curated; the knowledge graph's
+# core, `knowledge/graph.py`).
+KNOWLEDGE_RELATIONS = "knowledge_relations"
 
 
 def database(request: Request) -> AsyncDatabase:

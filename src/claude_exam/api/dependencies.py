@@ -13,6 +13,7 @@ from claude_exam.api.config import Settings, get_settings
 from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
     EntityCatalogRepository,
+    KnowledgeRelationRepository,
     ProblemColourRepository,
     ProblemRepository,
     QuestionFindingsRepository,
@@ -296,6 +297,16 @@ AsyncCapabilityMapCollectionDep = Annotated[
 ]
 
 
+def get_async_knowledge_relations_collection(request: Request) -> AsyncCollection:
+    """The vault's curated relations between hubs and between objectives (`findings/`)."""
+    return database(request)[collections.KNOWLEDGE_RELATIONS]
+
+
+AsyncKnowledgeRelationsCollectionDep = Annotated[
+    AsyncCollection, Depends(get_async_knowledge_relations_collection)
+]
+
+
 def get_stores(
     questions: QuestionRepositoryDep,
     objectives: ObjectivesRepoDep,
@@ -486,9 +497,13 @@ def get_card_findings(
     findings: QuestionFindingsRepoDep,
     colours: ProblemColourRepoDep,
     capability_map: CapabilityMapRepoDep,
+    relations: AsyncKnowledgeRelationsCollectionDep,
 ) -> CardFindings:
-    """What the game may see of the vault's findings (`game/card_findings.py`)."""
-    return CardFindings(problems, findings, colours, capability_map)
+    """What the game may see of the vault's findings (`game/card_findings.py`), with the
+    learning tiers of the curated relations."""
+    return CardFindings(
+        problems, findings, colours, capability_map, KnowledgeRelationRepository(relations)
+    )
 
 
 CardFindingsDep = Annotated[CardFindings, Depends(get_card_findings)]

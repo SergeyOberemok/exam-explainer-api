@@ -27,6 +27,7 @@ import argparse
 import sys
 from collections import Counter
 
+import networkx as nx
 from pymongo import MongoClient
 
 from claude_exam.api.config import database_url
@@ -42,10 +43,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--seed", type=int, default=7)
     p.add_argument("--top", type=int, default=15)
     p.add_argument("--check", action="store_true")
+    p.add_argument("--reviewed", action="store_true", help="only reviewed relations (what the game may use)")
     return p.parse_args(argv)
 
 
-def load(db) -> kg.GraphInputs:
+def load(db, reviewed_only: bool = False) -> kg.GraphInputs:
     stories = {r["question_id"]: r for r in db["question_story"].find({}, {"ica": 0, "beat_ica": 0})}
     questions = {}
     for doc in db["examination"].find():
@@ -68,6 +70,8 @@ def load(db) -> kg.GraphInputs:
         tags={r["question_id"]: r.get("tags") or [] for r in db["question_findings"].find({}, {"tags": 1, "question_id": 1})},
         entities=entities,
         objective_titles={k: o.title for k, o in BY_KEY.items()},
+        relations=db["knowledge_relations"].find_one({"key": "claude"}),
+        reviewed_only=reviewed_only,
     )
 
 
@@ -75,10 +79,48 @@ def title(g, name: str) -> str:
     return g.nodes[name].get("title", name)
 
 
+def relations_section(g) -> int:
+    """The curated relations: counts, cycles of the ordered types, objective tiers, hubs
+    no relation touches. Returns the faults (cycles)."""
+    edges = kg.curated_edges(g)
+    print(f"\ncurated relations (Wiki/relations.json): {len(edges)}")
+    if not edges:
+        print("  none pushed yet (propose_relations.py, propose_prerequisites.py)")
+        return 0
+    by = Counter((g.nodes[u]["kind"], d["type"], d["status"]) for u, _, d in edges)
+    for (kind, kind_type, status), n in sorted(by.items()):
+        print(f"  {kind:>3} {kind_type:<15} {status:<9} {n}")
+    faults = 0
+    for kind in ("hub", "obj"):
+        for ordered in ("REQUIRES", "ADVANCED_OF"):
+            dag = nx.DiGraph((u, v) for u, v, d in kg.curated_edges(g, kind) if d["type"] == ordered)
+            try:
+                cycle = nx.find_cycle(dag)
+                faults += 1
+                print(f"  CYCLE {kind} {ordered}: " + " -> ".join(title(g, u) for u, *_ in cycle))
+            except nx.NetworkXNoCycle:
+                pass
+    check = kg.dag_check(kg.requires_dag(g, "obj"))
+    if not check["cycle"] and any(d["type"] == "REQUIRES" for *_, d in kg.curated_edges(g, "obj")):
+        print("  objective tiers (REQUIRES; each tier needs only earlier ones)")
+        for i, tier in enumerate(check["tiers"]):
+            print(f"    tier {i}: {len(tier)}  " + ", ".join(title(g, o) for o in tier[:8]) + (" …" if len(tier) > 8 else ""))
+        for u, v in check["redundant"]:
+            print(f"    redundant (implied by a longer path): {title(g, u)} -> {title(g, v)}")
+        # A question's tier is its main objective's: the order of a story round's stage.
+        tier = {o: i for i, objs in enumerate(check["tiers"]) for o in objs}
+        mains = Counter(tier.get(v, 0) for _, v, d in g.edges(data=True) if d["type"] == "TEACHES" and d.get("main"))
+        print("    questions by tier (main objective): " + ", ".join(f"{i}: {mains[i]}" for i in sorted(mains)))
+    touched = {n for u, v, _ in kg.curated_edges(g, "hub") for n in (u, v)}
+    alone = [h for h in kg.nodes_of(g, "hub") if h not in touched]
+    print(f"  hubs no relation touches: {len(alone)} of {len(kg.nodes_of(g, 'hub'))}")
+    return faults
+
+
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
     db = MongoClient(database_url(args.database_url)).get_default_database()
-    g = kg.build_graph(load(db))
+    g = kg.build_graph(load(db, args.reviewed))
     faults = 0
 
     kinds = Counter(k for _, k in g.nodes(data="kind"))
@@ -93,7 +135,7 @@ def main(argv: list[str]) -> int:
     no_chapter = [q for q in questions if kg.question_chapter(g, q) is None]
     multi_hub = [q for q in questions if len(kg.targets(g, q, "POSES")) > 1]
     print("\ncoverage")
-    print(f"  questions: {len(questions)}; in 2+ hubs: {len(multi_hub)}; without a chapter: {len(no_chapter)} (developer questions have none)")
+    print(f"  questions: {len(questions)}; in 2+ hubs: {len(multi_hub)}; without a chapter: {len(no_chapter)}")
     print(f"  without a hub: {len(no_hub)}  {' '.join(q[2:] for q in no_hub[:10])}")
     print(f"  without a main objective: {len(no_obj)}  {' '.join(q[2:] for q in no_obj[:10])}")
     # A question in no hub is only listed (some stay ungrouped by choice), as the push does.
@@ -140,6 +182,8 @@ def main(argv: list[str]) -> int:
         print(f"  {title(g, ch)}: {len(hubs)} stations; busiest: {top}")
     passages = [h for h, n in in_chapters.items() if n > 1]
     print(f"  hubs in 2+ chapters (passages): {len(passages)} of {len(kg.nodes_of(g, 'hub'))}; in all {len(stations)}: {sum(1 for n in in_chapters.values() if n == len(stations))}")
+
+    faults += relations_section(g)
 
     print(f"\nmost frequent objective confusions (main objective <- a wrong answer right for)")
     for (main, other), n in kg.confusion_pairs(g).most_common(args.top):

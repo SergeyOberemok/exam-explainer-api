@@ -17,12 +17,17 @@ The one exception is the capability map (`load_map`, served by `/v2/game/capabil
 which the game shows outside play: it places each problem under the capability that fixes it
 and names its principles (the problem's `see` pages, `FindingsIndex.see`), by the user's
 decision. A problem's `summary`, `synthesis` and question ids never leave, not even there.
+
+The learning tiers (`knowledge/tiers.py`, from the reviewed objective `REQUIRES`
+relations) only order a story round's questions (`card_repository.story_order`); no
+relation, `why` or tier is sent.
 """
 
 from dataclasses import dataclass, field
 
 from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
+    KnowledgeRelationRepository,
     ProblemColourRepository,
     ProblemRepository,
     QuestionFindingsRepository,
@@ -35,6 +40,7 @@ from claude_exam.api.pattern_catalog import (
     title_of,
 )
 from claude_exam.api.schemas.game import GameCard, GamePattern, GameProblemRef
+from claude_exam.knowledge.tiers import objective_tiers
 
 
 def game_pattern(tag: str) -> GamePattern:
@@ -59,6 +65,8 @@ class FindingsIndex:
     tags: dict[str, list[str]] = field(default_factory=dict)  # question id -> tags
     # problem key -> its `see` pages (principles); only the capability map serves them
     see: dict[str, list[str]] = field(default_factory=dict)
+    # objective key -> learning tier (reviewed `REQUIRES` only); orders story rounds
+    tiers: dict[str, int] = field(default_factory=dict)
 
     def enrich(self, card: GameCard) -> GameCard:
         problems = self.by_question.get(card.id, [])
@@ -92,11 +100,13 @@ class CardFindings:
         findings: QuestionFindingsRepository | None,
         colours: ProblemColourRepository | None = None,
         capability_map: CapabilityMapRepository | None = None,
+        relations: KnowledgeRelationRepository | None = None,
     ) -> None:
         self.problems = problems
         self.findings = findings
         self.colours = colours
         self.capability_map = capability_map
+        self.relations = relations
 
     async def load_map(self) -> dict | None:
         """The stored capability map (`CapabilityMapRepository`), None without one."""
@@ -124,4 +134,6 @@ class CardFindings:
                 tags = [t for t in record.get("tags") or [] if isinstance(t, str) and t]
                 if tags:
                     index.tags[qid] = tags
+        if self.relations is not None:
+            index.tiers = objective_tiers(await self.relations.get())
         return index

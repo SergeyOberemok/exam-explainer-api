@@ -136,6 +136,40 @@ class PushedLinkedQuestion(BaseModel):
     entities: list[EntityLink]
 
 
+# The types of a curated relation (`Wiki/relations.json`), by side. Between problem hubs:
+# REQUIRES (the source needs the target understood first), CONTRASTS_WITH (the same
+# symptom, a different fix; symmetric), SAME_PRINCIPLE (one rule fixes both; symmetric),
+# LEADS_TO (the source's fix opens the target's problem), ADVANCED_OF (the source is the
+# harder case of the target). Between learning objectives: REQUIRES only.
+HubRelationType = Literal["REQUIRES", "CONTRASTS_WITH", "SAME_PRINCIPLE", "LEADS_TO", "ADVANCED_OF"]
+ObjectiveRelationType = Literal["REQUIRES"]
+SYMMETRIC_RELATIONS = ("CONTRASTS_WITH", "SAME_PRINCIPLE")
+# Acyclic types: their edges, per side, form no cycle (a learning order).
+ORDERED_RELATIONS = ("REQUIRES", "ADVANCED_OF")
+RelationStatus = Literal["proposed", "reviewed"]
+
+
+class KnowledgeEdge(BaseModel):
+    """One curated relation: `source` → `target` (problem keys, or objective keys).
+    `why` names the fix, so like a hub's synthesis it never reaches a card before the
+    question is answered. `evidence`: question ids of the two ends that show it.
+    Only `reviewed` edges reach the game."""
+
+    source: str
+    target: str
+    type: str
+    why: str
+    evidence: list[str] = []
+    status: RelationStatus = "proposed"
+
+
+class KnowledgeRelations(BaseModel):
+    """The vault's curated relations, whole (`knowledge_relations`, one document)."""
+
+    hubs: list[KnowledgeEdge] = []
+    objectives: list[KnowledgeEdge] = []
+
+
 class VaultIteration(BaseModel):
     """One improvement pass of the vault, whole: every question note it names and every
     problem (a stored problem the pass does not list is deleted). `capability_map` None
@@ -148,6 +182,8 @@ class VaultIteration(BaseModel):
     capability_map: PushedCapabilityMap | None = None
     entity_catalog: EntityCatalog | None = None
     entity_links: list[PushedLinkedQuestion] | None = None
+    # None leaves the stored relations as they are (`relations` replaces them whole).
+    relations: KnowledgeRelations | None = None
 
 
 class FindingChange(BaseModel):
@@ -181,3 +217,8 @@ class PushReport(BaseModel):
     entity_catalog: Literal["added", "changed", "unchanged", "none"] = "none"
     # Questions whose entity links changed (a dry run: would change).
     entity_links_changed: int = 0
+    # What the push did to the curated relations ("none": the pass carries none).
+    relations: Literal["added", "changed", "unchanged", "none"] = "none"
+    # A pass without relations: stored hub relations naming a key this pass does not
+    # push (stale until a pass carries the relations again; the graph leaves them out).
+    relations_stale: list[str] = []

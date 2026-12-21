@@ -1,6 +1,6 @@
 """What the vault MCP tools return: typed, so each tool also sends structured content."""
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -210,3 +210,48 @@ class ReindexResult(BaseModel):
     seconds: float
     warnings: list[str]
     changed: bool
+
+
+class GraphRelationOut(BaseModel):
+    type: str = Field(description="REQUIRES, CONTRASTS_WITH, SAME_PRINCIPLE, LEADS_TO or ADVANCED_OF.")
+    direction: Literal["out", "in"] = Field(
+        description="out: this node is the source (it REQUIRES / LEADS_TO / is ADVANCED_OF the other); "
+        "in: the other is. CONTRASTS_WITH and SAME_PRINCIPLE read the same both ways."
+    )
+    other: str = Field(description="The other end's key.")
+    other_title: str
+    why: str
+    status: str = Field(description="proposed (from ICA, not reviewed yet) or reviewed.")
+    evidence: list[str] = Field(default=[], description="Question ids showing it.")
+
+
+class GraphNeighbourOut(BaseModel):
+    key: str
+    title: str
+    score: float
+    confusions: int = Field(description="Wrong answers in one hub that would be right for an objective of the other.")
+    shared_objectives: list[str] = []
+    related: bool = Field(description="A curated relation already joins the two.")
+
+
+class GraphNodeOut(BaseModel):
+    kind: Literal["hub", "objective"]
+    key: str
+    title: str
+    questions: int = 0
+    tier: int | None = Field(
+        default=None, description="Objective learning tier from REQUIRES (0 needs nothing); a hub's is its questions' median."
+    )
+    relations: list[GraphRelationOut] = []
+    neighbours: list[GraphNeighbourOut] = Field(
+        default=[], description="A hub's nearest other hubs by the bank's own signals (relation candidates)."
+    )
+    chapters: dict[str, int] = Field(default={}, description="Questions of this node per chapter key.")
+
+
+class GraphSummaryOut(BaseModel):
+    relations: dict[str, int] = Field(description='Curated relations by "<side> <type> <status>".')
+    objective_tiers: list[list[str]] = Field(default=[], description="Objective keys per REQUIRES tier, 0 first.")
+    cycles: list[str] = Field(default=[], description="REQUIRES / ADVANCED_OF cycles (must be none).")
+    hubs_without_relation: list[str] = []
+    unrelated_pairs: int = Field(default=0, description="Hub pairs ICA judged unrelated (not asked again).")

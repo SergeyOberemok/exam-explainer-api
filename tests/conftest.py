@@ -6,6 +6,7 @@ from claude_exam.api.dependencies import (
     get_async_decomposition_collection,
     get_async_entity_catalog_collection,
     get_async_game_question_collection,
+    get_async_knowledge_relations_collection,
     get_async_learned_collection,
     get_async_learned_resets_collection,
     get_async_objectives_collection,
@@ -30,7 +31,7 @@ def every_step_on(monkeypatch):
 def fresh_app_state():
     """Rate-limit counters and the API key live on module/app state; reset them per test.
     No question is tagged with objectives or has a story record unless a test supplies
-    the collection, and the vault has pushed no findings."""
+    the collection, and the vault has pushed no findings (nor relations)."""
     for limiter in ALL_RATE_LIMITS:
         limiter.reset()
     app.state.api_key = None
@@ -43,6 +44,7 @@ def fresh_app_state():
     app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection([])
     app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection([])
     app.dependency_overrides[get_async_entity_catalog_collection] = lambda: FakeCollection([])
+    app.dependency_overrides[get_async_knowledge_relations_collection] = lambda: FakeCollection([])
     # Nobody has learned anything; a test that plays as a player supplies one store.
     app.dependency_overrides[get_async_learned_collection] = lambda: FakeStore()
     app.dependency_overrides[get_async_learned_resets_collection] = lambda: FakeStore()

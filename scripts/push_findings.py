@@ -13,9 +13,12 @@ this after a pass, once the vault is built and consistent: it reads
   each question's cast and events linked to it, curated with the entity-linker skill;
   a changed catalog or link outdates the composed game documents, so run a compose
   backfill after the push),
+- Wiki/relations.json, when there is one (typed relations between problem hubs, by key,
+  and between learning objectives; proposed by ICA, `status` reviewed once the user
+  accepts them; curated with the relation-linker skill),
 
 and stores them through `FindingsService.push` (`problems`, `question_findings`,
-`capability_map`), which
+`capability_map`, `entity_catalog`, `knowledge_relations`), which
 checks the whole pass first and writes nothing when something breaks a rule. A problem
 pushed for the first time also gets its permanent crate colour in the game
 (`problem_colours`). Then run
@@ -54,6 +57,7 @@ from claude_exam.api.findings.errors import FindingInvalid, TitleTaken
 from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
     EntityCatalogRepository,
+    KnowledgeRelationRepository,
     ProblemColourRepository,
     ProblemRepository,
     QuestionFindingsRepository,
@@ -136,6 +140,10 @@ def read_vault(vault: str) -> tuple[dict, list[dict], list[str], list[str]]:
             for i in links if i not in raw_ids
         ]
         data["entity_links"] = [{"question_id": i, "entities": v} for i, v in links.items()]
+    relations, errors = qlib.load_relations(vault)
+    faults += errors
+    if relations is not None:
+        data["relations"] = qlib.relations_payload(relations)
     return data, problems, faults, ungrouped
 
 
@@ -177,6 +185,10 @@ def describe(report: PushReport) -> list[str]:
         lines.append(f"{report.entity_catalog.upper():8} entity catalog")
     if report.entity_links_changed:
         lines.append(f"CHANGED  entity links of {report.entity_links_changed} question(s)")
+    if report.relations in ("added", "changed"):
+        lines.append(f"{report.relations.upper():8} relations")
+    lines += [f"STALE RELATIONS {k} (stored relations still name it; push with {qlib.RELATIONS_REL})"
+              for k in report.relations_stale]
     lines += [f"UNMAPPED  {t} (place it in {qlib.CAPABILITY_MAP_REL})" for t in report.unmapped]
     lines += [f"STALE MAP {k} (the stored map still places it; push with {qlib.CAPABILITY_MAP_REL})"
               for k in report.map_stale]
@@ -193,9 +205,10 @@ def summary(report: PushReport) -> str:
     cmap = "" if report.capability_map == "none" else f"; capability map: {report.capability_map}"
     entities = "" if report.entity_catalog == "none" else f"; entity catalog: {report.entity_catalog}"
     links = f"; entity links: {report.entity_links_changed} changed" if report.entity_links_changed else ""
+    relations = "" if report.relations == "none" else f"; relations: {report.relations}"
     return (f"questions: {counts(report.questions, report.unchanged_questions)}; "
             f"problems: {counts(report.problems, report.unchanged_problems)}{moved}{colours}{cmap}"
-            f"{entities}{links}")
+            f"{entities}{links}{relations}")
 
 
 def log_push(vault: str, report: PushReport) -> None:
@@ -211,6 +224,7 @@ def service_for(db) -> FindingsService:
         ProblemColourRepository(db[collections.PROBLEM_COLOURS]),
         CapabilityMapRepository(db[collections.CAPABILITY_MAP]),
         EntityCatalogRepository(db[collections.ENTITY_CATALOG]),
+        KnowledgeRelationRepository(db[collections.KNOWLEDGE_RELATIONS]),
     )
 
 
@@ -235,7 +249,8 @@ async def push(service: FindingsService, vault: str, dry_run: bool) -> int:
     print("\n".join(describe(report)))
     redraw = report.entity_catalog in ("added", "changed") or bool(report.entity_links_changed)
     changed = bool(report.questions or report.problems or report.moved
-                   or report.capability_map in ("added", "changed") or redraw)
+                   or report.capability_map in ("added", "changed") or redraw
+                   or report.relations in ("added", "changed"))
     if not dry_run:
         if write_keys(vault, problems, report.keys):
             print(f"KEYS     written into {qlib.PROBLEMS_REL}")

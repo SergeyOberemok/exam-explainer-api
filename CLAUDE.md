@@ -22,7 +22,7 @@ Each area's reference lives in `.claude/rules/<topic>.md`, which loads when you 
 | Decomposition, briefing, entities, flow, resolution, leaks | `decomposition-briefing-flow.md` |
 | Play-out, answer steps, background facts, analogy, keyword highlights | `playout.md`, `option-flows.md`, `background.md`, `analogy.md`, `highlights.md` |
 | Entity catalog and icons, learning objectives, the story | `entity-catalog.md`, `objectives.md`, `story.md` |
-| Knowledge graph, memory-palace layer, `graph_report.py` | `knowledge-graph.md` |
+| Knowledge graph, memory-palace layer, curated relations, `graph_report.py`, `propose_relations.py` | `knowledge-graph.md` |
 
 ## Rules that hold everywhere
 
@@ -50,4 +50,4 @@ Tests: `tests/test_jobs.py` (the logging tests at the end).
 
 ## Vault and card skills
 
-The skills in `.claude/skills/` carry their own runbooks. After an upload the order is `ingest-exam` → vault ingest (the vault's `CLAUDE.md`) → `problem-linker` → `duplicate-patterns` → `capability-map` → `entity-linker` → `scripts/classify_patterns.py` (the `pattern/*` tags of new questions) → push → export; `keyword-highlighter` runs the keywords step and applies them to the notes, and `vault-distances` measures the groupings. None of them hand-edits question notes or `==` marks.
+The skills in `.claude/skills/` carry their own runbooks. After an upload the order is `ingest-exam` → vault ingest (the vault's `CLAUDE.md`) → `problem-linker` → `duplicate-patterns` → `capability-map` → `entity-linker` → `relation-linker` (relations of new hubs) → `scripts/classify_patterns.py` (the `pattern/*` tags of new questions) → push → export; `keyword-highlighter` runs the keywords step and applies them to the notes, and `vault-distances` measures the groupings. None of them hand-edits question notes or `==` marks.

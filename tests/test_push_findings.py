@@ -15,6 +15,7 @@ from claude_exam.api.findings.repository import (
     EntityCatalogRepository,
     ProblemRepository,
     QuestionFindingsRepository,
+    KnowledgeRelationRepository,
 )
 from claude_exam.api.findings.service import FindingsService
 from claude_exam.api.questions.repository import QuestionRepository
@@ -55,6 +56,7 @@ class Db:
         self.findings = FakeStore(unique=("title",))
         self.maps = FakeStore()
         self.catalog = FakeStore()
+        self.relations = FakeStore()
 
     def service(self):
         return FindingsService(
@@ -63,6 +65,7 @@ class Db:
             QuestionFindingsRepository(self.findings),
             capability_map=CapabilityMapRepository(self.maps),
             entity_catalog=EntityCatalogRepository(self.catalog),
+            relations=KnowledgeRelationRepository(self.relations),
         )
 
 
@@ -395,3 +398,53 @@ async def test_a_link_to_a_key_the_catalog_lacks_is_refused_before_the_database(
     assert await script().push(db.service(), str(vault), dry_run=False) == 1
     assert "nope" in capsys.readouterr().out
     assert db.catalog.docs == [] and db.problems.docs == []
+
+
+async def test_relations_are_drawn_pushed_and_come_back_through_raw(vault, capsys):
+    two_hubs(vault)
+    assert run("build_wiki.py", vault).returncode == 0
+    db = Db()
+    mod = script()
+    assert await mod.push(db.service(), str(vault), dry_run=False) == 0  # the hubs get keys
+    capsys.readouterr()
+    hub, other = "self-review-misses-its-own-mistakes", db.problems.docs[1]["key"]
+    relations = {
+        "updated": "2026-12-21",
+        "hubs": [{"source": hub, "target": other, "type": "LEADS_TO", "why": "A fresh *reviewer* needs a brief.",
+                  "evidence": [FIRST], "status": "reviewed", "note": "kept"}],
+        "objectives": [],
+    }
+    (vault / "Wiki" / "relations.json").write_text(json.dumps(relations), encoding="utf-8")
+    result = run("build_wiki.py", vault)
+    assert result.returncode == 0, result.stdout + result.stderr
+    page = (vault / "Wiki" / "Problems" / f"{HUB}.md").read_text(encoding="utf-8")
+    assert "## Related problems" in page and f"- Its fix leads to **{OTHER}**: A fresh" in page
+    assert "[[" + OTHER not in page  # named, not linked: the graph view clusters by hub
+    back = (vault / "Wiki" / "Problems" / f"{OTHER}.md").read_text(encoding="utf-8")
+    assert f"- Follows from the fix of **{HUB}**" in back
+
+    assert await mod.push(db.service(), str(vault), dry_run=False) == 0
+    out = capsys.readouterr().out
+    assert "ADDED    relations" in out and "relations: added" in out
+    [stored] = db.relations.docs
+    assert stored["hubs"][0]["type"] == "LEADS_TO" and "note" not in stored["hubs"][0]
+
+    export = importlib.util.spec_from_file_location("export_raw", ROOT / "scripts" / "export_raw.py")
+    exporter = importlib.util.module_from_spec(export)
+    export.loader.exec_module(exporter)
+    raw = exporter.build_relations(stored)
+    assert raw["hubs"][0] == {k: v for k, v in relations["hubs"][0].items() if k != "note"}
+    (vault / "raw" / "_relations.json").write_text(json.dumps(raw), encoding="utf-8")
+    (vault / "Wiki" / "relations.json").unlink()
+    result = run("build_wiki.py", vault)
+    assert result.returncode == 0 and "RESTORE Wiki" in result.stdout
+    restored = json.loads((vault / "Wiki" / "relations.json").read_text(encoding="utf-8"))
+    assert restored["hubs"] == raw["hubs"]
+
+
+def test_build_wiki_refuses_a_relation_to_an_unknown_hub(vault):
+    two_hubs(vault)
+    bad = {"hubs": [{"source": "nope", "target": "nope-2", "type": "REQUIRES", "why": "x"}]}
+    (vault / "Wiki" / "relations.json").write_text(json.dumps(bad), encoding="utf-8")
+    result = run("build_wiki.py", vault)
+    assert result.returncode != 0 and "no problem key 'nope'" in result.stdout

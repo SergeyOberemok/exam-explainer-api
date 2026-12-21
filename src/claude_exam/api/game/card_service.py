@@ -386,12 +386,15 @@ class CardService(RoundRules):
 
     # ---------- rounds ----------
 
-    async def _pick(self, filters: dict, exclude: list[str], count: int) -> list[dict]:
+    async def _pick(
+        self, filters: dict, exclude: list[str], count: int, tiers: dict[str, int] | None = None
+    ) -> list[dict]:
         """Up to `count` documents the filters allow and `exclude` does not hold: the next
-        ones in story order for an ordered story round, else a random pick."""
+        ones in story order (inside a stage, by learning tier: `tiers`) for an ordered story
+        round, else a random pick."""
         query = card_query(filters, exclude)
         if filters.get("ordered") and (filters.get("scenario") or filters.get("stage")):
-            return (await self.cards.in_story_order(query))[:count]
+            return (await self.cards.in_story_order(query, tiers))[:count]
         docs = await self.cards.sample(query, count * OVERSAMPLE_FACTOR)
         return dedupe(docs, "question_id")[:count]
 
@@ -455,7 +458,7 @@ class CardService(RoundRules):
                 allowed = tagged if allowed is None else allowed & tagged
             filters["ids"] = sorted(allowed or ())
         left_out = await self._left_out(filters, [])
-        docs = await self._pick(filters, left_out, count)
+        docs = await self._pick(filters, left_out, count, index.tiers)
         if not docs:
             raise errors.NoQuestions()
         total = await self.cards.count(card_query(filters, left_out))
@@ -519,10 +522,10 @@ class CardService(RoundRules):
         if room <= 0:
             raise errors.RoundFull()
         left_out = await self._left_out(filters, in_round)
-        docs = await self._pick(filters, left_out, min(count, room))
+        index = await self._findings()
+        docs = await self._pick(filters, left_out, min(count, room), index.tiers)
         if not docs:
             return GameCardBatch(batch_index=batch_index, items=[], remaining=0)
-        index = await self._findings()
         entries = {d["question_id"]: card_entry(d, index.patterns(d["question_id"])) for d in docs}
         if not await self.rounds.add_batch(round_id, batch_index, entries):
             raise errors.RoundChanged()

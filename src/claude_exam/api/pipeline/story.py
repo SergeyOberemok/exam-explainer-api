@@ -275,14 +275,22 @@ def parse_story(
 def record_fields(doc: dict, fields: dict, origin: str, order: int, chapter: str = "") -> dict:
     """What a `question_story` record holds besides its dates and call metadata. The
     chapter is the one the question's text names, else the one in `fields`; for a kind
-    with chapters placed by domain, `chapter` (`domain_place`)."""
+    with chapters placed by domain, `chapter` (`domain_place`), else one of those
+    chapters picked for a question in no hub (`frame.chapter_pick`)."""
     fields = dict(fields)
     picked = fields.pop("scenario", None)
     scenario = scenario_of(doc)
     key = scenario.key if scenario else picked
     if not has_chapters(doc):
         placed = domain_place(doc, chapter)
-        key, scenario_origin = (placed.key, "map") if placed else ("", "none")
+        # In no hub: the frame step picked one of the chapters placed by domain.
+        chosen = None if placed else domain_place(doc, picked or "")
+        if placed:
+            key, scenario_origin = placed.key, "map"
+        elif chosen:
+            key, scenario_origin = chosen.key, "model"
+        else:
+            key, scenario_origin = "", "none"
     else:
         scenario_origin = "text" if scenario else "model"
     return {
@@ -290,7 +298,7 @@ def record_fields(doc: dict, fields: dict, origin: str, order: int, chapter: str
         "text_hash": text_hash(doc),
         "scenario": key,
         # "text": read from the scenario paragraph; "model": picked for a question
-        # without one; "map": placed by the question's hub and its capability-map
+        # without one (or a developer question in no hub); "map": placed by the question's hub and its capability-map
         # domain; "none": a kind without chapters, placed by stage alone.
         "scenario_origin": scenario_origin,
         "order": order,

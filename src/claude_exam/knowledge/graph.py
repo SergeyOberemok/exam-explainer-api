@@ -17,10 +17,13 @@
   - `PART_OF` st → ch, hub → cap, cap → dom (a hub sits under the first capability that
     lists it, as `rag.distances.map_placement` and the game place it);
   - `BUILDS_ON` dom → dom (the map's relations: the target builds on the source, so the
-    edge runs from the target to the source).
+    edge runs from the target to the source);
+  - the curated relations (`knowledge_relations`, Wiki/relations.json), `curated` True,
+    with `why` and `status`: hub → hub `REQUIRES`, `CONTRASTS_WITH`, `SAME_PRINCIPLE`,
+    `LEADS_TO`, `ADVANCED_OF`, and obj → obj `REQUIRES`. A symmetric type is one edge as
+    curated (read it both ways). An edge to a hub or objective the graph lacks is left out.
 
-The curated hub and objective relations will join these once they are pushed. Nothing
-here reads the database: the caller loads the records (`scripts/graph_report.py`).
+Nothing here reads the database: the caller loads the records (`scripts/graph_report.py`).
 """
 
 import math
@@ -56,6 +59,10 @@ class GraphInputs:
     entities: dict[str, list[str]] = field(default_factory=dict)
     # objective key -> title (the catalog); a key not in it keeps the key as title
     objective_titles: dict[str, str] = field(default_factory=dict)
+    # the `knowledge_relations` document (`hubs`, `objectives` edge lists), or None
+    relations: dict | None = None
+    # Only `reviewed` relations (what the game may use); else proposed ones too.
+    reviewed_only: bool = False
 
 
 def node(kind: str, key: str) -> str:
@@ -109,7 +116,46 @@ def build_graph(inputs: GraphInputs) -> nx.MultiDiGraph:
                 g.add_edge(node("q", qid), hub, type="POSES")
 
     _add_map(g, inputs.capability_map)
+    _add_relations(g, inputs)
     return g
+
+
+def _add_relations(g: nx.MultiDiGraph, inputs: GraphInputs) -> None:
+    for side, kind in (("hubs", "hub"), ("objectives", "obj")):
+        for e in (inputs.relations or {}).get(side) or []:
+            if inputs.reviewed_only and e.get("status") != "reviewed":
+                continue
+            source, target = node(kind, e.get("source", "")), node(kind, e.get("target", ""))
+            if source in g and target in g and source != target:
+                g.add_edge(
+                    source,
+                    target,
+                    type=e.get("type", ""),
+                    curated=True,
+                    why=e.get("why", ""),
+                    status=e.get("status", "proposed"),
+                )
+
+
+def curated_edges(g: nx.MultiDiGraph, kind: str | None = None) -> list[tuple[str, str, dict]]:
+    """The curated relations (between nodes of `kind`, when given), as (u, v, data)."""
+    return [
+        (u, v, d)
+        for u, v, d in g.edges(data=True)
+        if d.get("curated") and (kind is None or g.nodes[u]["kind"] == kind)
+    ]
+
+
+def requires_dag(g: nx.MultiDiGraph, kind: str) -> nx.DiGraph:
+    """The curated `REQUIRES` relations between nodes of `kind` as a learning order: an
+    edge prerequisite → node (the other way round from `REQUIRES`), every node of the kind
+    in it, so `dag_check` tiers put a node after everything it requires."""
+    dag = nx.DiGraph()
+    dag.add_nodes_from(nodes_of(g, kind))
+    for u, v, d in curated_edges(g, kind):
+        if d["type"] == "REQUIRES":
+            dag.add_edge(v, u)
+    return dag
 
 
 def _add_map(g: nx.MultiDiGraph, cmap: dict | None) -> None:

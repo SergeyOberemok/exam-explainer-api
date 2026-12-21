@@ -20,6 +20,11 @@ A pass may carry the entity catalog (`entity_catalog`) and every question's enti
 last. Links replace all stored links: a question the list does not name loses its own.
 Either one None leaves what is stored. A changed catalog or link outdates the composed
 game documents (`compose.key_of`), so a compose backfill follows the push.
+
+A pass may carry the curated relations (`relations`, Wiki/relations.json): typed edges
+between this pass's problem keys and between catalog objectives, checked with the rest
+(`rules.relation_faults`) and stored whole, last. None leaves the stored ones, and the
+hub keys they name that the pass no longer pushes are reported (`relations_stale`).
 """
 
 from pymongo.errors import DuplicateKeyError
@@ -29,10 +34,12 @@ from claude_exam.api.findings.errors import FindingInvalid, ProblemNotFound, Tit
 from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
     EntityCatalogRepository,
+    KnowledgeRelationRepository,
     ProblemColourRepository,
     ProblemRepository,
     QuestionFindingsRepository,
 )
+from claude_exam.api.objective_catalog import OBJECTIVES
 from claude_exam.api.questions.errors import QuestionNotFound
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.schemas.findings import (
@@ -109,6 +116,7 @@ class FindingsService:
         colours: ProblemColourRepository | None = None,
         capability_map: CapabilityMapRepository | None = None,
         entity_catalog: EntityCatalogRepository | None = None,
+        relations: KnowledgeRelationRepository | None = None,
     ) -> None:
         self.questions = questions
         self.problems = problems
@@ -120,6 +128,8 @@ class FindingsService:
         self.capability_map = capability_map
         # None: a pass's catalog is checked but not stored (tests that don't look at it).
         self.entity_catalog = entity_catalog
+        # None: a pass's relations are checked but not stored (tests that don't look).
+        self.relations = relations
 
     # --- reads ------------------------------------------------------------------------
 
@@ -175,8 +185,16 @@ class FindingsService:
             linked_ids = [q.question_id for q in iteration.entity_links]
             known_linked = await self.questions.existing_ids(list(dict.fromkeys(linked_ids)))
             faults += rules.entity_link_faults(iteration.entity_links, against, set(known_linked))
+        if iteration.relations is not None:
+            hub_questions = {k: set(p.question_ids) for k, p in zip(keys, iteration.problems)}
+            faults += rules.relation_faults(
+                iteration.relations, hub_questions, {o.key for o in OBJECTIVES}
+            )
         if faults:
             raise FindingInvalid(faults)
+        relations_change, relations_write, relations_stale = await self._relations_plan(
+            iteration, set(keys)
+        )
         map_change, map_write, unmapped, map_stale = "none", None, [], []
         if cmap is None and self.capability_map is not None:
             stored_map = await self.capability_map.get()
@@ -298,6 +316,8 @@ class FindingsService:
                 await self.entity_catalog.replace(catalog_write)
             for question_id, links in link_writes:
                 await self.findings.set_links(question_id, links)
+            if relations_change in ("added", "changed") and self.relations is not None:
+                await self.relations.replace(relations_write)
 
         return PushReport(
             dry_run=dry_run,
@@ -313,7 +333,33 @@ class FindingsService:
             map_stale=map_stale,
             entity_catalog=catalog_change,
             entity_links_changed=len(link_writes),
+            relations=relations_change,
+            relations_stale=relations_stale,
         )
+
+    async def _relations_plan(
+        self, iteration: VaultIteration, pushed: set[str]
+    ) -> tuple[str, dict | None, list[str]]:
+        """What the push does to the relations: (change, the stored shape to write,
+        the stale hub keys a pass without relations leaves stored)."""
+        stored = await self.relations.get() if self.relations is not None else None
+        if iteration.relations is None:
+            stale = sorted({
+                k
+                for e in (stored or {}).get("hubs") or []
+                for k in (e.get("source"), e.get("target"))
+                if k not in pushed
+            })
+            return "none", None, stale
+        write = {
+            "hubs": [e.model_dump() for e in iteration.relations.hubs],
+            "objectives": [e.model_dump() for e in iteration.relations.objectives],
+        }
+        if stored is None:
+            return "added", write, []
+        if any(stored.get(f) != write[f] for f in KnowledgeRelationRepository.FIELDS):
+            return "changed", write, []
+        return "unchanged", write, []
 
     async def _faults(self, iteration: VaultIteration, stored: dict[str, dict]) -> list[str]:
         faults: list[str] = []

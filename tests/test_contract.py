@@ -40,6 +40,7 @@ from claude_exam.api.dependencies import (
     get_async_game_question_collection,
     get_async_learned_collection,
     get_async_capability_map_collection,
+    get_async_knowledge_relations_collection,
     get_async_problem_colours_collection,
     get_async_problems_collection,
     get_async_question_findings_collection,
@@ -279,6 +280,13 @@ def client_v2():
         ],
         "relations": [{"source": "api", "target": "security", "label": "keys authenticate requests"}],
     }])
+    # The curated relations: the reviewed one joins a problem with no question in Q1's
+    # chapter, so the chapter's route has no link.
+    app.dependency_overrides[get_async_knowledge_relations_collection] = lambda: FakeCollection([{
+        "key": "claude", "objectives": [],
+        "hubs": [{"source": "api-keys-leak", "target": "empty-problem", "type": "CONTRASTS_WITH",
+                  "why": "w", "evidence": [], "status": "reviewed"}],
+    }])
     app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection([
         {"question_id": str(Q1), "title": "Send the key in a header", "tags": ["tools-and-mcps", "domain-2", "pattern/partial", "pattern/near-twin"]},
     ])
@@ -323,6 +331,9 @@ def test_game_v2_flow_responses(client_v2):
     check("v2_story.json", client.get("/v2/game/story").json())
     check("v2_problems.json", client.get("/v2/game/problems").json())
     check("v2_capability_map.json", client.get("/v2/game/capability-map").json())
+    # Q1's chapter as a route: one station, no relation between stations (the one stored
+    # names a problem with no served question in the chapter).
+    check("v2_route.json", client.get("/v2/game/routes/support").json())
     check("v2_tags.json", client.get("/v2/game/tags").json())
     check("v2_objectives.json", client.get("/v2/game/objectives").json())
     check("v2_round_problem.json", {

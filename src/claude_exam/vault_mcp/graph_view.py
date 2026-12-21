@@ -1,6 +1,8 @@
-"""What the `graph` tool of the vault's MCP server reads: the knowledge graph built from
-the vault (`knowledge.vault.graph_inputs`, so curation shows before it is pushed) seen
-from one hub or objective, or summed up."""
+"""What the `graph` and `route` tools of the vault's MCP server read: the knowledge graph
+built from the vault (`knowledge.vault.graph_inputs`, so curation shows before it is
+pushed) seen from one hub or objective, or summed up; and the chapter routes
+(`knowledge.routes.chapter_routes`, the code `GET /v2/game/routes/{chapter}` serves),
+with the chapters and stages in play order from `raw/_catalog.json`."""
 
 import json
 import statistics
@@ -13,13 +15,20 @@ from claude_exam.knowledge import checks
 from claude_exam.knowledge import graph as kg
 from claude_exam.knowledge import relations as kr
 from claude_exam.knowledge import vault as kv
+from claude_exam.knowledge.routes import Route, chapter_routes
 from claude_exam.knowledge.tiers import objective_tiers
 from claude_exam.vault_mcp.models import (
     GraphNeighbourOut,
     GraphNodeOut,
+    GraphRoutePlaceOut,
     GraphFindingOut,
     GraphRelationOut,
     GraphSummaryOut,
+    RouteBriefOut,
+    RouteLinkOut,
+    RouteOut,
+    RouteStationOut,
+    RoutesSummaryOut,
 )
 
 
@@ -91,6 +100,7 @@ def node_view(vault: Path, ref: str, reviewed_only: bool = False, neighbours: in
     return GraphNodeOut(
         kind="hub" if kind == "hub" else "objective", key=key, title=g.nodes[n].get("title", ""),
         questions=len(questions), tier=tier, relations=relations, neighbours=near, chapters=dict(chapters),
+        routes=_places(key, _routes(vault, inputs)) if kind == "hub" else [],
     )
 
 
@@ -116,4 +126,97 @@ def summary_view(vault: Path, reviewed_only: bool = False) -> GraphSummaryOut:
         hubs_without_relation=sorted(g.nodes[h]["key"] for h in kg.nodes_of(g, "hub") if h not in touched),
         unrelated_pairs=unrelated,
         findings=[GraphFindingOut(level=f.level, code=f.code, message=f.message) for f in findings],
+    )
+
+
+# ---------- chapter routes ----------
+
+
+def _story(vault: Path) -> dict:
+    try:
+        data = json.loads(Path(vault, "raw", "_catalog.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _routes(vault: Path, inputs: kg.GraphInputs) -> dict[str, Route]:
+    story = _story(vault)
+    return chapter_routes(
+        {q: (p.get("chapter") or "", p.get("stage") or "") for q, p in inputs.questions.items()},
+        {q: kg.objective_keys(r) for q, r in inputs.objectives.items()},
+        [(p["key"], p.get("question_ids") or []) for p in inputs.problems],
+        inputs.relations,
+        [s.get("key", "") for s in story.get("stages") or [] if isinstance(s, dict)],
+        [c.get("key", "") for c in story.get("scenarios") or [] if isinstance(c, dict) and c.get("key")],
+        reviewed_only=inputs.reviewed_only,
+    )
+
+
+def _places(hub: str, routes: dict[str, Route]) -> list[GraphRoutePlaceOut]:
+    out = []
+    for chapter, route in routes.items():
+        keys = [s.key for s in route.stations]
+        if hub in keys:
+            i = keys.index(hub)
+            out.append(GraphRoutePlaceOut(
+                chapter=chapter, position=i + 1, of=len(keys),
+                previous=keys[i - 1] if i else "", next=keys[i + 1] if i + 1 < len(keys) else "",
+            ))
+    return out
+
+
+def _chapter_key(story: dict, routes: dict[str, Route], ref: str) -> str:
+    low = ref.strip().lower()
+    for c in story.get("scenarios") or []:
+        if isinstance(c, dict) and low in (str(c.get("key", "")).lower(), str(c.get("title", "")).lower()):
+            return c.get("key", "")
+    if ref.strip() in routes:
+        return ref.strip()
+    raise GraphRefError(f"no chapter {ref!r} (give a key or a title, as `catalog` lists)")
+
+
+def route_view(vault: Path, chapter: str, reviewed_only: bool = True) -> RouteOut:
+    """One chapter's route: its hubs in walking order, the relations between them and
+    where each hub recurs in other chapters."""
+    inputs = kv.graph_inputs(vault, reviewed_only)
+    routes = _routes(vault, inputs)
+    story = _story(vault)
+    key = _chapter_key(story, routes, chapter)
+    route = routes.get(key) or Route(chapter=key)
+    scenario = next((c for c in story.get("scenarios") or [] if isinstance(c, dict) and c.get("key") == key), {})
+    titles = {p["key"]: p.get("title", p["key"]) for p in inputs.problems}
+    also: dict[str, dict[str, int]] = {}
+    for p in route.passages:
+        also.setdefault(p.problem, {})[p.chapter] = p.count
+    return RouteOut(
+        chapter=key, title=scenario.get("title", ""), district=scenario.get("district", ""),
+        reviewed_only=reviewed_only,
+        stations=[
+            RouteStationOut(key=s.key, title=titles.get(s.key, s.key), count=s.count, tier=s.tier,
+                            stage=s.stage, also_in=also.get(s.key, {}))
+            for s in route.stations
+        ],
+        links=[RouteLinkOut(**x) for x in route.links],
+        unplaced=route.unplaced,
+    )
+
+
+def routes_summary(vault: Path, reviewed_only: bool = True, first: int = 4) -> RoutesSummaryOut:
+    """Every chapter's route in brief, plus what the report's §3.6 asks of them (chapters
+    with one station or none, hubs on no route): listed, never a fault."""
+    inputs = kv.graph_inputs(vault, reviewed_only)
+    routes = _routes(vault, inputs)
+    titles = {c.get("key"): c.get("title", "") for c in _story(vault).get("scenarios") or [] if isinstance(c, dict)}
+    on_route = Counter(s.key for r in routes.values() for s in r.stations)
+    return RoutesSummaryOut(
+        reviewed_only=reviewed_only,
+        chapters=[
+            RouteBriefOut(chapter=ch, title=titles.get(ch, ""), stations=len(r.stations), links=len(r.links),
+                          unplaced=r.unplaced, first=[s.key for s in r.stations[:first]])
+            for ch, r in routes.items()
+        ],
+        thin=[ch for ch, r in routes.items() if len(r.stations) < 2],
+        hubs_on_no_route=[p["key"] for p in inputs.problems if p["key"] not in on_route],
+        shared_hubs=sum(1 for n in on_route.values() if n > 1),
     )

@@ -314,6 +314,44 @@ def test_the_graph_tool_reads_the_vault(tmp_path):
         gv.node_view(v, "nope")
 
 
+def test_the_route_tool_walks_a_chapter_of_the_vault(tmp_path):
+    from claude_exam.vault_mcp import graph_view as gv
+
+    v = make_vault(tmp_path)
+    # A third question puts the subagent hub in the support chapter too.
+    (v / "raw" / f"{C}.json").write_text(json.dumps({
+        "id": C, "scenario": {"key": "support"}, "story": {"stage": "design"}, "answers": [],
+        "objectives": {"keys": [{"key": "agents-subagent-context"}]}, "tags": [], "game": None,
+    }), encoding="utf8")
+    problems = json.loads((v / "Wiki" / "problems.json").read_text(encoding="utf8"))
+    problems["problems"][1]["questions"].append(C)
+    (v / "Wiki" / "problems.json").write_text(json.dumps(problems), encoding="utf8")
+    (v / "raw" / "_catalog.json").write_text(json.dumps({
+        "stages": [{"key": "design"}, {"key": "build"}],
+        "scenarios": [{"key": "support", "title": "The Front Desk", "district": "Desk"}, {"key": "research", "title": "R"}],
+    }), encoding="utf8")
+    # The game's route: no relation is reviewed and both are tier 0, so the stage orders
+    # the walk (design before build).
+    route = gv.route_view(v, "the front desk")
+    assert (route.chapter, route.title, route.reviewed_only, route.links) == ("support", "The Front Desk", True, [])
+    assert [(s.key, s.count, s.stage, s.also_in) for s in route.stations] == [
+        (SUBAGENT, 1, "design", {"research": 1}), (GRADING, 1, "build", {}),
+    ]
+    # The preview with proposals: grading LEADS_TO subagent puts grading first, and the
+    # proposed objective prerequisite tiers the subagent hub.
+    preview = gv.route_view(v, "support", reviewed_only=False)
+    assert [(s.key, s.tier) for s in preview.stations] == [(GRADING, 0), (SUBAGENT, 1)]
+    assert [(x.type, x.status) for x in preview.links] == [("LEADS_TO", "proposed")]
+    summary = gv.routes_summary(v)
+    assert [(c.chapter, c.stations) for c in summary.chapters] == [("support", 2), ("research", 1)]
+    assert summary.thin == ["research"] and summary.hubs_on_no_route == [] and summary.shared_hubs == 1
+    # The graph tool places a hub on its routes.
+    hub = gv.node_view(v, SUBAGENT, reviewed_only=True)
+    assert [(r.chapter, r.position, r.of, r.previous) for r in hub.routes] == [("support", 1, 2, ""), ("research", 1, 1, "")]
+    with pytest.raises(gv.GraphRefError):
+        gv.route_view(v, "nope")
+
+
 # ---------- the audit (scripts/audit_relations.py) ----------
 
 

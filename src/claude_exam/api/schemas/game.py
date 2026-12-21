@@ -282,6 +282,52 @@ class GameCapabilityMap(BaseModel):
     shared: list[GameSharedProblems] = []
 
 
+class GameRouteStation(GameProblem):
+    """A station of a chapter's route: a problem with served questions in the chapter
+    (`count` counts those only; `order` is the problem's vault order, the list's order is
+    the walk). `tier` is the learning tier of its questions there (0 first) and `stage` the
+    chapter stage most of them sit in ("" when none has one)."""
+
+    tier: int = 0
+    stage: str = ""
+
+
+class GameRouteLink(BaseModel):
+    """A reviewed relation between two stations (problem keys), as curated: `REQUIRES`
+    (source needs target first), `ADVANCED_OF` (source is a harder case of target),
+    `LEADS_TO` (the fix of source leads to target), `CONTRASTS_WITH`, `SAME_PRINCIPLE`.
+    `why` names the fix: show it outside play only."""
+
+    source: str
+    target: str
+    type: str
+    why: str = ""
+
+
+class GameRoutePassage(BaseModel):
+    """The same problem in another chapter, with its served questions there."""
+
+    problem: str
+    chapter: str
+    count: int = 0
+
+
+class GameChapterRoute(BaseModel):
+    """One chapter's route through its problems: stations in walking order (reviewed
+    prerequisites first, then learning tier, stage and vault order), the relations
+    between them and the passages to the same problems in other chapters. `unplaced`
+    counts the chapter's served questions no problem lists. Shown outside play, like the
+    capability map."""
+
+    chapter: str
+    title: str
+    district: str = ""
+    stations: list[GameRouteStation] = []
+    links: list[GameRouteLink] = []
+    passages: list[GameRoutePassage] = []
+    unplaced: int = 0
+
+
 class GameTag(BaseModel):
     key: str
     count: int = 0

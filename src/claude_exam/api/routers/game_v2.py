@@ -28,6 +28,7 @@ from claude_exam.api.schemas.game import (
     SAVED_ROUNDS_LIMIT,
     GameAnswerRequest,
     GameCapabilityMap,
+    GameChapterRoute,
     GameCard,
     GameCardAnswerResult,
     GameCardBatch,
@@ -278,6 +279,18 @@ async def get_capability_map(service: CardServiceDep, scope: ScopeDep) -> GameCa
     outside play, never while a question it covers is unanswered. Empty lists before the
     first push of a map."""
     return await service.capability_map(scope)
+
+
+@router.get("/routes/{chapter}")
+async def get_chapter_route(
+    chapter: Annotated[str, Path(max_length=64)], service: CardServiceDep, scope: ScopeDep
+) -> GameChapterRoute:
+    """A chapter's route through its problems (a chapter key of `/story`): the stations
+    (problems with served questions in the chapter, counted like `/problems`) in walking
+    order, the reviewed relations between them with their `why`, and the passages to the
+    same problems in other chapters. The relations name fixes, so show the route outside
+    play, like the capability map. 404 `chapter_not_found` for an unknown key."""
+    return await service.route(chapter, scope)
 
 
 @router.get("/tags")

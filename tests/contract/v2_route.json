@@ -1,0 +1,19 @@
+{
+  "chapter": "support",
+  "title": "The Front Desk",
+  "district": "Front Desk",
+  "stations": [
+    {
+      "key": "api-keys-leak",
+      "title": "API keys leak into requests",
+      "order": 0,
+      "colour": 3,
+      "count": 1,
+      "tier": 0,
+      "stage": "build"
+    }
+  ],
+  "links": [],
+  "passages": [],
+  "unplaced": 0
+}

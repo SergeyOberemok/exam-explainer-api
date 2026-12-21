@@ -16,6 +16,10 @@ class QuestionNotAnswered(ApiError):
     status_code, code, detail = 404, "question_not_answered", "question has not been answered"
 
 
+class ChapterNotFound(ApiError):
+    status_code, code, detail = 404, "chapter_not_found", "no chapter has this key"
+
+
 class NoQuestions(ApiError):
     status_code, code, detail = 404, "no_questions", "no playable questions match"
 

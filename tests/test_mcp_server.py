@@ -79,7 +79,7 @@ def files_table(index):
 async def test_write_tools_only_with_the_flag(vault, index, writes):
     async with client(vault, index, writes=writes) as c:
         names = {t.name for t in (await c.list_tools()).tools}
-    reads = {"search", "similar", "groups", "get_note", "get_raw", "catalog", "index_status"}
+    reads = {"search", "similar", "groups", "get_note", "get_raw", "graph", "route", "catalog", "index_status"}
     assert reads <= names
     assert (WRITE_TOOLS <= names) is writes
     assert not (WRITE_TOOLS & names) or writes

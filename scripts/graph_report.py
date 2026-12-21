@@ -11,8 +11,9 @@ map, then prints:
 - Leiden communities on the questions joined by what they share **without** the hubs
   (main objective, pattern tags, entities), at a few resolutions, against the hubs,
   domains and chapters (NMI: 1 = the same partition, near 0 = unrelated);
-- per chapter, its stations (hubs with questions in it) and the hubs found in several
-  chapters (the palace's passages);
+- per chapter, its route as the game serves it (`knowledge/routes.py`: stations in
+  walking order, links, passages), the chapters with one station or none, the hubs on no
+  route and the hubs found in several chapters;
 - the curated relations and their consistency (`knowledge/checks.py`: faults and
   warnings for the review);
 - the most frequent objective confusions and hub pairs linked by them (candidates for
@@ -35,8 +36,10 @@ from pymongo import MongoClient
 from claude_exam.api.config import database_url
 from claude_exam.api.game.domain import chapter_of, correct_indices, is_playable, objectives_of, usable_story
 from claude_exam.api.objective_catalog import BY_KEY, known
+from claude_exam.api.scenario_catalog import SCENARIOS, STAGES
 from claude_exam.knowledge import checks
 from claude_exam.knowledge import graph as kg
+from claude_exam.knowledge.routes import chapter_routes
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -148,6 +151,37 @@ def relations_section(g, relations: dict | None, reviewed_only: bool) -> int:
     return len(checks.faults(findings))
 
 
+def routes_section(g, inputs: kg.GraphInputs) -> None:
+    """The chapter routes the game serves (`knowledge/routes.py`, reviewed relations only),
+    and what §3.6 of the report asks of them: hubs on no route, chapters with one station
+    or none (listed, never a fault)."""
+    routes = chapter_routes(
+        {q: (p.get("chapter") or "", p.get("stage") or "") for q, p in inputs.questions.items()},
+        {q: kg.objective_keys(r) for q, r in inputs.objectives.items()},
+        [(p["key"], p.get("question_ids") or []) for p in inputs.problems],
+        inputs.relations,
+        [s.key for s in STAGES],
+        [s.key for s in SCENARIOS],
+    )
+    print("\nchapter routes (stations in walking order; reviewed relations only)")
+    in_chapters: Counter = Counter()
+    for ch, route in routes.items():
+        in_chapters.update(s.key for s in route.stations)
+        walk = " > ".join(title(g, kg.node("hub", s.key)) for s in route.stations[:4])
+        more = " …" if len(route.stations) > 4 else ""
+        print(
+            f"  {title(g, kg.node('ch', ch))}: {len(route.stations)} stations, {len(route.links)} links, "
+            f"{len(route.passages)} passages, in no hub: {route.unplaced}; {walk}{more}"
+        )
+    thin = [ch for ch, r in routes.items() if len(r.stations) < 2]
+    if thin:
+        print(f"  chapters with one station or none: {', '.join(thin)}")
+    hubs = [h for h in kg.nodes_of(g, "hub") if g.nodes[h]["key"] not in in_chapters]
+    print(f"  hubs on no route: {len(hubs)}  " + ", ".join(title(g, h) for h in hubs[:8]))
+    shared = sum(1 for n in in_chapters.values() if n > 1)
+    print(f"  hubs in 2+ chapters (passages): {shared} of {len(kg.nodes_of(g, 'hub'))}; in all {len(routes)}: {sum(1 for n in in_chapters.values() if n == len(routes))}")
+
+
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
     db = MongoClient(database_url(args.database_url)).get_default_database()
@@ -205,15 +239,7 @@ def main(argv: list[str]) -> int:
         )
     print(f"  for scale, NMI hubs vs domains: {kg.nmi(hub_labels, domain_labels):.3f}, hubs vs chapters: {kg.nmi(hub_labels, chapter_labels):.3f}")
 
-    stations = kg.chapter_stations(g)
-    print("\nchapters as routes (stations = hubs with questions in the chapter)")
-    in_chapters: Counter = Counter()
-    for ch, hubs in sorted(stations.items()):
-        in_chapters.update(hubs.keys())
-        top = ", ".join(f"{title(g, h)} ({n})" for h, n in hubs.most_common(3))
-        print(f"  {title(g, ch)}: {len(hubs)} stations; busiest: {top}")
-    passages = [h for h, n in in_chapters.items() if n > 1]
-    print(f"  hubs in 2+ chapters (passages): {len(passages)} of {len(kg.nodes_of(g, 'hub'))}; in all {len(stations)}: {sum(1 for n in in_chapters.values() if n == len(stations))}")
+    routes_section(g, inputs)
 
     faults += relations_section(g, inputs.relations, args.reviewed)
 

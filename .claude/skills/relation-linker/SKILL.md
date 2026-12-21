@@ -25,7 +25,7 @@ uv run python scripts/graph_report.py [--reviewed]  # "curated relations": count
 
 The consistency findings (`knowledge/checks.py`) are faults, which must be fixed before a push (`UNKNOWN_KEY`, `CYCLE`, `EVIDENCE_OUTSIDE`, `TIERS_DISAGREE`), and warnings, which go to the review: `MULTI_TYPE_PAIR` (keep one type per pair unless both truly hold), `TIER_INVERTED` (a hub REQUIRES whose prerequisite is learned later: check the direction), `ADVANCED_REQUIRES_CLASH`, `NO_SIGNAL`, `REDUNDANT_REQUIRES`, `HUB_WITHOUT_RELATION`, `PROPOSED_LEFT`.
 
-Or the MCP server's `graph` tool: no ref for the summary (with the same `findings`), a hub or objective (key or title) for its relations, its nearest hubs by the bank's own signals and whether a relation joins them, its chapters and tier.
+Or the MCP server's `graph` tool: no ref for the summary (with the same `findings`), a hub or objective (key or title) for its relations, its nearest hubs by the bank's own signals and whether a relation joins them, its chapters, tier and place on each chapter route. The `route` tool walks a chapter's hubs in the order the game serves them; with `reviewed_only: false` it previews the order the proposals would give, so you can see what reviewing an ordering edge (`REQUIRES`, `ADVANCED_OF`, `LEADS_TO`) changes before the user marks it.
 
 ## 2. Propose (ICA)
 

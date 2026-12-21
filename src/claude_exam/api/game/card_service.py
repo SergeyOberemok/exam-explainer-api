@@ -42,8 +42,9 @@ from claude_exam.api.kinds import kind_of
 from claude_exam.api.objective_catalog import OBJECTIVES
 from claude_exam.api.pattern_catalog import is_pattern
 from claude_exam.api.questions.repository import QuestionRepository
-from claude_exam.api.scenario_catalog import COMPANY, COMPANY_INTRO, SCENARIOS, STAGES
+from claude_exam.api.scenario_catalog import BY_KEY, COMPANY, COMPANY_INTRO, SCENARIOS, STAGES
 from claude_exam.api.schemas.findings import MAP_ROOT
+from claude_exam.knowledge.routes import chapter_routes
 from claude_exam.api.schemas.game import (
     SCOPE_CONTEXT,
     SCOPE_FULL,
@@ -58,6 +59,7 @@ from claude_exam.api.schemas.game import (
     GameCardRound,
     GameCardRoundQuestion,
     GameChapter,
+    GameChapterRoute,
     GameDomainRelation,
     GameFiftyFiftyResult,
     GameHighlights,
@@ -70,6 +72,9 @@ from claude_exam.api.schemas.game import (
     GameProblem,
     GameProblemList,
     GameRevealResult,
+    GameRouteLink,
+    GameRoutePassage,
+    GameRouteStation,
     GameReview,
     GameRoundEliminated,
     GameRoundRevealed,
@@ -823,6 +828,50 @@ class CardService(RoundRules):
             ],
             principles=principles,
             shared=shared,
+        )
+
+    async def route(self, chapter: str, scope: Scope = Scope()) -> GameChapterRoute:
+        """A chapter's route through its problems (`knowledge/routes.py`), over the
+        questions `scope` serves. 404 `chapter_not_found` for a key no chapter has; a
+        chapter without served questions has no stations."""
+        scenario = BY_KEY.get(chapter)
+        if scenario is None:
+            raise errors.ChapterNotFound()
+        index = await self._findings()
+        places, objectives = {}, {}
+        for doc in await self.cards.summaries(scope):
+            qid = doc.get("question_id")
+            if isinstance(qid, str):
+                places[qid] = (doc.get("scenario") or "", doc.get("stage") or "")
+                objectives[qid] = list(doc.get("objectives") or [])
+        route = chapter_routes(
+            places,
+            objectives,
+            [(p.key, index.question_ids.get(p.key, [])) for p in index.problems],
+            index.relations,
+            [s.key for s in STAGES],
+            [s.key for s in SCENARIOS],
+        )[chapter]
+        refs = {p.key: p for p in index.problems}
+        return GameChapterRoute(
+            chapter=chapter,
+            title=scenario.title,
+            district=scenario.district,
+            stations=[
+                GameRouteStation(
+                    **refs[s.key].model_dump(), count=s.count, tier=s.tier, stage=s.stage
+                )
+                for s in route.stations
+            ],
+            links=[
+                GameRouteLink(source=x["source"], target=x["target"], type=x["type"], why=x["why"])
+                for x in route.links
+            ],
+            passages=[
+                GameRoutePassage(problem=p.problem, chapter=p.chapter, count=p.count)
+                for p in route.passages
+            ],
+            unplaced=route.unplaced,
         )
 
     async def tags(self, scope: Scope = Scope()) -> GameTagList:

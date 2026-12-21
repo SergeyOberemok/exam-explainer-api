@@ -247,6 +247,9 @@ class GraphNodeOut(BaseModel):
         default=[], description="A hub's nearest other hubs by the bank's own signals (relation candidates)."
     )
     chapters: dict[str, int] = Field(default={}, description="Questions of this node per chapter key.")
+    routes: list["GraphRoutePlaceOut"] = Field(
+        default=[], description="A hub's place on each chapter route it is a station of (reviewed relations unless reviewed_only is false)."
+    )
 
 
 class GraphFindingOut(BaseModel):
@@ -264,3 +267,58 @@ class GraphSummaryOut(BaseModel):
     hubs_without_relation: list[str] = []
     unrelated_pairs: int = Field(default=0, description="Hub pairs ICA judged unrelated (not asked again).")
     findings: list[GraphFindingOut] = Field(default=[], description="Consistency of the relations against the graph.")
+
+
+class RouteStationOut(BaseModel):
+    key: str = Field(description="The problem hub's key.")
+    title: str
+    count: int = Field(description="Its questions in this chapter.")
+    tier: int = Field(description="Low median learning tier of those questions (0 needs nothing first).")
+    stage: str = Field(description="Low median stage of those questions; empty when none has one.")
+    also_in: dict[str, int] = Field(default={}, description="Other chapters holding this hub, with its questions there (passages).")
+
+
+class RouteLinkOut(BaseModel):
+    source: str
+    target: str
+    type: str = Field(description="REQUIRES, ADVANCED_OF, LEADS_TO (these order the walk), CONTRASTS_WITH or SAME_PRINCIPLE.")
+    why: str
+    status: str = Field(description="reviewed, or proposed (only with reviewed_only false).")
+
+
+class RouteOut(BaseModel):
+    chapter: str
+    title: str
+    district: str = ""
+    reviewed_only: bool = Field(description="True: the route the game serves; false: a preview with the proposed relations.")
+    stations: list[RouteStationOut] = Field(default=[], description="The chapter's hubs in walking order.")
+    links: list[RouteLinkOut] = Field(default=[], description="Relations whose two ends are both stations.")
+    unplaced: int = Field(default=0, description="Questions of the chapter in no hub.")
+
+
+class RouteBriefOut(BaseModel):
+    chapter: str
+    title: str
+    stations: int
+    links: int
+    unplaced: int
+    first: list[str] = Field(default=[], description="The first stations of the walk (keys).")
+
+
+class RoutesSummaryOut(BaseModel):
+    reviewed_only: bool
+    chapters: list[RouteBriefOut] = []
+    thin: list[str] = Field(default=[], description="Chapters with one station or none.")
+    hubs_on_no_route: list[str] = []
+    shared_hubs: int = Field(default=0, description="Hubs that are stations in 2+ chapters.")
+
+
+class GraphRoutePlaceOut(BaseModel):
+    chapter: str
+    position: int = Field(description="1-based place of the hub in the chapter's walk.")
+    of: int = Field(description="Stations on that route.")
+    previous: str = Field(default="", description="The station walked just before (key).")
+    next: str = Field(default="", description="The station walked just after (key).")
+
+
+GraphNodeOut.model_rebuild()

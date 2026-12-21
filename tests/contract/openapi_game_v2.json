@@ -1166,6 +1166,115 @@
         ]
       }
     },
+    "/v2/game/routes/{chapter}": {
+      "get": {
+        "description": "A chapter's route through its problems (a chapter key of `/story`): the stations\n(problems with served questions in the chapter, counted like `/problems`) in walking\norder, the reviewed relations between them with their `why`, and the passages to the\nsame problems in other chapters. The relations name fixes, so show the route outside\nplay, like the capability map. 404 `chapter_not_found` for an unknown key.",
+        "operationId": "get_chapter_route_v2_game_routes__chapter__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "chapter",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "title": "Chapter",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "assessment_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assessment Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "",
+              "enum": [
+                "",
+                "architect",
+                "developer"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_answers",
+            "required": false,
+            "schema": {
+              "default": 4,
+              "maximum": 6,
+              "minimum": 2,
+              "title": "Max Answers",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "player_id",
+            "required": false,
+            "schema": {
+              "default": "",
+              "pattern": "^$|^[A-Za-z0-9-]{16,64}$",
+              "title": "Player Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "new_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "New Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameChapterRoute"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Chapter Route",
+        "tags": [
+          "game v2"
+        ]
+      }
+    },
     "/v2/game/sections": {
       "get": {
         "operationId": "list_sections_v2_game_sections_get",
@@ -2429,6 +2538,59 @@
       "title": "GameChapter",
       "type": "object"
     },
+    "GameChapterRoute": {
+      "description": "One chapter's route through its problems: stations in walking order (reviewed\nprerequisites first, then learning tier, stage and vault order), the relations\nbetween them and the passages to the same problems in other chapters. `unplaced`\ncounts the chapter's served questions no problem lists. Shown outside play, like the\ncapability map.",
+      "properties": {
+        "chapter": {
+          "title": "Chapter",
+          "type": "string"
+        },
+        "district": {
+          "default": "",
+          "title": "District",
+          "type": "string"
+        },
+        "links": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GameRouteLink"
+          },
+          "title": "Links",
+          "type": "array"
+        },
+        "passages": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GameRoutePassage"
+          },
+          "title": "Passages",
+          "type": "array"
+        },
+        "stations": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GameRouteStation"
+          },
+          "title": "Stations",
+          "type": "array"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "unplaced": {
+          "default": 0,
+          "title": "Unplaced",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "chapter",
+        "title"
+      ],
+      "title": "GameChapterRoute",
+      "type": "object"
+    },
     "GameDomainRelation": {
       "description": "`target` builds on `source` (domain keys).",
       "properties": {
@@ -3306,6 +3468,103 @@
         "remaining"
       ],
       "title": "GameRoundState",
+      "type": "object"
+    },
+    "GameRouteLink": {
+      "description": "A reviewed relation between two stations (problem keys), as curated: `REQUIRES`\n(source needs target first), `ADVANCED_OF` (source is a harder case of target),\n`LEADS_TO` (the fix of source leads to target), `CONTRASTS_WITH`, `SAME_PRINCIPLE`.\n`why` names the fix: show it outside play only.",
+      "properties": {
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "title": "Target",
+          "type": "string"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        },
+        "why": {
+          "default": "",
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "target",
+        "type"
+      ],
+      "title": "GameRouteLink",
+      "type": "object"
+    },
+    "GameRoutePassage": {
+      "description": "The same problem in another chapter, with its served questions there.",
+      "properties": {
+        "chapter": {
+          "title": "Chapter",
+          "type": "string"
+        },
+        "count": {
+          "default": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "problem": {
+          "title": "Problem",
+          "type": "string"
+        }
+      },
+      "required": [
+        "problem",
+        "chapter"
+      ],
+      "title": "GameRoutePassage",
+      "type": "object"
+    },
+    "GameRouteStation": {
+      "description": "A station of a chapter's route: a problem with served questions in the chapter\n(`count` counts those only; `order` is the problem's vault order, the list's order is\nthe walk). `tier` is the learning tier of its questions there (0 first) and `stage` the\nchapter stage most of them sit in (\"\" when none has one).",
+      "properties": {
+        "colour": {
+          "default": -1,
+          "title": "Colour",
+          "type": "integer"
+        },
+        "count": {
+          "default": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "order": {
+          "default": 0,
+          "title": "Order",
+          "type": "integer"
+        },
+        "stage": {
+          "default": "",
+          "title": "Stage",
+          "type": "string"
+        },
+        "tier": {
+          "default": 0,
+          "title": "Tier",
+          "type": "integer"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "title"
+      ],
+      "title": "GameRouteStation",
       "type": "object"
     },
     "GameSavedRound": {

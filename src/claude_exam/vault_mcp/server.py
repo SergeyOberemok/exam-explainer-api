@@ -58,7 +58,10 @@ beliefs across questions; `distances` measures how near the problem hubs, capabi
 domains, categories, objectives or chapters are (cohesion, misfits, closest pairs, where
 ungrouped items would go); `catalog` lists chapters, stages and objectives with counts
 (their titles are the `chapter` / `objective` filters). `graph` shows the curated
-relations around a hub or objective (or a summary) and a hub's nearest unrelated hubs.
+relations around a hub or objective (or a summary), a hub's nearest unrelated hubs and
+its place on each chapter route; `route` walks one chapter's problem hubs in the order the
+game serves them (what each needs first, then learning tier, then stage), or sums up all
+chapters' routes.
 `get_raw` gives one question as
 structured JSON, as exported from the database (key, objectives, story, and the game
 play-through under `game`).
@@ -462,7 +465,7 @@ def build_server(
         one hub or objective: each relation with its type, direction, why, status and
         evidence; a hub's nearest other hubs by the bank's own signals (confusions between
         their wrong answers, shared main objectives) and whether a relation joins them; its
-        questions per chapter; its learning tier. Without `ref`: counts by type and status,
+        questions per chapter; its learning tier; its place on each chapter route. Without `ref`: counts by type and status,
         the objective tiers, any cycle, the hubs no relation touches, and the consistency
         findings (faults to fix before a push, warnings for the review). The whys name fixes:
         study material, like the hubs' synthesis."""
@@ -470,6 +473,34 @@ def build_server(
             if ref:
                 return graph_view.node_view(vault, ref, reviewed_only)
             return graph_view.summary_view(vault, reviewed_only)
+        except graph_view.GraphRefError as exc:
+            raise ToolError(str(exc)) from exc
+
+    @mcp.tool(title="A chapter's route through its problem hubs", annotations=READ)
+    def route(
+        chapter: Annotated[
+            str | None,
+            Field(description="A chapter, by key or title (as `catalog` lists); omit for every chapter in brief."),
+        ] = None,
+        reviewed_only: Annotated[
+            bool,
+            Field(description="True (default): the route the game serves; false: a preview with the proposed relations too."),
+        ] = True,
+    ) -> graph_view.RouteOut | graph_view.RoutesSummaryOut:
+        """The memory palace's walk through a chapter (knowledge graph phase 4, the code
+        behind the game's /v2/game/routes/{chapter}): its problem hubs as stations, in a
+        topological order of the relations between them (REQUIRES and ADVANCED_OF put the
+        target first, LEADS_TO the source), ties by learning tier, then stage, then vault
+        order; each station's questions there, tier, stage and the other chapters that hold
+        it; the relations joining two stations with their why; the chapter's questions in no
+        hub. Without `chapter`: each route's size and first stations, the chapters with one
+        station or none, the hubs on no route. Use it to plan a study order, or to check
+        that a relation under review orders the walk as it should. The whys name fixes:
+        study material."""
+        try:
+            if chapter:
+                return graph_view.route_view(vault, chapter, reviewed_only)
+            return graph_view.routes_summary(vault, reviewed_only)
         except graph_view.GraphRefError as exc:
             raise ToolError(str(exc)) from exc
 

@@ -19,8 +19,11 @@ and names its principles (the problem's `see` pages, `FindingsIndex.see`), by th
 decision. A problem's `summary`, `synthesis` and question ids never leave, not even there.
 
 The learning tiers (`knowledge/tiers.py`, from the reviewed objective `REQUIRES`
-relations) only order a story round's questions (`card_repository.story_order`); no
-relation, `why` or tier is sent.
+relations) order a story round's questions (`card_repository.story_order`); no relation
+or tier is sent with a card. The chapter routes (`/v2/game/routes/{chapter}`,
+`knowledge/routes.py`) are the second exception, shown outside play like the map: they
+send the reviewed hub relations between a chapter's stations with their `why`, and each
+station's tier.
 """
 
 from dataclasses import dataclass, field
@@ -67,6 +70,9 @@ class FindingsIndex:
     see: dict[str, list[str]] = field(default_factory=dict)
     # objective key -> learning tier (reviewed `REQUIRES` only); orders story rounds
     tiers: dict[str, int] = field(default_factory=dict)
+    # the stored relations document (`knowledge_relations`), None before a push; only
+    # its reviewed hub relations reach the game, in the chapter routes
+    relations: dict | None = None
 
     def enrich(self, card: GameCard) -> GameCard:
         problems = self.by_question.get(card.id, [])
@@ -135,5 +141,6 @@ class CardFindings:
                 if tags:
                     index.tags[qid] = tags
         if self.relations is not None:
-            index.tiers = objective_tiers(await self.relations.get())
+            index.relations = await self.relations.get()
+            index.tiers = objective_tiers(index.relations)
         return index

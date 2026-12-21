@@ -463,7 +463,8 @@ def build_server(
         evidence; a hub's nearest other hubs by the bank's own signals (confusions between
         their wrong answers, shared main objectives) and whether a relation joins them; its
         questions per chapter; its learning tier. Without `ref`: counts by type and status,
-        the objective tiers, any cycle, the hubs no relation touches. The whys name fixes:
+        the objective tiers, any cycle, the hubs no relation touches, and the consistency
+        findings (faults to fix before a push, warnings for the review). The whys name fixes:
         study material, like the hubs' synthesis."""
         try:
             if ref:

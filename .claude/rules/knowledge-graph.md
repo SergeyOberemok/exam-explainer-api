@@ -5,9 +5,12 @@ paths:
   - "scripts/graph_report.py"
   - "scripts/propose_relations.py"
   - "scripts/propose_prerequisites.py"
+  - "scripts/audit_relations.py"
   - "tests/test_knowledge_graph.py"
   - "tests/test_relations.py"
   - "tests/test_tiers.py"
+  - "tests/test_graph_checks.py"
+  - "tests/test_graph_parity.py"
   - "docs/narrative_knowledge_graph_report.md"
 ---
 
@@ -26,11 +29,10 @@ The layer that is to turn the bank into a navigable memory palace. The design an
   - A hub sits under the first capability that lists it, the same placement `rag.distances.map_placement` and the game use.
   - The readers are `question_graph`, `communities`, `nmi`, `domain_dag`, `dag_check`, `chapter_stations`, `confusion_pairs` and `hub_confusions`:
     - `question_graph` joins questions by shared features, weighted by kind × idf. By default it leaves hubs out, so communities can be checked against the hubs.
-    - `communities` runs Leiden with modularity.
+    - `communities` runs Leiden with modularity on integer labels in sorted node order and maps them back: Leiden iterates sets of nodes, and string hashes change per process (`PYTHONHASHSEED`), so on string nodes the seed alone did not repeat a run (`test_communities_do_not_depend_on_the_hash_seed`).
     - `dag_check` returns a cycle, or else the topological tiers and the edges a transitive reduction drops.
-- **Report:** `uv run python scripts/graph_report.py [DATABASE_URL] [--resolutions 1,2,4] [--seed 7] [--top 15] [--check]` is read-only.
-  - `--check` exits 1 on a question without a main objective or on a cycle in the domain relations. A question in no hub is only listed, since one stays ungrouped by choice.
-  - Leiden in NetworkX varies a little between runs even with a seed (about ±0.01 NMI).
+- **Report:** `uv run python scripts/graph_report.py [DATABASE_URL] [--resolutions 1,2,4] [--seed 7] [--top 15] [--check] [--reviewed]` is read-only. `load(db)` hands the documents to `inputs_from(...)` (iterables, so tests feed fakes); it drops objective keys that left the catalog and a `confused_with` on a correct answer, as the game and `export_raw.py` do, so the Mongo graph and the vault graph are the same (`tests/test_graph_parity.py`; the live ones matched node for node and edge for edge on 2026-12-21).
+  - `--check` exits 1 on a question without a main objective, a cycle in the domain relations, or a fault of the curated relations (`knowledge/checks.py`). A question in no hub is only listed, since one stays ungrouped by choice.
   - First run (2026-12-20):
     - 1,346 nodes and 8,684 edges;
     - the domain relations form an acyclic graph in 6 tiers;
@@ -47,6 +49,8 @@ The layer that is to turn the bank into a navigable memory palace. The design an
   - The vault's MCP server has a `graph` tool (`vault_mcp/graph_view.py`): a hub or objective's relations (both directions, with evidence), a hub's nearest hubs and whether a relation joins them, its chapters and tier; or the summary.
   - Not built: the ICA `case` step (report §3.2b), which would add symptom / root-cause signals to the candidates and prerequisite votes; the candidates use the graph's signals for now.
 - **Phase 3 (built 2026-12-21): learning tiers.** `knowledge/tiers.py` (pure): `objective_tiers(relations)` gives each objective a reviewed `REQUIRES` edge names its `topological_generations` tier (prerequisites first; `proposed` edges don't count; a cycle gives {}), and `tier_of(objectives, tiers)` a question's, from its main objective (0 for one no edge names). `CardFindings` (with `KnowledgeRelationRepository`, `dependencies.get_card_findings`) loads them into `FindingsIndex.tiers`; `card_repository.story_order(doc, tiers)` orders an ordered story round inside a chapter's stage: hand-placed (seed, `order` below `story.ICA_ORDER`) questions first in their order, then the model-placed ones by tier, then `order` (`ICA_ORDER` + difficulty), then id. Random rounds are untouched, and no tier or relation is sent (no contract change). `graph_report.py` prints the questions per tier. First run: 34 tiered objectives (tiers 0–3; with the 14 no edge names, 25 / 12 / 7 / 4), questions by tier 519 / 225 / 149 / 97, 42 of 52 story stages reordered.
+- **Consistency (`knowledge/checks.py`, pure, 2026-12-21):** `consistency(g, relations, reviewed_only)` reads the graph and the relations document it was built from (the graph drops what it cannot place) and returns `Finding(level, code, message)`. Faults (fail `graph_report.py --check`): `UNKNOWN_KEY`, `CYCLE` (per side and ordered type), `EVIDENCE_OUTSIDE` (a vault regrouped after review), `TIERS_DISAGREE` (the game's `objective_tiers` against the graph's `dag_check(requires_dag)`). Warnings, for the review: `MULTI_TYPE_PAIR` (two types on one pair; the push allows it, the review keeps one per pair by the user's choice, so a warning only), `ADVANCED_REQUIRES_CLASH` (REQUIRES and ADVANCED_OF loop together), `TIER_INVERTED` (a hub REQUIRES whose prerequisite's questions have a later median main-objective tier), `NO_SIGNAL` (no confusion and no shared main objective), `REDUNDANT_REQUIRES` (reviewed ones too), `HUB_WITHOUT_RELATION`, `PROPOSED_LEFT`. `graph_report.py` prints them in its relations section; the MCP `graph` summary returns them as `findings` (its cycles come from the same checks, and its tiers from `objective_tiers`, so it shows what the game orders by). First run (2026-12-21): no fault; 2 MULTI_TYPE_PAIR, 3 TIER_INVERTED, 2 HUB_WITHOUT_RELATION.
+- **Accuracy audit (`scripts/audit_relations.py`, ICA, writes nothing):** three probes per edge, none shown the review's decision: `rejudge` (a hub pair asked again with `propose_relations.py`'s prompt, hubs in random order, compared by `relations.rejudge_verdict`: AGREE / TYPE_DIFFERS / DIRECTION_FLIPPED / MODEL_SAYS_NONE), `grounding` (the claim, why and evidence questions, or a few questions of each objective: `supported` yes / partly / no, gate `grounding_errors`), `direction` (objective REQUIRES asked both ways by title, `direction_verdict`: AGREE / BOTH / REVERSED / NOT_NEEDED). It reports, per side, the counts and the share of edges every probe backs, and lists the doubts for the review (`--json PATH` saves them). Options `--side`, `--status`, `--only`, `--probes`, `--limit`, `--model` (a stronger model than the proposer makes the rejudge more independent), `--dry-run`. Check `/ica/health` first. A doubt is a question for the `relation-linker` review, never an edit.
 - **Next phases:** chapter routes (phase 4), the next-step route (phase 5). Only `reviewed` relations may feed them.
 
-Tests: `tests/test_knowledge_graph.py`, `tests/test_relations.py`, `tests/test_tiers.py`.
+Tests: `tests/test_knowledge_graph.py`, `tests/test_relations.py` (the audit helpers too), `tests/test_tiers.py`, `tests/test_graph_checks.py`, `tests/test_graph_parity.py`.

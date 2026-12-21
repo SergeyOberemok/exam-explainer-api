@@ -274,11 +274,18 @@ def question_graph(
 
 
 def communities(graph: nx.Graph, resolution: float = 1.0, seed: int = 7) -> list[set[str]]:
-    """Leiden communities (modularity), largest first."""
+    """Leiden communities (modularity), largest first, the same in every process.
+
+    Leiden iterates sets of nodes, and a set of strings is ordered by the string hashes,
+    which change per process (`PYTHONHASHSEED`): with string nodes the seed alone does not
+    make a run repeatable. So it runs on integer labels in sorted node order, and the
+    communities are mapped back; ties in size are broken by their smallest member."""
+    ints = nx.convert_node_labels_to_integers(graph, ordering="sorted", label_attribute="name")
     found = nx.community.leiden_communities(
-        graph, weight="weight", resolution=resolution, seed=seed, metric="modularity"
+        ints, weight="weight", resolution=resolution, seed=seed, metric="modularity"
     )
-    return sorted(found, key=len, reverse=True)
+    parts = [{ints.nodes[i]["name"] for i in part} for part in found]
+    return sorted(parts, key=lambda p: (-len(p), min(p)))
 
 
 def nmi(labels_a: dict[str, str], labels_b: dict[str, str]) -> float:

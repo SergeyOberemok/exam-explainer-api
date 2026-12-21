@@ -103,7 +103,8 @@ def graph_inputs(vault: str | Path, reviewed_only: bool = False) -> GraphInputs:
             "chapter": scenario.get("key", "") if isinstance(scenario, dict) else "",
             "stage": (d.get("story") or {}).get("stage", ""),
         }
-        obj = d.get("objectives") or {}
+        obj = d.get("objectives")
+        obj = obj if isinstance(obj, dict) else {}
         keys = [k.get("key") for k in obj.get("keys") or [] if isinstance(k, dict) and k.get("key")]
         for k in obj.get("keys") or []:
             if isinstance(k, dict) and k.get("key"):
@@ -111,6 +112,8 @@ def graph_inputs(vault: str | Path, reviewed_only: bool = False) -> GraphInputs:
         letters = "abcdefghij"
         distractors = [None] * len(d.get("answers") or [])
         for x in obj.get("distractors") or []:
+            if not isinstance(x, dict):
+                continue
             i = letters.find(str(x.get("answer") or "")[:1].lower())
             if 0 <= i < len(distractors):
                 distractors[i] = {"confused_with": x.get("confused_with")}

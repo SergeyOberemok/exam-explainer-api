@@ -20,10 +20,12 @@ Types (hub → hub): `REQUIRES` (the source needs the target understood first), 
 ## 1. See where things stand
 
 ```
-uv run python scripts/graph_report.py           # "curated relations": counts, cycles, objective tiers, hubs no relation touches
+uv run python scripts/graph_report.py [--reviewed]  # "curated relations": counts, objective tiers, then the consistency findings
 ```
 
-Or the MCP server's `graph` tool: no ref for the summary, a hub or objective (key or title) for its relations, its nearest hubs by the bank's own signals and whether a relation joins them, its chapters and tier.
+The consistency findings (`knowledge/checks.py`) are faults, which must be fixed before a push (`UNKNOWN_KEY`, `CYCLE`, `EVIDENCE_OUTSIDE`, `TIERS_DISAGREE`), and warnings, which go to the review: `MULTI_TYPE_PAIR` (keep one type per pair unless both truly hold), `TIER_INVERTED` (a hub REQUIRES whose prerequisite is learned later: check the direction), `ADVANCED_REQUIRES_CLASH`, `NO_SIGNAL`, `REDUNDANT_REQUIRES`, `HUB_WITHOUT_RELATION`, `PROPOSED_LEFT`.
+
+Or the MCP server's `graph` tool: no ref for the summary (with the same `findings`), a hub or objective (key or title) for its relations, its nearest hubs by the bank's own signals and whether a relation joins them, its chapters and tier.
 
 ## 2. Propose (ICA)
 
@@ -50,6 +52,17 @@ For each proposed edge, read the two hubs (`get_note` on the hub pages, their Sy
 
 Report to the user per hub or per type: the edges you would keep, fix or delete, with a line of reason each. The user decides; on their word set `"status": "reviewed"`, delete an edge, or rerun a pair (`--hub KEY --recheck`, after deleting its edges). Never invent a `why` or an edge by hand: a missing relation is proposed again by the script.
 
+### Audit the stored edges again (ICA, writes nothing)
+
+After a review, or when the hubs or their questions changed, measure how well the edges hold up:
+
+```
+uv run python scripts/audit_relations.py --dry-run --limit 3
+uv run python scripts/audit_relations.py [--side hubs|objectives] [--only KEY] [--model M] --json <scratch>/audit.json
+```
+
+`rejudge` asks a hub pair again without the stored edge (AGREE / TYPE_DIFFERS / DIRECTION_FLIPPED / MODEL_SAYS_NONE); `grounding` asks whether the evidence shows the claim (yes / partly / no); `direction` asks an objective REQUIRES both ways (AGREE / BOTH / REVERSED / NOT_NEEDED). It prints the share of edges every probe backs and the doubts. Treat each doubt like a proposal: read the notes as in step 3 and report keep / fix / delete with a reason; the user decides. A doubt is not a verdict: one model's second opinion.
+
 ## 4. Build, push, export
 
 ```
@@ -57,7 +70,7 @@ python -I scripts/build_wiki.py                 # hub and objective pages; abort
 uv run python scripts/push_findings.py --dry-run
 uv run python scripts/push_findings.py          # "ADDED/CHANGED relations"; refused whole on a broken rule
 uv run python scripts/export_raw.py             # raw/_relations.json
-uv run python scripts/graph_report.py --check   # exits 1 on a relation cycle
+uv run python scripts/graph_report.py --check   # exits 1 on a consistency fault (cycle, unknown key, stray evidence, tiers)
 ```
 
 A pass without `Wiki/relations.json` leaves the stored relations; `STALE RELATIONS <key>` then names a hub they still use that the pass no longer pushes (a merged or dropped hub): fix its edges in the file and push again.

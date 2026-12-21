@@ -307,6 +307,35 @@ def test_the_graph_tool_reads_the_vault(tmp_path):
     assert summary.relations == {"hub LEADS_TO proposed": 1, "obj REQUIRES proposed": 1}
     assert summary.objective_tiers == [["agents-loop-control"], ["agents-subagent-context"]]
     assert summary.unrelated_pairs == 1 and summary.cycles == []
+    # The consistency findings: both edges wait for review; no fault.
+    assert [(f.level, f.code) for f in summary.findings] == [("warn", "PROPOSED_LEFT")]
     assert gv.summary_view(v, reviewed_only=True).relations == {}
     with pytest.raises(gv.GraphRefError):
         gv.node_view(v, "nope")
+
+
+# ---------- the audit (scripts/audit_relations.py) ----------
+
+
+def test_a_blind_rejudge_is_compared_with_the_stored_edge():
+    stored = {"source": "x", "target": "y", "type": "LEADS_TO"}
+    assert kr.rejudge_verdict(stored, []) == "MODEL_SAYS_NONE"
+    assert kr.rejudge_verdict(stored, [{"source": "x", "target": "y", "type": "LEADS_TO"}]) == "AGREE"
+    assert kr.rejudge_verdict(stored, [{"source": "y", "target": "x", "type": "LEADS_TO"}]) == "DIRECTION_FLIPPED"
+    assert kr.rejudge_verdict(stored, [{"source": "x", "target": "y", "type": "REQUIRES"}]) == "TYPE_DIFFERS"
+    # A symmetric type agrees whichever way round the reply names the pair.
+    sym = {"source": "x", "target": "y", "type": "CONTRASTS_WITH"}
+    assert kr.rejudge_verdict(sym, [{"source": "y", "target": "x", "type": "CONTRASTS_WITH"}]) == "AGREE"
+    # One of two relations in the reply is enough.
+    two = [{"source": "x", "target": "y", "type": "CONTRASTS_WITH"}, {"source": "x", "target": "y", "type": "LEADS_TO"}]
+    assert kr.rejudge_verdict(stored, two) == "AGREE"
+
+
+def test_the_audit_reply_gates_and_the_direction_probe():
+    assert kr.grounding_errors({"supported": "partly", "reason": "Only one question shows the link."}) == []
+    assert len(kr.grounding_errors({"supported": "maybe", "reason": "x"})) == 2
+    assert kr.needed_errors({"needed": False, "reason": "They share a topic, nothing more."}) == []
+    assert kr.needed_errors({"needed": "no", "reason": "They share a topic, nothing more."})
+    assert [kr.direction_verdict(f, b) for f, b in ((True, False), (True, True), (False, True), (False, False))] == [
+        "AGREE", "BOTH", "REVERSED", "NOT_NEEDED"
+    ]

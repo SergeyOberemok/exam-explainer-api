@@ -236,3 +236,56 @@ def redundant_requires(edges: list[dict]) -> list[dict]:
         e for e in edges
         if e["type"] == "REQUIRES" and e.get("status") != "reviewed" and (e["source"], e["target"]) not in kept
     ]
+
+
+# ---------- auditing the curated edges (scripts/audit_relations.py) ----------
+
+SUPPORT = ("yes", "partly", "no")
+AUDIT_REASON_WORDS = (4, 60)
+
+
+def rejudge_verdict(stored: dict, found: list[dict]) -> str:
+    """How a blind re-ask of a pair (`edges_of_reply` of a reply that never saw the stored
+    edge) compares with the stored edge: `AGREE` (the same type and, for a one-way type,
+    direction), `DIRECTION_FLIPPED` (the same one-way type the other way round),
+    `MODEL_SAYS_NONE`, or `TYPE_DIFFERS`."""
+    if not found:
+        return "MODEL_SAYS_NONE"
+    if any(_same(stored, f) for f in found):
+        return "AGREE"
+    if any(f["type"] == stored["type"] for f in found):
+        return "DIRECTION_FLIPPED"
+    return "TYPE_DIFFERS"
+
+
+def grounding_errors(parsed: dict) -> list[str]:
+    """{"supported": "yes" | "partly" | "no", "reason": a few words}."""
+    errors = []
+    if parsed.get("supported") not in SUPPORT:
+        errors.append(f'"supported" must be one of {", ".join(SUPPORT)}')
+    lo, hi = AUDIT_REASON_WORDS
+    if not lo <= _words(parsed.get("reason", "")) <= hi:
+        errors.append(f'"reason" must be {lo}-{hi} words')
+    return errors
+
+
+def needed_errors(parsed: dict) -> list[str]:
+    """{"needed": true | false, "reason": a few words}."""
+    errors = []
+    if not isinstance(parsed.get("needed"), bool):
+        errors.append('"needed" must be true or false')
+    lo, hi = AUDIT_REASON_WORDS
+    if not lo <= _words(parsed.get("reason", "")) <= hi:
+        errors.append(f'"reason" must be {lo}-{hi} words')
+    return errors
+
+
+def direction_verdict(forward: bool, backward: bool) -> str:
+    """A stored `X REQUIRES Y` asked both ways: does X need Y first (`forward`), does Y
+    need X first (`backward`)? `AGREE`, `BOTH` (no clear order), `REVERSED`, or
+    `NOT_NEEDED`."""
+    if forward and not backward:
+        return "AGREE"
+    if forward and backward:
+        return "BOTH"
+    return "REVERSED" if backward else "NOT_NEEDED"

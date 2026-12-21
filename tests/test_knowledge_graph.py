@@ -107,3 +107,51 @@ def test_stations_confusions_and_hub_pairs():
     assert pairs[("obj:prompts-criteria", "obj:tools-errors")] == 1
     # q3 (h-criteria) has a wrong answer right for tools-errors, taught in h-errors.
     assert kg.hub_confusions(g)[("hub:h-criteria", "hub:h-errors")] >= 1
+
+
+def test_communities_do_not_depend_on_the_hash_seed():
+    """Leiden iterates sets of nodes; string hashes change per process, so the seed alone
+    did not make a run repeatable. Two processes with other hash seeds must agree."""
+    import os
+    import subprocess
+    import sys
+
+    script = (
+        "import networkx as nx\n"
+        "from claude_exam.knowledge import graph as kg\n"
+        "g = nx.relabel_nodes(nx.les_miserables_graph(), lambda n: 'q:' + n)\n"
+        "print(sorted(sorted(p) for p in kg.communities(g, resolution=1.0, seed=7)))\n"
+    )
+    out = set()
+    for hash_seed in ("1", "2", "3"):
+        env = {**os.environ, "PYTHONHASHSEED": hash_seed}
+        run = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True, text=True, check=True)
+        out.add(run.stdout)
+    assert len(out) == 1
+
+
+def test_the_game_tiers_are_the_graph_tiers():
+    """`tiers.objective_tiers` (what orders a story round) and `dag_check(requires_dag)`
+    (what the report and the MCP tool print) give every objective the same tier."""
+    import random
+
+    from claude_exam.knowledge.tiers import objective_tiers
+
+    rng = random.Random(3)
+    keys = [f"o{i}" for i in range(14)]
+    for _ in range(20):
+        # A random DAG: an edge only from a later key to an earlier one.
+        edges = [
+            {"source": keys[i], "target": keys[j], "type": "REQUIRES", "why": "w", "status": "reviewed"}
+            for i in range(len(keys)) for j in range(i) if rng.random() < 0.15
+        ]
+        relations = {"hubs": [], "objectives": edges}
+        g = kg.build_graph(kg.GraphInputs(
+            questions={k: {} for k in keys},
+            objectives={k: {"objectives": [k]} for k in keys},
+            relations=relations,
+        ))
+        check = kg.dag_check(kg.requires_dag(g, "obj"))
+        graph = {g.nodes[n]["key"]: i for i, tier in enumerate(check["tiers"]) for n in tier}
+        game = objective_tiers(relations)
+        assert {k: game.get(k, 0) for k in keys} == graph

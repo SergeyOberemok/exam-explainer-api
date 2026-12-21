@@ -249,9 +249,18 @@ class GraphNodeOut(BaseModel):
     chapters: dict[str, int] = Field(default={}, description="Questions of this node per chapter key.")
 
 
+class GraphFindingOut(BaseModel):
+    level: Literal["fault", "warn"] = Field(description="fault: must be fixed before the game uses it; warn: for the review.")
+    code: str = Field(description="UNKNOWN_KEY, CYCLE, EVIDENCE_OUTSIDE, TIERS_DISAGREE, MULTI_TYPE_PAIR, "
+                      "ADVANCED_REQUIRES_CLASH, TIER_INVERTED, NO_SIGNAL, REDUNDANT_REQUIRES, HUB_WITHOUT_RELATION "
+                      "or PROPOSED_LEFT (knowledge/checks.py).")
+    message: str
+
+
 class GraphSummaryOut(BaseModel):
     relations: dict[str, int] = Field(description='Curated relations by "<side> <type> <status>".')
     objective_tiers: list[list[str]] = Field(default=[], description="Objective keys per REQUIRES tier, 0 first.")
     cycles: list[str] = Field(default=[], description="REQUIRES / ADVANCED_OF cycles (must be none).")
     hubs_without_relation: list[str] = []
     unrelated_pairs: int = Field(default=0, description="Hub pairs ICA judged unrelated (not asked again).")
+    findings: list[GraphFindingOut] = Field(default=[], description="Consistency of the relations against the graph.")

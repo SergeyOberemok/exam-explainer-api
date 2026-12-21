@@ -9,12 +9,15 @@ from pathlib import Path
 
 import networkx as nx
 
+from claude_exam.knowledge import checks
 from claude_exam.knowledge import graph as kg
 from claude_exam.knowledge import relations as kr
 from claude_exam.knowledge import vault as kv
+from claude_exam.knowledge.tiers import objective_tiers
 from claude_exam.vault_mcp.models import (
     GraphNeighbourOut,
     GraphNodeOut,
+    GraphFindingOut,
     GraphRelationOut,
     GraphSummaryOut,
 )
@@ -24,9 +27,10 @@ class GraphRefError(ValueError):
     pass
 
 
-def _tiers(g: nx.MultiDiGraph) -> dict[str, int]:
-    check = kg.dag_check(kg.requires_dag(g, "obj"))
-    return {n: i for i, tier in enumerate(check["tiers"]) for n in tier}
+def _tiers(relations: dict | None, reviewed_only: bool) -> dict[str, int]:
+    """Objective key -> tier, by the code the game orders its rounds with
+    (`tiers.objective_tiers`); with proposed edges too unless `reviewed_only`."""
+    return objective_tiers(relations, reviewed_only=reviewed_only)
 
 
 def _resolve(g: nx.MultiDiGraph, ref: str) -> str:
@@ -39,7 +43,8 @@ def _resolve(g: nx.MultiDiGraph, ref: str) -> str:
 
 
 def node_view(vault: Path, ref: str, reviewed_only: bool = False, neighbours: int = 6) -> GraphNodeOut:
-    g = kg.build_graph(kv.graph_inputs(vault, reviewed_only))
+    inputs = kv.graph_inputs(vault, reviewed_only)
+    g = kg.build_graph(inputs)
     n = _resolve(g, ref)
     kind = g.nodes[n]["kind"]
     relations = []
@@ -65,10 +70,10 @@ def node_view(vault: Path, ref: str, reviewed_only: bool = False, neighbours: in
         else [q for q, _, d in g.in_edges(n, data=True) if d.get("type") == "TEACHES" and d.get("main")]
     )
     chapters = Counter(g.nodes[c]["key"] for q in questions if (c := kg.question_chapter(g, q)))
-    tiers = _tiers(g)
-    tier = tiers.get(n)
+    tiers = _tiers(inputs.relations, reviewed_only)
+    tier = tiers.get(key, 0)
     if kind == "hub":
-        own = [tiers[o] for q in questions for o in kg.targets(g, q, "TEACHES", main=True) if o in tiers]
+        own = [tiers.get(g.nodes[o]["key"], 0) for q in questions for o in kg.targets(g, q, "TEACHES", main=True)]
         tier = int(statistics.median(own)) if own and any(d["type"] == "REQUIRES" for *_, d in kg.curated_edges(g, "obj")) else None
     near = []
     if kind == "hub":
@@ -90,17 +95,12 @@ def node_view(vault: Path, ref: str, reviewed_only: bool = False, neighbours: in
 
 
 def summary_view(vault: Path, reviewed_only: bool = False) -> GraphSummaryOut:
-    g = kg.build_graph(kv.graph_inputs(vault, reviewed_only))
+    inputs = kv.graph_inputs(vault, reviewed_only)
+    g = kg.build_graph(inputs)
     edges = kg.curated_edges(g)
     counts = Counter(f"{g.nodes[u]['kind']} {d['type']} {d['status']}" for u, _, d in edges)
-    cycles = []
-    for kind in ("hub", "obj"):
-        for t in ("REQUIRES", "ADVANCED_OF"):
-            dag = nx.DiGraph((u, v) for u, v, d in kg.curated_edges(g, kind) if d["type"] == t)
-            try:
-                cycles.append(f"{kind} {t}: " + " -> ".join(u for u, *_ in nx.find_cycle(dag)))
-            except nx.NetworkXNoCycle:
-                pass
+    findings = checks.consistency(g, inputs.relations, reviewed_only)
+    cycles = [f.message for f in findings if f.code == "CYCLE"]
     tiers = [] if cycles else kg.dag_check(kg.requires_dag(g, "obj"))["tiers"]
     touched = {x for u, v, _ in kg.curated_edges(g, "hub") for x in (u, v)}
     try:
@@ -115,4 +115,5 @@ def summary_view(vault: Path, reviewed_only: bool = False) -> GraphSummaryOut:
         cycles=cycles,
         hubs_without_relation=sorted(g.nodes[h]["key"] for h in kg.nodes_of(g, "hub") if h not in touched),
         unrelated_pairs=unrelated,
+        findings=[GraphFindingOut(level=f.level, code=f.code, message=f.message) for f in findings],
     )

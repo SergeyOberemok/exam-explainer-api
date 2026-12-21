@@ -103,6 +103,7 @@ async def create_round(body: GameRoundRequest, service: CardServiceDep) -> GameC
         body.problems,
         body.domain,
         body.board_size,
+        body.walk,
     )
 
 

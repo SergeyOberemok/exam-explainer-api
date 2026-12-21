@@ -448,3 +448,25 @@ def test_build_wiki_refuses_a_relation_to_an_unknown_hub(vault):
     (vault / "Wiki" / "relations.json").write_text(json.dumps(bad), encoding="utf-8")
     result = run("build_wiki.py", vault)
     assert result.returncode != 0 and "no problem key 'nope'" in result.stdout
+
+
+async def test_a_hub_s_questions_are_pushed_in_its_teaching_order(vault, capsys):
+    """The order of the hub's "What sets each one apart" list is the order the game walks
+    the hub in (`walk: "route"`); questions it does not name follow in problems.json order."""
+    built(vault)
+    titles = {i: Path(p).stem for i, p in script().qlib.existing_ids(str(vault)).items()}
+    hub = vault / "Wiki" / "Problems" / f"{HUB}.md"
+    text = hub.read_text(encoding="utf-8").split("## Synthesis")[0]
+    hub.write_text(
+        text + "## Synthesis\nReview needs a fresh context.\n\n### What sets each one apart\n"
+        f"- [[{titles[SECOND]}]]: the basic case.\n- [[A note of another hub]]: skipped.\n\n"
+        "Order of checks: who reviews?\n",
+        encoding="utf-8",
+    )
+    db = Db()
+    assert await script().push(db.service(), str(vault), dry_run=False) == 0
+    [problem] = db.problems.docs
+    assert problem["question_ids"] == [SECOND, FIRST]
+    # problems.json is left as curated.
+    written = json.loads((vault / "Wiki" / "problems.json").read_text(encoding="utf-8"))
+    assert written["problems"][0]["questions"] == [FIRST, SECOND]

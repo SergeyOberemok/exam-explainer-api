@@ -9,7 +9,9 @@ chapter's route from plain records (the caller loads them; nothing here writes):
   the stage order). They are walked in a topological order of the reviewed hub
   relations between them (`REQUIRES` and `ADVANCED_OF`: the target first; `LEADS_TO`:
   the source first, kept only while the order stays acyclic, since the push checks no
-  cycle of it), ties broken by tier, then stage, then vault order.
+  cycle of it). Among the stations ready to walk, a `CONTRASTS_WITH` partner of the one
+  just placed comes next when that skips no learning tier (pairs, never chains);
+  otherwise ties are broken by tier, then stage, then vault order.
 - **links**: the reviewed hub relations whose two ends are both stations, as stored
   (source, target, type, why).
 - **passages**: for each station, the other chapters that hold the same hub, with how
@@ -33,6 +35,8 @@ from claude_exam.knowledge.tiers import REVIEWED, objective_tiers, tier_of
 # of target") and whose source is walked first ("the fix of source leads to target").
 TARGET_FIRST = ("REQUIRES", "ADVANCED_OF")
 SOURCE_FIRST = ("LEADS_TO",)
+# Symmetric: orders nothing, but a partner ready to walk follows its station.
+CONTRAST = ("CONTRASTS_WITH",)
 
 
 @dataclass(frozen=True)
@@ -71,15 +75,27 @@ def _edges(relations: dict | None, reviewed_only: bool = True) -> list[dict]:
 def walk_order(keys: Sequence[str], edges: Iterable[dict], rank: dict[str, tuple]) -> list[str]:
     """`keys` in a topological order of the ordering `edges` between them, ties by `rank`.
     An ordering edge that would close a cycle is skipped (`LEADS_TO` is unchecked
-    elsewhere; the others are acyclic after a push, so only a hand-edited store has one)."""
+    elsewhere; the others are acyclic after a push, so only a hand-edited store has one).
+    Among the stations ready to walk, a `CONTRASTS_WITH` partner of the one just placed
+    comes first (the lowest rank of them), so two problems told apart by the same signal
+    are met one after the other; otherwise the lowest rank. A partner is pulled only
+    when it does not jump a learning tier (the first item of its `rank`; the walk keeps
+    tiers in order), and a station pulled in that way pulls no partner of its own, so
+    pairs never chain through the walk."""
+    edges = list(edges)
     dag = nx.DiGraph()
     dag.add_nodes_from(keys)
     ordering = sorted(
         (e for e in edges if e["source"] in dag and e["target"] in dag and e["source"] != e["target"]),
         key=lambda e: (e.get("type") not in TARGET_FIRST, e["source"], e["target"]),
     )
+    partners: dict[str, set[str]] = {k: set() for k in keys}
     for e in ordering:
         kind = e.get("type")
+        if kind in CONTRAST:
+            partners[e["source"]].add(e["target"])
+            partners[e["target"]].add(e["source"])
+            continue
         if kind in TARGET_FIRST:
             u, v = e["target"], e["source"]
         elif kind in SOURCE_FIRST:
@@ -89,7 +105,25 @@ def walk_order(keys: Sequence[str], edges: Iterable[dict], rank: dict[str, tuple
         if dag.has_edge(u, v) or nx.has_path(dag, v, u):
             continue
         dag.add_edge(u, v)
-    return list(nx.lexicographical_topological_sort(dag, key=lambda k: rank[k]))
+    waiting = {k: dag.in_degree(k) for k in dag}
+    ready = {k for k, n in waiting.items() if n == 0}
+    walk: list[str] = []
+    pulled = False  # the last station was pulled in as a partner: pairs, never chains
+    while ready:
+        best = min(ready, key=lambda k: rank[k])
+        paired = {
+            k for k in (ready & partners[walk[-1]] if walk and not pulled else ())
+            if rank[k][:1] <= rank[best][:1]  # never ahead of an earlier learning tier
+        }
+        key = min(paired, key=lambda k: rank[k]) if paired else best
+        pulled = bool(paired)
+        ready.remove(key)
+        walk.append(key)
+        for nxt in dag.successors(key):
+            waiting[nxt] -= 1
+            if waiting[nxt] == 0:
+                ready.add(nxt)
+    return walk
 
 
 def chapter_routes(

@@ -143,7 +143,12 @@ The decisive fact is **<what to look at in this hub>**:
 Order of checks: <the questions to ask, in order>.
 ```
 
-One bullet per member. The bullet names the fact in the scenario, not a paraphrase of the answer.
+One bullet per member, **in teaching order**: the basic case first, then the cases that add one
+twist each, edge cases and near-duplicates last. The order is data, not style: the push stores the
+hub's questions in the order this list links them (`qlib.teaching_order`; members it does not link
+follow in `problems.json` order), and the game's route round (`walk: "route"`) and the story spec
+walk each hub in that order. When an ingest adds a member, put its bullet where a learner should
+meet it, not at the end. The bullet names the fact in the scenario, not a paraphrase of the answer.
 `Wiki/Problems/A subagent knows only what it is given.md` is a good model. Write below the generated
 markers; link only the hub's question notes, and name everything else in plain text. For two members
 that are near-duplicates, say so instead of inventing a difference.

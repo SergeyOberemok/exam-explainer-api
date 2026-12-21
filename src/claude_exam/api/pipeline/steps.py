@@ -53,6 +53,8 @@ class StepCall(NamedTuple):
     doc: dict
     model_id: ModelId
     max_tokens: int | None = None
+    # The frame re-places a model-written stage (`frame.placement`); other steps ignore it.
+    restage: bool = False
 
     @property
     def question_id(self) -> str:
@@ -196,18 +198,27 @@ def _frame_key(doc: dict, records: Records) -> str | None:
     )
 
 
+async def frame_inputs(stores: Stores, doc: dict) -> dict:
+    """What the frame reads besides the question (`frame.frame_item` / `frame_and_store`
+    keywords): its decomposition, chapter placed by domain, difficulty and the map."""
+    records = await stores.records.load(str(doc["_id"]))
+    return {
+        "decomposition": decompose.read_decomposition(records.decomposition, doc),
+        "chapter": _story_chapter(doc, records),
+        "difficulty": difficulty_of(records.objectives),
+        "capability_map": records.capability_map,
+    }
+
+
 async def _run_frame(call: StepCall):
-    records = await call.stores.records.load(call.question_id)
     return await frame.frame_and_store(
         call.llm,
         call.stores.story,
         call.doc,
         call.model_id,
         call.max_tokens,
-        decomposition=decompose.read_decomposition(records.decomposition, call.doc),
-        chapter=_story_chapter(call.doc, records),
-        difficulty=difficulty_of(records.objectives),
-        capability_map=records.capability_map,
+        **await frame_inputs(call.stores, call.doc),
+        restage=call.restage,
     )
 
 

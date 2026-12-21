@@ -22,6 +22,7 @@ Rounds are the same `game_rounds` documents as v1 (`RoundRepository`); their ent
 """
 
 import asyncio
+from collections.abc import Callable
 from typing import NamedTuple
 
 from pymongo.asynchronous.collection import AsyncCollection
@@ -164,11 +165,17 @@ class CardRepository:
         """Up to `size` random documents, with their keys (for a round)."""
         return await self._fetch(query, size, shuffle=True, key=True)
 
-    async def in_story_order(self, query: dict, tiers: dict[str, int] | None = None) -> list[dict]:
+    async def in_story_order(
+        self,
+        query: dict,
+        tiers: dict[str, int] | None = None,
+        key: Callable[[dict], tuple] | None = None,
+    ) -> list[dict]:
         """Every matching document in story order (a story round's pool is one chapter or
-        stage), learning tiers first inside a stage (`story_order`)."""
+        stage), learning tiers first inside a stage (`story_order`), or by `key` (a route
+        walk) when given."""
         docs = await self.cards.find(query).to_list()
-        return sorted(docs, key=lambda d: story_order(d, tiers))
+        return sorted(docs, key=key or (lambda d: story_order(d, tiers)))
 
     async def browse(self, query: dict, size: int, shuffle: bool) -> tuple[list[dict], int]:
         """Up to `size` documents without their keys, and how many match in all."""

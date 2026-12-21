@@ -8,6 +8,7 @@ round entry and comes back, for the answer given, in the answer result.
 """
 
 import logging
+from dataclasses import replace
 from collections.abc import Callable
 
 from bson import ObjectId
@@ -15,7 +16,7 @@ from bson import ObjectId
 from claude_exam.api.clock import iso_utc
 from claude_exam.api.game import errors
 from claude_exam.api.game.card_findings import CardFindings, FindingsIndex, game_pattern
-from claude_exam.api.game.card_repository import CardRepository, Scope, card_query
+from claude_exam.api.game.card_repository import CardRepository, Scope, card_query, story_order
 from claude_exam.api.game.domain import (
     ASSESSMENT_ANY,
     FIFTY_FIFTY_CHARGES,
@@ -44,7 +45,7 @@ from claude_exam.api.pattern_catalog import is_pattern
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.scenario_catalog import BY_KEY, COMPANY, COMPANY_INTRO, SCENARIOS, STAGES
 from claude_exam.api.schemas.findings import MAP_ROOT
-from claude_exam.knowledge.routes import chapter_routes
+from claude_exam.knowledge.routes import Route, Station, chapter_routes
 from claude_exam.api.schemas.game import (
     SCOPE_CONTEXT,
     SCOPE_FULL,
@@ -391,15 +392,42 @@ class CardService(RoundRules):
 
     # ---------- rounds ----------
 
+    async def _route_key(self, filters: dict, index: FindingsIndex) -> Callable[[dict], tuple]:
+        """The order of a route walk (`walk: "route"`): a question's first station on its
+        chapter's route (`walk`), then its place in that problem's question list (the
+        vault's teaching order); questions in no problem last, in story order."""
+        scope = Scope(filters.get("assessment_type") or "", filters.get("kind") or "")
+        stations = await self.walk(filters["scenario"], scope, index)
+        place: dict[str, tuple[int, int]] = {}
+        for i, station in enumerate(stations):
+            for j, qid in enumerate(index.question_ids.get(station.key, [])):
+                place.setdefault(qid, (i, j))
+        last = (len(stations), 0)
+        return lambda d: (*place.get(str(d.get("question_id")), last), story_order(d, index.tiers))
+
+    async def route_walk(self, chapter: str, scope: Scope) -> tuple[list[Station], list[dict]]:
+        """A chapter's stations and every document `scope` serves in it, in the order a
+        route round (`walk: "route"`) plays them, keys included: for the study spec
+        (`scripts/story_spec.py`), never for a game response."""
+        index = await self._findings()
+        filters = {"assessment_type": scope.assessment_type, "kind": scope.kind,
+                   "max_answers": scope.max_answers, "scenario": chapter}
+        key = await self._route_key(filters, index)
+        docs = await self.cards.in_story_order(card_query(filters), index.tiers, key)
+        return await self.walk(chapter, scope, index), docs
+
     async def _pick(
-        self, filters: dict, exclude: list[str], count: int, tiers: dict[str, int] | None = None
+        self, filters: dict, exclude: list[str], count: int, index: FindingsIndex
     ) -> list[dict]:
         """Up to `count` documents the filters allow and `exclude` does not hold: the next
-        ones in story order (inside a stage, by learning tier: `tiers`) for an ordered story
-        round, else a random pick."""
+        ones in story order (inside a stage, by learning tier) for an ordered story round,
+        or along the chapter's route for a route walk, else a random pick."""
         query = card_query(filters, exclude)
         if filters.get("ordered") and (filters.get("scenario") or filters.get("stage")):
-            return (await self.cards.in_story_order(query, tiers))[:count]
+            key = None
+            if filters.get("walk") == "route" and filters.get("scenario"):
+                key = await self._route_key(filters, index)
+            return (await self.cards.in_story_order(query, index.tiers, key))[:count]
         docs = await self.cards.sample(query, count * OVERSAMPLE_FACTOR)
         return dedupe(docs, "question_id")[:count]
 
@@ -421,6 +449,7 @@ class CardService(RoundRules):
         problems: list[str] | None = None,
         domain: str = "",
         board_size: int = 0,
+        walk: str = "",
     ) -> GameCardRound:
         filters = {
             "section": section or "",
@@ -429,6 +458,7 @@ class CardService(RoundRules):
             "scenario": scenario or "",
             "stage": stage or "",
             "ordered": bool(ordered),
+            "walk": "route" if walk == "route" else "story",
             "problem": problem or "",
             "problems": [k for k in problems or [] if k],
             "domain": domain or "",
@@ -463,7 +493,7 @@ class CardService(RoundRules):
                 allowed = tagged if allowed is None else allowed & tagged
             filters["ids"] = sorted(allowed or ())
         left_out = await self._left_out(filters, [])
-        docs = await self._pick(filters, left_out, count, index.tiers)
+        docs = await self._pick(filters, left_out, count, index)
         if not docs:
             raise errors.NoQuestions()
         total = await self.cards.count(card_query(filters, left_out))
@@ -528,7 +558,7 @@ class CardService(RoundRules):
             raise errors.RoundFull()
         left_out = await self._left_out(filters, in_round)
         index = await self._findings()
-        docs = await self._pick(filters, left_out, min(count, room), index.tiers)
+        docs = await self._pick(filters, left_out, min(count, room), index)
         if not docs:
             return GameCardBatch(batch_index=batch_index, items=[], remaining=0)
         entries = {d["question_id"]: card_entry(d, index.patterns(d["question_id"])) for d in docs}
@@ -830,28 +860,50 @@ class CardService(RoundRules):
             shared=shared,
         )
 
-    async def route(self, chapter: str, scope: Scope = Scope()) -> GameChapterRoute:
-        """A chapter's route through its problems (`knowledge/routes.py`), over the
-        questions `scope` serves. 404 `chapter_not_found` for a key no chapter has; a
-        chapter without served questions has no stations."""
-        scenario = BY_KEY.get(chapter)
-        if scenario is None:
-            raise errors.ChapterNotFound()
-        index = await self._findings()
+    async def _routes(self, scope: Scope, index: FindingsIndex) -> dict[str, Route]:
+        """Every chapter's route (`knowledge/routes.py`) over the questions `scope` serves."""
         places, objectives = {}, {}
         for doc in await self.cards.summaries(scope):
             qid = doc.get("question_id")
             if isinstance(qid, str):
                 places[qid] = (doc.get("scenario") or "", doc.get("stage") or "")
                 objectives[qid] = list(doc.get("objectives") or [])
-        route = chapter_routes(
+        return chapter_routes(
             places,
             objectives,
             [(p.key, index.question_ids.get(p.key, [])) for p in index.problems],
             index.relations,
             [s.key for s in STAGES],
             [s.key for s in SCENARIOS],
-        )[chapter]
+        )
+
+    async def walk(self, chapter: str, scope: Scope, index: FindingsIndex) -> list[Station]:
+        """A chapter's stations in walk order, the same for every client of `scope`'s exam
+        and assessment: built over the widest answer limit and without a player's learned
+        questions, so a 4-answer client or a "new only" count does not reorder them."""
+        wide = Scope(scope.assessment_type, scope.kind, GAME_MAX_ANSWERS_LIMIT)
+        return (await self._routes(wide, index))[chapter].stations
+
+    async def route(self, chapter: str, scope: Scope = Scope()) -> GameChapterRoute:
+        """A chapter's route through its problems (`knowledge/routes.py`). The walk, each
+        station's tier and stage come from `walk` (stable across clients); the counts,
+        passages and links from the questions `scope` serves, and a station with none of
+        them is left out. 404 `chapter_not_found` for a key no chapter has; a chapter
+        without served questions has no stations."""
+        scenario = BY_KEY.get(chapter)
+        if scenario is None:
+            raise errors.ChapterNotFound()
+        index = await self._findings()
+        route = (await self._routes(scope, index))[chapter]
+        counts = {s.key: s.count for s in route.stations}
+        stations = [
+            replace(s, count=counts[s.key])
+            for s in await self.walk(chapter, scope, index)
+            if s.key in counts
+        ]
+        position = {s.key: i for i, s in enumerate(stations)}
+        route.passages.sort(key=lambda p: position[p.problem])
+        route.stations = stations
         refs = {p.key: p for p in index.problems}
         return GameChapterRoute(
             chapter=chapter,

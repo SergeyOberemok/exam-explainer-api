@@ -38,6 +38,24 @@ def test_walk_order_puts_what_a_station_needs_first_and_ties_by_rank():
     assert walk_order(["a", "b"], looped, rank) == ["b", "a"]
 
 
+def test_walk_order_puts_a_contrast_partner_right_after_its_station():
+    rank = {"a": (0, 0), "b": (0, 1), "c": (0, 2), "d": (0, 3)}  # (tier, then the rest)
+    # a and d are told apart by the same signal: d follows a, ahead of better-ranked b, c.
+    assert walk_order(list(rank), [edge("d", "a", "CONTRASTS_WITH")], rank) == ["a", "d", "b", "c"]
+    # a partner still waiting for what it needs is not pulled forward.
+    needs = [edge("d", "a", "CONTRASTS_WITH"), edge("d", "c")]
+    assert walk_order(list(rank), needs, rank) == ["a", "b", "c", "d"]
+    # several ready partners: the lowest rank of them first.
+    two = [edge("a", "d", "CONTRASTS_WITH"), edge("a", "c", "CONTRASTS_WITH")]
+    assert walk_order(list(rank), two, rank) == ["a", "c", "b", "d"]
+    # pairs never chain: d, pulled in by a, does not pull its own partner c.
+    chain = [edge("a", "d", "CONTRASTS_WITH"), edge("d", "c", "CONTRASTS_WITH")]
+    assert walk_order(list(rank), chain, rank) == ["a", "d", "b", "c"]
+    # a partner of a later learning tier waits for its tier.
+    tiered = {"a": (0, 0), "b": (0, 1), "d": (1, 0)}
+    assert walk_order(list(tiered), [edge("d", "a", "CONTRASTS_WITH")], tiered) == ["a", "b", "d"]
+
+
 def test_stations_links_and_passages_of_a_chapter():
     places = {
         "q1": ("ch", "build"), "q2": ("ch", "build"), "q3": ("ch", "design"),
@@ -145,3 +163,67 @@ def test_an_unknown_chapter_is_404():
     response = client.get("/v2/game/routes/no-such-chapter")
     assert response.status_code == 404
     assert response.json()["code"] == "chapter_not_found"
+
+
+def test_the_walk_does_not_depend_on_the_answer_limit():
+    """Five-answer questions drop out of a 4-answer client's counts, not out of the order."""
+    base = multi_card()
+    chapter = base["scenario"]
+    cards = []
+    for n, (stage, count) in enumerate(
+        [("incident", 4), ("design", 5), ("design", 5), ("build", 4)]
+    ):
+        cards.append({
+            **base,
+            "_id": ObjectId(),
+            "question_id": f"q{n}",
+            "public": {**base["public"], "id": f"q{n}"},
+            "stage": stage,
+            "count": count,
+            "objectives": ["agents-loop-control"],
+        })
+    problems = [
+        {"key": "first", "title": "First", "order": 0, "question_ids": ["q0", "q1", "q2"]},
+        {"key": "second", "title": "Second", "order": 1, "question_ids": ["q3"]},
+    ]
+    client = _client(cards, problems, {"key": "claude", "objectives": [], "hubs": []})
+    wide = client.get(f"/v2/game/routes/{chapter}", params={"assessment_type": "any", "max_answers": 6}).json()
+    narrow = client.get(f"/v2/game/routes/{chapter}", params={"assessment_type": "any", "max_answers": 4}).json()
+    assert [s["key"] for s in wide["stations"]] == ["first", "second"]
+    assert [s["key"] for s in narrow["stations"]] == ["first", "second"]
+    assert [s["count"] for s in narrow["stations"]] == [1, 1]
+    assert narrow["stations"][0]["stage"] == "design"
+
+
+def test_a_route_round_walks_the_chapter_problem_by_problem():
+    """`walk: "route"`: stations in route order, each problem's questions in its list
+    (teaching) order, questions in no problem last; batches go on in the same order."""
+    base = multi_card()
+    chapter = base["scenario"]
+    cards = []
+    for qid, stage in [("q0", "incident"), ("q1", "design"), ("q2", "build"), ("q3", "design")]:
+        cards.append({
+            **base,
+            "_id": ObjectId(),
+            "question_id": qid,
+            "public": {**base["public"], "id": qid},
+            "stage": stage,
+            "objectives": ["agents-loop-control"],
+        })
+    problems = [
+        {"key": "fix", "title": "Fix", "order": 0, "question_ids": ["q0"]},
+        {"key": "plan", "title": "Plan", "order": 1, "question_ids": ["q3", "q1"]},
+    ]
+    relations = {"key": "claude", "objectives": [], "hubs": [edge("fix", "plan", why="plan before fixing")]}
+    client = _client(cards, problems, relations)
+    body = {"count": 2, "assessment_type": "any", "scenario": chapter, "ordered": True}
+
+    story = client.post("/v2/game/rounds", json=body)
+    assert [i["id"] for i in story.json()["items"]] == ["q1", "q3"]  # stage by stage
+
+    first = client.post("/v2/game/rounds", json={**body, "walk": "route"})
+    assert first.status_code == 201, first.text
+    assert [i["id"] for i in first.json()["items"]] == ["q3", "q1"]
+    round_id = first.json()["round_id"]
+    second = client.post(f"/v2/game/rounds/{round_id}/batches", json={"batch_index": 1, "count": 2})
+    assert [i["id"] for i in second.json()["items"]] == ["q0", "q2"]

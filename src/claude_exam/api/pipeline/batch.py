@@ -82,11 +82,13 @@ async def run_step(
     doc: dict,
     model_id: ModelId,
     max_tokens: int | None = None,
+    restage: bool = False,
 ):
     """Run one pipeline step for one question and return what it stored (`steps.Step.run`:
     the inputs a step takes from the other records are read there, so a job and a
-    single-step route run the same code). ValueError for an unknown stage."""
-    return await step(stage).run(StepCall(llm, stores, doc, model_id, max_tokens))
+    single-step route run the same code). `restage` lets the frame re-place a
+    model-written stage. ValueError for an unknown stage."""
+    return await step(stage).run(StepCall(llm, stores, doc, model_id, max_tokens, restage))
 
 
 async def _process(

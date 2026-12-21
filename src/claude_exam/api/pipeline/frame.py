@@ -68,6 +68,8 @@ logger = logging.getLogger(__name__)
 CODE_VERSION = "1"
 MAX_ATTEMPTS = 3
 ORIGIN = "frame"
+# Hand-placed records (`data/story_seed.json`): never re-staged.
+SEED_ORIGIN = "seed"
 
 _SYSTEM_MESSAGE = """\
 You frame one multiple-choice exam question for a quiz game: you write the one line \
@@ -310,17 +312,26 @@ async def frame_item(
 
 
 def placement(
-    doc: dict, record: dict | None, framed: dict, chapter: str = "", difficulty: int = 0
+    doc: dict,
+    record: dict | None,
+    framed: dict,
+    chapter: str = "",
+    difficulty: int = 0,
+    restage: bool = False,
 ) -> dict:
     """The `question_story` fields of a framed question. A usable record (written for
     the question's text as it is) keeps its stage, order, origin and a chapter the model
-    picked; the chapter read from the text or placed by domain is set again. Otherwise
-    the frame's stage and chapter, ordered `ICA_ORDER` plus `difficulty`."""
+    picked; the chapter read from the text or placed by domain is set again. With
+    `restage`, a usable record a model wrote (not a hand-placed seed) takes the frame's
+    key-free stage instead, and its origin becomes the frame's. Otherwise the frame's
+    stage and chapter, ordered `ICA_ORDER` plus `difficulty`."""
     usable = usable_story(doc, record)
     if usable is not None:
         stage = usable["stage"]
         order = usable.get("order") if isinstance(usable.get("order"), int) else ICA_ORDER + difficulty
         origin = usable.get("origin") or ORIGIN
+        if restage and origin != SEED_ORIGIN:
+            stage, origin = framed["stage"], ORIGIN
         # A chapter placed by domain is set again below; only a picked one is kept.
         kept = usable.get("scenario") if usable.get("scenario_origin") != "map" else None
         picked = known_scenario(kept) or framed.get("scenario")
@@ -341,18 +352,20 @@ async def frame_and_store(
     chapter: str = "",
     difficulty: int = 0,
     capability_map: dict | None = None,
+    restage: bool = False,
 ) -> QuestionStory:
     """Frame one question and store it on its story record (`placement`). `chapter` is
     its chapter placed by domain ("" for none), `difficulty` (1-3, 0 when unknown) orders
     a new record; `capability_map` names the domains of the chapters a developer question
-    in no hub picks from. 409 when a usable record changed meanwhile."""
+    in no hub picks from; `restage` lets the key-free frame re-place a model-written
+    stage. 409 when a usable record changed meanwhile."""
     question_id = str(doc["_id"])
     record = await story.get(question_id)
     framed, meta = await frame_item(
         llm, doc, model_id, max_tokens, decomposition, chapter, capability_map
     )
     fields = {
-        **placement(doc, record, framed, chapter, difficulty),
+        **placement(doc, record, framed, chapter, difficulty, restage),
         "beat": framed["beat"],
         "frame_ica": meta.model_dump(),
         "frame_input_key": input_key(doc, decomposition, chapter, capability_map),

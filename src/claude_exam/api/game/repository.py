@@ -7,7 +7,8 @@ A `game_rounds` document:
       "touched_at": datetime,                 # last write or resume; TTL index: dropped
                                               # ROUND_TTL_SECONDS after it
       "filters": {"section": str, "assessment_type": str, "objective": str,
-                  "scenario": str, "stage": str, "ordered": bool, "problem": str,
+                  "scenario": str, "stage": str, "ordered": bool,
+                  "walk": "story" | "route", "problem": str,
                   "problems": [str], "domain": str, "tag": str, "kind": str,
                   "max_answers": int,
                   "ids": [question_id, ...]},     # only with a problem, a domain or a tag

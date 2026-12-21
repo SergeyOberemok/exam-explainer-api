@@ -659,14 +659,19 @@ async def write_question_frame(
     _exclusive: ExclusiveRunDep,
     model_id: ModelIdQuery = DEFAULT_MODEL,
     max_tokens: MaxTokensQuery = None,
+    restage: Annotated[
+        bool,
+        Query(description="Let the key-free frame re-place a model-written stage (never a seed's)"),
+    ] = False,
 ) -> QuestionStory:
     """
     (Re)frame one question through the model, key-free: the beat shown before it and,
-    without a usable story record, its stage (and chapter), on its `question_story`
-    record (`frame.py`). The leak gate reads the decomposition when there is one. 422
-    for a scenario paragraph no chapter claims; 409 while a job runs.
+    without a usable story record (or with `restage`, for one a model wrote), its stage
+    (and chapter), on its `question_story` record (`frame.py`). The leak gate reads the
+    decomposition when there is one. Compose the question afterwards for the game to see
+    a new stage. 422 for a scenario paragraph no chapter claims; 409 while a job runs.
     """
-    return await pipeline.run_step("frame", doc, model_id, max_tokens)
+    return await pipeline.run_step("frame", doc, model_id, max_tokens, restage)
 
 
 @router.post("/{question_id}/story")

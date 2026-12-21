@@ -93,6 +93,7 @@ def read_vault(vault: str) -> tuple[dict, list[dict], list[str], list[str]]:
     raw_ids = {Path(p).stem for p in qlib.raw_paths(vault)}
     hub_dir = os.path.join(vault, qlib.PROBLEMS_DIR)
     pushed = []
+    id_of_title = {q["title"]: q["question_id"] for q in questions}
     for p in problems:
         faults += [
             f"{qlib.PROBLEMS_REL} '{p['title']}': no raw question {i} (held or gone from the bank? "
@@ -108,7 +109,9 @@ def read_vault(vault: str) -> tuple[dict, list[dict], list[str], list[str]]:
             faults.append(f"MISSING  {hub_rel(p['title'] + '.md')} (run build_wiki.py)")
         pushed.append({
             "key": p["key"], "title": p["title"], "summary": p["summary"],
-            "question_ids": p["questions"], "see": p["see"], "synthesis": synthesis,
+            # In teaching order: the hub's "What sets each one apart" list, then the rest.
+            "question_ids": qlib.teaching_order(p["questions"], synthesis, id_of_title),
+            "see": p["see"], "synthesis": synthesis,
         })
     titles = {f"{p['title']}.md" for p in problems}
     for f in sorted(os.listdir(hub_dir)) if os.path.isdir(hub_dir) else []:
@@ -122,6 +125,13 @@ def read_vault(vault: str) -> tuple[dict, list[dict], list[str], list[str]]:
             for i, path in sorted(notes.items(), key=lambda x: x[1])
             if i in raw_ids and i not in grouped
         ]
+    # Hubs whose order is only problems.json's: no "What sets each one apart" list links
+    # their questions (listed, never a fault; the duplicate-patterns skill writes one).
+    ungrouped += [
+        f"UNORDERED  {p['title']} (no \"What sets each one apart\" list; problems.json order)"
+        for p in pushed
+        if len(p["question_ids"]) > 1 and not qlib.apart_titles(p["synthesis"])
+    ]
     data = {"questions": questions, "problems": pushed}
     cmap, errors = qlib.load_capability_map(vault)
     faults += errors

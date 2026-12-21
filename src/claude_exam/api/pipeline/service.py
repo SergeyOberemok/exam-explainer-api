@@ -109,14 +109,15 @@ class PipelineService:
         doc: dict,
         model_id: ModelId = DEFAULT_MODEL,
         max_tokens: int | None = None,
+        restage: bool = False,
     ):
         """Run one step for one question now (the single-step routes) and return what it
         stored. The caller holds the job lock. A step built in code (entities, briefing,
-        compose) ignores the model arguments. 409 `step_disabled` for a step switched off
-        (`hold.DISABLED`)."""
+        compose) ignores the model arguments; only the frame reads `restage`. 409
+        `step_disabled` for a step switched off (`hold.DISABLED`)."""
         if hold.is_disabled(stage):
             raise StepDisabled(f"step {stage!r} is switched off (PIPELINE_DISABLED_STEPS)")
-        return await run_step(stage, self.llm, self.stores, doc, model_id, max_tokens)
+        return await run_step(stage, self.llm, self.stores, doc, model_id, max_tokens, restage)
 
     async def backfill(
         self,

@@ -214,6 +214,7 @@ ICONS: tuple[IconDef, ...] = (
     IconDef("before-tool", "runs before a tool call, a PreToolUse hook", "arrow-right-to-line", pick=False),
     IconDef("after-tool", "runs after a tool call, a PostToolUse hook", "arrow-right-from-line", pick=False),
     IconDef("unlocked", "permission checks bypassed, nothing is asked", "lock-open", pick=False),
+    IconDef("sealed", "a sealed crate of the game's story walk, opened later", "lock-keyhole", pick=False),
     IconDef("bookmark", "a marked position, a cache breakpoint", "bookmark", pick=False),
     IconDef("effort", "the effort setting, how hard the model works", "dumbbell", pick=False),
     IconDef("model-large", "the largest, most capable model tier (Opus)", "crown", pick=False),

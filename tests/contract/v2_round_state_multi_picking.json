@@ -267,5 +267,6 @@
   ],
   "revealed": [],
   "reveal_remaining": 0,
-  "remaining": 0
+  "remaining": 0,
+  "walk": []
 }

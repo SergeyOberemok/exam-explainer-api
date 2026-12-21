@@ -227,3 +227,90 @@ def test_a_route_round_walks_the_chapter_problem_by_problem():
     round_id = first.json()["round_id"]
     second = client.post(f"/v2/game/rounds/{round_id}/batches", json={"batch_index": 1, "count": 2})
     assert [i["id"] for i in second.json()["items"]] == ["q0", "q2"]
+
+
+def test_a_route_round_of_problems_walks_the_chapters_in_play_order():
+    """An ordered round of problems (the capability map's pick) without a chapter: the
+    chapters in play order, inside each the route over the picked problems only, and each
+    card's chapter and station in `walk` (round, batches and read-back)."""
+    from claude_exam.api.scenario_catalog import SCENARIOS
+
+    first_chapter, second_chapter = SCENARIOS[0].key, SCENARIOS[1].key
+    base = multi_card()
+    cards = []
+    for qid, chapter in [("q0", second_chapter), ("q1", first_chapter), ("q2", first_chapter),
+                         ("q3", second_chapter), ("q4", first_chapter)]:
+        cards.append({
+            **base,
+            "_id": ObjectId(),
+            "question_id": qid,
+            "public": {**base["public"], "id": qid},
+            "scenario": chapter,
+            "stage": "design",
+            "objectives": ["agents-loop-control"],
+        })
+    problems = [
+        {"key": "fix", "title": "Fix", "order": 0, "question_ids": ["q0", "q2"]},
+        {"key": "plan", "title": "Plan", "order": 1, "question_ids": ["q3", "q1"]},
+        {"key": "other", "title": "Other", "order": 2, "question_ids": ["q4"]},
+    ]
+    relations = {"key": "claude", "objectives": [], "hubs": [edge("fix", "plan", why="plan before fixing")]}
+    client = _client(cards, problems, relations)
+    body = {"count": 3, "assessment_type": "any", "problems": ["fix", "plan"], "ordered": True,
+            "walk": "route"}
+    started = client.post("/v2/game/rounds", json=body)
+    assert started.status_code == 201, started.text
+    # First chapter: plan (needed by fix) then fix; then the second chapter's plan.
+    assert [i["id"] for i in started.json()["items"]] == ["q1", "q2", "q3"]
+    assert [(w["question_id"], w["chapter"], w["station"], w["station_title"])
+            for w in started.json()["walk"]] == [
+        ("q1", first_chapter, "plan", "Plan"),
+        ("q2", first_chapter, "fix", "Fix"),
+        ("q3", second_chapter, "plan", "Plan"),
+    ]
+    round_id = started.json()["round_id"]
+    batch = client.post(f"/v2/game/rounds/{round_id}/batches", json={"batch_index": 1, "count": 3}).json()
+    assert [i["id"] for i in batch["items"]] == ["q0"]
+    assert [(w["chapter"], w["station"]) for w in batch["walk"]] == [(second_chapter, "fix")]
+    state = client.get(f"/v2/game/rounds/{round_id}").json()
+    assert [w["station"] for w in state["walk"]] == ["plan", "fix", "plan", "fix"]
+    # Not ordered: a random pick with no walk.
+    loose = client.post("/v2/game/rounds", json={**body, "ordered": False}).json()
+    assert loose["walk"] == []
+
+
+def test_a_route_walks_secrets_come_along_the_whole_board_not_its_first_batch():
+    """A 24-crate story board served 6 at a time: its two secrets are one in each half
+    of the walk, so one is in a batch not served yet (read back once it is)."""
+    from claude_exam.api.scenario_catalog import SCENARIOS
+
+    base = multi_card()
+    cards = [
+        {
+            **base,
+            "_id": ObjectId(),
+            "question_id": f"q{i:02}",
+            "public": {**base["public"], "id": f"q{i:02}"},
+            "scenario": SCENARIOS[0].key,
+            "stage": "design",
+            "difficulty": 2,
+            "objectives": ["agents-loop-control"],
+        }
+        for i in range(24)
+    ]
+    problems = [{"key": "fix", "title": "Fix", "order": 0, "question_ids": [c["question_id"] for c in cards]}]
+    client = _client(cards, problems, {"key": "claude", "objectives": [], "hubs": []})
+    body = {"count": 6, "assessment_type": "any", "problems": ["fix"], "ordered": True, "walk": "route",
+            "board_size": 24}
+    started = client.post("/v2/game/rounds", json=body).json()
+    walk = [i["id"] for i in started["items"]]
+    round_id = started["round_id"]
+    for n in range(1, 4):
+        batch = client.post(f"/v2/game/rounds/{round_id}/batches", json={"batch_index": n, "count": 6}).json()
+        walk += [i["id"] for i in batch["items"]]
+    assert len(walk) == 24
+    secrets = started["secret_ids"]
+    assert len(secrets) == 2
+    assert walk.index(secrets[0]) < 12 <= walk.index(secrets[1])
+    state = client.get(f"/v2/game/rounds/{round_id}").json()
+    assert state["secret_ids"] == secrets

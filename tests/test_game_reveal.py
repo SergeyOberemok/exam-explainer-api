@@ -22,7 +22,7 @@ from claude_exam.api.dependencies import (
     get_async_question_findings_collection,
     get_async_rounds_collection,
 )
-from claude_exam.api.game.domain import pick_secrets, secret_count
+from claude_exam.api.game.domain import pick_secrets, secret_count, spread_secrets
 from claude_exam.api.main import app
 
 PLAYER = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
@@ -92,6 +92,20 @@ def test_secrets_are_drawn_from_the_hardest_questions():
     three = pick_secrets(docs, 36)
     assert len(three) == 3 and {"q1", "q3"} <= set(three) and set(three) <= {"q1", "q3", "q2"}
     assert pick_secrets([], 24) == []
+
+
+def test_a_walks_secrets_come_one_per_stretch_of_the_board():
+    # A 48-crate walk: four stretches of 12, each with one 3 among 1s; past the board, 3s.
+    docs = [{"question_id": f"q{i}", "difficulty": 3 if i % 12 == 5 or i >= 48 else 1} for i in range(60)]
+    for _ in range(10):
+        assert spread_secrets(docs, 48) == ["q5", "q17", "q29", "q41"]
+    # A tie inside a stretch is drawn from; a stretch of equals still gives one.
+    flat = [{"question_id": f"q{i}", "difficulty": 2} for i in range(24)]
+    picked = spread_secrets(flat, 24)
+    assert len(picked) == 2 and int(picked[0][1:]) < 12 <= int(picked[1][1:])
+    assert spread_secrets([], 24) == []
+    # No board size: every document given is the board.
+    assert spread_secrets(docs[:12]) == ["q5"]
 
 
 def test_a_board_round_lists_its_secrets_and_freeflow_has_none(game, rounds):

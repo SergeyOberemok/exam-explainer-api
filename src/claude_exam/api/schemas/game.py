@@ -51,7 +51,11 @@ class GameRoundRequest(BaseModel):
     # How an `ordered` round with a `scenario` walks its chapter: "" or "story" stage by
     # stage (every Design card, then Build, ...); "route" problem by problem along the
     # chapter's route (`GET /v2/game/routes/{chapter}`), each problem's questions in the
-    # vault's teaching order, questions in no problem last.
+    # vault's teaching order, questions in no problem last. An `ordered` round of problems
+    # (`problem`, `problems` or `domain`) without a `scenario` walks the chapters in play
+    # order, and inside each its route over those problems (`route`) or its stages. A
+    # route walk sends each question's chapter and station (`walk` on the round, its
+    # batches and its state).
     walk: Literal["", "story", "route"] = ""
     # A problem key (`GET /v2/game/problems`) or a vault tag (`GET /v2/game/tags`): only
     # the questions the vault's last pushed pass lists under it.
@@ -574,6 +578,19 @@ class GameCardList(BaseModel):
     learned_ids: list[str] = []
 
 
+class GameWalkStep(BaseModel):
+    """Where a question of a route walk (`ordered` with `walk: "route"`) stands: the
+    chapter (`scenario` key, "" for none) and the station (a problem key, with its title)
+    it is walked under. The questions of one station come together, in walk order, so the
+    game can open the walk station by station. Keys and titles only: never a problem's
+    summary or a relation's `why`."""
+
+    question_id: str
+    chapter: str = ""
+    station: str = ""
+    station_title: str = ""
+
+
 class GameCardRound(BaseModel):
     round_id: str
     items: list[GameCard]
@@ -581,12 +598,15 @@ class GameCardRound(BaseModel):
     fifty_fifty_charges: int
     # The secret crates: a correct answer on one earns a Reveal charge.
     secret_ids: list[str] = []
+    # A route walk's place of each item, in the items' order; [] for any other round.
+    walk: list[GameWalkStep] = []
 
 
 class GameCardBatch(BaseModel):
     batch_index: int
     items: list[GameCard]
     remaining: int
+    walk: list[GameWalkStep] = []
 
 
 class GameCardRoundQuestion(BaseModel):
@@ -712,3 +732,5 @@ class GameRoundState(BaseModel):
     reveal_remaining: int = 0
     # Playable questions the round doesn't have yet.
     remaining: int
+    # A route walk's place of each item (as the round stored it); [] otherwise.
+    walk: list[GameWalkStep] = []

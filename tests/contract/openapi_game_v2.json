@@ -2355,6 +2355,14 @@
         "remaining": {
           "title": "Remaining",
           "type": "integer"
+        },
+        "walk": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GameWalkStep"
+          },
+          "title": "Walk",
+          "type": "array"
         }
       },
       "required": [
@@ -2422,6 +2430,14 @@
         "total": {
           "title": "Total",
           "type": "integer"
+        },
+        "walk": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GameWalkStep"
+          },
+          "title": "Walk",
+          "type": "array"
         }
       },
       "required": [
@@ -3465,6 +3481,14 @@
           },
           "title": "Secret Ids",
           "type": "array"
+        },
+        "walk": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GameWalkStep"
+          },
+          "title": "Walk",
+          "type": "array"
         }
       },
       "required": [
@@ -3861,6 +3885,35 @@
         "text"
       ],
       "title": "GameTool",
+      "type": "object"
+    },
+    "GameWalkStep": {
+      "description": "Where a question of a route walk (`ordered` with `walk: \"route\"`) stands: the\nchapter (`scenario` key, \"\" for none) and the station (a problem key, with its title)\nit is walked under. The questions of one station come together, in walk order, so the\ngame can open the walk station by station. Keys and titles only: never a problem's\nsummary or a relation's `why`.",
+      "properties": {
+        "chapter": {
+          "default": "",
+          "title": "Chapter",
+          "type": "string"
+        },
+        "question_id": {
+          "title": "Question Id",
+          "type": "string"
+        },
+        "station": {
+          "default": "",
+          "title": "Station",
+          "type": "string"
+        },
+        "station_title": {
+          "default": "",
+          "title": "Station Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question_id"
+      ],
+      "title": "GameWalkStep",
       "type": "object"
     },
     "HTTPValidationError": {

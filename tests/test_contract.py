@@ -353,6 +353,13 @@ def test_game_v2_flow_responses(client_v2):
         "round_id": ROUND_ID,
     })
     assert client.post("/v2/game/rounds", json={**picked, "problems": [], "domain": "api"}).status_code == 404
+    # The same selection as a story walk: in story order, each card with its chapter and
+    # station; its read-back carries the walk too.
+    walked = client.post("/v2/game/rounds", json={
+        **picked, "problems": ["api-keys-leak", "empty-problem"], "ordered": True, "walk": "route"}).json()
+    check("v2_round_walk.json", {**walked, "round_id": ROUND_ID})
+    check("v2_round_state_walk.json", {
+        **client.get(f"/v2/game/rounds/{walked['round_id']}").json(), "round_id": ROUND_ID})
 
 
 # Q4: a multi-select question ("Select TWO", A and C correct), played one pick per call.
@@ -535,7 +542,7 @@ def test_game_v2_empty_round_responses(client_developer):
     check("v2_round_empty.json", {**started, "round_id": ROUND_ID})
     base = f"/v2/game/rounds/{started['round_id']}"
     assert client.post(f"{base}/batches", json={"batch_index": 1}).json() == {
-        "batch_index": 1, "items": [], "remaining": 0
+        "batch_index": 1, "items": [], "remaining": 0, "walk": []
     }
     for added in (Q5, Q1):
         assert client.post(f"{base}/questions", json={"question_id": str(added)}).status_code == 200

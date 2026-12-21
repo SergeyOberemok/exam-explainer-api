@@ -142,6 +142,7 @@
     "before-tool",
     "after-tool",
     "unlocked",
+    "sealed",
     "bookmark",
     "effort",
     "model-large",

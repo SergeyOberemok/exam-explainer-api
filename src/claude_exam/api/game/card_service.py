@@ -28,6 +28,7 @@ from claude_exam.api.game.domain import (
     dedupe,
     game_max_answers,
     pick_secrets,
+    spread_secrets,
 )
 from claude_exam.api.game.learned_repository import LearnedRepository, current_learned
 from claude_exam.api.game.repository import RoundRepository
@@ -88,6 +89,7 @@ from claude_exam.api.schemas.game import (
     GameStory,
     GameTag,
     GameTagList,
+    GameWalkStep,
 )
 
 logger = logging.getLogger(__name__)
@@ -148,6 +150,45 @@ def card_entry(doc: dict, patterns: list[str] | None = None) -> dict:
         "key": key.model_dump(),
         "text_hash": doc.get("text_hash") or "",
     }
+
+
+def is_route_walk(filters: dict) -> bool:
+    """True for a round that walks chapter routes (`ordered`, `walk: "route"`, and a
+    chapter or problems to walk): its entries hold each question's station."""
+    return bool(
+        filters.get("ordered")
+        and filters.get("walk") == "route"
+        and (filters.get("scenario") or filters.get("walk_problems"))
+    )
+
+
+def is_ordered(filters: dict) -> bool:
+    """True for a round served in story order rather than at random."""
+    return bool(
+        filters.get("ordered")
+        and (filters.get("scenario") or filters.get("stage") or filters.get("walk_problems"))
+    )
+
+
+def walk_steps(
+    question_ids: list[str], entries: dict, docs: dict, index: FindingsIndex
+) -> list[GameWalkStep]:
+    """Each question's place in a route walk, as its round entry stored it (a question
+    whose entry has no station, from a round stored before, gets none)."""
+    titles = {p.key: p.title for p in index.problems}
+    steps = []
+    for qid in question_ids:
+        station = (entries.get(qid) or {}).get("station") or ""
+        doc = docs.get(qid) or {}
+        steps.append(
+            GameWalkStep(
+                question_id=qid,
+                chapter=doc.get("scenario") or "",
+                station=station,
+                station_title=titles.get(station, ""),
+            )
+        )
+    return steps
 
 
 def same_text(entry: dict, doc: dict) -> bool:
@@ -392,18 +433,46 @@ class CardService(RoundRules):
 
     # ---------- rounds ----------
 
+    async def _route_places(
+        self, filters: dict, index: FindingsIndex
+    ) -> Callable[[dict], tuple[tuple, str]]:
+        """Where a route walk (`walk: "route"`) puts a document: its sort key and the
+        station it is walked under. Chapters come in play order (one chapter for a
+        `scenario` round); inside one, the question's first station on that chapter's
+        route among the round's problems (`walk_problems`, every station for a chapter
+        round), then its place in that problem's question list (the vault's teaching
+        order), then story order. A question with no station there (no chapter, or in no
+        hub) comes after its chapter's stations, by its first problem in vault order."""
+        scope = Scope(filters.get("assessment_type") or "", filters.get("kind") or "", GAME_MAX_ANSWERS_LIMIT)
+        routes = await self._routes(scope, index)
+        picked = set(filters.get("walk_problems") or ())
+        chapters = {key: n for n, key in enumerate(BY_KEY)}
+        place: dict[tuple[str, str], tuple[int, int, str]] = {}
+        for chapter, route in routes.items():
+            walked = [s for s in route.stations if not picked or s.key in picked]
+            for i, station in enumerate(walked):
+                for j, qid in enumerate(index.question_ids.get(station.key, [])):
+                    place.setdefault((chapter, qid), (i, j, station.key))
+        last = len(index.problems) + MAX_ROUND_QUESTIONS
+        apart: dict[str, tuple[int, int, str]] = {}
+        for n, problem in enumerate(index.problems):
+            if picked and problem.key not in picked:
+                continue
+            for j, qid in enumerate(index.question_ids.get(problem.key, [])):
+                apart.setdefault(qid, (last + n, j, problem.key))
+
+        def locate(doc: dict) -> tuple[tuple, str]:
+            qid = str(doc.get("question_id"))
+            chapter = doc.get("scenario") or ""
+            station, teaching, key = place.get((chapter, qid)) or apart.get(qid) or (2 * last, 0, "")
+            return (chapters.get(chapter, len(chapters)), station, teaching, story_order(doc, index.tiers)), key
+
+        return locate
+
     async def _route_key(self, filters: dict, index: FindingsIndex) -> Callable[[dict], tuple]:
-        """The order of a route walk (`walk: "route"`): a question's first station on its
-        chapter's route (`walk`), then its place in that problem's question list (the
-        vault's teaching order); questions in no problem last, in story order."""
-        scope = Scope(filters.get("assessment_type") or "", filters.get("kind") or "")
-        stations = await self.walk(filters["scenario"], scope, index)
-        place: dict[str, tuple[int, int]] = {}
-        for i, station in enumerate(stations):
-            for j, qid in enumerate(index.question_ids.get(station.key, [])):
-                place.setdefault(qid, (i, j))
-        last = (len(stations), 0)
-        return lambda d: (*place.get(str(d.get("question_id")), last), story_order(d, index.tiers))
+        """The order of a route walk (`_route_places`)."""
+        locate = await self._route_places(filters, index)
+        return lambda d: locate(d)[0]
 
     async def route_walk(self, chapter: str, scope: Scope) -> tuple[list[Station], list[dict]]:
         """A chapter's stations and every document `scope` serves in it, in the order a
@@ -418,18 +487,40 @@ class CardService(RoundRules):
 
     async def _pick(
         self, filters: dict, exclude: list[str], count: int, index: FindingsIndex
-    ) -> list[dict]:
+    ) -> tuple[list[dict], dict[str, str]]:
         """Up to `count` documents the filters allow and `exclude` does not hold: the next
         ones in story order (inside a stage, by learning tier) for an ordered story round,
-        or along the chapter's route for a route walk, else a random pick."""
+        or along the chapter routes for a route walk, else a random pick. With them, the
+        station each is walked under (a route walk only; else {})."""
         query = card_query(filters, exclude)
-        if filters.get("ordered") and (filters.get("scenario") or filters.get("stage")):
-            key = None
-            if filters.get("walk") == "route" and filters.get("scenario"):
-                key = await self._route_key(filters, index)
-            return (await self.cards.in_story_order(query, index.tiers, key))[:count]
+        if is_ordered(filters):
+            if is_route_walk(filters):
+                docs, stations = await self._walk_order(filters, exclude, index)
+                docs = docs[:count]
+                return docs, {d["question_id"]: stations[d["question_id"]] for d in docs}
+            return (await self.cards.in_story_order(query, index.tiers))[:count], {}
         docs = await self.cards.sample(query, count * OVERSAMPLE_FACTOR)
-        return dedupe(docs, "question_id")[:count]
+        return dedupe(docs, "question_id")[:count], {}
+
+    async def _walk_order(
+        self, filters: dict, exclude: list[str], index: FindingsIndex
+    ) -> tuple[list[dict], dict[str, str]]:
+        """Every document a route walk still has (not in `exclude`), in walk order, and
+        the station each is walked under."""
+        locate = await self._route_places(filters, index)
+        docs = await self.cards.in_story_order(card_query(filters, exclude), index.tiers, lambda d: locate(d)[0])
+        return docs, {d["question_id"]: locate(d)[1] for d in docs}
+
+    @staticmethod
+    def _entries(docs: list[dict], stations: dict[str, str], index: FindingsIndex) -> dict:
+        """The round entries of `docs`, with the station of a route walk's question."""
+        entries = {}
+        for d in docs:
+            entry = card_entry(d, index.patterns(d["question_id"]))
+            if d["question_id"] in stations:
+                entry["station"] = stations[d["question_id"]]
+            entries[d["question_id"]] = entry
+        return entries
 
     async def create_round(
         self,
@@ -492,25 +583,40 @@ class CardService(RoundRules):
                 tagged = set(index.ids_for_tag(tag))
                 allowed = tagged if allowed is None else allowed & tagged
             filters["ids"] = sorted(allowed or ())
+        if ordered and keys:
+            # Kept with the round: an ordered round of problems walks them, by chapter.
+            filters["walk_problems"] = keys
         left_out = await self._left_out(filters, [])
-        docs = await self._pick(filters, left_out, count, index)
+        walked: list[dict] | None = None
+        if is_route_walk(filters):
+            # The whole walk, so its secrets can come along all of it, not batch 0 only.
+            walked, stations = await self._walk_order(filters, left_out, index)
+            docs = walked[:count]
+            stations = {d["question_id"]: stations[d["question_id"]] for d in docs}
+        else:
+            docs, stations = await self._pick(filters, left_out, count, index)
         if not docs:
             raise errors.NoQuestions()
         total = await self.cards.count(card_query(filters, left_out))
         # The board can't hold more crates than the round can serve, so a client can't
         # ask for more secrets than its questions earn.
-        secrets = pick_secrets(docs, min(board_size, max(total, len(docs))))
-        round_id = await self.rounds.create(
-            filters,
-            {d["question_id"]: card_entry(d, index.patterns(d["question_id"])) for d in docs},
-            secrets,
-        )
+        if walked is not None:
+            # A client that sends no board size gets the first batch's, as on other rounds.
+            secrets = spread_secrets(walked, min(board_size, len(walked)) or len(docs))
+        else:
+            secrets = pick_secrets(docs, min(board_size, max(total, len(docs))))
+        entries = self._entries(docs, stations, index)
+        round_id = await self.rounds.create(filters, entries, secrets)
+        ids = [d["question_id"] for d in docs]
         return GameCardRound(
             round_id=round_id,
             items=[index.enrich(card_of(d)) for d in docs],
             total=total,
             fifty_fifty_charges=FIFTY_FIFTY_CHARGES,
             secret_ids=secrets,
+            walk=walk_steps(ids, entries, {d["question_id"]: d for d in docs}, index)
+            if is_route_walk(filters)
+            else [],
         )
 
     async def create_empty_round(
@@ -549,6 +655,9 @@ class CardService(RoundRules):
                 remaining=await self.cards.count(
                     card_query(filters, await self._left_out(filters, in_round))
                 ),
+                walk=walk_steps(kept, entries, stored, await self._findings())
+                if is_route_walk(filters)
+                else [],
             )
         if batch_index > len(batches):
             raise errors.BatchOutOfOrder()
@@ -558,16 +667,19 @@ class CardService(RoundRules):
             raise errors.RoundFull()
         left_out = await self._left_out(filters, in_round)
         index = await self._findings()
-        docs = await self._pick(filters, left_out, min(count, room), index)
+        docs, stations = await self._pick(filters, left_out, min(count, room), index)
         if not docs:
             return GameCardBatch(batch_index=batch_index, items=[], remaining=0)
-        entries = {d["question_id"]: card_entry(d, index.patterns(d["question_id"])) for d in docs}
+        entries = self._entries(docs, stations, index)
         if not await self.rounds.add_batch(round_id, batch_index, entries):
             raise errors.RoundChanged()
         return GameCardBatch(
             batch_index=batch_index,
             items=[index.enrich(card_of(d)) for d in docs],
             remaining=await self.cards.count(card_query(filters, left_out + list(entries))),
+            walk=walk_steps(list(entries), entries, {d["question_id"]: d for d in docs}, index)
+            if is_route_walk(filters)
+            else [],
         )
 
     async def add_question(self, round_id: ObjectId, question_id: str) -> GameCardRoundQuestion:
@@ -640,6 +752,9 @@ class CardService(RoundRules):
             remaining=await self.cards.count(
                 card_query(doc.get("filters") or {}, await self._left_out(doc.get("filters") or {}, ids))
             ),
+            walk=walk_steps(kept, entries, stored, await self._findings())
+            if is_route_walk(doc.get("filters") or {})
+            else [],
         )
 
     # A question held after it entered a round is not played on: no new answer or 50/50.

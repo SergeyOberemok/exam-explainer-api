@@ -522,7 +522,7 @@ def test_an_empty_round_draws_no_questions_of_its_own(many):
     ids, client, _ = many
     base = _empty_round(client)
     assert client.post(f"{base}/questions", json={"question_id": ids[0]}).status_code == 200
-    nothing = {"batch_index": 1, "items": [], "remaining": 0}
+    nothing = {"batch_index": 1, "items": [], "remaining": 0, "walk": []}
     for _ in range(2):  # Nothing is stored, so batch 1 stays the next one.
         assert client.post(f"{base}/batches", json={"batch_index": 1}).json() == nothing
     late = client.post(f"{base}/batches", json={"batch_index": 2})

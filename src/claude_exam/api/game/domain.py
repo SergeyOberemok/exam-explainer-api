@@ -93,6 +93,21 @@ def pick_secrets(docs: list[dict], board_size: int = 0) -> list[str]:
     return random.sample(pool, wanted)
 
 
+def spread_secrets(ordered: list[dict], board_size: int = 0) -> list[str]:
+    """The secret crates of a board played in walk order (`ordered`, the walk's first
+    questions): the board's `board_size` crates (else every one of `ordered`) cut into
+    `secret_count` equal stretches, and one of the hardest of each stretch, at random
+    among ties, so the secrets come along the whole walk instead of its start."""
+    board = ordered[: board_size or len(ordered)]
+    wanted = min(len(board), secret_count(len(board)))
+    picked = []
+    for n in range(wanted):
+        stretch = board[n * len(board) // wanted : (n + 1) * len(board) // wanted]
+        hardest = max(_stored_difficulty(d) for d in stretch)
+        picked.append(random.choice([d["question_id"] for d in stretch if _stored_difficulty(d) == hardest]))
+    return picked
+
+
 def letter_to_index(letter: object) -> int:
     """'a' -> 0, 'b' -> 1, ...; -1 for anything that isn't a single letter
     (correct_response stores option letters, but stored data may be malformed)."""

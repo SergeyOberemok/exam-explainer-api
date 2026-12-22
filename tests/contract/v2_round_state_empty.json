@@ -762,7 +762,8 @@
         ]
       },
       "analogy": "The guard reads the pass only in its own slot.",
-      "patterns": []
+      "patterns": [],
+      "doors": []
     }
   ],
   "picks": [],
@@ -774,5 +775,22 @@
   "revealed": [],
   "reveal_remaining": 0,
   "remaining": 0,
-  "walk": []
+  "walk": [],
+  "campaign": {
+    "key": "",
+    "title": "",
+    "goal": "",
+    "opening": "",
+    "meter": {
+      "name": "",
+      "levels": []
+    },
+    "acts": [],
+    "finished": false,
+    "endings": {
+      "good": "",
+      "mixed": "",
+      "bad": ""
+    }
+  }
 }

@@ -11,6 +11,7 @@ from claude_exam.api import collections
 from claude_exam.api.collections import database
 from claude_exam.api.config import Settings, get_settings
 from claude_exam.api.findings.repository import (
+    CampaignRepository,
     CapabilityMapRepository,
     EntityCatalogRepository,
     KnowledgeRelationRepository,
@@ -41,6 +42,7 @@ from claude_exam.api.pipeline.records import (
     DecompositionRepository,
     GameQuestionRepository,
     ObjectivesRepository,
+    CaseRepository,
     StoryRepository,
 )
 from claude_exam.api.pipeline.records_service import QuestionRecords
@@ -307,6 +309,14 @@ AsyncKnowledgeRelationsCollectionDep = Annotated[
 ]
 
 
+def get_async_case_collection(request: Request) -> AsyncCollection:
+    """`question_case`: each question's inputs and outputs (`pipeline/case.py`)."""
+    return database(request)[collections.CASE]
+
+
+AsyncCaseCollectionDep = Annotated[AsyncCollection, Depends(get_async_case_collection)]
+
+
 def get_stores(
     questions: QuestionRepositoryDep,
     objectives: ObjectivesRepoDep,
@@ -317,6 +327,7 @@ def get_stores(
     entity_catalog: AsyncEntityCatalogCollectionDep,
     problems: AsyncProblemsCollectionDep,
     capability_map: AsyncCapabilityMapCollectionDep,
+    case: AsyncCaseCollectionDep,
 ) -> Stores:
     """Every repository a pipeline job reads and writes (and the vault's entity catalog
     and links, which compose reads; the hubs and the capability map, which place a
@@ -331,6 +342,7 @@ def get_stores(
         EntityCatalogRepository(entity_catalog),
         ProblemRepository(problems),
         CapabilityMapRepository(capability_map),
+        CaseRepository(case),
     )
 
 
@@ -492,17 +504,27 @@ def get_learned_repository(
 LearnedRepositoryDep = Annotated[LearnedRepository, Depends(get_learned_repository)]
 
 
+def get_async_campaigns_collection(request: Request) -> AsyncCollection:
+    """`campaigns`: the approved campaign of a map domain (`scripts/load_campaign.py`)."""
+    return database(request)[collections.CAMPAIGNS]
+
+
+AsyncCampaignsCollectionDep = Annotated[AsyncCollection, Depends(get_async_campaigns_collection)]
+
+
 def get_card_findings(
     problems: ProblemRepoDep,
     findings: QuestionFindingsRepoDep,
     colours: ProblemColourRepoDep,
     capability_map: CapabilityMapRepoDep,
     relations: AsyncKnowledgeRelationsCollectionDep,
+    campaigns: AsyncCampaignsCollectionDep,
 ) -> CardFindings:
     """What the game may see of the vault's findings (`game/card_findings.py`), with the
     learning tiers of the curated relations."""
     return CardFindings(
-        problems, findings, colours, capability_map, KnowledgeRelationRepository(relations)
+        problems, findings, colours, capability_map, KnowledgeRelationRepository(relations),
+        CampaignRepository(campaigns),
     )
 
 

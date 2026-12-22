@@ -96,6 +96,7 @@ The story seed lives in `question_story`, so after a reset load it again and reb
 
 ```bash
 uv run python scripts/load_story_seed.py
+uv run python scripts/load_campaign.py
 # then, with the API running:
 curl -X POST "http://127.0.0.1:8000/examination/pipeline/backfill?only_missing=true"
 ```

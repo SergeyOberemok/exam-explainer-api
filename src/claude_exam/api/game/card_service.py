@@ -50,6 +50,10 @@ from claude_exam.knowledge.routes import Route, Station, chapter_routes
 from claude_exam.api.schemas.game import (
     SCOPE_CONTEXT,
     SCOPE_FULL,
+    GameCampaign,
+    GameCampaignAct,
+    GameCampaignEndings,
+    GameCampaignMeter,
     GameCapability,
     GameCapabilityDomain,
     GameCapabilityMap,
@@ -63,6 +67,7 @@ from claude_exam.api.schemas.game import (
     GameChapter,
     GameChapterRoute,
     GameDomainRelation,
+    GameDoor,
     GameFiftyFiftyResult,
     GameHighlights,
     GameLearned,
@@ -191,6 +196,73 @@ def walk_steps(
     return steps
 
 
+def open_doors(entry: dict, picks: list[int]) -> list[GameDoor]:
+    """Where a scored question of a campaign leads: the doors of its round entry but the
+    REPAIRS ones about a wrong answer the player did not give. A question is offered once:
+    the line about the mistake just made takes the place of any other to the same one."""
+    found: dict[str, GameDoor] = {}
+    for d in entry.get("doors") or []:
+        mistake = d.get("answer") is not None
+        if mistake and d["answer"] not in picks:
+            continue
+        if mistake or d["target"] not in found:
+            found[d["target"]] = GameDoor(question_id=d["target"], type=d["type"], line=d["line"])
+    return list(found.values())
+
+
+def current_campaign(campaign: dict, texts: dict[str, str]) -> dict:
+    """The campaign without the questions that are gone or were edited since it was
+    written (`texts`: each existing question's text hash now), and without the doors from
+    and to them: their lines were checked against the old answers. One stored without
+    `hashes`, or a question without a hash, is taken as it is."""
+    hashes = campaign.get("hashes") or {}
+    gone = {i for i, h in hashes.items() if i not in texts or (texts[i] and texts[i] != h)}
+    if not gone:
+        return campaign
+    return {
+        **campaign,
+        "acts": [{**a, "question_ids": [i for i in a["question_ids"] if i not in gone]} for a in campaign["acts"]],
+        "doors": {
+            i: [d for d in doors if d["target"] not in gone]
+            for i, doors in (campaign.get("doors") or {}).items() if i not in gone
+        },
+    }
+
+
+def campaign_view(
+    campaign: dict | None, in_round: dict[str, str], batched: list[str], playable: set[str],
+    answered: set[str], complete: bool,
+) -> GameCampaign:
+    """What a round may see of its campaign. `in_round` gives each question of the round
+    its station, so one the campaign does not list (newer, or edited since) counts in the
+    act it is played in. An act is finished when each of its questions in the round is
+    scored (one no longer playable does not count) and the round holds all of the act: a
+    later act's question came in a batch (`batched`; batches come in path order, a question
+    added by its id says nothing), or it is `complete`, no more questions to come."""
+    if not campaign:
+        return GameCampaign()
+    acts, bridges = campaign["acts"], campaign.get("bridges") or []
+    listed = {i: a["hub"] for a in acts for i in a["question_ids"]}
+    held = [[i for i, s in in_round.items() if (s or listed.get(i)) == a["hub"]] for a in acts]
+    last = max((n for n, ids in enumerate(held) if any(i in batched for i in ids)), default=-1)
+    views, open_ = [], True
+    for n, (a, ids) in enumerate(zip(acts, held)):
+        loaded = n < last or (n == last and complete)
+        finished = loaded and all(i in answered for i in ids if i in playable)
+        views.append(GameCampaignAct(
+            station=a["hub"], title=a["title"], intro=a["intro"] if open_ else "", finished=finished,
+            outro=a["outro"] if finished else "",
+            bridge=bridges[n] if finished and n < len(bridges) else "",
+        ))
+        open_ = finished
+    done = complete and bool(in_round) and all(i in answered for i in in_round if i in playable)
+    return GameCampaign(
+        key=campaign["domain"], title=campaign["title"], goal=campaign["goal"],
+        opening=campaign["opening"], meter=GameCampaignMeter(**campaign["meter"]), acts=views,
+        finished=done, endings=GameCampaignEndings(**campaign["endings"]) if done else GameCampaignEndings(),
+    )
+
+
 def same_text(entry: dict, doc: dict) -> bool:
     """False when the question's text or answers changed since it entered the round, so
     its card no longer fits the round's key. Unknown (no hash on either side) is True."""
@@ -277,6 +349,7 @@ def card_answer_result(
         resolution_flow=key.resolution_flow,
         analogy=key.analogy,
         patterns=list(key.patterns),
+        doors=open_doors(entry, picks[:needed]),
     )
 
 
@@ -443,6 +516,9 @@ class CardService(RoundRules):
         round), then its place in that problem's question list (the vault's teaching
         order), then story order. A question with no station there (no chapter, or in no
         hub) comes after its chapter's stations, by its first problem in vault order."""
+        campaign = await self._campaign(filters)
+        if campaign:
+            return self._campaign_places(campaign, index)
         scope = Scope(filters.get("assessment_type") or "", filters.get("kind") or "", GAME_MAX_ANSWERS_LIMIT)
         routes = await self._routes(scope, index)
         picked = set(filters.get("walk_problems") or ())
@@ -468,6 +544,73 @@ class CardService(RoundRules):
             return (chapters.get(chapter, len(chapters)), station, teaching, story_order(doc, index.tiers)), key
 
         return locate
+
+    async def _campaign(self, filters: dict) -> dict | None:
+        """The campaign a round plays, as far as it still fits the bank
+        (`current_campaign`); None for any other round."""
+        if not filters.get("campaign") or self.findings is None:
+            return None
+        stored = await self.findings.load_campaign(filters.get("domain") or "", filters.get("kind") or "")
+        if not stored:
+            return None
+        return current_campaign(stored, await self.cards.texts(list(stored.get("hashes") or {})))
+
+    @staticmethod
+    def _campaign_places(
+        campaign: dict, index: FindingsIndex
+    ) -> Callable[[dict], tuple[tuple, str]]:
+        """The campaign's own order, act by act. A question newer than the campaign comes
+        at the end of the act whose problem it is in."""
+        path = {
+            qid: (n, i, a["hub"])
+            for n, a in enumerate(campaign["acts"])
+            for i, qid in enumerate(a["question_ids"])
+        }
+        late = {
+            qid: (n, MAX_ROUND_QUESTIONS, a["hub"])
+            for n, a in reversed(list(enumerate(campaign["acts"])))
+            for qid in index.question_ids.get(a["hub"], [])
+        }
+
+        def locate(doc: dict) -> tuple[tuple, str]:
+            qid = str(doc.get("question_id"))
+            act, at, hub = path.get(qid) or late.get(qid) or (len(campaign["acts"]), 0, "")
+            return (act, at, story_order(doc, index.tiers)), hub
+
+        return locate
+
+    async def _campaign_state(self, doc: dict, playable: list[str], remaining: int) -> GameCampaign:
+        """The campaign of a whole round document (`campaign_view`)."""
+        filters = doc.get("filters") or {}
+        ids = list(doc.get("question_ids") or [])
+        board = filters.get("board_size") or 0
+        entries = doc.get("questions") or {}
+        # A question added by its id is no crate of the board.
+        served = {i for batch in doc.get("batches") or [] for i in batch}
+        batched = [i for i in ids if i in served]
+        return campaign_view(
+            await self._campaign(filters), {i: (entries.get(i) or {}).get("station") or "" for i in ids},
+            batched, set(playable), set(doc.get("answers") or {}),
+            remaining == 0 or 0 < board <= len(batched),
+        )
+
+    async def round_campaign(self, round_id: ObjectId, board: int = 0) -> GameCampaign:
+        """`board`: how many of the round's first questions the client plays. They alone
+        then decide what is finished: a batch the client never got, a question new to the
+        bank or a reset of the learned ones can't hold the ending back."""
+        doc = await self.rounds.resume(round_id)
+        if doc is None:
+            raise errors.RoundNotFound()
+        filters = doc.get("filters") or {}
+        if not filters.get("campaign"):
+            return GameCampaign()
+        ids = list(doc.get("question_ids") or [])
+        if board:
+            ids = ids[:board]
+            doc = {**doc, "question_ids": ids}
+        stored = await self.cards.get_many(ids)
+        remaining = 0 if board else await self.cards.count(card_query(filters, await self._left_out(filters, ids)))
+        return await self._campaign_state(doc, showable(ids, doc.get("questions") or {}, stored), remaining)
 
     async def _route_key(self, filters: dict, index: FindingsIndex) -> Callable[[dict], tuple]:
         """The order of a route walk (`_route_places`)."""
@@ -512,13 +655,19 @@ class CardService(RoundRules):
         return docs, {d["question_id"]: locate(d)[1] for d in docs}
 
     @staticmethod
-    def _entries(docs: list[dict], stations: dict[str, str], index: FindingsIndex) -> dict:
-        """The round entries of `docs`, with the station of a route walk's question."""
+    def _entries(
+        docs: list[dict], stations: dict[str, str], index: FindingsIndex, campaign: dict | None = None
+    ) -> dict:
+        """The round entries of `docs`, with the station of a route walk's question and,
+        in a campaign, its doors (sent with the scored answer, `open_doors`)."""
         entries = {}
+        doors = (campaign or {}).get("doors") or {}
         for d in docs:
             entry = card_entry(d, index.patterns(d["question_id"]))
             if d["question_id"] in stations:
                 entry["station"] = stations[d["question_id"]]
+            if doors.get(d["question_id"]):
+                entry["doors"] = doors[d["question_id"]]
             entries[d["question_id"]] = entry
         return entries
 
@@ -541,6 +690,7 @@ class CardService(RoundRules):
         domain: str = "",
         board_size: int = 0,
         walk: str = "",
+        campaign: bool = False,
     ) -> GameCardRound:
         filters = {
             "section": section or "",
@@ -562,6 +712,11 @@ class CardService(RoundRules):
             "player": player_id or "",
             "new_only": bool(new_only and player_id),
         }
+        if campaign and ordered and walk == "route" and domain and kind:
+            # Kept with the round only when the domain has one.
+            filters.update(campaign=True, board_size=board_size)
+            if await self._campaign(filters) is None:
+                del filters["campaign"], filters["board_size"]
         index = await self._findings()
         keys = [k for k in dict.fromkeys([problem, *(problems or [])]) if k]
         if domain:
@@ -605,7 +760,8 @@ class CardService(RoundRules):
             secrets = spread_secrets(walked, min(board_size, len(walked)) or len(docs))
         else:
             secrets = pick_secrets(docs, min(board_size, max(total, len(docs))))
-        entries = self._entries(docs, stations, index)
+        story = await self._campaign(filters)
+        entries = self._entries(docs, stations, index, story)
         round_id = await self.rounds.create(filters, entries, secrets)
         ids = [d["question_id"] for d in docs]
         return GameCardRound(
@@ -617,6 +773,7 @@ class CardService(RoundRules):
             walk=walk_steps(ids, entries, {d["question_id"]: d for d in docs}, index)
             if is_route_walk(filters)
             else [],
+            campaign=campaign_view(story, {i: stations.get(i, "") for i in ids}, ids, set(ids), set(), False),
         )
 
     async def create_empty_round(
@@ -670,7 +827,7 @@ class CardService(RoundRules):
         docs, stations = await self._pick(filters, left_out, min(count, room), index)
         if not docs:
             return GameCardBatch(batch_index=batch_index, items=[], remaining=0)
-        entries = self._entries(docs, stations, index)
+        entries = self._entries(docs, stations, index, await self._campaign(filters))
         if not await self.rounds.add_batch(round_id, batch_index, entries):
             raise errors.RoundChanged()
         return GameCardBatch(
@@ -697,9 +854,11 @@ class CardService(RoundRules):
                 raise errors.QuestionNotPlayable()
             raise errors.QuestionNotFound()
         index = await self._findings()
-        if not await self.rounds.add_question(
-            round_id, question_id, card_entry(doc, index.patterns(question_id))
-        ):
+        # In a campaign it gets its act and doors, as in a batch.
+        campaign = await self._campaign(layout.get("filters") or {})
+        stations = {question_id: self._campaign_places(campaign, index)(doc)[1]} if campaign else {}
+        entry = self._entries([doc], stations, index, campaign)[question_id]
+        if not await self.rounds.add_question(round_id, question_id, entry):
             stored = await self.rounds.get_entries(round_id, [question_id])
             if stored is None:
                 raise errors.RoundNotFound()
@@ -725,6 +884,8 @@ class CardService(RoundRules):
         answers = doc.get("answers") or {}
         eliminated = doc.get("eliminated") or {}
         last = {i: last_answer(doc, i, entries[i]) for i in kept}
+        filters = doc.get("filters") or {}
+        remaining = await self.cards.count(card_query(filters, await self._left_out(filters, ids)))
         return GameRoundState(
             round_id=str(round_id),
             items=await self._cards([stored[i] for i in kept]),
@@ -749,9 +910,8 @@ class CardService(RoundRules):
                 if revealed_of(doc, i) is not None
             ],
             reveal_remaining=doc.get("reveal_remaining", 0),
-            remaining=await self.cards.count(
-                card_query(doc.get("filters") or {}, await self._left_out(doc.get("filters") or {}, ids))
-            ),
+            remaining=remaining,
+            campaign=await self._campaign_state(doc, kept, remaining),
             walk=walk_steps(kept, entries, stored, await self._findings())
             if is_route_walk(doc.get("filters") or {})
             else [],

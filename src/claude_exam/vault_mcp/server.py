@@ -49,7 +49,8 @@ and explanation, why each wrong answer is wrong with its misconception, and the 
 play-through: briefing, map, strategies played out, resolution, win/fail lines),
 `objective` and `chapter` pages, `problem` (a hub for one problem that recurs across
 chapters, listing the questions that pose it), `story`, `synthesis` (analyses written
-over the questions), `overview` and `index`.
+over the questions), `campaign` (a section played as one story: its path and the links
+between its questions), `overview` and `index`.
 
 Use `search` first (hybrid keyword + meaning, one hit per note), then `get_note` on a
 hit's `path` to read it (`sections` keeps only some headings, e.g. ["Play-through"]).
@@ -59,7 +60,8 @@ domains, categories, objectives or chapters are (cohesion, misfits, closest pair
 ungrouped items would go); `catalog` lists chapters, stages and objectives with counts
 (their titles are the `chapter` / `objective` filters). `graph` shows the curated
 relations around a hub or objective (or a summary), a hub's nearest unrelated hubs and
-its place on each chapter route; `route` walks one chapter's problem hubs in the order the
+its place on each chapter route, or a question's links to other questions (the doors the
+game offers, with their reasons); `route` walks one chapter's problem hubs in the order the
 game serves them (what each needs first, then learning tier, then stage), or sums up all
 chapters' routes.
 `get_raw` gives one question as
@@ -75,7 +77,7 @@ READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 Kind = Annotated[
     str | None,
     Field(
-        description="question, objective, chapter, problem, story, synthesis, overview or index"
+        description="question, objective, chapter, problem, story, campaign, synthesis, overview or index"
     ),
 ]
 SectionKind = Annotated[
@@ -450,28 +452,37 @@ def build_server(
             raise ToolError(str(exc)) from exc
         return RawOut(id=question_id, path=path, keys=list(data), data=chosen)
 
-    @mcp.tool(title="The knowledge graph around a hub or objective", annotations=READ)
+    @mcp.tool(title="The knowledge graph around a hub, objective or question", annotations=READ)
     def graph(
         ref: Annotated[
             str | None,
-            Field(description="A problem hub or learning objective, by key or title; omit for a summary."),
+            Field(description="A problem hub or learning objective, by key or title, or a question, by id or note title; omit for a summary."),
         ] = None,
         reviewed_only: Annotated[
             bool, Field(description="Only reviewed relations (what the game may use).")
         ] = False,
-    ) -> graph_view.GraphNodeOut | graph_view.GraphSummaryOut:
+    ) -> graph_view.GraphNodeOut | graph_view.GraphQuestionOut | graph_view.GraphSummaryOut:
         """The curated relations between problem hubs and between learning objectives
         (Wiki/relations.json, as the vault holds them, proposed ones included), seen from
         one hub or objective: each relation with its type, direction, why, status and
         evidence; a hub's nearest other hubs by the bank's own signals (confusions between
         their wrong answers, shared main objectives) and whether a relation joins them; its
-        questions per chapter; its learning tier; its place on each chapter route. Without `ref`: counts by type and status,
+        questions per chapter; its learning tier; its place on each chapter route. A question
+        instead gives its links to other questions (the doors the game offers after an answer:
+        type, line, why, the audit's verdict, whether the game serves it), the ones the audit
+        dropped, its case (inputs and outputs) and its place on a campaign: start here when a
+        door in the game looks wrong. Without `ref`: counts by type and status,
         the objective tiers, any cycle, the hubs no relation touches, and the consistency
-        findings (faults to fix before a push, warnings for the review). The whys name fixes:
+        findings (faults to fix before a push, warnings for the review), and the question links by type. The whys name fixes:
         study material, like the hubs' synthesis."""
         try:
             if ref:
-                return graph_view.node_view(vault, ref, reviewed_only)
+                try:
+                    return graph_view.node_view(vault, ref, reviewed_only)
+                except graph_view.GraphRefError:
+                    if question := graph_view.question_view(vault, ref):
+                        return question
+                    raise
             return graph_view.summary_view(vault, reviewed_only)
         except graph_view.GraphRefError as exc:
             raise ToolError(str(exc)) from exc

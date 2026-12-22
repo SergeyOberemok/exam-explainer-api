@@ -26,6 +26,7 @@ from claude_exam.api.pipeline import (
     background_check,
     beat,
     briefing,
+    case,
     compose,
     decompose,
     entities,
@@ -442,6 +443,18 @@ _STEPS = (
         run=_run_highlights,
         needs="resolve",
         chained=True,
+    ),
+    Step(
+        # The question's inputs and outputs (with the key), what the question links are
+        # found from. It reads only the question, so it needs no other step.
+        "case",
+        "case",
+        "input_key",
+        result=lambda r: r.case,
+        expected=lambda doc, r: case.input_key(doc),
+        run=lambda call: case.case_and_store(
+            call.llm, call.stores.case, call.doc, call.model_id, call.max_tokens
+        ),
     ),
     Step(
         "compose",

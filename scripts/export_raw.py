@@ -14,7 +14,10 @@ colour in the game: the slot and its hex, so the vault's diagrams paint a proble
 crate), `_capability_map.json` the capability map as Wiki/capability_map.json holds it (when
 one was pushed), `_entities.json` and `_entity_links.json` the entity catalog and each
 question's links as Wiki/entities.json and Wiki/entity_links.json hold them (when pushed),
-`_relations.json` the curated relations as Wiki/relations.json holds them (when pushed).
+`_relations.json` the curated relations as Wiki/relations.json holds them (when pushed),
+`_question_links.json` the links between questions with their reason, line and audit (and
+those the audit dropped) and `_campaigns.json` the campaigns the game plays (when there are
+any). A question with a case (`pipeline/case.py`, its inputs and outputs) carries it as `case`.
 `game.cast` and `game.actions` are the card's cast and actions with the catalog entity each
 was drawn as (`entity_catalog.py`): what `link_entities.py` and the search index's
 `entity` rows read. Read-only on the database; a file is rewritten only when its content changed,
@@ -63,6 +66,7 @@ from claude_exam.api.scenario_catalog import (
     text_hash,
 )
 from claude_exam.api.schemas.game import GameFlow
+from claude_exam.knowledge import link_records
 from claude_exam.section_map import folder_for_section
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -75,6 +79,8 @@ CAPABILITY_MAP_FILE = "_capability_map.json"
 ENTITIES_FILE = "_entities.json"
 ENTITY_LINKS_FILE = "_entity_links.json"
 RELATIONS_FILE = "_relations.json"
+QUESTION_LINKS_FILE = "_question_links.json"
+CAMPAIGNS_FILE = "_campaigns.json"
 
 
 def _text(value: object) -> str:
@@ -370,10 +376,12 @@ def build_export(
     findings: dict | None = None,
     problems: list[dict] = (),
     decomposition: dict | None = None,
+    case: dict | None = None,
 ) -> dict:
     """One question as the plain dict written to its file: strings and lists only.
     `findings` is its `question_findings` record, `problems` the problems listing it,
-    `decomposition` its decomposition record (the cast's descriptions)."""
+    `decomposition` its decomposition record (the cast's descriptions), `case` its case
+    record (left out, key and all, without one written for this text)."""
     prompt = doc.get("prompt") or {}
     answers = prompt.get("answers") or []
     feedbacks = prompt.get("feedbacks") or []
@@ -408,6 +416,7 @@ def build_export(
         "title": (findings or {}).get("title"),
         "tags": list((findings or {}).get("tags") or []),
         "problems": [{"key": p["key"], "title": p.get("title", "")} for p in problems],
+        **({"case": link_records.case_of(case)} if case and case.get("text_hash") == text_hash(doc) else {}),
     }
 
 
@@ -441,6 +450,8 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
         r["question_id"]: r
         for r in db[collections.DECOMPOSITION].find({}, {"question_id": 1, "text_hash": 1, "semantic.entities": 1})
     }
+    cases = {r["question_id"]: r for r in db[collections.CASE].find()}
+    current: set[str] = set()  # the questions exported with their case
     colours = {
         d["key"]: d["colour"] for d in db[collections.PROBLEM_COLOURS].find()
         if isinstance(d.get("key"), str) and isinstance(d.get("colour"), int)
@@ -462,7 +473,10 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
         item = build_export(
             doc, objectives.get(qid), stories.get(qid), games.get(qid),
             findings.get(qid), by_question.get(qid, []), decompositions.get(qid),
+            cases.get(qid),
         )
+        if "case" in item:
+            current.add(qid)
         seen.add(qid)
         counts["exported"] += 1
         counts["written"] += write_if_changed(out / f"{qid}.json", render(item))
@@ -478,6 +492,14 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
     relations = build_relations(db[collections.KNOWLEDGE_RELATIONS].find_one({"key": KnowledgeRelationRepository.KEY}))
     if relations is not None:
         write_if_changed(out / RELATIONS_FILE, render(relations))
+    if not (section or source or limit):  # a part of the bank would leave links out
+        campaigns = list(db[collections.CAMPAIGNS].find())
+        links = link_records.links_of(db[collections.QUESTION_LINKS].find(), campaigns, current)
+        if any(links.values()) or (out / QUESTION_LINKS_FILE).exists():
+            write_if_changed(out / QUESTION_LINKS_FILE, render(links))
+        if campaigns or (out / CAMPAIGNS_FILE).exists():
+            campaigns.sort(key=lambda c: (c["domain"], c["kind"]))
+            write_if_changed(out / CAMPAIGNS_FILE, render({"campaigns": [link_records.campaign_of(c) for c in campaigns]}))
 
     if clean:
         for path in out.glob("*.json"):

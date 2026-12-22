@@ -33,6 +33,7 @@ OPTIONAL_STAGES: frozenset[str] = frozenset(
         "analogy_payoff",
         "entities",
         "highlights",
+        "case",
     }
 )
 

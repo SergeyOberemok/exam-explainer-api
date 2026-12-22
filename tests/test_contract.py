@@ -39,6 +39,7 @@ from claude_exam.api.dependencies import (
     get_async_collection,
     get_async_game_question_collection,
     get_async_learned_collection,
+    get_async_campaigns_collection,
     get_async_capability_map_collection,
     get_async_knowledge_relations_collection,
     get_async_problem_colours_collection,
@@ -360,6 +361,36 @@ def test_game_v2_flow_responses(client_v2):
     check("v2_round_walk.json", {**walked, "round_id": ROUND_ID})
     check("v2_round_state_walk.json", {
         **client.get(f"/v2/game/rounds/{walked['round_id']}").json(), "round_id": ROUND_ID})
+
+
+def test_game_v2_campaign_responses(client_v2):
+    """A map domain's campaign: the round, a scored answer with its doors, the campaign
+    once its only act is finished, and the round read back."""
+    client = client_v2
+    app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection([{
+        "domain": "security", "kind": "architect", "title": "The Locked Door",
+        "goal": "Get the support agent through the door.", "opening": "Nothing answers this morning.",
+        "meter": {"name": "Trust", "levels": ["Full", "Good", "Shaky", "Low", "Gone"]},
+        "acts": [{"hub": "api-keys-leak", "title": "Knocking", "intro": "The first call fails.",
+                  "outro": "The door opens for the right header.", "question_ids": [str(Q1)]}],
+        "bridges": [],
+        "endings": {"good": "Every call is let in.", "mixed": "Most calls are let in.", "bad": "The door stays shut."},
+        "doors": {str(Q1): [
+            {"target": str(Q2), "type": "LEADS_TO", "answer": None, "line": "With the door open, the next queue forms."},
+            {"target": "65f0000000000000000000a3", "type": "REPAIRS", "answer": 0, "line": "The refused calls pile up somewhere else."},
+            {"target": str(Q2), "type": "REPAIRS", "answer": 2, "line": "Never sent for answer 0."},
+        ]},
+    }])
+    body = {"count": 50, "problem": "", "problems": [], "domain": "security", "tag": "", "kind": "architect",
+            "ordered": True, "walk": "route", "campaign": True}
+    started = client.post("/v2/game/rounds", json=body).json()
+    base = f"/v2/game/rounds/{started['round_id']}"
+    check("v2_round_campaign.json", {**started, "round_id": ROUND_ID})
+    assert "The door opens" not in json.dumps(started) and "queue" not in json.dumps(started)
+    check("v2_answer_campaign.json", client.post(
+        f"{base}/answers", json={"question_id": str(Q1), "answer_index": 0}).json())
+    check("v2_campaign.json", client.get(f"{base}/campaign").json())
+    check("v2_round_state_campaign.json", {**client.get(base).json(), "round_id": ROUND_ID})
 
 
 # Q4: a multi-select question ("Select TWO", A and C correct), played one pick per call.

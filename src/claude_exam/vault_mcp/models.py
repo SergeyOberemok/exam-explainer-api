@@ -252,6 +252,40 @@ class GraphNodeOut(BaseModel):
     )
 
 
+class QuestionLinkOut(BaseModel):
+    direction: Literal["out", "in"] = Field(description="out: the player goes from this question to the other; in: comes from it.")
+    type: str = Field(description="LEADS_TO, REPAIRS, CONTRASTS_WITH, DEEPENS, SAME_CASE, or NEXT (the path's next question, unrelated).")
+    other: str = Field(description="The other question's id.")
+    other_title: str
+    answer: str | None = Field(default=None, description="REPAIRS: the source's wrong answer it follows from.")
+    line: str = Field(description="What the player reads on the way, before answering the target.")
+    why: str = Field(default="", description="Why the two are linked (ICA; names the fixes).")
+    audit: str = Field(default="", description="The blind second opinion: AGREE, or how it differed; empty when never judged.")
+    audit_reason: str = ""
+    served: bool = Field(description="The game offers it as a door (a campaign holds it).")
+
+
+class CampaignPlaceOut(BaseModel):
+    campaign: str
+    domain: str
+    act: str
+    position: int = Field(description="1-based place on the campaign's path.")
+    of: int
+    previous: str = Field(default="", description="The question played just before (id).")
+    next: str = Field(default="", description="The question played just after (id).")
+
+
+class GraphQuestionOut(BaseModel):
+    kind: Literal["question"] = "question"
+    id: str
+    title: str
+    problems: list[str] = Field(default=[], description="Its problem hubs (keys).")
+    case: dict = Field(default={}, description="Its inputs and outputs: starts_from, symptom, cause, fixed, leaves_open, if_wrong.")
+    links: list[QuestionLinkOut] = Field(default=[], description="Links kept, out first, the path's next question at the top.")
+    dropped: list[QuestionLinkOut] = Field(default=[], description="Links ICA proposed and the audit rejected.")
+    campaigns: list[CampaignPlaceOut] = []
+
+
 class GraphFindingOut(BaseModel):
     level: Literal["fault", "warn"] = Field(description="fault: must be fixed before the game uses it; warn: for the review.")
     code: str = Field(description="UNKNOWN_KEY, CYCLE, EVIDENCE_OUTSIDE, TIERS_DISAGREE, MULTI_TYPE_PAIR, "
@@ -262,6 +296,8 @@ class GraphFindingOut(BaseModel):
 
 class GraphSummaryOut(BaseModel):
     relations: dict[str, int] = Field(description='Curated relations by "<side> <type> <status>".')
+    question_links: dict[str, int] = Field(default={}, description="Links between questions by type; `dropped` counts those the audit rejected.")
+    campaigns: dict[str, int] = Field(default={}, description="Campaign title -> questions on its path.")
     objective_tiers: list[list[str]] = Field(default=[], description="Objective keys per REQUIRES tier, 0 first.")
     cycles: list[str] = Field(default=[], description="REQUIRES / ADVANCED_OF cycles (must be none).")
     hubs_without_relation: list[str] = []

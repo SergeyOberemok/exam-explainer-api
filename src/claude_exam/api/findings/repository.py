@@ -250,3 +250,14 @@ class KnowledgeRelationRepository:
             upsert=True,
             return_document=ReturnDocument.AFTER,
         )
+
+
+class CampaignRepository:
+    """`campaigns`: the approved campaign of a capability-map domain in one exam, as
+    `scripts/load_campaign.py` stored it: its texts, its path and each question's doors."""
+
+    def __init__(self, collection: AsyncCollection) -> None:
+        self.collection = collection
+
+    async def get(self, domain: str, kind: str) -> dict | None:
+        return await self.collection.find_one({"domain": domain, "kind": kind})

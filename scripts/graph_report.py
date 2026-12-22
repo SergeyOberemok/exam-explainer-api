@@ -36,9 +36,10 @@ from pymongo import MongoClient
 from claude_exam.api.config import database_url
 from claude_exam.api.game.domain import chapter_of, correct_indices, is_playable, objectives_of, usable_story
 from claude_exam.api.objective_catalog import BY_KEY, known
-from claude_exam.api.scenario_catalog import SCENARIOS, STAGES
+from claude_exam.api.scenario_catalog import SCENARIOS, STAGES, text_hash
 from claude_exam.knowledge import checks
 from claude_exam.knowledge import graph as kg
+from claude_exam.knowledge import link_records
 from claude_exam.knowledge.routes import chapter_routes
 
 
@@ -63,12 +64,16 @@ def load(db, reviewed_only: bool = False) -> kg.GraphInputs:
         capability_map=db["capability_map"].find_one({"key": "claude"}),
         findings=db["question_findings"].find({}, {"tags": 1, "question_id": 1}),
         relations=db["knowledge_relations"].find_one({"key": "claude"}),
+        cases=db["question_case"].find({}, {"question_id": 1, "text_hash": 1}),
+        links=db["question_links"].find(),
+        campaigns=db["campaigns"].find(),
         reviewed_only=reviewed_only,
     )
 
 
 def inputs_from(
     examination, stories, game_questions, objectives, problems, capability_map, findings, relations,
+    cases=(), links=(), campaigns=(),
     reviewed_only: bool = False,
 ) -> kg.GraphInputs:
     """The graph's inputs from the stored documents (iterables of them; `problems` in
@@ -76,7 +81,7 @@ def inputs_from(
     An objective key that left the catalog is dropped, and so is a `confused_with` on a
     correct answer, as the game (`objectives_of`) and the export do."""
     stories = {r["question_id"]: r for r in stories}
-    questions, correct = {}, {}
+    questions, correct, hashes = {}, {}, {}
     for doc in examination:
         if not is_playable(doc):
             continue
@@ -85,6 +90,7 @@ def inputs_from(
         usable = usable_story(doc, record) or {}
         questions[qid] = {"chapter": chapter_of(doc, record), "stage": usable.get("stage", "")}
         correct[qid] = set(correct_indices(doc))
+        hashes[qid] = text_hash(doc)
     entities = {}
     for d in game_questions:
         public = d.get("public") or {}
@@ -99,6 +105,9 @@ def inputs_from(
         entities=entities,
         objective_titles={k: o.title for k, o in BY_KEY.items()},
         relations=relations,
+        question_links=link_records.links_of(
+            links, list(campaigns), {r["question_id"] for r in cases if r.get("text_hash") == hashes.get(r["question_id"])}
+        )["links"],
         reviewed_only=reviewed_only,
     )
 

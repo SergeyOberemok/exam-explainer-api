@@ -13,17 +13,22 @@ import networkx as nx
 
 from claude_exam.knowledge import checks
 from claude_exam.knowledge import graph as kg
+from claude_exam.knowledge import link_records
 from claude_exam.knowledge import relations as kr
 from claude_exam.knowledge import vault as kv
 from claude_exam.knowledge.routes import Route, chapter_routes
 from claude_exam.knowledge.tiers import objective_tiers
+from claude_exam.vault_mcp import notes_io
 from claude_exam.vault_mcp.models import (
+    CampaignPlaceOut,
     GraphNeighbourOut,
     GraphNodeOut,
+    GraphQuestionOut,
     GraphRoutePlaceOut,
     GraphFindingOut,
     GraphRelationOut,
     GraphSummaryOut,
+    QuestionLinkOut,
     RouteBriefOut,
     RouteLinkOut,
     RouteOut,
@@ -48,7 +53,50 @@ def _resolve(g: nx.MultiDiGraph, ref: str) -> str:
         for n in kg.nodes_of(g, kind):
             if low in (g.nodes[n]["key"].lower(), str(g.nodes[n].get("title", "")).lower()):
                 return n
-    raise GraphRefError(f"no hub or objective {ref!r} (give a key or a title)")
+    raise GraphRefError(f"no hub, objective or question {ref!r} (give a key, an id or a title)")
+
+
+def question_view(vault: Path, ref: str) -> GraphQuestionOut | None:
+    """A question seen from its links: its case, every link in and out (the dropped ones
+    apart) and its place on each campaign. None when `ref` names no question."""
+    try:
+        qid, _, data = notes_io.read_raw(vault, ref)
+    except notes_io.NoteError:
+        return None
+
+    def title(record: dict) -> str:
+        return record.get("title") or " ".join(str(record.get("stem") or "").split())[:100]
+
+    records = kv.records(vault)
+    places = []
+    for c in kv.campaigns(vault):
+        path = link_records.places(c)
+        ids = [i for _, i in path]
+        if qid in ids:
+            n = ids.index(qid)
+            places.append(CampaignPlaceOut(
+                campaign=c["title"], domain=c["domain"], act=path[n][0]["title"], position=n + 1, of=len(ids),
+                previous=ids[n - 1] if n else "", next=ids[n + 1] if n + 1 < len(ids) else "",
+            ))
+    following = {p.next for p in places}
+
+    def views(edges: list[dict]) -> list[QuestionLinkOut]:
+        out = []
+        for e in edges:
+            if qid in (e["source"], e["target"]):
+                other = e["target"] if e["source"] == qid else e["source"]
+                out.append(QuestionLinkOut(
+                    direction="out" if e["source"] == qid else "in", other=other,
+                    other_title=title(records.get(other) or {}),
+                    **{k: e[k] for k in ("type", "answer", "line", "why", "audit", "audit_reason", "served")},
+                ))
+        return sorted(out, key=lambda x: (x.direction == "in", x.other not in following, x.type, x.other))
+
+    stored = kv.question_links(vault)
+    return GraphQuestionOut(
+        id=qid, title=title(data), problems=[p["key"] for p in data.get("problems") or []],
+        case=data.get("case") or {}, links=views(stored["links"]), dropped=views(stored["dropped"]), campaigns=places,
+    )
 
 
 def node_view(vault: Path, ref: str, reviewed_only: bool = False, neighbours: int = 6) -> GraphNodeOut:
@@ -118,7 +166,11 @@ def summary_view(vault: Path, reviewed_only: bool = False) -> GraphSummaryOut:
         unrelated = len(raw.get("unrelated") or [])
     except (OSError, ValueError, AttributeError):
         unrelated = 0
+    stored = kv.question_links(vault)
+    by_type = dict(sorted(Counter(e["type"] for e in stored["links"]).items()))
     return GraphSummaryOut(
+        question_links={**by_type, "dropped": len(stored["dropped"])} if by_type else {},
+        campaigns={c["title"]: len(link_records.places(c)) for c in kv.campaigns(vault)},
         relations=dict(sorted(counts.items())),
         objective_tiers=[[g.nodes[n]["key"] for n in tier] for tier in tiers]
         if any(d["type"] == "REQUIRES" for *_, d in kg.curated_edges(g, "obj")) else [],

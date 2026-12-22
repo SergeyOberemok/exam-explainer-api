@@ -11,6 +11,7 @@ from claude_exam.api.dependencies import (
     QuestionRecordsDep,
 )
 from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
+from claude_exam.api.schemas.case import QuestionCase
 from claude_exam.api.schemas.decomposition import DecompositionRecord
 from claude_exam.api.schemas.game import OBJECT_ID_PATTERN
 from claude_exam.api.schemas.jobs import BackfillStarted, SimplificationJob
@@ -322,6 +323,47 @@ async def backfill_option_flows(
         query={"source": source} if source else None,
         limit=limit,
         decomposed_only=True,
+    )
+
+
+@router.post("/{question_id}/case")
+async def write_case(
+    doc: ExaminationDocDep,
+    pipeline: PipelineServiceDep,
+    _exclusive: ExclusiveRunDep,
+    model_id: ModelIdQuery = DEFAULT_MODEL,
+    max_tokens: MaxTokensQuery = None,
+) -> QuestionCase:
+    """(Re)write the case of a question: its inputs and outputs, what the question links
+    are found from (with the key, `case.py`; never shown before answering). 409 while a
+    job runs."""
+    return await pipeline.run_step("case", doc, model_id, max_tokens)
+
+
+@router.post("/case/backfill", status_code=202)
+async def backfill_case(
+    pipeline: PipelineServiceDep,
+    model_id: ModelIdQuery = DEFAULT_MODEL,
+    only_missing: Annotated[
+        bool, Query(description="Skip questions whose case is current")
+    ] = True,
+    source: SourceQuery = None,
+    limit: LimitQuery = None,
+    include_manual: IncludeManualQuery = False,
+) -> BackfillStarted:
+    """
+    Start a background job (mode "case") that describes questions by their inputs and
+    outputs. Track it via `GET /examination/jobs/{job_id}`. For one section of the bank
+    use `scripts/write_cases.py`.
+    """
+    return await pipeline.backfill(
+        "case",
+        model_id,
+        label="case-backfill",
+        only_missing=only_missing,
+        include_manual=include_manual,
+        query={"source": source} if source else None,
+        limit=limit,
     )
 
 

@@ -261,6 +261,7 @@ def _stores(docs, stories=()):
         collections.ENTITY_CATALOG: FakeStore(),
         collections.PROBLEMS: FakeStore(),
         collections.CAPABILITY_MAP: FakeStore(),
+        collections.CASE: FakeStore(),
     }
     return Stores.from_db(db), db[collections.STORY]
 

@@ -21,7 +21,10 @@
   - the curated relations (`knowledge_relations`, Wiki/relations.json), `curated` True,
     with `why` and `status`: hub → hub `REQUIRES`, `CONTRASTS_WITH`, `SAME_PRINCIPLE`,
     `LEADS_TO`, `ADVANCED_OF`, and obj → obj `REQUIRES`. A symmetric type is one edge as
-    curated (read it both ways). An edge to a hub or objective the graph lacks is left out.
+    curated (read it both ways). An edge to a hub or objective the graph lacks is left out;
+  - the question links (`question_links`, `knowledge/link_records.py`), `link` True, q → q
+    `LEADS_TO`, `REPAIRS` (`answer`), `CONTRASTS_WITH`, `DEEPENS`, `SAME_CASE`, `NEXT`, with
+    `why`, `line`, `audit` and `served`. They never count as curated relations.
 
 Nothing here reads the database: the caller loads the records (`scripts/graph_report.py`).
 """
@@ -61,6 +64,8 @@ class GraphInputs:
     objective_titles: dict[str, str] = field(default_factory=dict)
     # the `knowledge_relations` document (`hubs`, `objectives` edge lists), or None
     relations: dict | None = None
+    # the kept links between questions (`link_records.links_of(...)["links"]`)
+    question_links: list[dict] = field(default_factory=list)
     # Only `reviewed` relations (what the game may use); else proposed ones too.
     reviewed_only: bool = False
 
@@ -117,6 +122,10 @@ def build_graph(inputs: GraphInputs) -> nx.MultiDiGraph:
 
     _add_map(g, inputs.capability_map)
     _add_relations(g, inputs)
+    for e in inputs.question_links:
+        if e["source"] in known and e["target"] in known:
+            data = {k: e.get(k) for k in ("type", "answer", "why", "line", "audit", "served")}
+            g.add_edge(node("q", e["source"]), node("q", e["target"]), link=True, **data)
     return g
 
 

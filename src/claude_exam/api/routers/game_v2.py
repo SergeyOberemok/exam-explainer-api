@@ -23,6 +23,7 @@ from claude_exam.api.dependencies import (
 )
 from claude_exam.api.game.card_repository import Scope
 from claude_exam.api.schemas.game import (
+    GameCampaign,
     OBJECT_ID_PATTERN,
     PLAYER_ID_PATTERN,
     SAVED_ROUNDS_LIMIT,
@@ -104,7 +105,22 @@ async def create_round(body: GameRoundRequest, service: CardServiceDep) -> GameC
         body.domain,
         body.board_size,
         body.walk,
+        body.campaign,
     )
+
+
+@router.get("/rounds/{round_id}/campaign", dependencies=[Depends(round_rate_limit)])
+async def get_round_campaign(
+    round_oid: RoundObjectIdDep,
+    service: CardServiceDep,
+    board: Annotated[int, Query(ge=0, le=500, description="Crates on the client's board; 0: the whole round")] = 0,
+) -> GameCampaign:
+    """The campaign of a round as far as it has come: ask again when an act's last
+    question is scored, for what the act taught and the line into the next. `board` says
+    how many of the round's first questions the client plays, when that is all it will
+    play: only those then decide what is finished. An empty
+    `key` for a round without a campaign. 404 `round_not_found`."""
+    return await service.round_campaign(round_oid, board)
 
 
 @router.get("/rounds/{round_id}", dependencies=[Depends(round_rate_limit)])

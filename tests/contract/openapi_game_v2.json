@@ -867,6 +867,63 @@
         ]
       }
     },
+    "/v2/game/rounds/{round_id}/campaign": {
+      "get": {
+        "description": "The campaign of a round as far as it has come: ask again when an act's last\nquestion is scored, for what the act taught and the line into the next. `board` says\nhow many of the round's first questions the client plays, when that is all it will\nplay: only those then decide what is finished. An empty\n`key` for a round without a campaign. 404 `round_not_found`.",
+        "operationId": "get_round_campaign_v2_game_rounds__round_id__campaign_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "round_id",
+            "required": true,
+            "schema": {
+              "title": "Round Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Crates on the client's board; 0: the whole round",
+            "in": "query",
+            "name": "board",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "description": "Crates on the client's board; 0: the whole round",
+              "maximum": 500,
+              "minimum": 0,
+              "title": "Board",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameCampaign"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Round Campaign",
+        "tags": [
+          "game v2"
+        ]
+      }
+    },
     "/v2/game/rounds/{round_id}/device": {
       "delete": {
         "description": "Drop the device's save of the board (a game finished or deleted on the device), so\na reinstalled game doesn't list it. The round stays; 404 `round_not_found`.",
@@ -1942,6 +1999,140 @@
       "title": "GameAsk",
       "type": "object"
     },
+    "GameCampaign": {
+      "description": "The story around a campaign round, as far as the round has come: a text that tells\nwhat an act taught comes only once its questions are scored. `key` is \"\" for a round\nwithout a campaign.",
+      "properties": {
+        "acts": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GameCampaignAct"
+          },
+          "title": "Acts",
+          "type": "array"
+        },
+        "endings": {
+          "$ref": "#/components/schemas/GameCampaignEndings",
+          "default": {
+            "bad": "",
+            "good": "",
+            "mixed": ""
+          }
+        },
+        "finished": {
+          "default": false,
+          "title": "Finished",
+          "type": "boolean"
+        },
+        "goal": {
+          "default": "",
+          "title": "Goal",
+          "type": "string"
+        },
+        "key": {
+          "default": "",
+          "title": "Key",
+          "type": "string"
+        },
+        "meter": {
+          "$ref": "#/components/schemas/GameCampaignMeter",
+          "default": {
+            "levels": [],
+            "name": ""
+          }
+        },
+        "opening": {
+          "default": "",
+          "title": "Opening",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "title": "GameCampaign",
+      "type": "object"
+    },
+    "GameCampaignAct": {
+      "properties": {
+        "bridge": {
+          "default": "",
+          "title": "Bridge",
+          "type": "string"
+        },
+        "finished": {
+          "default": false,
+          "title": "Finished",
+          "type": "boolean"
+        },
+        "intro": {
+          "default": "",
+          "title": "Intro",
+          "type": "string"
+        },
+        "outro": {
+          "default": "",
+          "title": "Outro",
+          "type": "string"
+        },
+        "station": {
+          "title": "Station",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "station",
+        "title"
+      ],
+      "title": "GameCampaignAct",
+      "type": "object"
+    },
+    "GameCampaignEndings": {
+      "properties": {
+        "bad": {
+          "default": "",
+          "title": "Bad",
+          "type": "string"
+        },
+        "good": {
+          "default": "",
+          "title": "Good",
+          "type": "string"
+        },
+        "mixed": {
+          "default": "",
+          "title": "Mixed",
+          "type": "string"
+        }
+      },
+      "title": "GameCampaignEndings",
+      "type": "object"
+    },
+    "GameCampaignMeter": {
+      "description": "What the campaign's goal hangs on. A right answer moves it a level up (towards the\nfirst), a wrong one a level down; the client counts it from the answers.",
+      "properties": {
+        "levels": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Levels",
+          "type": "array"
+        },
+        "name": {
+          "default": "",
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "title": "GameCampaignMeter",
+      "type": "object"
+    },
     "GameCapability": {
       "properties": {
         "problems": {
@@ -2237,6 +2428,14 @@
           "title": "Correct Streak",
           "type": "integer"
         },
+        "doors": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GameDoor"
+          },
+          "title": "Doors",
+          "type": "array"
+        },
         "fifty_fifty_remaining": {
           "title": "Fifty Fifty Remaining",
           "type": "integer"
@@ -2404,6 +2603,26 @@
     },
     "GameCardRound": {
       "properties": {
+        "campaign": {
+          "$ref": "#/components/schemas/GameCampaign",
+          "default": {
+            "acts": [],
+            "endings": {
+              "bad": "",
+              "good": "",
+              "mixed": ""
+            },
+            "finished": false,
+            "goal": "",
+            "key": "",
+            "meter": {
+              "levels": [],
+              "name": ""
+            },
+            "opening": "",
+            "title": ""
+          }
+        },
         "fifty_fifty_charges": {
           "title": "Fifty Fifty Charges",
           "type": "integer"
@@ -2629,6 +2848,30 @@
         "target"
       ],
       "title": "GameDomainRelation",
+      "type": "object"
+    },
+    "GameDoor": {
+      "description": "A question a player may go on to from a scored one, with the line that takes them\nthere. The line never gives that question away; the target may not be on the board.",
+      "properties": {
+        "line": {
+          "title": "Line",
+          "type": "string"
+        },
+        "question_id": {
+          "title": "Question Id",
+          "type": "string"
+        },
+        "type": {
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question_id",
+        "type",
+        "line"
+      ],
+      "title": "GameDoor",
       "type": "object"
     },
     "GameFiftyFiftyRequest": {
@@ -3246,6 +3489,11 @@
           "title": "Board Size",
           "type": "integer"
         },
+        "campaign": {
+          "default": false,
+          "title": "Campaign",
+          "type": "boolean"
+        },
         "count": {
           "default": 10,
           "maximum": 50.0,
@@ -3422,6 +3670,26 @@
         "batch_count": {
           "title": "Batch Count",
           "type": "integer"
+        },
+        "campaign": {
+          "$ref": "#/components/schemas/GameCampaign",
+          "default": {
+            "acts": [],
+            "endings": {
+              "bad": "",
+              "good": "",
+              "mixed": ""
+            },
+            "finished": false,
+            "goal": "",
+            "key": "",
+            "meter": {
+              "levels": [],
+              "name": ""
+            },
+            "opening": "",
+            "title": ""
+          }
         },
         "correct_streak": {
           "title": "Correct Streak",

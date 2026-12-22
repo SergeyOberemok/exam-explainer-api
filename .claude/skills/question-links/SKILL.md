@@ -1,0 +1,25 @@
+---
+name: question-links
+description: >-
+  Use when a section of the question bank (a capability-map domain) has to be connected question to question, so a player can move between related questions after answering. Typical triggers: "connect the questions of <domain>", "make a campaign for <domain>", new questions were added to a domain that has a campaign, or a question of a campaign was edited. It runs ICA over the section: cases (inputs and outputs), links, audit, gaps, main path, campaign texts, and loads the approved result. Not for relations between problem hubs or objectives (relation-linker).
+---
+
+# Question links and campaigns
+
+Background and every rule: `.claude/rules/knowledge-graph.md`, **Question links**. The method is the same for every section. If a result is weak, fix the prompt or the gate, not the single record.
+
+Before any ICA run check `/ica/health` and do the `--dry-run`. Ollama must run (embeddings). Everything below is safe to run again: only what is missing or changed is asked.
+
+1. **Cases.** `uv run python scripts/write_cases.py --domain KEY --sample 10 --show`, read them, then without `--sample`. Every question needs one.
+2. **Links.** `uv run python scripts/link_questions.py --domain KEY`, then `--audit`, then `--settle`. Repeat while `--check` lists gaps and a round still adds links. What stays unlinked is listed for the user, never forced.
+3. **Acts.** `uv run python scripts/draft_campaign.py --domain KEY --compare` ranks the act orders. A hub whose questions need another's topic comes after it.
+4. **Draft.** The user sets the goal and the meter: `--draft --acts ... --goal "..." --meter "..." --out FILE`. Read it for titles and lines that name a method before its question is answered. **The user approves the acts and texts.**
+5. **Finish.** `--finish FILE --out data/campaigns/KEY-KIND.json`. Read the lines it prints: none may claim that two unrelated cases are related, or hint at the target's answer.
+6. **Load.** `uv run python scripts/load_campaign.py --dry-run`, then without it. No question may be listed as missing.
+7. **Check.** Play a `campaign` round through the API: the order is the file's, every answer but an act's last brings the line to the next question, and no door, outro or ending comes before its answers.
+
+8. **Vault.** `uv run python scripts/export_raw.py`, `python -I scripts/build_wiki.py`, `uv run --extra rag python -m claude_exam.rag index`. The links, reasons and audit are then in the `graph` tool (by question) and on the campaign's wiki page.
+
+To find out why a door is wrong, ask `graph` for the question it leaves from.
+
+After an edit or new questions in a section: steps 1, 2 and 4-6 again. An edited question leaves the campaign until its file is finished again; a new one is played at the end of its hub's act, without doors.

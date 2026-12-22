@@ -1,0 +1,1355 @@
+{
+  "domain": "cost",
+  "kind": "developer",
+  "status": "approved",
+  "title": "A Bill Without Surprises",
+  "goal": "Make the monthly Claude bill something finance can forecast and no longer be surprised by.",
+  "opening": "Copperline's web team is building one shared service that calls Claude from the company's applications. It will run a live shopping assistant, large overnight catalogue jobs and a move to newer models. Finance wants the bill to stop surprising it. Before deciding, the team works through cases from other teams facing the same choices.",
+  "meter": {
+    "name": "Monthly Bill",
+    "levels": [
+      "Low and steady",
+      "Predictable",
+      "Drifting up",
+      "Over forecast",
+      "Wildly off"
+    ]
+  },
+  "acts": [
+    {
+      "title": "Numbers That Do Not Match",
+      "intro": "The team starts with the forecast. In these cases, invoices land far from what teams expected, and nobody can say which workload or which kind of token caused the gap. Copperline is about to forecast its own bill, so it studies why others missed.",
+      "outro": "The team can now tie spend to real usage by workload, model and token category. It can count a request before sending it. Forecasts rest on reported numbers. The spend itself is still high."
+    },
+    {
+      "title": "Slow and Costly Everywhere",
+      "intro": "Now the team looks at cases where spend is high or replies are slow, and people disagree on how to fix it. Easy requests cost as much as hard ones, and nobody wants quality to drop.",
+      "outro": "The team can now fit model, effort and prompt length to each workload. It checks each choice on its own data for quality, speed and cost. Long inputs still go in again and again."
+    },
+    {
+      "title": "Same Input Billed Again",
+      "intro": "In these cases the same long content goes in with every request. Little changes between calls, yet the input line climbs. Some teams also see slow first replies after quiet periods or releases.",
+      "outro": "The team can now keep stable content at the front of each request. It can set how long that content lives and keep settings steady. Rising cache read counts confirm that the reuse works. The overnight work has not been touched yet."
+    },
+    {
+      "title": "The Overnight Pile",
+      "intro": "Some work runs overnight and nobody waits for it. In these cases it still costs a lot. Results also go missing or land on the wrong record, and failed work gets redone.",
+      "outro": "The team can now send bulk work at half price and stack that with reuse of shared input. It matches every result to its source and saves results in time. It retries only what failed. Live users still see replies at once."
+    }
+  ],
+  "bridges": [
+    "Forecasts now rest on real counts and usage by workload. Still, the invoice stays high, and routine requests cost and wait as much as hard ones.",
+    "Each workload now has a model and effort that fit it. But the same long documents and histories still go in full with every request, and input cost keeps climbing.",
+    "Repeated input now costs less. What remains is the overnight work. Nobody waits for it, yet it makes up a large part of the bill."
+  ],
+  "endings": {
+    "good": "The bill comes in close to the forecast. Finance can see which workload drives each line and why. Live traffic stays fast, and the overnight jobs cost far less. Nobody at Copperline waits for the invoice to find out what happened.",
+    "mixed": "The bill is smaller and mostly close to the forecast. A few lines still move without a clear reason. Finance trusts most of the number, not all of it. The team knows which parts still need counting and checking.",
+    "bad": "The bill still surprises finance. The team did learn to count tokens, match models to work, reuse repeated input and track every batch result. It can go through the cases again and rebuild the forecast on those habits."
+  },
+  "path": [
+    {
+      "hub": "token-use-and-cost-estimated-instead-of-measured",
+      "question_ids": [
+        "6b1e884307f8c470f7a60199",
+        "6b1e9a291a78ac436febf565",
+        "6b1c38fe4d57ee71a269ef5f",
+        "6b1e9a291a78ac436febf566",
+        "6b1ee1b8c1f210081aba7df6",
+        "6b1d7cf181addcdf3e580c35",
+        "6b1d7cf181addcdf3e580c33",
+        "6b1c29475ec63bc1a685f345",
+        "6b1c29475ec63bc1a685f31a",
+        "6b1d7cf181addcdf3e580c26",
+        "6b1e884307f8c470f7a6017d",
+        "6b1d7cf181addcdf3e580c37",
+        "6b1ee1b8c1f210081aba7df7",
+        "6b1e9a291a78ac436febf560",
+        "6b1e884307f8c470f7a60178",
+        "6b1ec5f1c4d1418be15243ac"
+      ]
+    },
+    {
+      "hub": "cost-or-latency-attacked-with-the-wrong-lever",
+      "question_ids": [
+        "6b1e9a291a78ac436febf56c",
+        "6b1d6e6813af21933e292e88",
+        "6b1c29475ec63bc1a685f327",
+        "6b1e9a291a78ac436febf567",
+        "6b1d6e6813af21933e292e8e",
+        "6b1c38fe4d57ee71a269ef73",
+        "6b1d7cf181addcdf3e580c39",
+        "6b1e884307f8c470f7a60190",
+        "6b1c38fe4d57ee71a269ef5e",
+        "6b1ec5f1c4d1418be15243a7",
+        "6b1e884307f8c470f7a601b4",
+        "6b1ec5f1c4d1418be15243c6",
+        "6b1c38fe4d57ee71a269ef7c",
+        "6b1ec5f1c4d1418be152438c",
+        "6b1ee1b8c1f210081aba7e00",
+        "6b1ee1b8c1f210081aba7df5",
+        "6b1ea87d1a78ac436febf5a2"
+      ]
+    },
+    {
+      "hub": "the-same-large-input-paid-for-on-every-request",
+      "question_ids": [
+        "6b1c29475ec63bc1a685f334",
+        "6b1c29475ec63bc1a685f348",
+        "6b1ec5f1c4d1418be15243a9",
+        "6b1d7cf181addcdf3e580c22",
+        "6b1c38fe4d57ee71a269ef59",
+        "6b1e884307f8c470f7a60180",
+        "6b1ea87d1a78ac436febf59c",
+        "6b1ee1b8c1f210081aba7e04",
+        "6b1ec5f1c4d1418be15243cd",
+        "6b1ec5f1c4d1418be15243c4",
+        "6b1ea87d1a78ac436febf596",
+        "6b1ee1b8c1f210081aba7df2",
+        "6b1e884307f8c470f7a601b3",
+        "6b1d6e6813af21933e292eae",
+        "6b1d6e6813af21933e292e76",
+        "6b1d6e6813af21933e292e90",
+        "6b1ec5f1c4d1418be152438f",
+        "6b1ee1b8c1f210081aba7df1"
+      ]
+    },
+    {
+      "hub": "batch-api-when-to-use-it-and-how-to-match-the-results-back",
+      "question_ids": [
+        "6b1c38fe4d57ee71a269ef5b",
+        "6b1e9a291a78ac436febf563",
+        "6b1d6e6813af21933e292e79",
+        "6b1ea87d1a78ac436febf5b9",
+        "6b1e884307f8c470f7a601a3",
+        "6b1c29475ec63bc1a685f358",
+        "6b1ec5f1c4d1418be15243b7",
+        "6b1ee1b8c1f210081aba7e05",
+        "6b1e9a291a78ac436febf55a"
+      ]
+    }
+  ],
+  "ica": {
+    "draft": {
+      "model_id": "claude-sonnet-5-5",
+      "finish_reason": "stop",
+      "total_tokens": 20959,
+      "attempts": 2
+    },
+    "passages": {
+      "model_id": "claude-sonnet-5-5",
+      "finish_reason": "stop",
+      "total_tokens": 11284,
+      "attempts": 1
+    }
+  },
+  "doors": {
+    "6b1e884307f8c470f7a60199": [
+      {
+        "target": "6b1e9a291a78ac436febf565",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The estimate now matches real usage by token type. Next, another team's bill lands far above its forecast, and nobody can say which workload caused it."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f358",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team can now price each side of the bill. Next, a nightly job pays full price to resend the same long instructions on every call."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7df7",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The forecast now uses the right rate for output. Next, a monitor's output total still falls well short of the bill, mostly on complex requests."
+      }
+    ],
+    "6b1e9a291a78ac436febf565": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef5f",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Splitting spend by workload and token type pinned down the gap. Now another team's spend jumps on certain days while request counts and token totals look unchanged."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60199",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Counting only one side of the traffic leaves part of the bill unexplained. Another team finds its invoice a third above forecast, and the numbers don't add up."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7df7",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Now the team can tie spend to its causes. Another team's own monitor adds up everything it sees, yet billed output still ends up far higher."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef5f": [
+      {
+        "target": "6b1e9a291a78ac436febf566",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The same tokens can cost more than the budget assumed. Next, a summarizer's invoices show higher per-token prices on many requests, even though most input is cached."
+      }
+    ],
+    "6b1e9a291a78ac436febf566": [
+      {
+        "target": "6b1ee1b8c1f210081aba7df6",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team can now weigh the other option. But its expected cost looks unchanged, while a warning in the notes makes that hard to trust."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef5f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team has traced the higher per-token prices to a single cause. Elsewhere, spend jumps on certain days while request counts and token totals look the same."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c35",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team found why invoices ran above the base rate. Another team's bill, after a model change, also grows faster than traffic, and some requests now overflow."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7df6": [
+      {
+        "target": "6b1d7cf181addcdf3e580c35",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now forecasts a move from figures for the new release itself. Another team skipped that, and after its move requests overflow and bills climb faster than traffic."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60178",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "A forecast built on one small slice of the request misses what is really sent. Another service's size check wrongly rejects documents."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7df7",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The forecast now matches what the new release will bill. In another case, billed output at month end still runs far above what the monitor adds up."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf560",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now price the move. Another service switched releases and kept its old numbers, and admitted requests now fail as too long."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c35": [
+      {
+        "target": "6b1d7cf181addcdf3e580c33",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Stale budgets explained one bill that outran traffic. Here the bill also outruns traffic, but no model changed and nobody knows where the tokens go."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60178",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "A fixed rule of thumb for size would leave the budgets wrong. Elsewhere, a size guard turns away documents that go through fine when sent directly."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243ac",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has budgets rebuilt for the new model. In another trial, a size check passes the longest contracts, yet their summaries stop before the last sections."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c33": [
+      {
+        "target": "6b1c29475ec63bc1a685f345",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Side by side, a pair of requests puzzle a developer: the second reports a surprisingly large input count though no tool has run."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152438c",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now sees where the tokens go. Next, a research job is over budget because of reading cost, and cutting it must not weaken the final review."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c6",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "With usage split out, the team can see which kind of tokens costs the most. Next, output spend stays over budget and replies are as long as before."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf565",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now tie spend to each feature. Next, a monthly bill lands far above forecast, and finance wants to know which workload and token type caused it."
+      }
+    ],
+    "6b1c29475ec63bc1a685f345": [
+      {
+        "target": "6b1c29475ec63bc1a685f31a",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team knows the big count is real input. Now a long, growing conversation must still leave room for detailed answers."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7e04",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team accepts that the big block rides along on every call. Now a nightly job pays full price for the same large text again and again."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f334",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Now the team knows that big repeated blocks are real input on every request. Next, a tutoring app sees its bill climb each turn, though most of it repeats."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7df7",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team saw that a bigger bill had a real explanation. Now billed output far exceeds what the team can see in the replies."
+      }
+    ],
+    "6b1c29475ec63bc1a685f31a": [
+      {
+        "target": "6b1d7cf181addcdf3e580c26",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now keeps each single request within its size budget. A different question remains: whether many requests in the same minute will be allowed through."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6017d",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now measures the full input and keeps room for output, but tool results keep piling up. A long-running agent still has to avoid running out of room."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243ac",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team measures the full input and leaves room for output. On a newer release, counts come in low and long summaries stop early."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c26": [
+      {
+        "target": "6b1e884307f8c470f7a6017d",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Planning a long-running research agent, a developer wants to add remaining-budget notes after every call and must judge whether that step is needed."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf566",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team saw that cached input barely counts against its limits. Next, another team finds its cached-heavy requests still show higher per-token prices on invoices."
+      }
+    ],
+    "6b1e884307f8c470f7a6017d": [
+      {
+        "target": "6b1d7cf181addcdf3e580c37",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Finance compares the billing report with the invoice and finds mismatched totals on heavy refusal days, plus answers that came from a different model."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60178",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now knows the model can already see how much room it has left. Elsewhere, a size check before sending rejects documents that work fine when sent directly."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c37": [
+      {
+        "target": "6b1ee1b8c1f210081aba7df7",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The report now matches the invoice on refusal-heavy days. Elsewhere, a cost monitor reports far fewer output tokens than the invoice shows on complex requests."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7df7": [
+      {
+        "target": "6b1e9a291a78ac436febf560",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Legal cases that clear the admission check now bounce back with a prompt-too-long error, though no exhibit has changed."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c6",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team can now see what reasoning costs on hard requests and has trimmed it. Yet the output bill is still over budget, and replies are as long as before."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e8e",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Reasoning cost is now measurable, and the hard requests clearly take the most. Simple, frequent requests cost and wait more than they should, so the team must cut that safely."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c37",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The monitor now matches the bill for streamed replies. Another team's report also disagrees with its invoice, but only on days with many refused requests."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7df5",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1e9a291a78ac436febf560": [
+      {
+        "target": "6b1e884307f8c470f7a60178",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now trusts a size check made for the model it uses. Next, a different service's own size guard turns away requests that work when sent directly."
+      }
+    ],
+    "6b1e884307f8c470f7a60178": [
+      {
+        "target": "6b1ec5f1c4d1418be15243ac",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The guard now measures the real request for the new model. Another team's pre-send check also passes requests, yet its longest summaries stop before the end."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f345",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "A character ratio would leave parts of the request unmeasured. Here a developer attaches many tool definitions and sees an input count far above the prompt, suspecting a billing error."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243ac": [
+      {
+        "target": "6b1e884307f8c470f7a60178",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "A better-tuned ratio looks close on average, but another team's character-based size guard still blocks documents that go through fine when sent directly."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243a7",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1e9a291a78ac436febf56c": [
+      {
+        "target": "6b1d6e6813af21933e292e88",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Editors at a streaming service need quick topic labels on a flood of short programme descriptions, so the team must choose a model."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e76",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team has removed the delay that hit every request. Another service has analysts waiting only on the first request after a deployment or a quiet spell."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e90",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now knows that varying what each request asks for can cost it reuse. Another service changes one steering setting between stages and gets far less reuse than expected."
+      }
+    ],
+    "6b1d6e6813af21933e292e88": [
+      {
+        "target": "6b1c29475ec63bc1a685f327",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The cheap model handles the bulk, but a few hard cases may need more. Another team must cut spend without losing quality on its hardest requests."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e8e",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Picking a model is only the first step. Another team finds simple requests cost more and run slower than they should, and doesn't want a second model yet."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef7c",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Strong labels from the biggest model can still come with a bill and delays nobody planned for. Another team has accurate results that arrive far too slowly."
+      }
+    ],
+    "6b1c29475ec63bc1a685f327": [
+      {
+        "target": "6b1e9a291a78ac436febf567",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Around a retail support team's table, candidate models each win on a different measure, and the product owner declines to rank priorities."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c39",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Keeping everything on the top model leaves the bill unchanged. Another team must pick a starting model for a huge stream of short messages."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef5e",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Sorting up front worked here. Another team's agent is already mid-ticket when a tangled escalation appears, yet its reasoning falls short."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60190",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The help desk had a baseline for its hard cases. Another team must cut spend while the policy team refuses weaker appeal decisions, and a new model generation is coming."
+      }
+    ],
+    "6b1e9a291a78ac436febf567": [
+      {
+        "target": "6b1d6e6813af21933e292e8e",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team has a model that meets the bar on real tickets. Next, easy and hard requests all cost the same time and money."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c39",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Choosing by public ranking alone would give a model that is slow, costly and unproven on the team's tickets. Another team now faces that same choice for its own messages."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60190",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can pick a model from real data. Next, finance wants lower spend while the policy team refuses weaker appeal decisions."
+      }
+    ],
+    "6b1d6e6813af21933e292e8e": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef73",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team can match effort to the task, but in a support queue, fixing one ticket type hurts another and simple tickets overspend."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152438f",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now sets effort by request type, but right after each change of that setting the input bill jumps, though the text sent is the same."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7df1",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Effort now matches the task, but in a long chat the input cost climbs whenever the setting differs from the previous turn."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e88",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can trim routine cost while quality holds. Now a plain, very frequent labeling job needs fast, cheap answers."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef73": [
+      {
+        "target": "6b1d7cf181addcdf3e580c39",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Shipment-status messages pour in all day, and a logistics team splits between starting with the biggest model or whichever one leads a public leaderboard."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e8e",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Sorting tickets by type cut the cost of easy ones. Another service has the same easy-versus-hard cost split, but the team doubts it needs a second model."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c39": [
+      {
+        "target": "6b1e884307f8c470f7a60190",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows to judge a model on its own data. Next, one product mixes huge routine volume with a few hard cases, and cost and quality pull apart."
+      }
+    ],
+    "6b1e884307f8c470f7a60190": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef5e",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team split work by task family and tier. Elsewhere, mixed tickets share one mid-tier model, and hard escalations get weak reasoning without a bigger model for every ticket."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf560",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Without checks before a model change, a switch can quietly break things. Here a team switched models, and cases that were fine before now get rejected."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152438c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now matches tiers to separate kinds of work. Next is one job with two steps and a bill over budget."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef5e": [
+      {
+        "target": "6b1ec5f1c4d1418be15243a7",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Hard escalations now get stronger reasoning without raising every ticket's cost. Elsewhere, summaries miss links between sections while the bill sits near its monthly limit."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152438c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now pays for strong reasoning only where it matters. Elsewhere, an agent's bill is over budget and must come down."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243a7": [
+      {
+        "target": "6b1e884307f8c470f7a601b4",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Cutting effort to save money hurt hard documents here. Another team lowered effort on helper agents, and their answers still read well while something went missing."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243a9",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has an effort level that catches the missed obligations, but the bill still sits near the budget, so they look at where the input tokens go."
+      }
+    ],
+    "6b1e884307f8c470f7a601b4": [
+      {
+        "target": "6b1ec5f1c4d1418be15243c6",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team saw lower effort cut cost and also cut coverage. Another team lowered effort too, yet its output bill is still over budget."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243c6": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef7c",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Replies are short now and still end with a label. Another classification job is also too costly, and it is too slow for its target."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f358",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Shorter replies bring the moderation bill down. Another team's classification job is also over budget, and they must work out which part of each call drives the cost."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef7c": [
+      {
+        "target": "6b1ec5f1c4d1418be152438c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team knows a cheaper tier can fit simple work. Next, an agent is over budget, and a cheaper tier suits only part."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5b9",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Cutting the bill by waiting for results would leave the upload screen empty. Next is a job with a bill too high, where nobody needs answers right away."
+      }
+    ],
+    "6b1ec5f1c4d1418be152438c": [
+      {
+        "target": "6b1ee1b8c1f210081aba7e00",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Output tokens dominate a nightly drafting job's bill, and the team must pick a pair of changes that still give every contact a draft."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152438f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The job's reading now costs less, but another long-reading run still has input as most of its bill, with whole histories paid for again."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243a7",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now keeps the strongest tier for writing. Elsewhere, a summary job misses links between distant sections while its bill sits near budget."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7e00": [
+      {
+        "target": "6b1ee1b8c1f210081aba7df5",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Timings for complete replies from a smaller tier look better, but a booking team still can't tell whether first words appear fast enough."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7e04",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Going after repeated input would have left the output bill untouched. On the input side, the same job bills most of its tokens in full on every request."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7df5": [
+      {
+        "target": "6b1ea87d1a78ac436febf5a2",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now measures what its target names. Next, another team's smaller tier looks cheap and quick, yet conversations drag on and fewer customers call them helpful."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5a2": [],
+    "6b1c29475ec63bc1a685f334": [
+      {
+        "target": "6b1c29475ec63bc1a685f348",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The tutor's repeated start now costs less. A compliance service has a bigger version of the problem: one 180-page policy, thousands of requests a day, slow and costly."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60180",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Repeated input now costs less, but a different team's users take long breaks between turns, and most of their follow-ups come back slow and full price."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf596",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The tutoring team now pays less for the repeated start. In a long research session, though, input cost still grows with every step."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7df1",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Earlier turns are now read cheaply. Then the team starts handling some turns differently, and on those turns the savings vanish and the bill jumps."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c4",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The tutoring team saw savings from reusing the start of each request. Another team expects the same savings, but its bill stays at full price."
+      }
+    ],
+    "6b1c29475ec63bc1a685f348": [
+      {
+        "target": "6b1ec5f1c4d1418be15243a9",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now pays for the long document once, not on every request. Another pipeline asks six questions about each contract, and the bill is still mostly document text."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e76",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The policy now goes up once and is reused across cases. But right after a new version goes live, the first requests feel slow and costly."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7e04",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Ordering the pieces the other way round would leave requests just as large and costly. Another team's nightly job shows a big shared block still billed in full every time."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243a9": [
+      {
+        "target": "6b1d7cf181addcdf3e580c22",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Auditors for a multi-client software company want proof that no client's documents can surface in another's answers, while the input bill keeps climbing."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c4",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Caching only the short opening instructions would leave most of the text billed in full. Here the usage shows no cache activity at all and the bill stays high."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f348",
+        "type": "REPAIRS",
+        "answer": 4,
+        "line": "Sending the file only once does not shrink the bill if every request still counts its full text. Another service now sends one long policy thousands of times a day."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf596",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The document is now paid for once per contract. Next, an agent already reuses its setup, yet input cost still climbs with every tool call."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243ac",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c22": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef59",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has reuse planned for its common text. Next, another service sees almost no savings, though each request repeats it."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243cd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Shared content now comes before each client's own material. Next, a team serving many stores finds savings only within single stores, and input costs stay high."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef59": [
+      {
+        "target": "6b1e884307f8c470f7a60180",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now gets cache hits because the shared start stays the same. Another team's shared start never changes, yet most follow-up replies still start slowly."
+      },
+      {
+        "target": "6b1d6e6813af21933e292eae",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The prefix is now stable and reusable, but the next team sees it billed as a full write on almost every request, with no reads."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e76",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Reuse now works while traffic is steady, but after quiet stretches and releases the first analyst waits much longer than everyone after."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c22",
+        "type": "REPAIRS",
+        "answer": 4,
+        "line": "The team keeps customer details out of the reused part of each request. Next, auditors want proof that no client's documents reach another's answers."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c4",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here the usage data showed reads near zero. Another team's data shows no cache writes or reads at all, and input tokens still dominate the bill."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243cd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Moving changing details behind the stable content paid off here. Another backend has reuse only within each branch, not across all of them."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601a3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now see reuse in its usage numbers. Next, a nightly job sends thousands of documents with one long policy, and the input bill stays huge."
+      }
+    ],
+    "6b1e884307f8c470f7a60180": [
+      {
+        "target": "6b1ea87d1a78ac436febf59c",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Cache writes appear on nearly every request and reads almost never, while an outdoor retailer's monthly bill climbs sharply after a redesign."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e76",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Replies now land on a warm entry, but quiet stretches still leave nothing ready. Another team's analysts wait noticeably on the first request each time."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef59",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now tell when slow gaps cause misses. Another service shows almost no cache reads even though its requests repeat the same long content."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7df2",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The case file now stays warm between lawyer replies. Another team's customers also pause mid-chat, and their returning turns pay for the whole history again."
+      }
+    ],
+    "6b1ea87d1a78ac436febf59c": [
+      {
+        "target": "6b1ee1b8c1f210081aba7e04",
+        "type": "NEXT",
+        "answer": null,
+        "line": "In a nightly drafting run, the catalog and tone guide make up most of the input yet are billed as uncached on every request."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7df2",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The prompt now reads cheaply from the cache. Another team's customers pause mid-chat, and the next turn is billed in full again."
+      },
+      {
+        "target": "6b1d6e6813af21933e292eae",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Writes on every request and no reads pointed to the prompt itself. Another team sees the same billing pattern with a prompt that never changes."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243cd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The stable text now sits ahead of the changing line and gets reused. Another team has shared instructions across many stores, yet savings show up only within each store."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a2",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7e04": [
+      {
+        "target": "6b1ec5f1c4d1418be15243cd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Another team shares long instructions across many stores, yet repeat savings show up only among requests from the same store. The bill stays high."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf59c",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "A different team's bill jumped after a redesign. Their usage data shows new cache entries written on nearly every request and almost none ever reused."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7e00",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243cd": [
+      {
+        "target": "6b1ec5f1c4d1418be15243c4",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Reads now work across stores. Another team's long repeated text shows no cache writes and no cache reads on any request, and the input bill stays high."
+      },
+      {
+        "target": "6b1d6e6813af21933e292eae",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Every store now shares one stored copy. Another team's analysts send questions ten to twenty minutes apart, and their bill shows no savings."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef59",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Leaving the store details at the front would keep every store writing its own copy. Another job repeats long shared text, yet its cache reads sit near zero."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152438f",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "All stores now read the same stored prefix. A research job shows a subtler version: after some changes mid-session, nearly the whole history gets written again."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243c4": [
+      {
+        "target": "6b1ea87d1a78ac436febf596",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows where a cache marker must sit to cover the text. Another job resends a growing pile of earlier material, and its bill climbs each step."
+      },
+      {
+        "target": "6b1d6e6813af21933e292eae",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The long guidelines are now cached and cheap to read. But requests arrive spread through the day, and the bill shows the long text paid for again and again."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243cd",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Here a company with many stores sends the same long instructions to all of them, yet savings show up only among requests from a single store."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c6",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1ea87d1a78ac436febf596": [
+      {
+        "target": "6b1ee1b8c1f210081aba7df2",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Earlier case texts now come back cheap, but when work stalls for a while, the next request bills the whole history at the high price again."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152438f",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now reads earlier papers from cache, but once it varies how much reasoning each step gets, whole histories get billed as new."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601b3",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "History is read from cache on most turns, yet after some busy turns the whole history is billed as new, though nothing was paused."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e79",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Queued bulk processing would leave each step waiting and memos late. Elsewhere, a job with no one waiting asks how to cut its cost."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7df2": [
+      {
+        "target": "6b1e884307f8c470f7a601b3",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Cache reads dropped to zero after a pause. Another team sees the same drop with no pause at all, only after unusually busy turns."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7df1",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The history is rewritten after a pause here. Another chat backend rewrites it even on quick turns, whenever a certain per-turn setting changes."
+      }
+    ],
+    "6b1e884307f8c470f7a601b3": [
+      {
+        "target": "6b1d6e6813af21933e292eae",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The history now reads from the cache again. Another assistant also shows zero cache reads and a full write on nearly every request, with no long interleaved turns."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf596",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Caching only the fixed opening of each request leaves the growing conversation billed again every time. Another agent now shows input dominating its cost while cache reads stay flat."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152438f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The breakpoint now reaches the earlier write. Another agent's breakpoint follows its newest result, yet some requests still rewrite almost the whole history and read nothing."
+      }
+    ],
+    "6b1d6e6813af21933e292eae": [
+      {
+        "target": "6b1d6e6813af21933e292e76",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The prefix now lasts through the working day, but the first request after a long quiet stretch still drags. Analysts at another team complain about that wait."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf59c",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Writes on nearly every request with no reads can have more than one source. A shopping assistant's bill jumped after a redesign and shows the same pattern."
+      }
+    ],
+    "6b1d6e6813af21933e292e76": [
+      {
+        "target": "6b1d6e6813af21933e292e90",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Reading cache metrics from a long conversation, a service owner finds history reads far below expectation though tools and system prompt never change."
+      },
+      {
+        "target": "6b1d6e6813af21933e292eae",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The cache is now warm before users arrive. Another team's cache keeps going cold between requests, and they only see it in billing data."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60180",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The first request after a quiet spell no longer stalls. Elsewhere, slow starts hit most follow-ups in ongoing conversations, not just the first one."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf56c",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The first request after a quiet period now starts quickly. Another team sees a wait before generation on every request, not only after idle time."
+      }
+    ],
+    "6b1d6e6813af21933e292e90": [
+      {
+        "target": "6b1ec5f1c4d1418be152438f",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's steering no longer breaks the cached history. A research agent changes a different setting between reading and writing, and each switch rewrites nearly all its history."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef59",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's cache reads are back, with tools and prompt untouched. Another service repeats the same long content on every request, yet its cache reads stay near zero."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7df1",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's history is now read from cache again. Another chat backend varies a different per-turn setting, and its input bill jumps whenever that setting changes."
+      }
+    ],
+    "6b1ec5f1c4d1418be152438f": [
+      {
+        "target": "6b1ee1b8c1f210081aba7df1",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Whenever the effort value differs from the previous turn, a travel assistant's team watches most of the history billed as a cache write."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf596",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Reads of earlier paper text are working again. Another research agent shows cache reads stuck low and flat while regular input tokens grow with every tool call."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152438c",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7df1": [
+      {
+        "target": "6b1ee1b8c1f210081aba7df2",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Quick turns now read the history from the cache. Customers who stop to compare options for a while come back to a turn that pays for everything again."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7df6",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef5b": [
+      {
+        "target": "6b1e9a291a78ac436febf563",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Weeks after submission, auditors ask for quarterly review results, but the batches are still listed and their results can no longer be downloaded."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf563",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Leaving finished results sitting until someone needs them is risky. Another team did that, and when auditors asked weeks later, the work was listed but couldn't be fetched."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf55a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has its finished reviews. When money returns, it must rerun only the unfinished ones and match every result to its document without paying twice."
+      }
+    ],
+    "6b1e9a291a78ac436febf563": [
+      {
+        "target": "6b1d6e6813af21933e292e79",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Every Sunday a publisher must pull catalog fields from archived descriptions, choosing an approach where cost matters and speed does not."
+      }
+    ],
+    "6b1d6e6813af21933e292e79": [
+      {
+        "target": "6b1ea87d1a78ac436febf5b9",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has seen where non-urgent work saves money. Now an hourly job's bill is too high, and the prompt and model can't change."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7e05",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The bulk run now finishes at a lower price, but a job that files each result by where it appears ends up with drafts on the wrong contacts."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf55a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The bulk run is cheap, but a batch can end with finished, failed and timed-out items mixed together, and the team must decide what to redo."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e88",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team saved money on a job that could wait until morning. Now a similar mountain of items must be labeled within a second each, with cost still tight."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b7",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows how to cut the cost of work nobody is waiting on. Next, one script serves both live users and a nightly run that drives the bill."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601a3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team found the cheaper route for bulk work nobody waits on. Next, a nightly job shares one long policy across thousands of documents."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5b9": [
+      {
+        "target": "6b1e884307f8c470f7a601a3",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team cut cost where every request's text was different. Now a nightly job repeats one huge policy in every request, and the input bill is still enormous."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7e05",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The hourly job now runs in batches at lower cost. When the answers come back, some end up stored against the wrong item."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b7",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Half price works when nobody waits for results. Another team's script serves people watching live and also a nightly run, and one of the two drives the bill."
+      }
+    ],
+    "6b1e884307f8c470f7a601a3": [
+      {
+        "target": "6b1c29475ec63bc1a685f358",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has cut one nightly bill with two savings. Now a far bigger run has a repeated block and a looser deadline."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf55a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The nightly job is now cheaper, but results come back in a mixed state. The team must match each outcome to its document and decide what to resend."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5b9",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "A repeated block was the main cost there. Now another recurring job has a big bill, but most of what it pays for differs in every request."
+      }
+    ],
+    "6b1c29475ec63bc1a685f358": [
+      {
+        "target": "6b1ec5f1c4d1418be15243b7",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Most of an analytics firm's spend traces to a nightly job, while members at the command line still expect drafts instantly."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5b9",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team cut a bulk bill by reusing a cached shared block. Next, an hourly job's bill is also too high."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7e04",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has the nightly run batched with its shared block marked. Next is a similar job where most input tokens are still billed in full on every request."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243b7": [
+      {
+        "target": "6b1ee1b8c1f210081aba7e05",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The nightly job now runs at the lower price, but in the morning some drafts turn up on the wrong people."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf55a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The nightly job is cheaper now, but some requests come back failed or lapsed, and the team must decide what to send again."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f358",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "That nightly bill is sorted. Another team's nightly run repeats one long identical block before each short document, and its cost needs a different look."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7e05": [
+      {
+        "target": "6b1e9a291a78ac436febf55a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Every draft now lands on the right contact. But some requests in a night's run fail or never finish, and the team must decide which to send again."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7e04",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1e9a291a78ac436febf55a": [
+      {
+        "target": "6b1ee1b8c1f210081aba7e05",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Pairing results with items by their place in the file would put analyses on the wrong records, and nobody would notice. Another team's drafts show this."
+      }
+    ]
+  },
+  "hashes": {
+    "6b1d6e6813af21933e292e79": "f3c2d94970c9a806",
+    "6b1ea87d1a78ac436febf5b9": "ae6975449d5a41a2",
+    "6b1ec5f1c4d1418be15243b7": "b83614b7ae3a7b8c",
+    "6b1e884307f8c470f7a601a3": "83d03cbe6315bb24",
+    "6b1c29475ec63bc1a685f358": "885210670d9d02b0",
+    "6b1ee1b8c1f210081aba7e05": "620e51f5008cba1f",
+    "6b1e9a291a78ac436febf55a": "49336c4566adf0bb",
+    "6b1c38fe4d57ee71a269ef5b": "044e4f3f66075190",
+    "6b1e9a291a78ac436febf563": "090c466e04c5b61d",
+    "6b1c29475ec63bc1a685f334": "c4005d6c8e5b6519",
+    "6b1c29475ec63bc1a685f348": "13d25e8090509be4",
+    "6b1ec5f1c4d1418be15243a9": "74c7511a0d881797",
+    "6b1ec5f1c4d1418be15243c4": "3870c4501643444f",
+    "6b1ea87d1a78ac436febf59c": "647a6c9fb63b331c",
+    "6b1c38fe4d57ee71a269ef59": "3646a2ba21be7510",
+    "6b1ec5f1c4d1418be15243cd": "b83c575705f3c9bd",
+    "6b1ee1b8c1f210081aba7e04": "1ef96309b92910c6",
+    "6b1d7cf181addcdf3e580c22": "47097ca3e88e64ce",
+    "6b1ea87d1a78ac436febf596": "f8392d78013d87f7",
+    "6b1e884307f8c470f7a601b3": "48aff75b9f5d64f1",
+    "6b1d6e6813af21933e292eae": "bb01d5be5d61e121",
+    "6b1e884307f8c470f7a60180": "6f98c2ca59154642",
+    "6b1ee1b8c1f210081aba7df2": "805677c3fd38f62c",
+    "6b1d6e6813af21933e292e76": "554d0e68274b67ec",
+    "6b1d6e6813af21933e292e90": "2949bc729da2b9ac",
+    "6b1ec5f1c4d1418be152438f": "91a7bf54f5d90a00",
+    "6b1ee1b8c1f210081aba7df1": "d9fd6b90cb39dae0",
+    "6b1e884307f8c470f7a60178": "bfffdef962c9d96b",
+    "6b1c29475ec63bc1a685f31a": "552bbfb2facd238a",
+    "6b1c29475ec63bc1a685f345": "4d5d7588d4aff862",
+    "6b1d7cf181addcdf3e580c35": "f712f26f62e76bf3",
+    "6b1e9a291a78ac436febf560": "c89a0299fe29f053",
+    "6b1ec5f1c4d1418be15243ac": "3400fdb8d87f6e72",
+    "6b1ee1b8c1f210081aba7df6": "dc94fa800c2e83ca",
+    "6b1e884307f8c470f7a60199": "0e4d1fb1fc78e5ed",
+    "6b1ee1b8c1f210081aba7df7": "49287141a3d57eaf",
+    "6b1d7cf181addcdf3e580c37": "f8e89c973bf7bf17",
+    "6b1e9a291a78ac436febf565": "c3120af8c2b59ecb",
+    "6b1c38fe4d57ee71a269ef5f": "52d9af09d4b43976",
+    "6b1e9a291a78ac436febf566": "581a4f5a98bf61e2",
+    "6b1d7cf181addcdf3e580c33": "ed46f66816624b51",
+    "6b1d7cf181addcdf3e580c26": "5c0da3ac5ef57a64",
+    "6b1e884307f8c470f7a6017d": "1fc09ebf27d914a1",
+    "6b1d7cf181addcdf3e580c39": "36a5ae8abc1bde23",
+    "6b1c38fe4d57ee71a269ef7c": "86ad0b0c918a9588",
+    "6b1d6e6813af21933e292e88": "afe85d2e02aece6b",
+    "6b1e9a291a78ac436febf567": "8b045869a1e58abd",
+    "6b1e884307f8c470f7a60190": "4d7de87d900f0e2e",
+    "6b1c29475ec63bc1a685f327": "553f861dd258ac44",
+    "6b1c38fe4d57ee71a269ef73": "09e8d2b788784b8d",
+    "6b1ec5f1c4d1418be152438c": "247159d941f9e9b0",
+    "6b1c38fe4d57ee71a269ef5e": "f9abcaf2061f0775",
+    "6b1d6e6813af21933e292e8e": "20e8ae58b63c3c09",
+    "6b1ec5f1c4d1418be15243a7": "84d0951a35ce011d",
+    "6b1e884307f8c470f7a601b4": "ac4308c5f53d80d1",
+    "6b1ee1b8c1f210081aba7e00": "da3e931dda1daa2b",
+    "6b1ec5f1c4d1418be15243c6": "06184e85859963ea",
+    "6b1ea87d1a78ac436febf5a2": "d0b6838a6f6d9f39",
+    "6b1ee1b8c1f210081aba7df5": "4456a7eab962c1e7",
+    "6b1e9a291a78ac436febf56c": "0ee517a04d26a688"
+  }
+}

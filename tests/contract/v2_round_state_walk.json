@@ -407,5 +407,22 @@
       "station": "api-keys-leak",
       "station_title": "API keys leak into requests"
     }
-  ]
+  ],
+  "campaign": {
+    "key": "",
+    "title": "",
+    "goal": "",
+    "opening": "",
+    "meter": {
+      "name": "",
+      "levels": []
+    },
+    "acts": [],
+    "finished": false,
+    "endings": {
+      "good": "",
+      "mixed": "",
+      "bad": ""
+    }
+  }
 }

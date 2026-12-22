@@ -91,6 +91,20 @@ def relations(vault: str | Path) -> dict | None:
     return {side: [e for e in data.get(side) or [] if isinstance(e, dict)] for side in ("hubs", "objectives")}
 
 
+def question_links(vault: str | Path) -> dict:
+    """The links between questions, `links` and `dropped` (`link_records.links_of`), as the
+    last export wrote them; both empty without one."""
+    data = _read(Path(vault) / "raw" / "_question_links.json")
+    data = data if isinstance(data, dict) else {}
+    return {k: [e for e in data.get(k) or [] if isinstance(e, dict)] for k in ("links", "dropped")}
+
+
+def campaigns(vault: str | Path) -> list[dict]:
+    """The campaigns the game plays (`link_records.campaign_of`), from the last export."""
+    data = _read(Path(vault) / "raw" / "_campaigns.json")
+    return [c for c in (data if isinstance(data, dict) else {}).get("campaigns") or [] if isinstance(c, dict)]
+
+
 def graph_inputs(vault: str | Path, reviewed_only: bool = False) -> GraphInputs:
     """The graph's inputs from the vault (see the module docstring)."""
     vault = Path(vault)
@@ -135,5 +149,6 @@ def graph_inputs(vault: str | Path, reviewed_only: bool = False) -> GraphInputs:
         entities=entities,
         objective_titles=objective_titles,
         relations=relations(vault),
+        question_links=question_links(vault)["links"],
         reviewed_only=reviewed_only,
     )

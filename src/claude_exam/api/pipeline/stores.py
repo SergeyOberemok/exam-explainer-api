@@ -10,6 +10,7 @@ from claude_exam.api.findings.repository import (
     QuestionFindingsRepository,
 )
 from claude_exam.api.pipeline.records import (
+    CaseRepository,
     DecompositionRepository,
     GameQuestionRepository,
     ObjectivesRepository,
@@ -36,6 +37,8 @@ class Stores(NamedTuple):
     # The vault's capability map, which places developer questions in their chapters
     # (None: none read, so they get no chapter).
     capability_map: CapabilityMapRepository | None = None
+    # `question_case`, each question's inputs and outputs (`case.py`).
+    case: CaseRepository | None = None
 
     @classmethod
     def from_db(cls, db) -> "Stores":
@@ -50,6 +53,7 @@ class Stores(NamedTuple):
             EntityCatalogRepository(db[collections.ENTITY_CATALOG]),
             ProblemRepository(db[collections.PROBLEMS]),
             CapabilityMapRepository(db[collections.CAPABILITY_MAP]),
+            CaseRepository(db[collections.CASE]),
         )
 
     @property
@@ -63,4 +67,5 @@ class Stores(NamedTuple):
             self.entity_catalog,
             self.problems,
             self.capability_map,
+            self.case,
         )

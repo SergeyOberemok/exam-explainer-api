@@ -1,0 +1,32 @@
+{
+  "key": "security",
+  "title": "The Locked Door",
+  "goal": "Get the support agent through the door.",
+  "opening": "Nothing answers this morning.",
+  "meter": {
+    "name": "Trust",
+    "levels": [
+      "Full",
+      "Good",
+      "Shaky",
+      "Low",
+      "Gone"
+    ]
+  },
+  "acts": [
+    {
+      "station": "api-keys-leak",
+      "title": "Knocking",
+      "intro": "The first call fails.",
+      "finished": true,
+      "outro": "The door opens for the right header.",
+      "bridge": ""
+    }
+  ],
+  "finished": true,
+  "endings": {
+    "good": "Every call is let in.",
+    "mixed": "Most calls are let in.",
+    "bad": "The door stays shut."
+  }
+}

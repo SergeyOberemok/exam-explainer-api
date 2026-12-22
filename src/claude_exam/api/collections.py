@@ -12,6 +12,9 @@ EXAMINATION = "examination"
 OBJECTIVES = "question_objectives"
 STORY = "question_story"
 DECOMPOSITION = "question_decomposition"
+CASE = "question_case"
+QUESTION_LINKS = "question_links"
+CAMPAIGNS = "campaigns"
 # The composed game documents (`compose.py`; the game reads them through `CardRepository`).
 GAME_QUESTION = "game_question"
 # Game rounds (`RoundRepository`, expire 30 days after they were last played).

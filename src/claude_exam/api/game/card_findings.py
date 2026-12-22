@@ -29,6 +29,7 @@ station's tier.
 from dataclasses import dataclass, field
 
 from claude_exam.api.findings.repository import (
+    CampaignRepository,
     CapabilityMapRepository,
     KnowledgeRelationRepository,
     ProblemColourRepository,
@@ -107,12 +108,20 @@ class CardFindings:
         colours: ProblemColourRepository | None = None,
         capability_map: CapabilityMapRepository | None = None,
         relations: KnowledgeRelationRepository | None = None,
+        campaigns: CampaignRepository | None = None,
     ) -> None:
         self.problems = problems
         self.findings = findings
         self.colours = colours
         self.capability_map = capability_map
         self.relations = relations
+        self.campaigns = campaigns
+
+    async def load_campaign(self, domain: str, kind: str) -> dict | None:
+        """The approved campaign of a map domain in one exam (`CampaignRepository`), None
+        without one. It holds after-answer texts: `card_service.campaign_view` decides
+        what a round may see of it."""
+        return await self.campaigns.get(domain, kind) if self.campaigns is not None else None
 
     async def load_map(self) -> dict | None:
         """The stored capability map (`CapabilityMapRepository`), None without one."""

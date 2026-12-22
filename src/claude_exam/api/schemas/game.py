@@ -57,6 +57,10 @@ class GameRoundRequest(BaseModel):
     # route walk sends each question's chapter and station (`walk` on the round, its
     # batches and its state).
     walk: Literal["", "story", "route"] = ""
+    # With a route walk of a `domain` in one exam (`kind`): play that domain's campaign,
+    # when it has one: its own order, act by act, the frame texts (`campaign` on the round
+    # and its state) and `doors` with each scored answer. Without one it changes nothing.
+    campaign: bool = False
     # A problem key (`GET /v2/game/problems`) or a vault tag (`GET /v2/game/tags`): only
     # the questions the vault's last pushed pass lists under it.
     problem: str = Field(default="", max_length=100)
@@ -591,6 +595,60 @@ class GameWalkStep(BaseModel):
     station_title: str = ""
 
 
+class GameCampaignMeter(BaseModel):
+    """What the campaign's goal hangs on. A right answer moves it a level up (towards the
+    first), a wrong one a level down; the client counts it from the answers."""
+
+    name: str = ""
+    levels: list[str] = []
+
+
+class GameCampaignAct(BaseModel):
+    # The problem key the act's questions are walked under (`GameWalkStep.station`).
+    station: str
+    title: str
+    # "" until the act before is finished.
+    intro: str = ""
+    # Every question of the act that the round holds is scored. Only then do `outro`
+    # (what it taught) and `bridge` (the line into the next act) come.
+    finished: bool = False
+    outro: str = ""
+    bridge: str = ""
+
+
+class GameCampaignEndings(BaseModel):
+    good: str = ""
+    mixed: str = ""
+    bad: str = ""
+
+
+class GameCampaign(BaseModel):
+    """The story around a campaign round, as far as the round has come: a text that tells
+    what an act taught comes only once its questions are scored. `key` is "" for a round
+    without a campaign."""
+
+    key: str = ""
+    title: str = ""
+    goal: str = ""
+    opening: str = ""
+    meter: GameCampaignMeter = GameCampaignMeter()
+    acts: list[GameCampaignAct] = []
+    # The whole board is scored: the endings are there, and the meter picks one.
+    finished: bool = False
+    endings: GameCampaignEndings = GameCampaignEndings()
+
+
+class GameDoor(BaseModel):
+    """A question a player may go on to from a scored one, with the line that takes them
+    there. The line never gives that question away; the target may not be on the board."""
+
+    question_id: str
+    # NEXT (the next of the path, unrelated), LEADS_TO, REPAIRS (the mistake just made),
+    # CONTRASTS_WITH, DEEPENS or SAME_CASE.
+    type: str
+    line: str
+
+
 class GameCardRound(BaseModel):
     round_id: str
     items: list[GameCard]
@@ -600,6 +658,7 @@ class GameCardRound(BaseModel):
     secret_ids: list[str] = []
     # A route walk's place of each item, in the items' order; [] for any other round.
     walk: list[GameWalkStep] = []
+    campaign: GameCampaign = GameCampaign()
 
 
 class GameCardBatch(BaseModel):
@@ -661,6 +720,9 @@ class GameCardAnswerResult(BaseModel):
     # The question's `pattern/*` tags (its shape: "pattern/near-twin", ...), as the round
     # entry holds them; [] before scoring. The card carries them already, as `patterns`.
     patterns: list[str] = []
+    # A campaign round: where to go from here, the next question of the path first; a
+    # REPAIRS door only for the wrong answer it is about. [] before scoring.
+    doors: list[GameDoor] = []
 
 
 class GameRoundEliminated(BaseModel):
@@ -734,3 +796,4 @@ class GameRoundState(BaseModel):
     remaining: int
     # A route walk's place of each item (as the round stored it); [] otherwise.
     walk: list[GameWalkStep] = []
+    campaign: GameCampaign = GameCampaign()

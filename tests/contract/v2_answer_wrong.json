@@ -210,5 +210,6 @@
   "patterns": [
     "pattern/near-twin",
     "pattern/partial"
-  ]
+  ],
+  "doors": []
 }

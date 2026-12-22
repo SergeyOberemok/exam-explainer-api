@@ -11,7 +11,8 @@ themselves last, so a run cut short can simply be run again.
 
 Not touched: the curated `problems`, `capability_map` and `problem_colours` (the next vault
 pass and push rewrite them; until then a hub may list ids that are gone, which the game
-counts as 0 served), the job history and the game rounds (a round already skips a question
+counts as 0 served), the curated `campaigns` (the game skips the places and doors of a
+question that is gone; load the campaign file again to drop them), the job history and the game rounds (a round already skips a question
 that is gone, and rounds expire).
 
 Without `--yes` it only prints what it would delete. A source that matches no question is
@@ -34,6 +35,8 @@ BY_QUESTION = (
     collections.OBJECTIVES,
     collections.STORY,
     collections.DECOMPOSITION,
+    collections.CASE,
+    collections.QUESTION_LINKS,
     collections.GAME_QUESTION,
     collections.QUESTION_FINDINGS,
     collections.LEARNED,

@@ -122,6 +122,12 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
         (collections.STORY, [("scenario", 1), ("stage", 1), ("order", 1)], {}),
         # One decomposition record per question; makes its upsert race-safe.
         (collections.DECOMPOSITION, "question_id", {"unique": True}),
+        # One case record per question; makes its upsert race-safe.
+        (collections.CASE, "question_id", {"unique": True}),
+        # One campaign per map domain and exam (`scripts/load_campaign.py`).
+        (collections.CAMPAIGNS, [("domain", 1), ("kind", 1)], {"unique": True}),
+        # One reply per question, direction and round (`scripts/link_questions.py`).
+        (collections.QUESTION_LINKS, [("question_id", 1), ("direction", 1), ("round", 1)], {"unique": True}),
         # Game endpoints filter by these fields; avoids collection scans.
         (collections.EXAMINATION, [("section", 1), ("assessment_type", 1)], {}),
         # Weighted text index behind /search (a collection allows only one).

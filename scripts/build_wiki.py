@@ -71,6 +71,13 @@ RELATION_WORDS = {
 }
 
 
+# How a question's link reads from its source.
+LINK_WORDS = {
+    "NEXT": "Goes on to (unrelated)", "LEADS_TO": "Its fix exposes", "REPAIRS": "The mistake shows up in",
+    "CONTRASTS_WITH": "Looks alike, but isn't", "DEEPENS": "Harder version", "SAME_CASE": "Same company, next problem",
+}
+
+
 def _summary(d, limit=110):
     text = re.sub(r"\s+", " ", ((d.get("game") or {}).get("ask") or d["stem"]).strip())
     return qlib.md(text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…")
@@ -78,7 +85,8 @@ def _summary(d, limit=110):
 
 class Wiki:
     def __init__(self, vault, catalog, records, notes, problems=(), capability_map=None, hexes=None,
-                 entities=None, relations=None):
+                 entities=None, relations=None, campaigns=(), links=()):
+        self.campaigns, self.links = list(campaigns), list(links)  # raw/_campaigns.json, raw/_question_links.json
         self.vault, self.catalog, self.records = vault, catalog, records
         self.relations = relations or {"hubs": [], "objectives": []}  # qlib.load_relations
         self.entities = entities  # qlib.load_entities, or None
@@ -298,6 +306,51 @@ class Wiki:
             props = {"type": "problem", "questions": len(members)}
             self.add(os.path.join(qlib.PROBLEMS_DIR, f"{p['title']}.md").replace(os.sep, "/"), props, p["title"], lines)
 
+    def campaign_pages(self):
+        """One page per campaign: its path act by act, and for each question its inputs and
+        outputs, the links out of it with reason and line, and where it is reached from. The
+        questions' own notes hold no links to each other, so the hubs stay the clusters."""
+        for c in self.campaigns:
+            order = [(a, i) for a in c["acts"] for i in a["question_ids"] if i in self.by_id]
+            at = {i: n for n, (_, i) in enumerate(order, 1)}
+            name = lambda i: f"{at[i]}. {self.q(self.by_id[i])}" if i in at else (  # noqa: E731
+                self.q(self.by_id[i]) if i in self.by_id else f"`{i}`")
+            lines = [f"**Goal:** {qlib.md(c['goal'])}", "", f"> {qlib.md(c['opening'])}", "",
+                     f"**{c['meter']['name']}:** {' · '.join(c['meter']['levels'])} (a right answer moves it left, a wrong one right)",
+                     "", "Read this to see why the game offers a door: the link's reason and line, and the case at each end."]
+            for n, a in enumerate(c["acts"], 1):
+                lines += ["", f"## Act {n}: {a['title']}", f"Problem: {self.hub_titles.get(a['hub'], a['hub'])}", "",
+                          f"> [!abstract] Intro\n> {qlib.md(a['intro'])}", "", f"> [!quote] Outro\n> {qlib.md(a['outro'])}"]
+                for i in a["question_ids"]:
+                    if i in at:
+                        lines += self.campaign_question(i, at, name)
+                if n <= len(c["bridges"]):
+                    lines += ["", f"**Bridge to act {n + 1}:** {qlib.md(c['bridges'][n - 1])}"]
+            lines += ["", "## Endings", *(f"- **{k}**: {qlib.md(t)}" for k, t in c["endings"].items())]
+            props = {"type": "campaign", "domain": c["domain"], "exam": c["kind"], "questions": len(order)}
+            self.add(f"Wiki/Campaigns/{qlib.page_name(c['title'])}.md", props, c["title"], lines)
+
+    def campaign_question(self, i, at, name):
+        d = self.by_id[i]
+        lines = ["", f"### {at[i]}. {self.notes.get(i, i)}", f"{self.q(d)} · `{i}`"]
+        case = d.get("case") or {}
+        for field, label in (("starts_from", "Starts from"), ("symptom", "Seen"), ("cause", "Cause"),
+                             ("fixed", "Fixed"), ("leaves_open", "Leaves open")):
+            if case.get(field):
+                lines.append(f"- **{label}:** {qlib.md(case[field])}")
+        lines += [f"- **If {w['answer']}:** {qlib.md(w['then'])}" for w in case.get("if_wrong") or []]
+        out = sorted((e for e in self.links if e["source"] == i), key=lambda e: at.get(e["target"], 0) != at[i] + 1)
+        for e in out:
+            answer = f" (after answer {e['answer']})" if e.get("answer") else ""
+            lines += [f"- → **{LINK_WORDS.get(e['type'], e['type'])}**{answer} {name(e['target'])}",
+                      f"    - line: {qlib.md(e['line'])}"]
+            if e.get("why"):
+                lines.append(f"    - why: {qlib.md(e['why'])}")
+        into = [name(e["source"]) for e in self.links if e["target"] == i]
+        if into:
+            lines.append("- ← Reached from " + ", ".join(into))
+        return lines
+
     # --- the entity catalog ------------------------------------------------------------
 
     def drawn_as(self):
@@ -504,6 +557,9 @@ class Wiki:
             for p in self.problem_defs:
                 n = sum(1 for i in p["questions"] if i in self.by_id)
                 lines.append(f"- [[{p['title']}]] ({n} questions)" + (f": {p['summary']}" if p["summary"] else ""))
+        if self.campaigns:
+            lines += ["", "## Campaigns", "A section of the bank played as one story, with the links between its questions:"]
+            lines += [f"- {qlib.link(c['title'])} ({c['domain']}, {c['kind']}): {c['goal']}" for c in self.campaigns]
         lines += self.entity_index_lines()
         lines += ["", "## Overviews", "- [[Misconceptions]]: every misconception, the most frequent confusions",
                   "- [[Questions.base]]: all question notes as a table (by chapter, stage, difficulty, status)"]
@@ -533,6 +589,7 @@ class Wiki:
         self.objective_pages()
         self.misconceptions()
         self.problems()
+        self.campaign_pages()
         self.capability_page()
         self.entity_pages()
         self.index()
@@ -626,6 +683,15 @@ def raw_hexes(vault):
             if isinstance(p, dict) and isinstance(p.get("key"), str) and isinstance(p.get("hex"), str) and p["hex"]}
 
 
+def raw_list(vault, name, key):
+    """The list `key` of an exported file ([] without the file)."""
+    path = os.path.join(vault, "raw", name)
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8-sig") as fh:
+        return json.load(fh)[key]
+
+
 def pushed_synthesis(raw, problem):
     """The synthesis the last push stored for `problem` (by key, else by title), or ""."""
     for r in raw:
@@ -708,7 +774,8 @@ def main():
         relations = raw_relations  # what the restore would write
     problem_errors += relation_errors
 
-    wiki = Wiki(vault, catalog, records, notes, problems, capability_map, raw_hexes(vault), entities, relations)
+    wiki = Wiki(vault, catalog, records, notes, problems, capability_map, raw_hexes(vault), entities, relations,
+                raw_list(vault, "_campaigns.json", "campaigns"), raw_list(vault, "_question_links.json", "links"))
     pages = wiki.build()
     problem_errors += wiki.errors
     if problem_errors:
@@ -735,6 +802,10 @@ def main():
         rel = f"{qlib.ENTITIES_DIR}/{f}".replace(os.sep, "/")
         if f.endswith(".md") and rel not in pages:
             print(f"STALE  {rel} (no longer in {qlib.ENTITIES_REL}; delete it or add it back)")
+    folder = os.path.join(vault, "Wiki", "Campaigns")
+    for f in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if f.endswith(".md") and f"Wiki/Campaigns/{f}" not in pages:
+            print(f"STALE  Wiki/Campaigns/{f} (no such campaign in raw/_campaigns.json; delete it)")
     for d in wiki.ungrouped():
         print(f"UNGROUPED  {notes.get(d['id'], d['id'])}")
     for title in wiki.unmapped:

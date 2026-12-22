@@ -13,6 +13,7 @@ from claude_exam.api.findings.repository import (
 )
 from claude_exam.api.pipeline.errors import MissingInput
 from claude_exam.api.pipeline.records import (
+    CaseRepository,
     Records,
     DecompositionRepository,
     GameQuestionRepository,
@@ -35,6 +36,7 @@ class QuestionRecords:
         entity_catalog: EntityCatalogRepository,
         problems: ProblemRepository | None = None,
         capability_map: CapabilityMapRepository | None = None,
+        case: CaseRepository | None = None,
     ) -> None:
         self.objectives = objectives
         self.story = story
@@ -44,6 +46,7 @@ class QuestionRecords:
         self.entity_catalog = entity_catalog
         self.problems = problems
         self.capability_map = capability_map
+        self.case = case
 
     async def load(self, question_id: str) -> Records:
         """The question's stored records (None where it has none)."""
@@ -58,6 +61,7 @@ class QuestionRecords:
             problems=await self.problems.with_question(question_id) if self.problems else None,
             title=((await self.findings.get(question_id)) or {}).get("title"),
             capability_map=await self.capability_map.get() if self.capability_map else None,
+            case=await self.case.get(question_id) if self.case else None,
         )
 
     async def decomposition_record(self, question_id: str) -> DecompositionRecord:

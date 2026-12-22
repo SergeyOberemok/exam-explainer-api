@@ -101,6 +101,9 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
     "objectives": ("objectives",),
     "story": ("story", "beat"),
     "beat": ("beat",),
+    # The inputs and outputs of a question (`case.py`). A mode of its own, not in "full"
+    # while the question links are a pilot (2026-12-22): nothing the game serves reads it.
+    "case": ("case",),
     # The frame (key-free: the beat and the place in the story, `frame.py`), then the
     # game document. It replaces the story and beat steps, switched off since 2026-12-20.
     "frame": ("frame", "compose"),

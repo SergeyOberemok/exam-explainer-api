@@ -4,5 +4,22 @@
   "total": 0,
   "fifty_fifty_charges": 3,
   "secret_ids": [],
-  "walk": []
+  "walk": [],
+  "campaign": {
+    "key": "",
+    "title": "",
+    "goal": "",
+    "opening": "",
+    "meter": {
+      "name": "",
+      "levels": []
+    },
+    "acts": [],
+    "finished": false,
+    "endings": {
+      "good": "",
+      "mixed": "",
+      "bad": ""
+    }
+  }
 }

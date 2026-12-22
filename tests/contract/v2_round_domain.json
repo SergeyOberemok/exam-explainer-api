@@ -393,5 +393,22 @@
   "secret_ids": [
     "65f0000000000000000000a1"
   ],
-  "walk": []
+  "walk": [],
+  "campaign": {
+    "key": "",
+    "title": "",
+    "goal": "",
+    "opening": "",
+    "meter": {
+      "name": "",
+      "levels": []
+    },
+    "acts": [],
+    "finished": false,
+    "endings": {
+      "good": "",
+      "mixed": "",
+      "bad": ""
+    }
+  }
 }

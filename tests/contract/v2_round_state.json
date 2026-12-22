@@ -603,7 +603,8 @@
       "patterns": [
         "pattern/near-twin",
         "pattern/partial"
-      ]
+      ],
+      "doors": []
     }
   ],
   "picks": [],
@@ -625,5 +626,22 @@
   "revealed": [],
   "reveal_remaining": 1,
   "remaining": 0,
-  "walk": []
+  "walk": [],
+  "campaign": {
+    "key": "",
+    "title": "",
+    "goal": "",
+    "opening": "",
+    "meter": {
+      "name": "",
+      "levels": []
+    },
+    "acts": [],
+    "finished": false,
+    "endings": {
+      "good": "",
+      "mixed": "",
+      "bad": ""
+    }
+  }
 }

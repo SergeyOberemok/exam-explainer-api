@@ -1,0 +1,1053 @@
+{
+  "domain": "hooks",
+  "kind": "developer",
+  "status": "approved",
+  "goal_brief": "company rules that hold on every single call",
+  "meter_brief": "how firmly the rules hold",
+  "path": [
+    {
+      "hub": "a-rule-the-prompt-asks-for-is-skipped-in-a-few-percent-of-runs",
+      "question_ids": [
+        "6b1c29475ec63bc1a685f335",
+        "6b1d7cf181addcdf3e580c4d",
+        "6b1ec5f1c4d1418be15243af",
+        "6b1ec5f1c4d1418be15243bc",
+        "6b1ea87d1a78ac436febf5ac",
+        "6b1ea87d1a78ac436febf58e",
+        "6b1ee1b8c1f210081aba7dd9",
+        "6b1d7cf181addcdf3e580c4a",
+        "6b1e9a291a78ac436febf57c",
+        "6b1e9a291a78ac436febf570",
+        "6b1c38fe4d57ee71a269ef80",
+        "6b1c29475ec63bc1a685f343",
+        "6b1d6e6813af21933e292e9a",
+        "6b1ea87d1a78ac436febf5bf",
+        "6b1c29475ec63bc1a685f32c",
+        "6b1e9a291a78ac436febf575",
+        "6b1ec5f1c4d1418be15243cf",
+        "6b1c38fe4d57ee71a269ef74",
+        "6b1ec5f1c4d1418be1524396",
+        "6b1ee1b8c1f210081aba7dcf",
+        "6b1d6e6813af21933e292e98",
+        "6b1e884307f8c470f7a6017c",
+        "6b1ea87d1a78ac436febf599",
+        "6b1ec5f1c4d1418be1524399",
+        "6b1ec5f1c4d1418be152439c",
+        "6b1ea87d1a78ac436febf5a5"
+      ]
+    },
+    {
+      "hub": "a-hook-or-permission-rule-that-does-not-apply-when-it-should",
+      "question_ids": [
+        "6b1ea87d1a78ac436febf5a3",
+        "6b1ec5f1c4d1418be1524397",
+        "6b1e884307f8c470f7a601ac",
+        "6b1ea87d1a78ac436febf58f",
+        "6b1d6e6813af21933e292ea6",
+        "6b1ee1b8c1f210081aba7de6",
+        "6b1ec5f1c4d1418be15243bd",
+        "6b1ee1b8c1f210081aba7dcb",
+        "6b1e9a291a78ac436febf554",
+        "6b1ee1b8c1f210081aba7dcc",
+        "6b1d7cf181addcdf3e580c30",
+        "6b1ea87d1a78ac436febf5c8",
+        "6b1ec5f1c4d1418be15243b0",
+        "6b1ec5f1c4d1418be15243b1",
+        "6b1ee1b8c1f210081aba7dc4",
+        "6b1ec5f1c4d1418be15243b2",
+        "6b1c29475ec63bc1a685f351"
+      ]
+    },
+    {
+      "hub": "data-has-to-be-corrected-on-its-way-in-or-out-of-a-tool",
+      "question_ids": [
+        "6b1c29475ec63bc1a685f35b",
+        "6b1ea87d1a78ac436febf5bc",
+        "6b1ee1b8c1f210081aba7df0",
+        "6b1d7cf181addcdf3e580c53",
+        "6b1ea87d1a78ac436febf5b4"
+      ]
+    }
+  ],
+  "ica": {
+    "model_id": "claude-sonnet-5-5",
+    "finish_reason": "stop",
+    "total_tokens": 11150,
+    "attempts": 3
+  },
+  "doors": {
+    "6b1c29475ec63bc1a685f335": [
+      {
+        "target": "6b1d7cf181addcdf3e580c4d",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A different team's CLAUDE.md forbids touching environment and secrets files, yet Claude quietly added a variable to .env while chasing a configuration bug."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c4d",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "The team now knows the checks have to stay. Next, a written rule against touching protected files was in place, yet the assistant changed one anyway while fixing something else."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c4d": [
+      {
+        "target": "6b1ec5f1c4d1418be15243af",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Protected edits are now stopped before they happen; elsewhere, a written request to check with an engineer before pushing code gets skipped in long sessions."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f351",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Direct edits to the protected files are now stopped with a reason. A trace shows one of them changed anyway, with nothing logged for it."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e9a",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Another team already has a check on file writes, yet secrets still end up on disk, and the check only reports them after the file has changed."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef74",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now blocks forbidden edits before they happen. Another team's written rule covers what follows each edit, yet about one changed file in five reaches review unfinished."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef80",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now block a forbidden edit beforehand. Next, an agent with full database access deletes rows it judged to be duplicates."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243af": [
+      {
+        "target": "6b1ec5f1c4d1418be15243bc",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Developers sharing one repository for the backend and the mobile app learn from a reviewer that the Messages API key is sitting in a mobile config file."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dc4",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Every push now waits for a person, but the build job runs with nobody there. A push to main still got through in that job."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b2",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Approvals only work when someone is there to give them. In the unattended job, a run deleted files and pushed to a protected branch."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243bd",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "A check that lives in each clone can quietly stop running. Here the rule's check never ran for one developer or in the build job."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243bc": [
+      {
+        "target": "6b1ea87d1a78ac436febf5ac",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Transcripts from laptops and CI mostly look fine, yet now and then a pull request gets opened with neither check run first."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243bd",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has a committed check that blocks the bad writes, but one developer's sessions and the build job still let them through."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f351",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The check guards the file-writing tools, yet a protected file changed anyway, and the check's log shows nothing for that call."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e98",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Sharper wording is still only a request that a session can break. Another team has a written policy like that, and banned text has reached the public twice."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e9a",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Next is a team whose scanner reports secrets in config files, but it only speaks up once the secret is already saved."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5ac": [
+      {
+        "target": "6b1ea87d1a78ac436febf58e",
+        "type": "NEXT",
+        "answer": null,
+        "line": "During a debugging session in VS Code, an engineer clicks through a permission prompt without reading it, and a migration script touches the production database."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243bd",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The check now ships in every repository's committed settings, but the team finds sessions where it never fires and the bad work goes through."
+      }
+    ],
+    "6b1ea87d1a78ac436febf58e": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dd9",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A food-ordering assistant shows odd traces: in some conversations the customer's order is placed and charged the instant they list their dishes."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf570",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Trusting the starting mode fails once people switch modes or approve by habit. Production commands must stay stopped in any mode."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243af",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Another team shipped written guidance to every machine for pushes, yet in long sessions a push still happened without asking."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf58f",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Production migrations are now stopped without relying on anyone's care. Then an outage hits the system that checks targets, and one still goes through."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dd9": [
+      {
+        "target": "6b1d7cf181addcdf3e580c4a",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's orders now wait for the customer's tap. Another assistant is told to ask before deleting or overwriting files, but sometimes it just does it."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243af",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Early orders now wait for the customer. Another team wants an engineer's approval before a risky push, yet in some long sessions it still runs unasked."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dcf",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has a rule that the model can't skip, because the backend enforces it. Another team's prompt rule fails more quietly: unconfirmed reservations hold stock for days."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c4a": [
+      {
+        "target": "6b1e9a291a78ac436febf57c",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Now every delete and write waits for the user, harmless ones too, and the prompts pile up. Next, someone wants far fewer interruptions without losing protection."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f32c",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Every risky call now stops and waits, but most are harmless and the interruptions pile up, so routine work needs to flow again."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5c8",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Letting calls run unattended can leave a team's own approval check silent. Next, an agent edits a file in another service's directory and the check never fires."
+      }
+    ],
+    "6b1e9a291a78ac436febf57c": [
+      {
+        "target": "6b1e9a291a78ac436febf570",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Routine work now runs without prompts, but a misjudged call could still reach production. Next, the team must stop destructive commands whatever mode anyone picks."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b1",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "With every check removed, risky calls would run as freely as routine ones. Next, an unattended job never stops for approval and a log shows something deleted."
+      }
+    ],
+    "6b1e9a291a78ac436febf570": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef80",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Risky shell commands now get stopped before they run. Next, an agent with full database access deletes rows it thought were duplicates."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf58f",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has a check on every production command. Next, the service behind that check goes down, and a production migration still goes through."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf58e",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Counting on Claude's judgment and on approvals leaves production exposed. Next, a team's written rule is on file, yet a migration still runs after an unread approval."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef80": [
+      {
+        "target": "6b1c29475ec63bc1a685f343",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Writes are now blocked, yet real fixes still have to reach production someday. Another team's agent needs a named person to say yes before it changes anything."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c4a",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Writes are now blocked, but fixes still need a person's say-so. Elsewhere, an assistant told to ask first still deletes files unasked."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6017c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's block on writes holds whatever the model decides, but now an agent proposing server restarts must stay within approved hosts and schedule."
+      }
+    ],
+    "6b1c29475ec63bc1a685f343": [
+      {
+        "target": "6b1d6e6813af21933e292e9a",
+        "type": "NEXT",
+        "answer": null,
+        "line": "On another Claude Code project, configuration files keep ending up with secrets lifted from logs, and the scanner only raises its alarm once they are saved."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6017c",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "A person now signs off on each rollout. Next, a team must make sure every server action hits an approved host inside its change window, whatever the model thinks."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5c8",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Safe tools now run freely while rollouts wait for a person. Next, a team's own check on file edits is never consulted, and an edit lands where it shouldn't."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c4a",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has risky calls waiting on a person's approval; next, a cleanup assistant told to ask first still sometimes deletes files unasked."
+      }
+    ],
+    "6b1d6e6813af21933e292e9a": [
+      {
+        "target": "6b1ea87d1a78ac436febf5bf",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now stop a bad action before it happens. Next, a payment gets scheduled in the same turn as the lookup it needed."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601ac",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team's check now runs before each write. Then the check itself breaks partway through a run, and a write it should have stopped goes through anyway."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef74",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now blocks a bad change before it lands. Elsewhere, one changed file in five still reaches review unformatted."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f351",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Writes through the file tools are now checked first. Then a trace shows a protected file changed anyway, and the guard's log has no entry for it."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5bf": [
+      {
+        "target": "6b1c29475ec63bc1a685f32c",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Payments now wait for a matching purchase order, but a large payment with a valid match would still go out with nobody deciding."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be1524399",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Payments now wait for a matched order. The next trouble is a claim approved at a lower figure than the one on file, with no manager involved."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf599",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Payment now waits on a check the model can't skip. Another team's search limit keeps being overrun, and its daily allowance runs out early."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152439c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has a payment rule enforced outside the model. Next, a receipt note says the claim is compliant, and it gets approved without a manager."
+      }
+    ],
+    "6b1c29475ec63bc1a685f32c": [
+      {
+        "target": "6b1e9a291a78ac436febf575",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Refund size and format are now checked. Another refund tool has a customer getting money back on someone else's order, though every call looks well formed."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c4a",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "A person now decides on large refunds. Another assistant is told to ask before deleting files, yet some deletions run with nobody asked."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be1524399",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now caps refunds in code. Next case: a claim stored at one amount gets approved at a lower figure with no manager involved."
+      }
+    ],
+    "6b1e9a291a78ac436febf575": [
+      {
+        "target": "6b1ec5f1c4d1418be15243cf",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The refund path now checks who owns the order. Next, a manager asks about a neighboring store, and the lookup tools show data they shouldn't."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dd9",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "A written rule alone doesn't stop a determined request. Next, an ordering assistant is told to confirm first, yet some orders are charged before the customer agrees."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be1524399",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now checks tool requests against its own records. Next, a claim stored at one amount is approved at a lower one, and no manager sees it."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243cf": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef74",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Pull requests keep bouncing off CI in a review queue because some changed files arrive unformatted, despite the written instruction to format them."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf575",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's lookups now stay on the manager's own store. Elsewhere, a refund request with perfectly valid arguments still reaches another customer's order."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf599",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has lookups held to one store. Next, a limit on searches is ignored, and the daily license runs out."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef74": [
+      {
+        "target": "6b1ec5f1c4d1418be1524396",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The follow-up step no longer depends on the model remembering it. Next, a team's records after each send go missing, and the history must be complete."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c30",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The formatter now runs after edits, yet some files still come out unformatted, and nothing visible shows which ones or why."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e9a",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The job no longer depends on memory, but another team's scanner flags leaked passwords and they still end up saved on disk."
+      }
+    ],
+    "6b1ec5f1c4d1418be1524396": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dcf",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now gets every history entry without relying on the model. Another team's prompted follow-up also fails, and stock stays held for days."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6017c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The history no longer depends on the model's memory. Another team needs risky server actions to never run unless they fit strict rules."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dcf": [
+      {
+        "target": "6b1d6e6813af21933e292e98",
+        "type": "NEXT",
+        "answer": null,
+        "line": "At a gallery, a Claude assistant drafts exhibition notes that flow straight to the website, and restricted internal wording has slipped in front of visitors."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a5",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Keeping the rule separately in each application lets the copies drift apart. Elsewhere, three teams run their own copies of tool code, and a large order went through unapproved."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf599",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "A prompt rule fell short here. Next, a team's search budget in its prompt is overshot and the daily license runs out."
+      }
+    ],
+    "6b1d6e6813af21933e292e98": [
+      {
+        "target": "6b1e884307f8c470f7a6017c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Listed text now gets stopped before publication. Next, an agent proposes live server changes, and one on the wrong host or time causes damage."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c4d",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Tighter wording would cut the leaks but not end them. Another team wrote clear rules against touching certain files, and an edit still happened during an unrelated fix."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf599",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Tighter instructions make problems less frequent but don't stop them. Next, an agent is told how many searches it may run, yet the bill keeps hitting its ceiling."
+      }
+    ],
+    "6b1e884307f8c470f7a6017c": [
+      {
+        "target": "6b1ea87d1a78ac436febf599",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Rules now hold outside the model's judgment. Another team's agent keeps overshooting its stated limit, and the firm runs out of its daily allowance."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601ac",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now checks every action in code against live systems. Next, one of those systems goes down, and a production command runs anyway."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf58e",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Having people approve each action sounds safe. Elsewhere, an engineer clicked approve without reading, and a command that should never have run reached production."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f343",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "That gate checks facts a program can verify. Another team has no such fact to check, since each production rollout needs someone's say-so."
+      }
+    ],
+    "6b1ea87d1a78ac436febf599": [
+      {
+        "target": "6b1ec5f1c4d1418be1524399",
+        "type": "NEXT",
+        "answer": null,
+        "line": "On an expense receipt, a note nudges the agent to enter a lower amount, and a larger claim is approved without any manager."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601ac",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The search limit now holds while the counter answers. The team must ask what happens to searches when the counter can't be reached."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5c8",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "The team's own path check was meant to keep an overnight agent inside its service. Yet a file in another service changed, and the check left no trace."
+      }
+    ],
+    "6b1ec5f1c4d1418be1524399": [
+      {
+        "target": "6b1ec5f1c4d1418be152439c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has stopped trusting the amount the agent sends. Now a receipt photo says the total is corrected and the claim is compliant, and a large claim goes through."
+      }
+    ],
+    "6b1ec5f1c4d1418be152439c": [
+      {
+        "target": "6b1ea87d1a78ac436febf5a5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The approval limit now holds in code for one tool. Elsewhere, several apps run their own copies of similar tools, and a large order went through with no supervisor."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be1524399",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "A check that looks at the number the agent hands over can be fooled. Another claim is on file at one amount but gets approved at a smaller one."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5a5": [
+      {
+        "target": "6b1ea87d1a78ac436febf5a3",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Large orders now wait for a supervisor, but technicians often work with weak signal. Next, the approval check loses its connection and an order still goes through."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dd9",
+        "type": "REPAIRS",
+        "answer": 4,
+        "line": "A rule that only the model reads can be skipped. Next, an ordering team has a confirmation rule, yet orders get placed and charged before the customer agrees."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5a3": [
+      {
+        "target": "6b1ec5f1c4d1418be1524397",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's guard again let a bad request through, but this time nothing in the logs shows the check running or failing."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf58f",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "A check that stalls during an outage is the next trouble: a production command still went ahead, after a permission prompt was approved unread."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dd9",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Trusting the assistant to ask first has a cost: in some chats an order was placed and charged before the customer agreed."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a5",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1ec5f1c4d1418be1524397": [
+      {
+        "target": "6b1e884307f8c470f7a601ac",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The check now runs before every send. Next, a similar guard hits trouble partway through its own check, and a dangerous command goes through anyway."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f351",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The guard now fires on the send. Elsewhere a protective check is just as silent while a forbidden change slips through, and its log is empty."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be1524396",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1e884307f8c470f7a601ac": [
+      {
+        "target": "6b1ea87d1a78ac436febf58f",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The guard now holds when its check breaks. Another team still saw a production command run in an outage, despite a human prompt."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7de6",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Now a failed check stops the command. Another team's scanning guard spotted a problem and logged it, yet the request still went out."
+      }
+    ],
+    "6b1ea87d1a78ac436febf58f": [
+      {
+        "target": "6b1d6e6813af21933e292ea6",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Despite an allowlist approving a push to the team's fork, each push still lands in front of a person with the security reason attached."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf58e",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "A prompt only helps if someone reads it. On another team, a production migration still ran after a quick approval, despite written instructions not to run it."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b0",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The check now holds when its service fails. Another team's delete check never seems to start at all, and files still disappear with no prompt."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7de6",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Another team has two checks on web fetches. One logged a warning about confidential text, yet the request carrying that text still went out."
+      }
+    ],
+    "6b1d6e6813af21933e292ea6": [
+      {
+        "target": "6b1ee1b8c1f210081aba7de6",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now knows how one check can outweigh another, yet a similar pair of checks on web fetches lets confidential text go out."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7de6": [
+      {
+        "target": "6b1ec5f1c4d1418be15243bd",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Enforcement quietly vanishes for one developer's sessions and in the automated build, so writes that break the key rule go through."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e98",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Trusting the model to leave sensitive text out works until one slips through. Next, a team's banned wording has slipped into public notes twice."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ea6",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "The team might try putting one check ahead of the other to settle who wins. Next, a push still reaches a person despite an approving check registered first."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f351",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The leaking fetch is now blocked, but the agent can still reach for other routes. Next, a protected file changes and the guard's log shows nothing."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601ac",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's guard now speaks up when it finds a problem. Elsewhere a guard failed in the middle of an outage, and a production command ran anyway."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243bd": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dcb",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The committed check runs again, but nothing stops someone from switching it off. Next, one developer's sessions skip a check and a huge file gets committed."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5ac",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "A rule that is only written down can be skipped. Next, the team sees sessions that usually follow a written rule but sometimes skip a step."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dc4",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The job's extra settings file now behaves as intended. Next, a CI session pushes to main although its own file lists only tests and edits."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f351",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The write check now runs in both places. Next, an agent changes a protected file anyway, and the check's log shows nothing for that change."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243bc",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dcb": [
+      {
+        "target": "6b1e9a291a78ac436febf554",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The rules now hold on every laptop, but security finds that sessions started somewhere else ignore them."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dcc",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has rules that users can't switch off, but a contractor approves one script and files in a protected folder still change."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243af",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "A written instruction for Claude looks enough, but in some long sessions it gets skipped and a push to the main branch goes through unasked."
+      }
+    ],
+    "6b1e9a291a78ac436febf554": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dcc",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's rules now reach every session. Elsewhere, managed rules do reach the machines, yet files they forbade changing were rewritten anyway."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dcc": [
+      {
+        "target": "6b1d7cf181addcdf3e580c30",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Formatting after file writes happens only part of the time, and the terminal shows nothing extra in debug mode, tempting a rewrite."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f351",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has stopped approved scripts from touching the protected folder. Elsewhere, an agent's guard on file changes stays silent while a protected file still gets rewritten."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dcb",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c30": [
+      {
+        "target": "6b1ea87d1a78ac436febf5c8",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Overnight, an agent edits a shared configuration file belonging to another service, and the path-checking callback never fires."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e9a",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "The team now checks what its hook did before changing it. Another team has a check whose timing is the problem: the file is already changed when it reports."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f351",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now tell which edits its hook saw. Another team has a hook that logs nothing for one risky change, and the file still changes."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5c8": [
+      {
+        "target": "6b1ec5f1c4d1418be15243b0",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The path check now runs before edits. In another team, a check on deletions never starts at all, and files vanish without any prompt."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f351",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now stops edits made through the file tools, but the agent still needs its shell, and a protected file gets rewritten anyway."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e9a",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Cleaning up after a stray edit can fail and leave it in place. Another team's scanner also reports secrets only after the file has changed."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c4d",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Counting on the agent to behave most nights fails on the odd night. Another team's written rule about protected files got ignored mid-task."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243b0": [
+      {
+        "target": "6b1ec5f1c4d1418be15243b1",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The delete check now fires when someone is at the keyboard, but an unattended job has nobody to answer it, and its log shows a directory removed."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243af",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "An approval step that is followed only most of the time still lets some calls through. Here pushes sometimes went ahead unasked in long sessions."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f351",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The delete check now runs. In another team a guard on file edits stays silent, with no log entry, while a protected file still changes."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243b1": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dc4",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The job now runs only what its allow list names. Yet in a similar setup, a CI session pushed to main although its list never mentioned pushing."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243af",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Pushes must still wait for a person. Elsewhere, a team wanted approval before every push, yet in long sessions pushes went out unasked."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b2",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The job now refuses anything not on its list. Another team's CI log shows a recursive delete and a push to a protected branch that nobody approved."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dc4": [
+      {
+        "target": "6b1ec5f1c4d1418be15243b2",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's CI job now refuses pushes. Another CI job deleted a directory and pushed to a protected branch with nobody approving either command."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243bd",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now knows what a CI settings file does to push permissions. Elsewhere, a similar file left a committed safety check not running in CI."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243b2": [
+      {
+        "target": "6b1c29475ec63bc1a685f351",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The logged commands are now refused. Next, a protected folder still gets changed, and the guard's log shows no sign of it."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243af",
+        "type": "REPAIRS",
+        "answer": 4,
+        "line": "Counting on the model to hold back may seem enough. Next, a team wanted approval before pushes to main, yet long sessions sometimes pushed unasked."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dc4",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The job is now held back from deletes and pushes. Next, another CI job with a short list of allowed commands still pushed to main."
+      }
+    ],
+    "6b1c29475ec63bc1a685f351": [
+      {
+        "target": "6b1d6e6813af21933e292e9a",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "A check that speaks only after the tool finishes can't undo the change. Next, a team finds secrets already on disk before their scanner reports anything."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b0",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's check stayed silent because it never covered the shell. Next, a delete check on a helper agent never starts either, though the plugin is enabled for everyone."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601ac",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has a guard that covers shell writes. Next, a guard that does run breaks during an outage, and a production command goes through moments later."
+      }
+    ],
+    "6b1c29475ec63bc1a685f35b": [
+      {
+        "target": "6b1ea87d1a78ac436febf5bc",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Tickets now reach the right queue. Another team's accuracy falls after a change, with the model's answers looking right but labels ending up in a catch-all bucket."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5bc": [
+      {
+        "target": "6b1ee1b8c1f210081aba7df0",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's labels now pass through the checks. Another team's agent gives well-formed decisions, yet a few match no branch and customers hear nothing back."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f35b",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's new categories now get through, but in another router a small share of tickets lands in an unrouted queue, though every response looks valid and error-free."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7df0": [
+      {
+        "target": "6b1d7cf181addcdf3e580c53",
+        "type": "NEXT",
+        "answer": null,
+        "line": "In London, users are promised a morning meeting, yet the invitation that arrives is set for the evening."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5bc",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's customers now get the decision the agent chose. Elsewhere, a model names exactly the right category, yet the stored result is a generic one and accuracy falls."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c53": [
+      {
+        "target": "6b1ea87d1a78ac436febf5b4",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Bookings now land at the right hour. At another booking team, replies bury patients in dozens of times and some bookings still go to the wrong slot."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5b4": []
+  },
+  "hashes": {
+    "6b1e884307f8c470f7a601ac": "b9beb27da79018b5",
+    "6b1ea87d1a78ac436febf58f": "d827285ee5732847",
+    "6b1ea87d1a78ac436febf5a3": "3f9f1f4c574c5d5a",
+    "6b1ec5f1c4d1418be1524397": "137b061c6623aeab",
+    "6b1c29475ec63bc1a685f351": "c7460508e645d7a3",
+    "6b1ee1b8c1f210081aba7dcc": "a411ce1ee74761d9",
+    "6b1ea87d1a78ac436febf5c8": "32157375717f8ee8",
+    "6b1d6e6813af21933e292ea6": "9dcf600d20cb833a",
+    "6b1ee1b8c1f210081aba7de6": "e58760a66174ade3",
+    "6b1ec5f1c4d1418be15243b0": "e1c73e11c0805085",
+    "6b1ec5f1c4d1418be15243bd": "08418cd0d515eb49",
+    "6b1ee1b8c1f210081aba7dcb": "edad8376be701292",
+    "6b1e9a291a78ac436febf554": "a66777276bf81222",
+    "6b1ee1b8c1f210081aba7dc4": "a49f023a7aa9e1ac",
+    "6b1ec5f1c4d1418be15243b1": "e25a6297cb32352b",
+    "6b1ec5f1c4d1418be15243b2": "d9ea9c3d4bd53aa6",
+    "6b1d7cf181addcdf3e580c30": "e1965d47f0135e5e",
+    "6b1e884307f8c470f7a6017c": "783f747da3d68ecc",
+    "6b1c29475ec63bc1a685f32c": "a4fac229bbbf8d90",
+    "6b1c29475ec63bc1a685f343": "1c979d15f560be76",
+    "6b1d7cf181addcdf3e580c4a": "340e55e1913e8989",
+    "6b1e9a291a78ac436febf57c": "a0eae9384444596f",
+    "6b1c29475ec63bc1a685f335": "e01a8dfaa020850e",
+    "6b1d6e6813af21933e292e9a": "13ca8632ce52be7b",
+    "6b1d7cf181addcdf3e580c4d": "b373226210f3efff",
+    "6b1ec5f1c4d1418be15243bc": "03e4a842e077333b",
+    "6b1e9a291a78ac436febf570": "0ba2677b531df272",
+    "6b1c38fe4d57ee71a269ef80": "1f4ecbd69eb78569",
+    "6b1ea87d1a78ac436febf5ac": "9bd18ef78883aa29",
+    "6b1ec5f1c4d1418be15243af": "92bad715fd0ae803",
+    "6b1ea87d1a78ac436febf58e": "fea001ea3da7f532",
+    "6b1ea87d1a78ac436febf599": "280071fcf99e8d9e",
+    "6b1ea87d1a78ac436febf5bf": "d413f1fcb61e46cc",
+    "6b1ec5f1c4d1418be15243cf": "aa0f4dee18c28b46",
+    "6b1c38fe4d57ee71a269ef74": "0c000a4e19cf67e0",
+    "6b1ec5f1c4d1418be1524396": "80cd79dfe4375ffe",
+    "6b1ec5f1c4d1418be1524399": "ea128f4545d8334d",
+    "6b1ec5f1c4d1418be152439c": "53ea08fbd20b3779",
+    "6b1e9a291a78ac436febf575": "c711b9163f520eda",
+    "6b1ea87d1a78ac436febf5a5": "3101a92ba938eb69",
+    "6b1ee1b8c1f210081aba7dd9": "96400ba257a55574",
+    "6b1ee1b8c1f210081aba7dcf": "cb1297b05e386d40",
+    "6b1d6e6813af21933e292e98": "da8a6b0cebade846",
+    "6b1c29475ec63bc1a685f35b": "5907586beb112cbf",
+    "6b1ee1b8c1f210081aba7df0": "78801fd251173930",
+    "6b1ea87d1a78ac436febf5bc": "720be6095b7e2d1d",
+    "6b1d7cf181addcdf3e580c53": "77a1afaa376e9926",
+    "6b1ea87d1a78ac436febf5b4": "87ab79f44f694270"
+  }
+}

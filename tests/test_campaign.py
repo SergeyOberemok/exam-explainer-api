@@ -1,6 +1,11 @@
 """The main path of a section and the gate of its campaign (`knowledge/campaign.py`)."""
 
+import argparse
+import asyncio
 import copy
+import importlib.util
+import json
+from pathlib import Path
 
 import pytest
 
@@ -132,3 +137,52 @@ def test_the_lines_between_unrelated_questions_are_varied_and_give_nothing_away(
     assert "all start with" in cp.passage_errors({"lines": same}, pairs)[0]
     leaky = [good[0], good[1], "Somebody asks whether cache_control would make the invoice smaller."]
     assert "step 3" in cp.passage_errors({"lines": leaky}, pairs)[0]
+    assert '"the player"' in cp.passage_errors({"lines": [*good[:2], "An invoice jumps overnight and the player must say why it did."]}, pairs)[0]
+    bank = question("d", paragraph="Dunmore Bank adds an assistant to its app.")
+    named = [*good[:2], "At Dunmore, an invoice jumps overnight and nobody knows why."]
+    assert "names a company (Dunmore)" in cp.passage_errors({"lines": named}, [*pairs[:2], (pairs[2][0], bank)])[0]
+
+
+def test_a_section_of_one_problem_is_a_campaign_of_one_act():
+    path = path_of([edge("a", "b")], acts=("x",))
+    assert len(path.acts) == 1 and len(path.ids) == 5
+    draft = {**DRAFT, "acts": DRAFT["acts"][:1], "bridges": []}
+    assert cp.reply_errors(draft, ACTS[:1]) == []
+    texts = {**draft, "acts": {"x": draft["acts"][0]}, "bridges": {}}
+    told = cp.with_texts({"acts": [{"hub": "x", "question_ids": path.ids}]}, texts)
+    assert told["bridges"] == [] and told["acts"][0]["title"] == "Read the bill"
+
+
+def test_a_refresh_keeps_acts_and_lines_and_writes_no_theme(monkeypatch, tmp_path):
+    spec = importlib.util.spec_from_file_location(
+        "draft_campaign", Path(__file__).resolve().parents[1] / "scripts" / "draft_campaign.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    questions = [question(i, hubs=("x",), difficulty=1) for i in "abcd"]
+    hashes = {q.id: script.text_hash(q.doc) for q in questions}
+    before = cp.main_path(questions, [edge("a", "b")], ["x"])
+    lines = {("b", "c"): "Old line on to c.", ("c", "d"): "Old line on to d."}
+    campaign = {
+        "domain": "cost", "kind": "developer", "goal_brief": "g", "meter_brief": "m", "ica": {"attempts": 1},
+        "path": [{"hub": "x", "question_ids": before.ids}], "doors": cp.doors(before, lines), "hashes": hashes,
+    }
+    assert before.ids == list("abcd") and script.unchanged(campaign, before, questions)
+    assert script.lines_of(campaign, questions) == lines
+    assert script.lines_of({**campaign, "hashes": {**hashes, "d": "edited"}}, questions) == {("b", "c"): lines["b", "c"]}
+
+    edges = [edge("a", "b"), edge("c", "d", "DEEPENS")]
+    after = cp.main_path(questions, edges, ["x"])
+    assert not script.unchanged(campaign, after, questions)
+
+    def no_model(_settings):
+        raise AssertionError("every step has a line already")
+
+    monkeypatch.setattr(script, "build_llm", no_model)
+    monkeypatch.setattr(script.themes, "save_theme", no_model)
+    args = argparse.Namespace(domain="cost", kind="developer", out=tmp_path / "c.json", model="m")
+    draft = {**campaign, "path": [{"hub": "x", "question_ids": after.ids}]}
+    assert asyncio.run(script.finish(args, questions, edges, draft, script.lines_of(campaign, questions))) == 0
+    written = json.loads(args.out.read_text(encoding="utf-8"))
+    assert written["path"] == [{"hub": "x", "question_ids": list("abcd")}] and written["ica"] == {"attempts": 1}
+    assert [d["type"] for i in "abc" for d in written["doors"][i]] == ["LEADS_TO", "NEXT", "DEEPENS"]
+    assert written["doors"]["b"][0]["line"] == "Old line on to c."

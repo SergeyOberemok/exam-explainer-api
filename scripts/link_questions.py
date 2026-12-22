@@ -7,13 +7,16 @@ in or no way out (`--rounds`). What is unlinked after that is listed, never forc
 whose texts did not change is not made again, so a rerun asks only about new or changed
 questions. `--audit` has every link judged a second time, by a call that does not see its
 type, and stores the verdict on the link; `--settle` then keeps what the audit agrees
-with, corrects a type and moves the rest to the record's `dropped`. The order for a
-section: run, --audit, --settle, then the same three again while --check finds gaps.
+with, corrects a type and moves the rest to the record's `dropped`. `--relabel` asks once
+more about a pair dropped only because the audit found another relation: the link comes
+back with a line written for it, not audited yet. The order for a section: run, --audit,
+--settle, then the same three again while --check finds gaps; then --relabel, --audit,
+--settle.
 
 Usage: uv run python scripts/link_questions.py [DATABASE_URL]
            (--domain KEY | --chapter KEY | --ids ID,ID,...) [--kind developer]
            [--rounds 3] [--limit N] [--model M] [--concurrency 6] [--force]
-           [--dry-run] [--audit] [--settle] [--check] [--out FILE]
+           [--dry-run] [--audit] [--settle] [--relabel] [--check] [--out FILE]
   --limit N   round 1 for only the first N questions, as a trial (no later rounds)
   --dry-run   print each question's candidates and the first prompt; ask no ICA model
   --settle    apply the audit verdicts, and keep one of two links that lead both ways;
@@ -73,6 +76,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--audit", action="store_true")
     p.add_argument("--settle", action="store_true")
+    p.add_argument("--relabel", action="store_true")
     p.add_argument("--check", action="store_true")
     p.add_argument("--out", type=Path)
     return p.parse_args(argv)
@@ -296,6 +300,40 @@ class Linker:
                     "$set": {"links": links, "dropped": [*(r.get("dropped") or []), *gone]}})
         print(f"kept {kept}, corrected the type of {retyped}, dropped {dropped}")
 
+    async def relabel(self) -> None:
+        """Ask again about the pairs dropped for a wrong type (`ql.recoverable`). The new
+        link has no audit, so the next --audit and --settle decide on it."""
+
+        async def again(record: dict, n: int) -> None:
+            old = record["dropped"][n]
+            source, target, holds = self.by_id[old["source"]], self.by_id[old["target"]], ql.held(old)
+            system, user = ql.relabel_messages(source, target, holds)
+            async with self.sem:
+                try:
+                    parsed, meta = await ask_validated(
+                        self.llm, self.args.model, user, system=system, what="relabel",
+                        validate=lambda p: ql.relabel_errors(p, source, target, holds),
+                        max_attempts=4, schema=ql.LinksReply, label=source.id,
+                    )
+                except Exception as exc:  # not marked, so a rerun asks again
+                    self.failed += 1
+                    print(f"  RELABEL FAILED {source.id} -> {target.id}: {str(exc)[:260]}")
+                    return
+            self.asked += 1
+            self.tokens += meta.total_tokens
+            links = [{**e, "was": old["type"]} for e in ql.links_of_reply(parsed, source, [target.id])]
+            await self.db.update_one({"_id": record["_id"]}, {
+                "$set": {f"dropped.{n}.relabelled": True}, "$push": {"links": {"$each": links}}})
+            for e in links:
+                print(f"  {e['was']} -> {e['type']} {source.id} -> {target.id}: {e['line']}")
+            if not links:
+                print(f"  {old['type']} -> none {source.id} -> {target.id}")
+
+        found = [(r, n) for r, n in ql.recoverable(await self.current())
+                 if {r["dropped"][n]["source"], r["dropped"][n]["target"]} <= set(self.by_id)]
+        print(f"{len(found)} dropped links to ask about again")
+        await asyncio.gather(*(again(r, n) for r, n in found))
+
 
 def report(questions, edges, missing) -> bool:
     """Print what the links are worth; True when a gap or contradiction is left."""
@@ -370,6 +408,8 @@ async def main(argv: list[str]) -> int:
         elif not args.check:
             if args.audit:
                 await linker.audit()
+            elif args.relabel:
+                await linker.relabel()
             else:
                 await linker.run(await asyncio.to_thread(embed_all, questions))
             print(f"{linker.asked} asked, {linker.skipped} unchanged, {linker.failed} failed, {linker.tokens} tokens")

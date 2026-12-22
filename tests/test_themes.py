@@ -10,6 +10,7 @@ import pytest
 from fakes import FakeCollection
 from test_campaign_rounds import answer, start, story  # noqa: F401  (fixture)
 from test_game_v2 import many, no_backoff  # noqa: F401  (fixtures)
+from test_question_links import edge, question
 
 from claude_exam.api import collections, themes
 from claude_exam.api.dependencies import get_async_campaigns_collection, get_async_game_theme_collection
@@ -291,3 +292,13 @@ def test_small_problems_can_share_an_act():
     assert dc.path_entry(["a"], ["1"]) == {"hub": "a", "question_ids": ["1"]}
     with pytest.raises(SystemExit):
         dc.act_groups("b,a", ["a", "b", "c"])
+
+
+def test_only_the_best_act_orders_get_a_path():
+    dc = script("draft_campaign")
+    hubs = list("uvwxyz")
+    questions = [question(h, hubs=(h,)) for h in hubs]
+    ranked = cp.act_orders([edge(a, b) for a, b in zip(hubs, hubs[1:])], {h: h for h in hubs}, hubs)
+    lines = dc.compare(questions, [], ranked, {h: h for h in hubs})
+    assert len(ranked) == 720 and len(lines) == dc.COMPARED
+    assert lines[0].startswith(" +5 | u > v > w > x > y > z |")

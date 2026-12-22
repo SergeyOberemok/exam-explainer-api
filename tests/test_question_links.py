@@ -246,3 +246,65 @@ def test_of_two_links_that_lead_both_ways_the_one_against_the_teaching_order_goe
     assert ql.against_order(both, ["a", "b", "c"]) == {("b", "a", "DEEPENS")}
     assert ql.against_order(both, ["b", "a", "c"]) == {("a", "b", "DEEPENS")}
     assert ql.against_order(both[1:], ["b", "a"]) == set()
+
+
+def dropped(source, target, type_="REPAIRS", verdict="TYPE_DIFFERS", holds=("DEEPENS",), **extra):
+    return edge(source, target, type_, audit={"verdict": verdict, "holds": list(holds)}, **extra)
+
+
+def reply(links=(), gone=()):
+    return {"question_id": "a", "direction": "out", "round": 1, "links": list(links), "dropped": list(gone)}
+
+
+def test_only_a_pair_dropped_for_its_type_and_not_joined_since_is_asked_about_again():
+    records = [
+        reply([edge("c", "a")], [dropped("a", "b"), dropped("a", "c"), dropped("a", "d", verdict="NONE", holds=())]),
+        # The same pair the other way round, and one asked about before.
+        reply((), [dropped("b", "a"), dropped("d", "b"), dropped("b", "d", relabelled=True)]),
+    ]
+    assert [(r is records[0], n) for r, n in ql.recoverable(records)] == [(True, 0)]
+
+
+def test_a_relabelled_link_must_be_of_a_type_the_audit_found():
+    holds = ql.held(dropped("a", "b", holds=("LEADS_BACK", "CONTRASTS_WITH", "DEEPENS")))
+    assert sorted(holds) == ["CONTRASTS_WITH", "DEEPENS"]
+    _system, user = ql.relabel_messages(A, B, holds)
+    assert "one of these types" in user and "LEADS_BACK" not in user
+    assert ql.relabel_errors({"links": [link(type="DEEPENS")]}, A, B, holds) == []
+    assert ql.relabel_errors({"links": []}, A, B, holds) == []
+    assert "type must be one of" in ql.relabel_errors({"links": [link()]}, A, B, holds)[0]
+    # The gate of every reply still applies.
+    assert ql.relabel_errors({"links": [link(type="DEEPENS", line="Set cache_control on it and the bill goes down for good.")]}, A, B, holds)
+
+
+def test_a_relabelled_link_comes_back_without_an_audit_and_is_asked_about_once(monkeypatch):
+    spec = importlib.util.spec_from_file_location(
+        "link_questions", Path(__file__).resolve().parents[1] / "scripts" / "link_questions.py")
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    record = {"_id": 1, "asked": ["b"], **reply((), [dropped("a", "b")])}
+
+    async def answer(*_args, validate, **_kwargs):
+        parsed = {"links": [link(type="DEEPENS")]}
+        assert validate(parsed) == []
+        return parsed, argparse.Namespace(total_tokens=5)
+
+    class Links:
+        async def update_one(self, query, update):
+            assert query == {"_id": 1}
+            record["dropped"][0]["relabelled"] = update["$set"]["dropped.0.relabelled"]
+            record["links"] += update["$push"]["links"]["$each"]
+
+    async def current():
+        return [record]
+
+    monkeypatch.setattr(script, "ask_validated", answer)
+    args = argparse.Namespace(concurrency=1, kind="developer", model="m")
+    linker = script.Linker({script.collections.QUESTION_LINKS: Links()}, None, [A, B], args)
+    linker.current = current
+    asyncio.run(linker.relabel())
+    (new,) = record["links"]
+    assert (new["type"], new["was"], new["line"]) == ("DEEPENS", "REPAIRS", LINE) and "audit" not in new
+    record["links"].clear()  # the audit dropped it again
+    asyncio.run(linker.relabel())
+    assert linker.asked == 1 and record["links"] == []

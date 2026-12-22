@@ -1,0 +1,194 @@
+{
+  "domain": "prompts",
+  "kind": "developer",
+  "status": "approved",
+  "goal_brief": "instructions that bring back what was asked for",
+  "meter_brief": "how closely results match the request",
+  "path": [
+    {
+      "hub": "the-prompt-s-wording-steers-away-from-what-is-wanted",
+      "question_ids": [
+        "6b1d7cf181addcdf3e580c3a",
+        "6b1c38fe4d57ee71a269ef49",
+        "6b1d6e6813af21933e292e94",
+        "6b1c29475ec63bc1a685f33c",
+        "6b1ea87d1a78ac436febf5d3",
+        "6b1c29475ec63bc1a685f31f",
+        "6b1d6e6813af21933e292eb1"
+      ]
+    },
+    {
+      "hub": "judgement-calls-left-vague",
+      "hubs": [
+        "judgement-calls-left-vague",
+        "code-written-to-pass-the-tests-instead-of-to-work"
+      ],
+      "question_ids": [
+        "6b1e884307f8c470f7a60191",
+        "6b1e884307f8c470f7a60175",
+        "6b1d6e6813af21933e292e93",
+        "6b1c29475ec63bc1a685f359",
+        "6b1ea87d1a78ac436febf5b8"
+      ]
+    }
+  ],
+  "ica": {
+    "model_id": "claude-sonnet-5-5",
+    "finish_reason": "stop",
+    "total_tokens": 2792,
+    "attempts": 1
+  },
+  "doors": {
+    "6b1d7cf181addcdf3e580c3a": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef49",
+        "type": "NEXT",
+        "answer": null,
+        "line": "At a travel company's support desk, customers chat in their own language, yet some replies suddenly come back in English after pasted confirmations or mid-chat switches."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef49": [
+      {
+        "target": "6b1d6e6813af21933e292e94",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Reviewers open the quality-check reports and find failures with no explanation, while the clean all-pass reports run long, which is the reverse of what they need."
+      }
+    ],
+    "6b1d6e6813af21933e292e94": [
+      {
+        "target": "6b1c29475ec63bc1a685f33c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has a clear rule where two clashed. Picture the same trouble across a prompt written over two years, with replies that vary request to request."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5d3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has one clear rule for when to be brief and when to be thorough. Next, a friendlier tone line goes in, and the score drops."
+      }
+    ],
+    "6b1c29475ec63bc1a685f33c": [
+      {
+        "target": "6b1ea87d1a78ac436febf5d3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has one clean prompt, but no way to tell whether answers got better. Elsewhere, a small wording change makes replies friendlier while a test score falls."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e94",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Leaving the rules as they are would mean the output keeps shifting from one request to the next. Another team sees this when two rules pull in opposite directions."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5d3": [
+      {
+        "target": "6b1c29475ec63bc1a685f31f",
+        "type": "NEXT",
+        "answer": null,
+        "line": "In the plain-text help widget, users scroll through product answers cluttered with asterisks and bullet symbols, even though the prompt tells the assistant not to use markdown."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e94",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Leaving two rules in tension would keep the replies erratic. Another team has this problem: its reports run long when they should be short and skip detail when it matters."
+      }
+    ],
+    "6b1c29475ec63bc1a685f31f": [
+      {
+        "target": "6b1d6e6813af21933e292eb1",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Inside a car, the voice assistant speaks its replies aloud, and an eval shows the engine stumbling over ellipses, dashes, bullet symbols and web addresses."
+      },
+      {
+        "target": "6b1d6e6813af21933e292eb1",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Shouting the ban louder still leaves unwanted characters in the replies. Another team has only strict bans in its prompt, and its eval finds those characters, plus others nobody listed."
+      }
+    ],
+    "6b1d6e6813af21933e292eb1": [
+      {
+        "target": "6b1e884307f8c470f7a60191",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has a prompt that tells Claude why, so it copes with cases nobody listed. Next, a coding agent passes every check but still gets real prices wrong."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f31f",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Shouting the rules louder would still leave unwanted symbols in the spoken replies. Another team's prompt forbids a style, yet users keep seeing it."
+      }
+    ],
+    "6b1e884307f8c470f7a60191": [
+      {
+        "target": "6b1e884307f8c470f7a60175",
+        "type": "NEXT",
+        "answer": null,
+        "line": "On a support team's routing desk, a classifier sorts incoming messages into internal labels, and the uncommon categories keep landing under the wrong code while common ones go fine."
+      }
+    ],
+    "6b1e884307f8c470f7a60175": [
+      {
+        "target": "6b1d6e6813af21933e292e93",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Each label is now explained, but hard messages still get mixed up. The team has reviewed answers for them; common cases must stay accurate."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f359",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The labels now have clear meanings, but the odd, borderline messages may still get mixed up. Next, a ticket sorter handles clear tickets well and stumbles on messy ones."
+      },
+      {
+        "target": "6b1d6e6813af21933e292eb1",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Forceful wording is all the team has in the next case, yet unwanted output still slips through, including things the prompt never mentioned."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5b8",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Defining labels helped here. Now a category list has just been reorganized, accuracy has dropped, and two similar categories keep getting swapped."
+      }
+    ],
+    "6b1d6e6813af21933e292e93": [
+      {
+        "target": "6b1c29475ec63bc1a685f359",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Odd notes now work without hurting routine ones. Another team's classifier does well on clear tickets but fails on sarcastic, two-issue or quoted ones."
+      }
+    ],
+    "6b1c29475ec63bc1a685f359": [
+      {
+        "target": "6b1ea87d1a78ac436febf5b8",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has varied examples in place. Another team changes its category list and sees accuracy fall, with most new mistakes landing between two similar labels."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5b8": []
+  },
+  "hashes": {
+    "6b1c29475ec63bc1a685f31f": "eba6436141dc59bb",
+    "6b1d6e6813af21933e292eb1": "0d711b24f980a527",
+    "6b1c38fe4d57ee71a269ef49": "780d9a2fb677fc1e",
+    "6b1d6e6813af21933e292e94": "bce75b5f52a927d9",
+    "6b1ea87d1a78ac436febf5d3": "8442144697eefa92",
+    "6b1c29475ec63bc1a685f33c": "b850b80b52c1ce1f",
+    "6b1d7cf181addcdf3e580c3a": "af363fcef2f12473",
+    "6b1e884307f8c470f7a60175": "159c85fc711c7ded",
+    "6b1ea87d1a78ac436febf5b8": "432fa8e41ef6b106",
+    "6b1c29475ec63bc1a685f359": "f9845f577a3e3d22",
+    "6b1d6e6813af21933e292e93": "5315c074c7733084",
+    "6b1e884307f8c470f7a60191": "53a1f9a209b297d4"
+  }
+}

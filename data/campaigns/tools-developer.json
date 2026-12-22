@@ -25,15 +25,15 @@
         "6b1d6e6813af21933e292ea7",
         "6b1ea87d1a78ac436febf5ca",
         "6b1ee1b8c1f210081aba7dc1",
+        "6b1ee1b8c1f210081aba7de8",
+        "6b1ee1b8c1f210081aba7ddc",
         "6b1e9a291a78ac436febf574",
         "6b1d6e6813af21933e292e73",
         "6b1ec5f1c4d1418be152438b",
         "6b1ea87d1a78ac436febf5a4",
         "6b1ec5f1c4d1418be15243be",
         "6b1c29475ec63bc1a685f31d",
-        "6b1e884307f8c470f7a60181",
-        "6b1ee1b8c1f210081aba7de8",
-        "6b1ee1b8c1f210081aba7ddc"
+        "6b1e884307f8c470f7a60181"
       ]
     },
     {
@@ -43,6 +43,7 @@
         "an-all-caps-rule-makes-the-agent-overdo-it"
       ],
       "question_ids": [
+        "6b1c29475ec63bc1a685f34e",
         "6b1c29475ec63bc1a685f31e",
         "6b1c29475ec63bc1a685f357",
         "6b1ec5f1c4d1418be15243cc",
@@ -51,7 +52,6 @@
         "6b1e884307f8c470f7a60189",
         "6b1c38fe4d57ee71a269ef6a",
         "6b1e9a291a78ac436febf556",
-        "6b1c29475ec63bc1a685f34e",
         "6b1ec5f1c4d1418be15243a6",
         "6b1d7cf181addcdf3e580c17",
         "6b1ee1b8c1f210081aba7dda",
@@ -77,7 +77,7 @@
   "ica": {
     "model_id": "claude-sonnet-5-5",
     "finish_reason": "stop",
-    "total_tokens": 6882,
+    "total_tokens": 2928,
     "attempts": 1
   },
   "doors": {
@@ -175,16 +175,50 @@
     ],
     "6b1ee1b8c1f210081aba7dc1": [
       {
-        "target": "6b1e9a291a78ac436febf574",
-        "type": "NEXT",
+        "target": "6b1ee1b8c1f210081aba7de8",
+        "type": "DEEPENS",
         "answer": null,
-        "line": "Halfway through a long multi-part request, the coding assistant stops with several items undone, and the team must pick how to keep it going."
+        "line": "A looping run now ends itself. Next, a report runs hours late because a helper keeps searching and the main job waits."
       },
       {
         "target": "6b1c29475ec63bc1a685f34e",
         "type": "DEEPENS",
         "answer": null,
         "line": "The CI job now ends itself and reports the failure. Elsewhere, an agent has a good answer after a few searches but keeps going until its job is killed."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7de8": [
+      {
+        "target": "6b1ee1b8c1f210081aba7ddc",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The search now stops on time, but a run cut short may hand back only part of what it found. What reaches the reader?"
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f34e",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now stop a search that loops for hours. Another agent finds its answer within a few searches, yet keeps searching until the job is killed."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7ddc": [
+      {
+        "target": "6b1e9a291a78ac436febf574",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A team watches Claude Code stop partway through a multi-part request, with some items finished and others untouched, and weighs how to continue."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f34e",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Suppose the team had left runs with no limit. Buyers would wait on work that never ends. Here, a research job keeps searching long after it has an answer."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152438b",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now catches partial comparisons. Elsewhere, a backend saves unfinished work as final after long sessions, and the reason it stopped differs."
       }
     ],
     "6b1e9a291a78ac436febf574": [
@@ -303,44 +337,36 @@
     ],
     "6b1e884307f8c470f7a60181": [
       {
-        "target": "6b1ee1b8c1f210081aba7de8",
-        "type": "DEEPENS",
-        "answer": null,
-        "line": "Runs now stop at a known bound. Next, a helper on one search step keeps rewording queries for hours while the main job waits."
-      },
-      {
         "target": "6b1c29475ec63bc1a685f34e",
         "type": "DEEPENS",
         "answer": null,
         "line": "Runs now stop at a bound. Next, a research job has a supported answer after a few searches, yet keeps searching until timeout."
-      }
-    ],
-    "6b1ee1b8c1f210081aba7de8": [
-      {
-        "target": "6b1ee1b8c1f210081aba7ddc",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "The search now stops on time, but a run cut short may hand back only part of what it found. What reaches the reader?"
       },
       {
-        "target": "6b1c29475ec63bc1a685f34e",
-        "type": "CONTRASTS_WITH",
+        "target": "6b1ee1b8c1f210081aba7de8",
+        "type": "DEEPENS",
         "answer": null,
-        "line": "The team can now stop a search that loops for hours. Another agent finds its answer within a few searches, yet keeps searching until the job is killed."
+        "line": "Runs now stop at a known bound. Next, a helper on one search step keeps rewording queries for hours while the main job waits."
       }
     ],
-    "6b1ee1b8c1f210081aba7ddc": [
+    "6b1c29475ec63bc1a685f34e": [
       {
-        "target": "6b1c29475ec63bc1a685f34e",
-        "type": "REPAIRS",
-        "answer": 0,
-        "line": "Suppose the team had left runs with no limit. Buyers would wait on work that never ends. Here, a research job keeps searching long after it has an answer."
+        "target": "6b1c29475ec63bc1a685f31e",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Behind a travel assistant sit two tools, and Claude often reaches for the wrong one or sends calls missing required arguments."
       },
       {
-        "target": "6b1ec5f1c4d1418be152438b",
+        "target": "6b1e884307f8c470f7a60181",
         "type": "CONTRASTS_WITH",
         "answer": null,
-        "line": "The team now catches partial comparisons. Elsewhere, a backend saves unfinished work as final after long sessions, and the reason it stopped differs."
+        "line": "The team's runs now end once the answer is supported. Another team's agent also runs for hours, and nobody can predict its cost."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7de8",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's research runs now stop soon after an answer is supported. Another team's report job still runs for over two hours and misses its deadline."
       }
     ],
     "6b1c29475ec63bc1a685f31e": [
@@ -491,30 +517,10 @@
     ],
     "6b1e9a291a78ac436febf556": [
       {
-        "target": "6b1c29475ec63bc1a685f34e",
-        "type": "NEXT",
-        "answer": null,
-        "line": "In the research assistant's traces, a supported answer appears early, yet the searches keep coming until the job timeout finally kills the run."
-      }
-    ],
-    "6b1c29475ec63bc1a685f34e": [
-      {
         "target": "6b1ec5f1c4d1418be15243a6",
         "type": "NEXT",
         "answer": null,
-        "line": "With the leak plugged, the regression suite now fails on overtime-rate and pay-band questions, where answers drop amounts or say the assistant doesn't know."
-      },
-      {
-        "target": "6b1e884307f8c470f7a60181",
-        "type": "CONTRASTS_WITH",
-        "answer": null,
-        "line": "The team's runs now end once the answer is supported. Another team's agent also runs for hours, and nobody can predict its cost."
-      },
-      {
-        "target": "6b1ee1b8c1f210081aba7de8",
-        "type": "DEEPENS",
-        "answer": null,
-        "line": "The team's research runs now stop soon after an answer is supported. Another team's report job still runs for over two hours and misses its deadline."
+        "line": "Regression results for a workplace assistant show overtime-rate and pay-band questions failing, with amounts left out or an I-don't-know reply."
       }
     ],
     "6b1ec5f1c4d1418be15243a6": [
@@ -531,6 +537,18 @@
         "type": "DEEPENS",
         "answer": null,
         "line": "The team now has an interface that is harder to misuse. Next, an ordering assistant sometimes picks a similarly named location, and orders bounce."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5ca",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Path mistakes ended once the prompt was no longer the only safeguard. Now another agent calls its migration done, yet no test ran afterward."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ea7",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The edits now hit the right files. Next, a team's written test instructions are clear, yet sessions end claiming done with two tests failing."
       }
     ],
     "6b1ee1b8c1f210081aba7dda": [
@@ -553,6 +571,12 @@
         "type": "CONTRASTS_WITH",
         "answer": null,
         "line": "The team's pull requests now stay small. Another team has a step it asked for in the prompt, but the agent sometimes skips it and unchecked work still reaches review."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dc1",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The agent now stays within the ticket. At another team, a pull request run also goes on too long, but there it never finishes or reports."
       }
     ],
     "6b1d7cf181addcdf3e580c49": [

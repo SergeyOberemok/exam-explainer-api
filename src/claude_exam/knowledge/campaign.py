@@ -22,6 +22,7 @@ from itertools import permutations
 from pydantic import BaseModel, ValidationError
 
 from claude_exam.api.game.domain import correct_indices
+from claude_exam.api.pipeline.case import _NOT_SETTING
 from claude_exam.api.pipeline.leaks import answer_only, answer_words, leak, points_at_correct
 from claude_exam.knowledge.question_links import SAME_CASE, LinkQuestion, line_errors
 
@@ -203,8 +204,8 @@ gives them one reason to be answered in this order.
 THE FRAME
 - One company, {{COMPANY}}, and one team in it, with ONE goal for the whole section: the \
 one given as THE GOAL. The chapter is only the setting; leave its other aims out. Each \
-question is a case from another team that ours works through because it is about to \
-make the same decision itself. Never claim that a case happened at {{COMPANY}}.
+question is a case from another team; {{COMPANY}}'s team works through it because it is \
+about to make the same decision itself (the other team already faced it). Never claim that a case happened at {{COMPANY}}.
 - The acts are given, in order. Each act moves the goal one real step on: its intro says \
 what the team is trying to do now and why this comes next; its outro says what the team \
 can now do, and hints at what is still open.
@@ -223,8 +224,12 @@ Plain, concrete, present tense, no jokes, no hype, second person never. Short se
 WHAT MUST NOT BE GIVEN AWAY
 Everything but the outros and endings is read BEFORE the questions it introduces. There, \
 describe only what is seen, wanted or in doubt. Never name or hint at a cause, a fix, a \
-feature, a setting or a tool that solves it. An act's title names its trouble, never the \
-right habit or method ("Nobody Can Explain It", not "Measure First"). An outro may say what its own act taught, \
+feature, a setting or a tool that solves it. Do not say which way a decision should go \
+either: "far more machinery than the job needs" answers every question about how much it \
+needs; "nobody agrees how much the job needs" does not. There, write "the agent" or "the \
+assistant", never "Claude": some questions name it in their answers only. An act's title names its trouble, never the \
+right habit or method ("Nobody Can Explain It", not "Measure First"); nor does the \
+section's title ("Not What Was Asked", not "Say What You Mean"). An outro may say what its own act taught, \
 but nothing of a later act.
 
 LENGTHS, in words: {{LIMITS}}.
@@ -346,8 +351,10 @@ moving to the next scene, and vary how the lines are built: no two start alike, 
 "X is settled; now Y" pattern.
 
 The player has not answered TO yet. Never name or hint at its cause, its fix, or a \
-feature, setting or tool that solves it. No company or product names, no answer letters, \
-no numbers. Never use the words FROM and TO in capitals.
+feature, setting or tool that solves it. Where TO is a choice, never show which way it \
+should go: no "heavy", "really", "still" or "already" about one side, no verdict on what \
+somebody proposes. No company or product names, no answer letters, no numbers. Stay inside the scene: never write "the player" or "you", and leave out that \
+somebody "must choose" or "has to pick". Never use the words FROM and TO in capitals.
 
 Reply with ONLY one JSON object, no markdown fences, one line per step, in order:
 {"lines": ["...", "..."]}\
@@ -360,6 +367,15 @@ def passage_messages(pairs: Sequence[tuple[LinkQuestion, LinkQuestion]]) -> tupl
         for n, (a, b) in enumerate(pairs, 1)
     ]
     return _PASSAGES, "\n\n".join(blocks)
+
+
+def _named(line: str, q: LinkQuestion) -> str | None:
+    """The company a line names, when the scenario opens with it ("Dunmore Bank adds
+    ..."): `setting_names` knows only the forms a case may not repeat."""
+    first = re.match(r"[A-Z][a-z]{3,}\b", q.paragraph)
+    if first and first.group().lower() not in _NOT_SETTING and re.search(rf"\b{first.group()}\b", line):
+        return first.group()
+    return None
 
 
 def passage_errors(parsed: dict, pairs: Sequence[tuple[LinkQuestion, LinkQuestion]]) -> list[str]:
@@ -375,6 +391,10 @@ def passage_errors(parsed: dict, pairs: Sequence[tuple[LinkQuestion, LinkQuestio
         openings.setdefault(" ".join(line.lower().split()[:2]), []).append(n)
         if ";" in line or "settled" in line.lower():
             errors.append(f'step {n}: no ";" and no "settled": write it as one natural sentence')
+        if re.search(r"\b(?:the player|you|your)\b", line, re.IGNORECASE):
+            errors.append(f'step {n}: tell the scene, without "the player" or "you"')
+        if name := next((x for q in pairs[n - 1] if (x := _named(line, q))), None):
+            errors.append(f"step {n}: names a company ({name}): say what kind of place it is")
     errors += [f"steps {', '.join(map(str, ns))} all start with {o!r}: vary them" for o, ns in openings.items() if len(ns) > 2]
     return errors + [f"step {n}: {e}" for n, (line, (a, b)) in enumerate(zip(lines, pairs), 1) for e in line_errors(line, a, b)]
 

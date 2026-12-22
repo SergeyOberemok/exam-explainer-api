@@ -1,0 +1,123 @@
+{
+  "domain": "ci",
+  "kind": "developer",
+  "status": "approved",
+  "goal_brief": "unattended runs that finish with nobody at the keyboard",
+  "meter_brief": "how reliably the runs finish",
+  "path": [
+    {
+      "hub": "running-claude-code-headless-in-ci",
+      "question_ids": [
+        "6b1d7cf181addcdf3e580c2f",
+        "6b1e884307f8c470f7a601a2",
+        "6b1c29475ec63bc1a685f353",
+        "6b1ea87d1a78ac436febf5ae",
+        "6b1e9a291a78ac436febf552",
+        "6b1d6e6813af21933e292e84",
+        "6b1ee1b8c1f210081aba7df4"
+      ]
+    }
+  ],
+  "ica": {
+    "model_id": "claude-sonnet-5-5",
+    "finish_reason": "stop",
+    "total_tokens": 4102,
+    "attempts": 2
+  },
+  "doors": {
+    "6b1d7cf181addcdf3e580c2f": [
+      {
+        "target": "6b1e884307f8c470f7a601a2",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "A read-only summary can run with no one watching. Now a job must also read and change files with nobody there to approve each step."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f353",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The job now runs unattended and exits with parseable output, but the next step needs the result in an exact shape, and nothing promises that yet."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5ae",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The reviewed command finishes and exits by itself. Another pipeline step that looks much the same just sits there until the runner's clock ends it."
+      }
+    ],
+    "6b1e884307f8c470f7a601a2": [
+      {
+        "target": "6b1c29475ec63bc1a685f353",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The job now runs unattended and returns JSON, but the review inside is still loose text. The next stage can't count on its shape."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5ae",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's job now runs without anyone watching. Elsewhere, a pipeline step gives Claude a plain prompt, yet the build sits until the runner kills it."
+      }
+    ],
+    "6b1c29475ec63bc1a685f353": [
+      {
+        "target": "6b1ea87d1a78ac436febf5ae",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's lint step now runs and the parser gets structured output. Elsewhere a CI job also stops on a lint approval request, but it never finishes."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5ae": [
+      {
+        "target": "6b1e9a291a78ac436febf552",
+        "type": "NEXT",
+        "answer": null,
+        "line": "At a team's nightly automation, a job that overruns its slot gets stopped from outside, and engineers open the logs to find the final turn blank."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c2f",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Asking for a particular output shape sounds like it should settle a stuck job. Here a team reviews a one-shot command with no terminal and must judge whether it exits."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f353",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The job now runs unattended and exits. Next the team wants a later step to read its findings, but the first real run comes back refused and unreadable."
+      }
+    ],
+    "6b1e9a291a78ac436febf552": [
+      {
+        "target": "6b1d6e6813af21933e292e84",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Reviewers on a team's hosted repository want answers or fixes from the assistant in pull request comments, with the key kept out."
+      }
+    ],
+    "6b1d6e6813af21933e292e84": [
+      {
+        "target": "6b1ee1b8c1f210081aba7df4",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Its first edit lands on a branch, yet the tests guarding prices never start, and later a customer hears an outdated price."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5ae",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Picture a pipeline step that starts the assistant and then waits. The job never finishes, and the last log line is a question nobody is there to answer."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7df4": []
+  },
+  "hashes": {
+    "6b1ea87d1a78ac436febf5ae": "ec45c1dba1a673cd",
+    "6b1c29475ec63bc1a685f353": "d1ae73ae195bc7d6",
+    "6b1e884307f8c470f7a601a2": "4b80b72309af0423",
+    "6b1d7cf181addcdf3e580c2f": "d8aa6d4c82960ebc",
+    "6b1e9a291a78ac436febf552": "0d69f93ae6580546",
+    "6b1d6e6813af21933e292e84": "19d47348c09f672d",
+    "6b1ee1b8c1f210081aba7df4": "14ba94497797f781"
+  }
+}

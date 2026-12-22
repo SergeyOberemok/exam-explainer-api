@@ -20,6 +20,9 @@
         "6b1ec5f1c4d1418be15243bf",
         "6b1ee1b8c1f210081aba7dd2",
         "6b1c29475ec63bc1a685f322",
+        "6b1c29475ec63bc1a685f346",
+        "6b1e884307f8c470f7a6019d",
+        "6b1d7cf181addcdf3e580c45",
         "6b1e9a291a78ac436febf577",
         "6b1d7cf181addcdf3e580c48",
         "6b1d7cf181addcdf3e580c46",
@@ -30,10 +33,7 @@
         "6b1c29475ec63bc1a685f35e",
         "6b1e884307f8c470f7a601a8",
         "6b1e9a291a78ac436febf588",
-        "6b1ea87d1a78ac436febf5b6",
-        "6b1c29475ec63bc1a685f346",
-        "6b1e884307f8c470f7a6019d",
-        "6b1d7cf181addcdf3e580c45"
+        "6b1ea87d1a78ac436febf5b6"
       ]
     },
     {
@@ -67,7 +67,7 @@
   "ica": {
     "model_id": "claude-sonnet-5-5",
     "finish_reason": "stop",
-    "total_tokens": 11056,
+    "total_tokens": 2407,
     "attempts": 1
   },
   "doors": {
@@ -201,10 +201,10 @@
     ],
     "6b1c29475ec63bc1a685f322": [
       {
-        "target": "6b1e9a291a78ac436febf577",
+        "target": "6b1c29475ec63bc1a685f346",
         "type": "NEXT",
         "answer": null,
-        "line": "A colleague wants one packaging style for everything, so the engineer must explain how a returns playbook and live order access differ."
+        "line": "Several archive teams, each in a different application, want shared cataloging procedures and live collection lookups, with no code copied between them."
       },
       {
         "target": "6b1ea87d1a78ac436febf5c2",
@@ -213,12 +213,60 @@
         "line": "The team's lookups now run without prompts. Next, a team lists its lookup tool as approved, yet every call is still stopped and rejected by an approval step."
       }
     ],
+    "6b1c29475ec63bc1a685f346": [
+      {
+        "target": "6b1e884307f8c470f7a6019d",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has the procedures and the live lookups placed. Another team has three needs, including a small one-off helper, and no clear rule for where each belongs."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dcd",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Each team keeping its own copy of the service wiring can seem fine until the service changes. Then one application quietly behaves differently from the rest."
+      }
+    ],
+    "6b1e884307f8c470f7a6019d": [
+      {
+        "target": "6b1d7cf181addcdf3e580c45",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has a basis for choosing. Next, a ready-made tool covers almost everything needed except one required check, and the team must decide what to do."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dcd",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "The team has matched each capability to a home. If every app kept its own lookup, a rule change could reach only some."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf577",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "The team has a playbook that describes how lookups go. Next, someone proposes packaging every capability the same way, and live order and inventory access is at stake."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c48",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now match each capability to a fitting mechanism. Next, a written procedure and a live system must serve different kinds of applications without duplicated effort."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c45": [
+      {
+        "target": "6b1e9a291a78ac436febf577",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A platform engineer prepares fulfillment capabilities for product teams, and a colleague suggests packaging them all one uniform way, prompting an explanation."
+      }
+    ],
     "6b1e9a291a78ac436febf577": [
       {
         "target": "6b1d7cf181addcdf3e580c48",
-        "type": "NEXT",
+        "type": "DEEPENS",
         "answer": null,
-        "line": "An organization needs a code-review procedure and an issue tracker connection shared across its coding assistant and a review bot, without duplicating effort."
+        "line": "The team now knows a procedure and live system access are different things. Next, another group needs both across several applications, and sharing them without repeating work gets harder."
       },
       {
         "target": "6b1ee1b8c1f210081aba7dce",
@@ -385,12 +433,6 @@
     ],
     "6b1ea87d1a78ac436febf5b6": [
       {
-        "target": "6b1c29475ec63bc1a685f346",
-        "type": "NEXT",
-        "answer": null,
-        "line": "Archive teams, each on a different application, need reusable cataloging procedures and shared live collection lookups, with no copying of application code between them."
-      },
-      {
         "target": "6b1ee1b8c1f210081aba7dd4",
         "type": "REPAIRS",
         "answer": 0,
@@ -401,43 +443,14 @@
         "type": "REPAIRS",
         "answer": 3,
         "line": "The team now makes the call from inside its own network. Another team's tool server is private, and every lookup the assistant tries fails in testing."
-      }
-    ],
-    "6b1c29475ec63bc1a685f346": [
-      {
-        "target": "6b1e884307f8c470f7a6019d",
-        "type": "DEEPENS",
-        "answer": null,
-        "line": "The team now has the procedures and the live lookups placed. Another team has three needs, including a small one-off helper, and no clear rule for where each belongs."
       },
       {
-        "target": "6b1ee1b8c1f210081aba7dcd",
-        "type": "REPAIRS",
-        "answer": 3,
-        "line": "Each team keeping its own copy of the service wiring can seem fine until the service changes. Then one application quietly behaves differently from the rest."
-      }
-    ],
-    "6b1e884307f8c470f7a6019d": [
-      {
-        "target": "6b1d7cf181addcdf3e580c45",
-        "type": "DEEPENS",
-        "answer": null,
-        "line": "The team now has a basis for choosing. Next, a ready-made tool covers almost everything needed except one required check, and the team must decide what to do."
-      },
-      {
-        "target": "6b1ee1b8c1f210081aba7dcd",
-        "type": "REPAIRS",
-        "answer": 0,
-        "line": "The team has matched each capability to a home. If every app kept its own lookup, a rule change could reach only some."
-      },
-      {
-        "target": "6b1e9a291a78ac436febf577",
+        "target": "6b1d7cf181addcdf3e580c48",
         "type": "REPAIRS",
         "answer": 1,
-        "line": "The team has a playbook that describes how lookups go. Next, someone proposes packaging every capability the same way, and live order and inventory access is at stake."
+        "line": "Rescheduling now runs inside the network. Elsewhere, a team must share written review guidance and live tracker access across several applications without repeating work."
       }
     ],
-    "6b1d7cf181addcdf3e580c45": [],
     "6b1d6e6813af21933e292e80": [
       {
         "target": "6b1ee1b8c1f210081aba7dd8",

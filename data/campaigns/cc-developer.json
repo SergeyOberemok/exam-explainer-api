@@ -59,14 +59,14 @@
         "6b1c38fe4d57ee71a269ef55",
         "6b1ea87d1a78ac436febf591",
         "6b1e9a291a78ac436febf573",
+        "6b1e884307f8c470f7a60192",
+        "6b1c38fe4d57ee71a269ef52",
         "6b1c29475ec63bc1a685f324",
         "6b1e884307f8c470f7a601ad",
         "6b1c38fe4d57ee71a269ef56",
         "6b1ee1b8c1f210081aba7dc9",
         "6b1ee1b8c1f210081aba7dd5",
         "6b1ee1b8c1f210081aba7dd3",
-        "6b1e884307f8c470f7a60192",
-        "6b1c38fe4d57ee71a269ef52",
         "6b1c29475ec63bc1a685f333",
         "6b1c38fe4d57ee71a269ef40",
         "6b1c38fe4d57ee71a269ef4e",
@@ -77,7 +77,7 @@
   "ica": {
     "model_id": "claude-sonnet-5-5",
     "finish_reason": "stop",
-    "total_tokens": 7448,
+    "total_tokens": 2232,
     "attempts": 1
   },
   "doors": {
@@ -311,6 +311,12 @@
         "type": "LEADS_TO",
         "answer": null,
         "line": "Drifting copies can come back in other forms. Here the procedure is already packaged and committed, yet the output still differs from one repository to the next."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef55",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team has a shared procedure that loads only when asked. Another team's guidance loads on every session, even for a small edit."
       }
     ],
     "6b1ec5f1c4d1418be15243ba": [
@@ -361,6 +367,12 @@
         "type": "REPAIRS",
         "answer": 1,
         "line": "The team now runs triage by name. Next, a long review procedure must be available for release reviews without taking up room in every other session."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf590",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Private copies on each machine would slowly drift apart. Another team already has that: their endpoint procedure exists in several versions that no longer match."
       }
     ],
     "6b1e884307f8c470f7a60197": [
@@ -613,6 +625,12 @@
         "line": "The test style is now consistent, but guidance alone can't promise a check will happen. Next, a colleague's change goes through and neither the test nor the review runs."
       },
       {
+        "target": "6b1e9a291a78ac436febf55d",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Test style now follows the team's file, but firm rules need more than guidance, and the team must split shared rules from personal ones."
+      },
+      {
         "target": "6b1ea87d1a78ac436febf591",
         "type": "CONTRASTS_WITH",
         "answer": null,
@@ -687,16 +705,50 @@
     ],
     "6b1e9a291a78ac436febf573": [
       {
-        "target": "6b1c29475ec63bc1a685f324",
+        "target": "6b1e884307f8c470f7a60192",
         "type": "NEXT",
         "answer": null,
-        "line": "Contributors making small frontend edits find the entire convention file loaded each time, and backend rules keep getting applied to component files."
+        "line": "In a TypeScript monorepo, a team watches sessions burn tokens on grep hunts and file reads, each starting with a hefty instruction file."
       },
       {
         "target": "6b1e9a291a78ac436febf576",
         "type": "REPAIRS",
         "answer": 3,
         "line": "Loading only on a task match leaves many replies unchanged; next, a team wants a procedure loaded for just one kind of task."
+      }
+    ],
+    "6b1e884307f8c470f7a60192": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef52",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Searching and startup instructions are now lean, but a month later sessions begin slowly and use more context, and nobody can say which additions are responsible."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf590",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Pasting steps into chat each time means everyone carries a slightly different version. Next, engineers find their copies of a twelve-step procedure no longer agree."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef55",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The rare procedures no longer weigh on every session, but another team's long instruction file still loads everything for each small edit across mixed file types."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef52": [
+      {
+        "target": "6b1c29475ec63bc1a685f324",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Contributors at another monorepo grumble as backend rules keep landing on React files, and even tiny frontend edits drag the whole rulebook along."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf576",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Loading everything at the start of every session is what bloats context. Next, the team has one long, stable procedure that only one kind of task needs."
       }
     ],
     "6b1c29475ec63bc1a685f324": [
@@ -719,6 +771,12 @@
         "type": "LEADS_TO",
         "answer": null,
         "line": "The conventions now sit in separate files, but the team has to confirm each one really loads. One new file seems missing from the session's list."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dd5",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has folder rules that load only where they matter. Elsewhere, Claude broke a rule and a staging order was charged twice. Why did it miss that one?"
       }
     ],
     "6b1c38fe4d57ee71a269ef56": [
@@ -789,10 +847,10 @@
     ],
     "6b1ee1b8c1f210081aba7dd3": [
       {
-        "target": "6b1e884307f8c470f7a60192",
-        "type": "NEXT",
+        "target": "6b1c29475ec63bc1a685f333",
+        "type": "CONTRASTS_WITH",
         "answer": null,
-        "line": "In a large monorepo, sessions burn tokens on repeated searches and opening candidate files, and every session begins by loading a hefty instruction file."
+        "line": "The team's rules now load. Another team moved a review prompt to a backend call and lost its tone, sections and refusals."
       },
       {
         "target": "6b1d7cf181addcdf3e580c2e",
@@ -807,46 +865,12 @@
         "line": "The rules now reach both sessions. Another team's rule file exists, yet a session broke it and an order was charged twice."
       }
     ],
-    "6b1e884307f8c470f7a60192": [
-      {
-        "target": "6b1c38fe4d57ee71a269ef52",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "Searching and startup instructions are now lean, but a month later sessions begin slowly and use more context, and nobody can say which additions are responsible."
-      },
-      {
-        "target": "6b1ea87d1a78ac436febf590",
-        "type": "REPAIRS",
-        "answer": 3,
-        "line": "Pasting steps into chat each time means everyone carries a slightly different version. Next, engineers find their copies of a twelve-step procedure no longer agree."
-      },
-      {
-        "target": "6b1c38fe4d57ee71a269ef55",
-        "type": "CONTRASTS_WITH",
-        "answer": null,
-        "line": "The rare procedures no longer weigh on every session, but another team's long instruction file still loads everything for each small edit across mixed file types."
-      }
-    ],
-    "6b1c38fe4d57ee71a269ef52": [
-      {
-        "target": "6b1c29475ec63bc1a685f333",
-        "type": "NEXT",
-        "answer": null,
-        "line": "A contract-review workflow that behaved well in the chat product now returns backend API output that disregards its tone, required sections and refusal rules."
-      },
-      {
-        "target": "6b1e9a291a78ac436febf576",
-        "type": "REPAIRS",
-        "answer": 2,
-        "line": "Loading everything at the start of every session is what bloats context. Next, the team has one long, stable procedure that only one kind of task needs."
-      }
-    ],
     "6b1c29475ec63bc1a685f333": [
       {
         "target": "6b1c38fe4d57ee71a269ef40",
-        "type": "NEXT",
+        "type": "CONTRASTS_WITH",
         "answer": null,
-        "line": "An internal coding assistant, built with an agent toolkit, handles file and shell tools less carefully since the team supplied its own standards text."
+        "line": "The team now knows how to get its rules into every request. Next, a coding agent gets its rules and follows them, but handles file and shell work less carefully."
       },
       {
         "target": "6b1ec5f1c4d1418be15243ad",
@@ -877,6 +901,12 @@
         "type": "REPAIRS",
         "answer": 1,
         "line": "The team has its conventions loading for some developers. A new developer then joins, and her sessions ignore the written conventions while her context listing shows no project instructions."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243ad",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "The team thought its setup covered everyone. Then a colleague changed the instructions, and the check everyone assumed would run never ran."
       },
       {
         "target": "6b1ee1b8c1f210081aba7dd5",

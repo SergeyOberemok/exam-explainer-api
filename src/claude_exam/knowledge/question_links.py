@@ -14,6 +14,8 @@ curated relations of `relations.py` stay between hubs and between objectives.)
 3. `same_case_links`: the questions of one recurring company, by code.
 4. `merge`, `gaps`: the edges of all replies, and who still has no way in or out.
 5. `audit_messages` / `audit_verdict`: a second reading that does not see the stored type.
+6. `recoverable` / `relabel_messages`: a pair whose link was dropped because the audit found
+   another relation is asked about once more, for a line written for that relation.
 
 A link's `line` is read after its source is scored and BEFORE its target is answered, so
 the gate refuses one that gives the target's answer away (`leaks.py`).
@@ -496,3 +498,51 @@ def settle(edge: dict, source: LinkQuestion, target: LinkQuestion) -> dict | Non
             continue
         return {**edge, "type": kind, "was": edge["type"], "audit": {**audit, "verdict": "AGREE"}}
     return None
+
+
+# --- 6. links dropped for a wrong type ---------------------------------------------------
+
+
+def recoverable(records: Iterable[dict]) -> list[tuple[dict, int]]:
+    """The dropped links (record, index in its `dropped`) worth asking about again: the
+    audit found another relation, no link joins the pair, and it was not asked before
+    (`relabelled`). One per pair, whichever way it runs."""
+    records = list(records)
+
+    def pair(e: dict) -> frozenset[str]:
+        return frozenset((e["source"], e["target"]))
+
+    done = {pair(e) for r in records for e in r["links"]}
+    done |= {pair(e) for r in records for e in r.get("dropped") or [] if e.get("relabelled")}
+    found = []
+    for r in records:
+        for n, e in enumerate(r.get("dropped") or []):
+            if (e.get("audit") or {}).get("verdict") == "TYPE_DIFFERS" and pair(e) not in done:
+                done.add(pair(e))
+                found.append((r, n))
+    return found
+
+
+def held(edge: dict) -> list[str]:
+    """The relations an audit found to hold, without the one that runs backwards."""
+    return [t for t in LINK_MEANINGS if t in edge["audit"]["holds"]]
+
+
+def relabel_messages(source: LinkQuestion, target: LinkQuestion, holds: list[str]) -> tuple[str, str]:
+    system, user = messages(source, [target])
+    return system, (
+        f"{user}\n\nA careful reader of these two cases found that this holds from FROM to TO: "
+        f"{', '.join(holds)}. Return one link to C1 of {'one of these types' if len(holds) > 1 else 'this type'}, "
+        "with a why and a line written for that relation; or an empty list if you see that it does not hold.\n"
+        "The two cases may share a lesson: the line must not carry it over. Never write in it that "
+        "something alone fails, falls short or cannot do the job: that rules out answers of TO."
+    )
+
+
+def relabel_errors(parsed: dict, source: LinkQuestion, target: LinkQuestion, holds: list[str]) -> list[str]:
+    """The gate of any reply, and only the relations the audit found."""
+    errors = reply_errors(parsed, source, [target])
+    if not errors:
+        errors = [f"link to {link['question']}: type must be one of {', '.join(holds)}"
+                  for link in parsed["links"] if link["type"] not in holds]
+    return errors

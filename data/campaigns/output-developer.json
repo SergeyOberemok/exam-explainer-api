@@ -1,0 +1,1145 @@
+{
+  "domain": "output",
+  "kind": "developer",
+  "status": "approved",
+  "goal_brief": "replies other systems can use without anyone fixing them by hand",
+  "meter_brief": "how much arrives ready to use",
+  "path": [
+    {
+      "hub": "the-model-makes-up-values-for-missing-fields",
+      "question_ids": [
+        "6b1d7cf181addcdf3e580c20",
+        "6b1c29475ec63bc1a685f33b",
+        "6b1c38fe4d57ee71a269ef50",
+        "6b1c38fe4d57ee71a269ef6c",
+        "6b1ec5f1c4d1418be1524392",
+        "6b1ec5f1c4d1418be15243a5",
+        "6b1e9a291a78ac436febf581",
+        "6b1ee1b8c1f210081aba7dd7",
+        "6b1ec5f1c4d1418be15243c0",
+        "6b1ee1b8c1f210081aba7dd1"
+      ]
+    },
+    {
+      "hub": "output-that-varies-in-shape-or-doesn-t-parse",
+      "hubs": [
+        "output-that-varies-in-shape-or-doesn-t-parse",
+        "output-that-passes-the-schema-but-is-still-wrong"
+      ],
+      "question_ids": [
+        "6b1d6e6813af21933e292eaf",
+        "6b1ec5f1c4d1418be15243a8",
+        "6b1e884307f8c470f7a6018a",
+        "6b1e9a291a78ac436febf582",
+        "6b1ee1b8c1f210081aba7dff",
+        "6b1d7cf181addcdf3e580c40",
+        "6b1d7cf181addcdf3e580c3b",
+        "6b1e9a291a78ac436febf56e",
+        "6b1d7cf181addcdf3e580c3c",
+        "6b1c29475ec63bc1a685f341",
+        "6b1ee1b8c1f210081aba7dec"
+      ]
+    },
+    {
+      "hub": "output-the-code-cannot-parse",
+      "question_ids": [
+        "6b1e884307f8c470f7a60195",
+        "6b1e9a291a78ac436febf56b",
+        "6b1d6e6813af21933e292e96",
+        "6b1c38fe4d57ee71a269ef3e",
+        "6b1ea87d1a78ac436febf5c7",
+        "6b1ea87d1a78ac436febf5d1",
+        "6b1ec5f1c4d1418be15243c5",
+        "6b1d7cf181addcdf3e580c56",
+        "6b1d6e6813af21933e292ead",
+        "6b1e9a291a78ac436febf56a",
+        "6b1ee1b8c1f210081aba7dfd",
+        "6b1c29475ec63bc1a685f331",
+        "6b1c38fe4d57ee71a269ef64",
+        "6b1e884307f8c470f7a6019a",
+        "6b1ea87d1a78ac436febf5ad",
+        "6b1ea87d1a78ac436febf5cc",
+        "6b1ec5f1c4d1418be15243c3"
+      ]
+    },
+    {
+      "hub": "confident-answers-the-supplied-documents-do-not-cover",
+      "question_ids": [
+        "6b1ec5f1c4d1418be15243c2",
+        "6b1e884307f8c470f7a601b5",
+        "6b1c38fe4d57ee71a269ef65",
+        "6b1c29475ec63bc1a685f349",
+        "6b1ee1b8c1f210081aba7dfa",
+        "6b1e884307f8c470f7a601b1",
+        "6b1ec5f1c4d1418be15243a3",
+        "6b1e9a291a78ac436febf56d",
+        "6b1ea87d1a78ac436febf5cd",
+        "6b1ea87d1a78ac436febf595",
+        "6b1ee1b8c1f210081aba7e01"
+      ]
+    }
+  ],
+  "ica": {
+    "model_id": "claude-sonnet-5-5",
+    "finish_reason": "stop",
+    "total_tokens": 5803,
+    "attempts": 2
+  },
+  "doors": {
+    "6b1d7cf181addcdf3e580c20": [
+      {
+        "target": "6b1c29475ec63bc1a685f33b",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Midway through a reservation, an inventory executor fails whenever Claude supplies a quantity that is a vague word or a fraction."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5cd",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Missing orders now come back as empty and the rest get checked. Elsewhere, replies parse cleanly with confident labels, yet customers see quotes their documents never contained."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dec",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now checks returned values against what is really on record. Elsewhere, every reply fits its format, yet some shipments went out without the review the rules require."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef65",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The invented values were traced to how the output was set up. Another team sees confident numbers that match nothing in the documents, and advisors can't check them."
+      }
+    ],
+    "6b1c29475ec63bc1a685f33b": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef50",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's bad quantities are now stopped. Another team sees the same kind of failure, with a count missing or zero, even though their code compiles without errors."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dd1",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's one tool now gets well-formed input. Now several applications share a single tool definition, and their calls still arrive with text amounts and missing fields."
+      },
+      {
+        "target": "6b1d6e6813af21933e292eaf",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team gets whole-number quantities, but zero and negative values can still get through. Another service now finds stored records with negative quantities and totals that don't add up."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c0",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now gets quantities in a clean, usable form. In a money transfer, amounts arrive written many ways, and one large sum was read as tiny."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef50": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef6c",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Over in logistics, engineers study shipment requests where packages nest wrongly and dates arrive in mixed formats despite clear descriptions."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dd1",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's tool now states what a valid call looks like. Next, several applications share such a tool, and calls with text quantities and missing fields still get rejected."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf581",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team saw calls fail because a field was left out. Now a tool whose field is always required still fails, with values that nobody ever gave."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef6c": [
+      {
+        "target": "6b1ec5f1c4d1418be1524392",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now shows Claude what a good shipment call looks like. Elsewhere, calls still arrive with missing fields and wrong types, and unusable entries pile up."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60195",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Examples show Claude good calls, but nothing promises every call follows them. Next, a team sees bad dates and incomplete final summaries break the code that parses them."
+      }
+    ],
+    "6b1ec5f1c4d1418be1524392": [
+      {
+        "target": "6b1ec5f1c4d1418be15243a5",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Running the regression suite, the HR portal team sees \"I don't know\" answers sitting beside confident policy source links."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dec",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Every entry now has the right shape. But the team finds that perfectly shaped replies can still trigger actions nobody should have allowed."
+      },
+      {
+        "target": "6b1d6e6813af21933e292eaf",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team's entries now match the expected shape. Finance still finds stored records that make no sense once the numbers are checked."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ead",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now gets complete, well-shaped entries. Another service wants structured records from the model too, yet some replies still lack fields, and retries quietly inflate the bill."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243a5": [
+      {
+        "target": "6b1e9a291a78ac436febf581",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "A required field with no honest value can end in a made-up one. Next, a booking tool gets calls with codes nobody ever supplied."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be1524392",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Getting fields into the right shape is not the same as getting the right content. Next, a team's stored entries still miss fields or hold wrong types."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601b5",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's reply now admits it doesn't know and shows no false source. Another assistant sounds sure about topics its policies never mention, and reviewers can't trace its answers."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5cd",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Valid, well-formed replies can still mislead people. Next, another team's replies parse cleanly, yet customers see quoted clauses that are not in their policies."
+      }
+    ],
+    "6b1e9a291a78ac436febf581": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dd7",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The agent now asks patients for the code instead of guessing. Another team's ordering assistant also sends identifiers the system rejects, though the customer confirmed the dish."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60195",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Getting every call into the right shape would still let wrong values reach the booking system. Another team wants firm guarantees on tool calls and final summaries."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dd7": [
+      {
+        "target": "6b1ec5f1c4d1418be15243c0",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Traces at a payments team show one transfer amount written in several styles, and a large sum read as tiny."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf581",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's order calls now use real codes. Elsewhere, a booking agent's calls also carry identifiers that exist nowhere, and every lookup comes back not found."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dd1",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The order codes are now correct. In another team's case, tool calls are still rejected, with text where a number belongs and fields missing."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243c0": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dd1",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The amount now has a clear numeric form, but a declared shape is only a hint. Next, calls still arrive with the wrong type or missing fields."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dec",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Amounts now arrive in a clean form, but a well-shaped value can still slip past a rule the business cares about, unreviewed."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dd1": [
+      {
+        "target": "6b1d6e6813af21933e292eaf",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Every call now arrives in the right shape, but the team still can't trust what is inside. Finance finds stored records that don't add up."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60195",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Another team needs both its tool inputs and its final summary to arrive in the right shape, and downstream parsing keeps failing."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ead",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Another team lists its required fields in the prompt and still loses some each day. Retries cover most gaps but raise the bill."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f33b",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "There, a sound contract still got broken by some calls. Here, a stock reservation also fails on bad quantities, and the team must work out where the fault sits."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c0",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team saw calls break a clear schema. In a transfer tool, calls break nothing declared, yet amounts come in many forms and one big sum reads as tiny."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dd7",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The rejected reservations are sorted out. Now another team's order calls bounce for codes that look perfectly fine but match no dish."
+      }
+    ],
+    "6b1d6e6813af21933e292eaf": [
+      {
+        "target": "6b1ec5f1c4d1418be15243a8",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Firms receiving structured summaries watch their imports fail as headings get renamed, sections vanish, or a section shows up twice."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ead",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Asking for JSON in plain prompt text and parsing it loosely would let broken output back in. One service does this, and its replies lose required fields."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c20",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Quantities and totals are now checked after parsing. Another invoice extractor returns tidy, valid records, yet many hold values for things the invoice never had."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dec",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now checks each record's values in code before it is stored. Elsewhere, a reply that matches its schema still ends with a part shipped unreviewed."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243a8": [
+      {
+        "target": "6b1e884307f8c470f7a6018a",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now gets every section once under its agreed name. Elsewhere, summaries have the right headings but still come out in shifting order and uneven detail."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6019a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Finished summaries now have every section once, but some still stop short or get refused. What should the job do with those instead of failing the import?"
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dfd",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Guidance alone leaves some summaries off-format and imports still failing. Another team sees replies that look fine but get rejected for a missing key."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ead",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The summaries now come back whole. Another team also sees replies missing required fields, and retrying hides the gaps while pushing up the bill."
+      }
+    ],
+    "6b1e884307f8c470f7a6018a": [
+      {
+        "target": "6b1e9a291a78ac436febf582",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The reviewed examples now steer the format on familiar notes, but on other kinds of input the outputs start repeating wording that doesn't belong."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243a8",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has the format shown in the prompt, but another team sees summaries that rename, drop or repeat sections and fail on import."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c3b",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's summaries now keep their layout, but another team gets every field filled in and still sees values swing between a word and a number."
+      }
+    ],
+    "6b1e9a291a78ac436febf582": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dff",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's drafts no longer copy stray phrases. Now a team that added strong tone samples finds drafts for other customers naming products they don't sell."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c40",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Copied example details are gone here. Another team also sees sample names and order numbers in replies, and its parser can't find where the reply starts."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243a3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows examples teach more than the format. Next, a team adds one example to stop invented answers, and the assistant starts refusing questions it could answer."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dff": [
+      {
+        "target": "6b1d7cf181addcdf3e580c40",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Drafts from a support team's reply prompt leak example names and order numbers, while the parser cannot find where the reply ends."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7e01",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The examples are now invented and tone holds up. A new check on the drafts finds emails still naming products the customer company doesn't sell."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf582",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has examples that teach style without leaking anyone's data. Elsewhere, another set of examples makes nearly every output repeat the same phrases, even where they're false."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c40": [
+      {
+        "target": "6b1d7cf181addcdf3e580c3b",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Engineers read incident write-ups where every field appears, yet the rating is a word in some, a digit in others, while notes sprawl."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5cc",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Asking for a tidy reply works most of the time, not always. Elsewhere, a web app fails on replies with chatter or gaps."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c56",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The reply now has a marked place, but the model may not always keep to it. Another team's extraction breaks on replies with fields missing or out of order."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c3b": [
+      {
+        "target": "6b1e9a291a78ac436febf56e",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Early in a conversation an equipment assistant returns clean JSON, but later turns bring extra prose and missing fields."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dfd",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's values now follow one convention, but a records system downstream turns away some replies that look fine yet leave out a piece."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5ad",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The summaries now read consistently, but in a build pipeline a script parsing Claude's printed reply crashes whenever the reply opens with chatter or drops a field."
+      }
+    ],
+    "6b1e9a291a78ac436febf56e": [
+      {
+        "target": "6b1d7cf181addcdf3e580c3c",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Operations engineers see every configuration change fit its schema, yet fear a well-formed value could still be wrong in production."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6019a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Drifted answers are now caught before they reach other code, but the team must decide what happens to a request whose answer gets rejected."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ead",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Rejecting bad answers works, but resending them wastes effort. Another team sees replies missing fields the documents plainly contain, and its bill keeps rising."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5c7",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Drifted answers can now be spotted. Elsewhere, a job's final report arrives with stray sentences, and pull requests open for services whose tests fail."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c3c": [
+      {
+        "target": "6b1c29475ec63bc1a685f341",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Claims engineers must decide how a downstream service should handle eligibility decisions that arrive malformed, refused, or cut off."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dec",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Think about a team whose replies all fit the agreed format, yet some costly parts still ship with nobody reviewing them."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf56d",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "A team is now publishing confident-sounding text to the public, and spot checks keep finding wrong facts in it."
+      }
+    ],
+    "6b1c29475ec63bc1a685f341": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dec",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Decisions now arrive in the right shape, but a well-formed reply can still be one nobody should act on. Some high-value cases slip through unreviewed."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6019a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Only sound decisions now reach the records, but the rejected ones pile up. The team must decide what happens to each, rather than just stopping."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5ad",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Asking for a layout in the prompt alone leaves some replies off-format. In a build pipeline, a script that trusts such a reply crashes."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dec": [
+      {
+        "target": "6b1d6e6813af21933e292eaf",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Putting the limit into the request's format was a tempting shortcut. Another team tries a similar bound on invoice data, and its requests start failing."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5cd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Over-limit claims now reach staff, but the dispatcher still trusts the value the agent reported. Elsewhere, customers see quoted text they can't find in their own papers."
+      }
+    ],
+    "6b1e884307f8c470f7a60195": [
+      {
+        "target": "6b1e9a291a78ac436febf56b",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Regular expressions at an insurance service break each time Claude shifts headings or punctuation in its claim write-up."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243a8",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Both outputs now follow a schema. Next, a team with a schema in place still sees imports fail on summaries that match it."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dfa",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team's outputs now always arrive in the expected shape, but a well-formed value can still be wrong. Doctors now find drugs in clean summaries that nobody prescribed."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ead",
+        "type": "REPAIRS",
+        "answer": 4,
+        "line": "A prompt alone can leave gaps. Next, a claims service finds replies missing fields its documents plainly contain, and its retries keep raising the bill."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef6c",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Tool calls now match their schema. Next, a shipping tool has a valid schema and clear descriptions, yet calls still come back badly nested and inconsistently dated."
+      }
+    ],
+    "6b1e9a291a78ac436febf56b": [
+      {
+        "target": "6b1d6e6813af21933e292e96",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now gets typed fields without brittle text matching. Another team needs just as strict a parser contract, but its platform offers no built-in help for it."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5ad",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Trusting plain JSON replies would leave gaps in the data. Next, a CI script crashes when a printed reply opens with a sentence."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c56",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team has a clean typed result now. Next, a contract review needs a citation on every field, and an attempt to enforce the output shape fails with an error."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f331",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now gets typed objects, but some results that look well-formed still make no business sense. Next, a nightly import fails and bad records pile up."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5cc",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Fields now arrive with the right names and types. Next, a policy assistant's replies sometimes open with a stray sentence or skip a quoted clause, and the web app fails."
+      }
+    ],
+    "6b1d6e6813af21933e292e96": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef3e",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has a written contract for the format. Another service also feeds a loader, yet its wording keeps shifting and some runs end with nothing usable."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ead",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The instructions now name every field, yet some replies still leave out values the source plainly contains, and resending those requests keeps pushing the bill up."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf56e",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The format holds on the first reply, but deeper into a conversation answers start adding prose and dropping fields, and nothing in how they end explains why."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef3e": [
+      {
+        "target": "6b1ea87d1a78ac436febf5c7",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Unreadable results now count as failures here. On an overnight job, an unreadable report still led to work being approved when the tests had failed."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6019a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Bad runs now show up as clear errors. Another team's assistant treats every invalid result as the end of the whole request, even when a better outcome was possible."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf56b",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Pulling fields out of text with patterns works until the wording shifts. Another team does this with claim data and keeps getting missing or wrong fields."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5c7": [
+      {
+        "target": "6b1ea87d1a78ac436febf5d1",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A contract-review team stares at a log where every request comes back as an invalid request error."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5ad",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Asking harder for clean output would still leave some replies with extra text. Another team's script crashes whenever a sentence comes first or a field is missing."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5d1": [
+      {
+        "target": "6b1ec5f1c4d1418be15243c5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Another team asks for quoted rule text and also gets a 400. Even once requests succeed, some decisions come back with no quote at all."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6019a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now builds and checks the JSON itself, but a check will sometimes fail. Then the customer gets a stock reply, not a real answer."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5cd",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Suppose the clause field still comes from the model's own writing. Customers could then see tidy, confident quotes that appear nowhere in their policies."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243c5": [
+      {
+        "target": "6b1d7cf181addcdf3e580c56",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Requests now succeed with quoted sources and simple parsing. Another team has the same setup for contracts, yet a small share of replies still break its field extraction."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5cd",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Quoted rule text is the goal. Next, a team finds customers shown quoted clauses that sit in no policy, even though every reply parses cleanly."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c56": [
+      {
+        "target": "6b1d6e6813af21933e292ead",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here the team parses labeled lines and checks them. Another team also sees required fields missing from some replies, and retrying only hides the problem."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5d1",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Asking for a fixed reply shape on a cited document looks natural, but another team does it and every request comes back rejected, so the web app gets nothing."
+      }
+    ],
+    "6b1d6e6813af21933e292ead": [
+      {
+        "target": "6b1e9a291a78ac436febf56a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The replies now carry every required field, but a downstream writer starts putting values in the wrong columns even though the schema is valid."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6019a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now gets the full set of fields on normal replies, but some cut-off or declined replies can still fail the check. What happens to those?"
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c56",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Another team also loses fields from replies and wants the same kind of guarantee, but their attempt gets an error and extraction still breaks on some replies."
+      }
+    ],
+    "6b1e9a291a78ac436febf56a": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dfd",
+        "type": "NEXT",
+        "answer": null,
+        "line": "At a health clinic, the records importer keeps bouncing certain patient summaries, which arrive as valid JSON yet lack one expected key."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dfd": [
+      {
+        "target": "6b1c29475ec63bc1a685f331",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Nightly imports have failed at an accounting connector because malformed expense records slip through, and well-formed ones still break accounting rules."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6019a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Every reply now carries all its keys, but some are still cut short or refused. The team must decide what happens to those."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ead",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Catching bad summaries and sending them again can look safe. Another team does exactly that and still loses fields, while its bill keeps growing."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf56e",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here, normal endings and missing fields pointed to the prompt. Another team sees the same signs, but only after a long conversation, and must find out why."
+      }
+    ],
+    "6b1c29475ec63bc1a685f331": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef64",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Stray fields, missing values, and wrong types appear in dispatch records, and one bad record took a Python routing worker down for a long stretch."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6019a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now stops bad records before they reach the connector. Next, a single failed check ends the whole request, even when a retry might have worked."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f341",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Records with the right structure can still carry bad values or come from a refused or cut-off reply. Another service now updates customer records automatically from such replies."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef64": [
+      {
+        "target": "6b1e884307f8c470f7a6019a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Invalid records are now caught before the worker, but the team sees one failure end a whole request, even ones that could have worked."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c3c",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The worker now rejects broken records, but a record can arrive complete and well-shaped and still hold a value that is wrong to act on."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dec",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Shape checks now hold, yet a reply can pass all of them and still lead the dispatcher to ship something nobody reviewed."
+      }
+    ],
+    "6b1e884307f8c470f7a6019a": [
+      {
+        "target": "6b1ea87d1a78ac436febf5ad",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A CI script, which labels pull requests, crashes whenever the classifier reply opens with a sentence or omits failing_tests."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef64",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Letting a bad record through means whatever reads it breaks. Next, a worker takes model output on trust, and one bad record takes it down for an hour."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5ad": [
+      {
+        "target": "6b1ea87d1a78ac436febf5cc",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The CI step now gets a checked result. A web app asks for JSON the same way, but replies break and drop a quote."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ead",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Trimming extra text and rerunning looks like a cure. Elsewhere, resending failed requests hides some failures, yet the bill grows and replies still arrive missing fields."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5c7",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now reads a checked object, but some runs return no usable report. In another team, pull requests open for services whose tests fail."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5cc": [
+      {
+        "target": "6b1ec5f1c4d1418be15243c3",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Moderation-platform users complain about wrongly removed posts, though traces show replies ending normally and plainly stating a decision of allowed."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5cd",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Every reply now parses with all three fields, but customers report quoted clauses that appear in none of their policies, and the replies look confident."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef65",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Every reply now parses and carries a quoted clause, but nothing shows the quote is real. Next, a team finds confident figures that appear nowhere in their sources."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5d1",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "The team wants quotes taken straight from the policy text, so it adds a feature for that. Then every request starts being rejected and no answers get through."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243c3": [
+      {
+        "target": "6b1ec5f1c4d1418be15243c2",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now reads every decision cleanly, but an audit of removed posts finds reasons that point to rules the platform has never had."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dec",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Every reply now has the expected shape and parses cleanly, but logs show some of them still led to actions nobody should have approved."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c5",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243c2": [
+      {
+        "target": "6b1e884307f8c470f7a601b5",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Inside an HR help desk, an assistant confidently advises on pet insurance although no policy mentions it, and reviewers cannot trace its answers."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c3",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Removals now have to rest on the guidelines. After another update, users still report wrongly removed posts, even though the model's own replies look sensible."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now wants every removal to carry a quote that is certain to come from the guidelines. Their first attempt makes every request fail."
+      }
+    ],
+    "6b1e884307f8c470f7a601b5": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef65",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Advisors reading filing summaries find confidently stated figures that appear nowhere in the source, and checking each one is hard."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf595",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's answers now rest on supplied text and admit gaps. Another team's research agent still produces a memo naming a source that none of its searches returned."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef65": [
+      {
+        "target": "6b1c29475ec63bc1a685f349",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can trace figures to quotes from the filings. Another team's assistant answers about a long contract, citing terms the contract never mentions."
+      },
+      {
+        "target": "6b1d6e6813af21933e292eaf",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Every figure now points to its passage, but the ratios built from them may be wrong. Elsewhere, stored records don't add up."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5cd",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Checks that only look at form let invented figures through. Elsewhere, customers see quoted clauses missing from their policies, in replies that parse cleanly."
+      }
+    ],
+    "6b1c29475ec63bc1a685f349": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dfa",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now tie answers to the document's own words. Next, the note names every wrong drug, so having the words there does not stop the errors."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5cd",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Answers now come with quotes reviewers can read, but a quote may not be the document's own wording, and nothing yet stops an invented one reaching readers."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf595",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Answers here rest on visible source wording. Another team's research agent writes a memo citing a real case that none of its searches returned."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dfa": [
+      {
+        "target": "6b1e884307f8c470f7a601b1",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Back in the CRM, a sales rep finds no change after the agent reported a record updated and a call logged."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c3c",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "A wrong drug can sit in a well-formed entry and import without any error. Another team now faces changes that all parse cleanly but may be wrong."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5cd",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now ties each drug to a prescribing sentence. Elsewhere, customers get quoted wording that isn't in their policies, even though the right policy was sent."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dfd",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1e884307f8c470f7a601b1": [
+      {
+        "target": "6b1ec5f1c4d1418be15243a3",
+        "type": "NEXT",
+        "answer": null,
+        "line": "On a developer's regression dashboard, the assistant keeps saying I don't know to leave questions whose retrieved sections plainly contain the answer."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf595",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now reports only what its tools confirmed. Elsewhere, a written memo cites a real case that no search returned, and nobody can tell where it came from."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243a3": [
+      {
+        "target": "6b1e9a291a78ac436febf56d",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Museum staff review authoritative catalog descriptions with wrong dates, and must verify thousands of entries before they reach the public site."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243a5",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1e9a291a78ac436febf56d": [
+      {
+        "target": "6b1ea87d1a78ac436febf5cd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows confident wording proves nothing. Next, an assistant is handed the right source text, yet customers still see quoted passages that aren't in their documents."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf595",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now ties claims to sources. In another team's memo, a cited case turns up that no search in that session ever returned."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5cd": [
+      {
+        "target": "6b1ea87d1a78ac436febf595",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now stop quotes that aren't in the request. Elsewhere, a memo cites a real-looking case that none of the session's searches ever returned."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dec",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Replies that parse with the right fields can still carry bad content. Another team finds replies that look perfectly well-formed, yet some cause a costly action nobody reviewed."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dfa",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team has seen replies that parse cleanly yet say things the source never said. Now the wrong content does appear in the source, and doctors still see errors."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5cc",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1ea87d1a78ac436febf595": [
+      {
+        "target": "6b1ee1b8c1f210081aba7e01",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Drafted customer emails keep failing a catalog check because they name tools that recipients mentioned in call notes."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c5",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Claims now point to returned text, but a reply can still make a claim with nothing behind it. The team must decide what happens then."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5d1",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "The team wants both quotes tied to source text and a strictly shaped reply from one request, but every request now comes back rejected."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7e01": [
+      {
+        "target": "6b1e884307f8c470f7a6018a",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Samples carried the tone but never told the team what each company sells. Another team now gets summaries whose headings come in shifting order, with uneven detail."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dff",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Suppose the team tried real past emails as models for tone. Drafts for other companies then start naming products that don't belong to them."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5cd",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now supplies what is allowed. Next, the right text is in each request, yet customers see quotes that aren't in it."
+      }
+    ]
+  },
+  "hashes": {
+    "6b1e884307f8c470f7a601b1": "0df8d35f0adab6d7",
+    "6b1e884307f8c470f7a601b5": "78dd0e53ee8d5826",
+    "6b1c29475ec63bc1a685f349": "3e70b6042388aeab",
+    "6b1c38fe4d57ee71a269ef65": "0ee4f5be2b934c88",
+    "6b1ea87d1a78ac436febf595": "01e9e110123f4d07",
+    "6b1ea87d1a78ac436febf5cd": "62e38a1c71d9477b",
+    "6b1ec5f1c4d1418be15243c2": "fed908101ff9c3e2",
+    "6b1ee1b8c1f210081aba7dfa": "126c02240e277779",
+    "6b1ee1b8c1f210081aba7e01": "c907e9c9b8f60046",
+    "6b1ec5f1c4d1418be15243a3": "c6b495d91bebf133",
+    "6b1e9a291a78ac436febf56d": "f8490e8e668e0491",
+    "6b1d7cf181addcdf3e580c20": "cf294b2565d54cbc",
+    "6b1ec5f1c4d1418be15243a5": "b160c8bf5f540714",
+    "6b1e9a291a78ac436febf581": "a617845369c35d72",
+    "6b1ee1b8c1f210081aba7dd7": "9f0b22c7203257c4",
+    "6b1ec5f1c4d1418be15243c0": "e403e366b691e546",
+    "6b1c29475ec63bc1a685f33b": "0df0336bd72ff060",
+    "6b1c38fe4d57ee71a269ef50": "e30d0510ffefcfa2",
+    "6b1ee1b8c1f210081aba7dd1": "fcbd1d1853a9347a",
+    "6b1ec5f1c4d1418be1524392": "5638f5c296e55b2d",
+    "6b1c38fe4d57ee71a269ef6c": "262bce546971ba5d",
+    "6b1c29475ec63bc1a685f341": "2f3b8609806dec19",
+    "6b1d7cf181addcdf3e580c3c": "675e9013fedb2c51",
+    "6b1d6e6813af21933e292eaf": "579f9c3a2483b3c0",
+    "6b1ee1b8c1f210081aba7dec": "6a069db6eb238225",
+    "6b1ea87d1a78ac436febf5ad": "dcf7fccec49ac4a2",
+    "6b1c38fe4d57ee71a269ef3e": "f2c0e2e48b2fcb9c",
+    "6b1ea87d1a78ac436febf5c7": "23d5c3815e2f1440",
+    "6b1ea87d1a78ac436febf5cc": "f08b3e5e914b7214",
+    "6b1ee1b8c1f210081aba7dfd": "2bf5506218dad843",
+    "6b1d6e6813af21933e292ead": "abe1137b7a538f9f",
+    "6b1e884307f8c470f7a60195": "36a52d3d2ba14e75",
+    "6b1ec5f1c4d1418be15243c3": "06070793ad580fd4",
+    "6b1e9a291a78ac436febf56b": "3bde04fc93d93146",
+    "6b1e9a291a78ac436febf56a": "d3ad8dfc8e10235f",
+    "6b1d6e6813af21933e292e96": "0b3af921cd6159a2",
+    "6b1d7cf181addcdf3e580c56": "de36bbdd35618982",
+    "6b1ea87d1a78ac436febf5d1": "0f6f4ecd6509ee58",
+    "6b1ec5f1c4d1418be15243c5": "88fdffa690a99974",
+    "6b1c29475ec63bc1a685f331": "1631c0766fafe0a1",
+    "6b1c38fe4d57ee71a269ef64": "e6ddc4e1f8219372",
+    "6b1e884307f8c470f7a6019a": "ed514a68dcfea9af",
+    "6b1e884307f8c470f7a6018a": "8e06838372c98210",
+    "6b1d7cf181addcdf3e580c3b": "22b982dd5c4d5921",
+    "6b1e9a291a78ac436febf582": "f717fb52098897e9",
+    "6b1ee1b8c1f210081aba7dff": "9285f8bdfdc31636",
+    "6b1d7cf181addcdf3e580c40": "3003b051ca707e18",
+    "6b1ec5f1c4d1418be15243a8": "52107f49817c62bc",
+    "6b1e9a291a78ac436febf56e": "55c5448dd33eea6d"
+  }
+}

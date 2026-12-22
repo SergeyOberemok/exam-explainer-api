@@ -1,0 +1,2454 @@
+{
+  "domain": "api",
+  "kind": "developer",
+  "status": "approved",
+  "goal_brief": "one shared service every application can rely on",
+  "meter_brief": "how steadily the service answers",
+  "path": [
+    {
+      "hub": "running-claude-from-an-application-on-the-wrong-surface",
+      "question_ids": [
+        "6b1e884307f8c470f7a601a1",
+        "6b1e9a291a78ac436febf549",
+        "6b1c38fe4d57ee71a269ef3c",
+        "6b1c29475ec63bc1a685f330",
+        "6b1e884307f8c470f7a60187",
+        "6b1c38fe4d57ee71a269ef3f",
+        "6b1d7cf181addcdf3e580c1b",
+        "6b1d7cf181addcdf3e580c1f",
+        "6b1c38fe4d57ee71a269ef72",
+        "6b1d6e6813af21933e292ea4",
+        "6b1ea87d1a78ac436febf5c3",
+        "6b1d6e6813af21933e292e99",
+        "6b1ea87d1a78ac436febf5a9",
+        "6b1e884307f8c470f7a601ae",
+        "6b1d6e6813af21933e292e70"
+      ]
+    },
+    {
+      "hub": "conversation-history-kept-shared-or-reset-the-wrong-way",
+      "hubs": [
+        "conversation-history-kept-shared-or-reset-the-wrong-way",
+        "expecting-the-same-text-from-the-same-request"
+      ],
+      "question_ids": [
+        "6b1e884307f8c470f7a60198",
+        "6b1c38fe4d57ee71a269ef51",
+        "6b1c38fe4d57ee71a269ef46",
+        "6b1d7cf181addcdf3e580c54",
+        "6b1c38fe4d57ee71a269ef58",
+        "6b1c38fe4d57ee71a269ef5a",
+        "6b1ea87d1a78ac436febf5a0",
+        "6b1e884307f8c470f7a601b2",
+        "6b1d6e6813af21933e292e89",
+        "6b1ea87d1a78ac436febf5b7",
+        "6b1ec5f1c4d1418be152439e",
+        "6b1ee1b8c1f210081aba7ded",
+        "6b1ea87d1a78ac436febf5a6",
+        "6b1ec5f1c4d1418be15243bb"
+      ]
+    },
+    {
+      "hub": "a-migration-s-real-changes-misjudged",
+      "question_ids": [
+        "6b1e9a291a78ac436febf55b",
+        "6b1c38fe4d57ee71a269ef44",
+        "6b1d7cf181addcdf3e580c25",
+        "6b1d6e6813af21933e292e83",
+        "6b1c38fe4d57ee71a269ef62",
+        "6b1d7cf181addcdf3e580c29",
+        "6b1c38fe4d57ee71a269ef5d",
+        "6b1ee1b8c1f210081aba7dc2",
+        "6b1d6e6813af21933e292e8d",
+        "6b1e884307f8c470f7a601a7",
+        "6b1ec5f1c4d1418be15243ab",
+        "6b1d7cf181addcdf3e580c31",
+        "6b1ea87d1a78ac436febf5a1",
+        "6b1c29475ec63bc1a685f340",
+        "6b1e884307f8c470f7a60188",
+        "6b1ea87d1a78ac436febf597",
+        "6b1e9a291a78ac436febf561"
+      ]
+    },
+    {
+      "hub": "an-api-request-or-response-built-the-wrong-way",
+      "hubs": [
+        "an-api-request-or-response-built-the-wrong-way",
+        "documents-and-images-sent-in-a-form-that-loses-what-matters"
+      ],
+      "question_ids": [
+        "6b1d6e6813af21933e292e9c",
+        "6b1ee1b8c1f210081aba7dfe",
+        "6b1ec5f1c4d1418be15243c8",
+        "6b1ec5f1c4d1418be1524395",
+        "6b1ea87d1a78ac436febf5ce",
+        "6b1d7cf181addcdf3e580c2d",
+        "6b1e884307f8c470f7a60182",
+        "6b1e9a291a78ac436febf54c",
+        "6b1d6e6813af21933e292e75",
+        "6b1c38fe4d57ee71a269ef7f",
+        "6b1c29475ec63bc1a685f320",
+        "6b1d6e6813af21933e292e7d",
+        "6b1d6e6813af21933e292eb0",
+        "6b1d7cf181addcdf3e580c28",
+        "6b1c38fe4d57ee71a269ef4d",
+        "6b1e884307f8c470f7a60183",
+        "6b1d6e6813af21933e292e74",
+        "6b1e884307f8c470f7a6019b",
+        "6b1c38fe4d57ee71a269ef48",
+        "6b1e884307f8c470f7a6017b",
+        "6b1c38fe4d57ee71a269ef57",
+        "6b1e884307f8c470f7a60186",
+        "6b1e9a291a78ac436febf584",
+        "6b1ea87d1a78ac436febf5af",
+        "6b1ea87d1a78ac436febf5bb",
+        "6b1e9a291a78ac436febf54d",
+        "6b1ee1b8c1f210081aba7dfc"
+      ]
+    },
+    {
+      "hub": "a-streamed-response-handled-the-wrong-way",
+      "question_ids": [
+        "6b1c29475ec63bc1a685f319",
+        "6b1e884307f8c470f7a6017e",
+        "6b1c29475ec63bc1a685f321",
+        "6b1ea87d1a78ac436febf5b2",
+        "6b1ec5f1c4d1418be15243cb",
+        "6b1c38fe4d57ee71a269ef5c",
+        "6b1ea87d1a78ac436febf5b3",
+        "6b1d6e6813af21933e292e7c",
+        "6b1ec5f1c4d1418be15243b6",
+        "6b1d6e6813af21933e292e8c",
+        "6b1c29475ec63bc1a685f339",
+        "6b1ea87d1a78ac436febf59d"
+      ]
+    },
+    {
+      "hub": "an-api-error-read-as-the-wrong-kind-of-failure",
+      "hubs": [
+        "an-api-error-read-as-the-wrong-kind-of-failure",
+        "a-retried-action-takes-effect-twice",
+        "a-failure-nobody-can-trace-back-to-its-request"
+      ],
+      "question_ids": [
+        "6b1e9a291a78ac436febf55e",
+        "6b1e9a291a78ac436febf553",
+        "6b1e9a291a78ac436febf55f",
+        "6b1c29475ec63bc1a685f33d",
+        "6b1e9a291a78ac436febf558",
+        "6b1e884307f8c470f7a601a0",
+        "6b1ee1b8c1f210081aba7dc5",
+        "6b1ea87d1a78ac436febf59e",
+        "6b1d6e6813af21933e292e7a",
+        "6b1ee1b8c1f210081aba7df3",
+        "6b1d6e6813af21933e292e86",
+        "6b1c29475ec63bc1a685f325",
+        "6b1e9a291a78ac436febf559",
+        "6b1c38fe4d57ee71a269ef4a",
+        "6b1c38fe4d57ee71a269ef45",
+        "6b1d6e6813af21933e292e87",
+        "6b1d6e6813af21933e292e7b",
+        "6b1ee1b8c1f210081aba7dd6"
+      ]
+    },
+    {
+      "hub": "what-extended-thinking-spends-and-returns-misread",
+      "question_ids": [
+        "6b1e9a291a78ac436febf562",
+        "6b1d6e6813af21933e292e8a",
+        "6b1d7cf181addcdf3e580c34",
+        "6b1ea87d1a78ac436febf5bd",
+        "6b1d7cf181addcdf3e580c36",
+        "6b1c38fe4d57ee71a269ef7b",
+        "6b1c29475ec63bc1a685f32e",
+        "6b1d6e6813af21933e292e77",
+        "6b1e9a291a78ac436febf583",
+        "6b1c38fe4d57ee71a269ef79",
+        "6b1ee1b8c1f210081aba7dfb",
+        "6b1ec5f1c4d1418be15243aa",
+        "6b1c29475ec63bc1a685f356",
+        "6b1ea87d1a78ac436febf59f"
+      ]
+    }
+  ],
+  "ica": {
+    "model_id": "claude-sonnet-5-5",
+    "finish_reason": "stop",
+    "total_tokens": 11752,
+    "attempts": 1
+  },
+  "doors": {
+    "6b1e884307f8c470f7a601a1": [
+      {
+        "target": "6b1e9a291a78ac436febf549",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The order service now reaches Claude and keeps its own loop. Another team's scheduled Python job needs a different kind of access, and the options look alike."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef4d",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Hand-built request and parsing code stays with whoever wrote it. Eight services now each parse replies their own way, and a new reply type is breaking them differently."
+      }
+    ],
+    "6b1e9a291a78ac436febf549": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef3c",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has a ready-made agent runner in place. Next it must connect its own systems and keep a multi-step job's state without rebuilding the plumbing."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601a1",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team has a ready-made loop for repository work. Another unattended Python service has its own tools and database, and the team must pick how it reaches Claude."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef72",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The scheduled job runs inside a service the team hosts. Another small team wants hour-long nightly agent runs but has nobody to run any infrastructure."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c1f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "That team had developers to build with. Next, a group with no coders and no money to build anything finds its day-to-day documents unreadable to the assistant."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef3c": [
+      {
+        "target": "6b1c29475ec63bc1a685f330",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Engineers on a small product team, with no platform specialists, need agents that work for long stretches in isolated sandboxes while users check back later."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7ded",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "The team has a loop carrying a reservation through many steps. In another job, a reply days later seems brand new and work repeats."
+      }
+    ],
+    "6b1c29475ec63bc1a685f330": [
+      {
+        "target": "6b1e884307f8c470f7a60187",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has handed off the agent work, and users now come back later for results. A new engineer asks what the team still owns."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef3f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "A hosted runtime spared the team from operating infrastructure. Another company wants that same quick start, but its rules about where the agent runs may rule it out."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef72",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has hour-long agents that run without anyone operating them. Another small team wants a similar job every night, and the options look close."
+      }
+    ],
+    "6b1e884307f8c470f7a60187": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef3f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now sees how much the hosted platform takes on. Next, a company's policy says the agent's shell and files must stay in its own cloud subscription."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a9",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Running your own loop tied to the user's connection would mean lost progress whenever someone drops off. A technician now loses signal mid-diagnosis, and the completed work is gone."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef3f": [
+      {
+        "target": "6b1d7cf181addcdf3e580c1b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The agent now runs in the company's own containers, and the team has to keep it running. Users expect to resume interrupted work tomorrow."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f330",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team kept the agent runtime inside its own subscription and took on the upkeep. A different team with no platform engineers needs hour-long agents without that upkeep."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ea4",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Keeping working files on company machines is settled. Security now asks exactly what information still leaves the company once the agent is running."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5c3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows that where the agent runs matters as much as where the model runs. In another pilot, every lookup to a private internal service fails."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c1b": [
+      {
+        "target": "6b1d7cf181addcdf3e580c1f",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Finance analysts who never write code want their local shared folder of spreadsheets and reports summarized and compared, yet nothing can be built."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef46",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Plain request calls would have lost the migration's progress. Another service relies on the model to remember earlier turns, and after a deploy its answers ignore facts already confirmed."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7ded",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Without kept state, work gets repeated. Another team's customer replies days later, and the agent repeats its questions and contradicts its earlier decision."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60187",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team owns its runtime. Another team hands research sessions to a platform, and a new engineer can't tell what's left to build."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c1f": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef72",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The analysts now have Claude working on their own laptops. Another small team also can't build anything, but needs hour-long jobs running unattended every night on public data."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef72": [
+      {
+        "target": "6b1d6e6813af21933e292ea4",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The nightly jobs now run with nothing for the team to operate. Another team's agent also edits files, but its repository must stay on company machines."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef3f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team got a hands-off agent runtime because nothing restricted where it runs. Elsewhere, company rules say where the agent's shell and files must live."
+      }
+    ],
+    "6b1d6e6813af21933e292ea4": [
+      {
+        "target": "6b1ea87d1a78ac436febf5c3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has settled where the repository work runs; next, a pilot's lookups against a private internal service all fail with connection errors."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c1b",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has repository work kept on its own hosts. Next, another team must run an agent inside its own cluster, and users expect to resume yesterday's work."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5c3": [
+      {
+        "target": "6b1d6e6813af21933e292e99",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "A sandbox call failed here because of where the sandbox sat. Another team sees installs and downloads fail in its sandbox, while security wants proof that customer data stays put."
+      }
+    ],
+    "6b1d6e6813af21933e292e99": [
+      {
+        "target": "6b1ea87d1a78ac436febf5a9",
+        "type": "NEXT",
+        "answer": null,
+        "line": "In a lift shaft, a technician's tablet loses signal, and the backend handler dies mid-diagnosis, taking every completed step with it."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5c3",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here a sealed-off network was exactly what security wanted. Elsewhere, an agent's script also fails to connect to an internal service, and security refuses to loosen access."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5a9": [
+      {
+        "target": "6b1e884307f8c470f7a601ae",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The technician's work now survives a dropped connection. Next, a developer wants to follow a long job from a phone, but it needs things found on only one machine."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7ded",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Sending a question again with nothing behind it would redo finished work. Another team's agent now asks about things it already settled and repeats its lookups days later."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a6",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The lost work is recovered. Now another repair assistant asks again which elevator the technician is on and repeats finished steps, though no signal was lost."
+      }
+    ],
+    "6b1e884307f8c470f7a601ae": [
+      {
+        "target": "6b1d6e6813af21933e292e70",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Over at a support desk, users want to attach screenshots, add details mid-run, and halt a bad run, all in the same session."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a9",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The phone can now follow the local run. Elsewhere, a field tablet drops its connection mid-diagnosis and the finished work vanishes."
+      }
+    ],
+    "6b1d6e6813af21933e292e70": [
+      {
+        "target": "6b1e884307f8c470f7a60198",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "With many long conversations now open at once, the team hits a worse problem: users start seeing details that belong to someone else's chat."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7ded",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "The team can now take messages as they come, but a customer who returns days later finds the agent acting as if the earlier case never happened."
+      }
+    ],
+    "6b1e884307f8c470f7a60198": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef51",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Each person now has a separate thread. Next, a single accountant switches between unrelated clients, and one client's details still turn up in another client's summary."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c54",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Keeping only the latest turns sounds tidy, but another team's long chats show a request made early on getting lost by the end."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a6",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "A reply built from just the newest message would leave users repeating themselves. Another team's assistant keeps asking again about the job and redoing finished steps."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef51": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef46",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A case-management service restarts during a deploy, and afterward its follow-up answers ignore facts caseworkers confirmed weeks earlier."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152439e",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now keeps each client's history apart. Elsewhere, a job handles unrelated items one after another all day, and an old note starts changing later decisions."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef46": [
+      {
+        "target": "6b1d7cf181addcdf3e580c54",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now rebuilds each conversation on every request. Another team's long chats still lose early requests, such as an accessible room, and their token counts look oddly low."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf583",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now rebuilds each case from stored turns, but after weeks the history keeps growing. Next, a long conversation's input nears the window limit."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a6",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows earlier turns must travel with each request. Next, a repair app wants tiny uploads, yet its assistant keeps losing track mid-job."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7ded",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Resending stored turns stopped the forgetting here. Another team's agent also forgets between messages, and a customer's reply arrives days later to a blank slate."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c54": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef58",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Identical requests to a pinned model sometimes return a handbook paragraph word for word, sometimes paraphrased, and a colleague demands a rewrite."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf583",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now sends whole chats, but each turn adds more input. In another long engagement, requests creep toward the window limit after dozens of turns."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a6",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Early details are back once the full history is sent. Another team sends one short message per turn, and its assistant repeats questions."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef58": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef5a",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has ruled out a request fault and avoided a rewrite. Another team sees different answers from two call paths and wants to drop a tool without checking anything."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a0",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "The team now treats varying wording as normal. Another team tried to force identical replies, so its release check keeps failing and its requests get rejected."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601b2",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Wording can shift even when requests match. Another team gets clashing verdicts on one repeated clause and blames the model."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef5a": [
+      {
+        "target": "6b1ea87d1a78ac436febf5a0",
+        "type": "NEXT",
+        "answer": null,
+        "line": "An outdoor retailer's daily catalog check fails correct replies over wording differences, and a developer's temperature tweak now makes every request return an error."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f33d",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now see what its requests really contain, and its own code is a suspect. Next, similar reports get different categories and nobody knows why."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5a0": [
+      {
+        "target": "6b1e884307f8c470f7a601b2",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The check now grades correctness instead of wording. Another team sees one clause get different ratings on each resubmission and blames randomness, but nobody has looked at what was sent."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e8d",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's requests are accepted again. Another team still gets every request rejected before any text appears, though it needs both reasoning and a correct tool call."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e89",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has a check that no longer depends on exact wording. Elsewhere, the very same request occasionally returns a different label, and someone suspects the tooling."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf59e",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1e884307f8c470f7a601b2": [
+      {
+        "target": "6b1d6e6813af21933e292e89",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Now everything the model receives matches from run to run, yet a few answers still come out different, and someone blames the tooling for changing the requests."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a0",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Trying to pin the output down with a request setting would get every call rejected. Another team's check fails on correct replies, and its quick fix breaks every request."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef58",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Reviewers blamed randomness before anyone had checked the inputs. Elsewhere the inputs are verified identical and answers still differ in wording, and a colleague wants a rewrite."
+      }
+    ],
+    "6b1d6e6813af21933e292e89": [
+      {
+        "target": "6b1ea87d1a78ac436febf5b7",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here the label flips are rare and scattered. Another job gets labels wrong in a pattern, worse late in each run and echoing nearby tickets."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef5a",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now knows identical calls can differ on their own. Another team sees different answers from two call paths and wants to blame its tooling."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c29",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now accepts that some variation is normal. Next, another company sees results differ from one developer to the next."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5b7": [
+      {
+        "target": "6b1ec5f1c4d1418be152439e",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Each ticket now gets a clean start. Another team handles unrelated expense claims one after another, and a note on one receipt starts changing decisions on other people's claims."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a6",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Each ticket now stands alone and gets the same conditions. Elsewhere, a repair assistant keeps asking things the technician already answered and repeats finished steps."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5bb",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1ec5f1c4d1418be152439e": [
+      {
+        "target": "6b1ee1b8c1f210081aba7ded",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Each claim is now judged on its own evidence. Elsewhere, a support agent handles a customer's late reply and loses track of what it already decided."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7ded": [
+      {
+        "target": "6b1ea87d1a78ac436febf5a6",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has an agent that remembers each claim. On a tablet app, a repair assistant keeps asking which elevator it's on, and uploads must stay small."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef51",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Picking the wrong stored conversation would show one person's details to someone else. A tax portal now has summaries for one client that mention other clients."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e70",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now keeps context between separate calls, but users also want to add photos, extra details and a stop button during one live run."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152439e",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Each claim now carries its own history forward. Another team's agent keeps one long history across many claims, and a note on one receipt changes later decisions."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5a6": [
+      {
+        "target": "6b1ec5f1c4d1418be15243bb",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has the whole repair in every request. Next, a script's follow-up asks which item is meant, and a standing rule may go unapplied."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a9",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243bb": [
+      {
+        "target": "6b1e9a291a78ac436febf583",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Now every request carries the full history. On a long engagement, the input keeps growing until it nears the model's limit."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7ded",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has a script that remembers the draft. Another team's agent also forgets earlier work, repeats lookups, and contradicts itself days later."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b6",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1e9a291a78ac436febf55b": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef44",
+        "type": "NEXT",
+        "answer": null,
+        "line": "At a benefits agency, a dependable extraction service is about to change cloud providers, and a hidden break could harm many applicants."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f340",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now move in small, checked steps. Next, a whole model is being retired, and a plain swap to its replacement may break requests or accuracy."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243ab",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows how to move off something being retired without changing results. Next, a retirement notice arrives while everything still works, and someone says to wait."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef44": [
+      {
+        "target": "6b1d7cf181addcdf3e580c25",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Outages worry the owners of a research assistant, so the team plans a backup path on another cloud platform and wonders whether swapping the endpoint suffices."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c25",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Moving only the endpoint would leave file and backlog jobs failing. Another team now has to keep a service running on a second platform and doesn't know what carries over."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f340",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has a checked plan for moving traffic. Another team swaps models, and its old request settings may stop working in less obvious ways."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c25": [
+      {
+        "target": "6b1d6e6813af21933e292e83",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Whenever new models appear, the employee tool sends requests with unsupported features or oversized inputs, and the API keeps rejecting them."
+      }
+    ],
+    "6b1d6e6813af21933e292e83": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef62",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Following an upgrade, the support assistant's requests all fail with an error, yet the team still wants direct answers without pleasantries."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e86",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Now suppose every request starts failing with the same kind of error, and nothing was changed or deployed. Where the rejections come from isn't obvious."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf562",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now reads each model's limits from the source. After another move to a newer model, every request fails again, even though the settings were fine before."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef62": [
+      {
+        "target": "6b1d7cf181addcdf3e580c29",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Across the developer group, some sessions quietly drop to an earlier model while others get the new release, so results differ between colleagues."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef79",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team dropped an old prompt habit the newer model rejected. Another team's upgrade now leaves a third of replies empty and refused."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dc2",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has direct answers without the old trick. Another job needs every note to open with one exact heading, and its requests fail after a model change."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f340",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Requests succeed again on the newer model. Now a regulated service must leave its retiring model, and it depends on several request habits that could break it."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c29": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef5d",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Every developer now gets the same approved model. In an automated review job, the output changes overnight although nobody edited its settings, and a bot downstream depends on it."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243ab",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Everyone now runs the same approved model. Months later that model gets a retirement notice, yet everything still works, and the team wonders whether it can wait."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c31",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "With versions fixed, the team takes new releases at its own pace. One newer model looks stronger, but is it ready?"
+      },
+      {
+        "target": "6b1e884307f8c470f7a601a7",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now decides which model its developers get. Elsewhere, auditors want proof of which model produced each result, and any change needs validation first."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef5d": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dc2",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The job now stays on one reviewer model until the team chooses to move. When it finally moves, a script that wrote notes fails on every request."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c31",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now tests a newer model before adopting it. In one such test, the new model reasons better but some answers no longer fit the required shape."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601a7",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Patching outputs while the model underneath keeps changing never settles the problem. Next, a regulated team can't tell auditors which model produced each result."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a1",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The review job now behaves the same from day to day. Elsewhere, a team's tests pass while real replies turn long and full of lists."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dc2": [
+      {
+        "target": "6b1d6e6813af21933e292e8d",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The note job now sends a valid request. A claims service on a current model sends several settings at once and is refused before any generation starts."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf562",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The note job runs again on the newer model. Another service moving to a newer model also gets a 400 on every call, and its owners expect nothing to change."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dc5",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1d6e6813af21933e292e8d": [
+      {
+        "target": "6b1e884307f8c470f7a601a7",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Auditors ask a regulated extraction service which model produced each result, yet its configuration's alias can shift the model without anyone editing anything."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a0",
+        "type": "REPAIRS",
+        "answer": 4,
+        "line": "Setting a fixed sampling value to steady the replies would still get every request refused. Another team tried exactly that while trying to make its output checks stable."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf54c",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The claims service now gets through, but another team sees the same instant rejection on every request while the product rules still have to hold."
+      }
+    ],
+    "6b1e884307f8c470f7a601a7": [
+      {
+        "target": "6b1ec5f1c4d1418be15243ab",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now runs one fixed, recorded model. Then word comes that it will be retired in a few months, yet everything still works, and someone says to wait."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f340",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "With the model fixed and each result traced to it, the notice of retirement arrives. The team must move to a successor without breaking requests or losing accuracy."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a1",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Pinning and validating works when the whole service follows it. Here one environment is fixed and another is not, and production replies drift while every test passes."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243ab": [
+      {
+        "target": "6b1d7cf181addcdf3e580c31",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows a new release has to be tried on real work before the switch. Next, a newer model scores better, yet some answers arrive broken."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f340",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has a safe plan for one retiring model. Another service faces the same notice, and it must move without breaking requests or losing accuracy."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf597",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows to test both versions on past work. Next, partners like a newer release's results, but the traces hint at trouble the ratings miss."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243aa",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c31": [
+      {
+        "target": "6b1ea87d1a78ac436febf5a1",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team has moved over cleanly. Later, live responses start arriving with bullet lists and running too long, while every test stays green."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef5d",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now move models safely on purpose. Next, a review job's output changes overnight and a parsing bot struggles, though nobody chose to change anything."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f356",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team traced broken structure to its prompt. Elsewhere, long filings also come back with broken JSON after a model move."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5a1": [
+      {
+        "target": "6b1c29475ec63bc1a685f340",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team keeps one verified model, but its retirement notice has arrived. The named successor may not accept the requests that pass every check today."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243ab",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now runs one tested model everywhere, but a notice says it will be retired in a few months. Everything still works, so waiting looks tempting."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601a7",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Following every new release and testing afterward lets untested models reach users. Next, a service must prove to auditors which model produced each result."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a0",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1c29475ec63bc1a685f340": [
+      {
+        "target": "6b1e884307f8c470f7a60188",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Moving a document-extraction service to a cheaper-per-token model, the team must keep quality steady and measurable, aware that old request settings may not carry over."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a0",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The service now runs on the new model, but its answers can differ in wording from run to run. How does the team test that?"
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f356",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The service now runs on the new model, but long documents come back cut off and fail to parse. The team must find where the cut comes from."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf55b",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Changing many things in one release hides which change hurt the results. Another team must replace a deprecated setting across dozens of call sites without changing approved outcomes."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef62",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "A plain model swap would fail on the first request. Another team upgraded and now sees every request error out, while they still want answers without pleasantries."
+      }
+    ],
+    "6b1e884307f8c470f7a60188": [
+      {
+        "target": "6b1ea87d1a78ac436febf597",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Partners like the memos from a newer research-agent release, yet its traces show extra searches and longer sessions, leaving the move undecided."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60182",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has strict tool calls in place, but adding one more tool with many optional fields makes requests fail with a complexity error."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf54c",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now enforces its output formats, but older definitions may not all be accepted as written. Another team sees every request bounced before any generation."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf562",
+        "type": "REPAIRS",
+        "answer": 4,
+        "line": "Another team carries its old reasoning settings over unchanged and expects the same behavior, but every call to the new model comes back rejected."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f340",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Old request settings can break on a new model. Another regulated team must leave a retiring model without losing verified accuracy, and a plain model swap looks risky."
+      }
+    ],
+    "6b1ea87d1a78ac436febf597": [
+      {
+        "target": "6b1e9a291a78ac436febf561",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now judge a newer release against its own requirements. Another team's larger model does the opposite: shorter analyses, fewer tool calls."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c31",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now checks a newer release against its own requirements before moving. Another team's newer model scores better too, yet some of its answers arrive unusable."
+      }
+    ],
+    "6b1e9a291a78ac436febf561": [
+      {
+        "target": "6b1ea87d1a78ac436febf59f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Leaving a setting unset gave that team too little thoroughness. Another team on a newer model sees replies cut off mid-sentence and slow first words, with no setting changed."
+      }
+    ],
+    "6b1d6e6813af21933e292e9c": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dfe",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now retries cut-off calls. In another job, every repeated attempt comes back successful yet unfinished, and the retries never produce a complete result."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f321",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now checks why each reply ended before acting on it. Once replies are streamed, that check reports no stop reason on every call."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e8c",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team can now give long pages more room, but at the largest sizes requests get refused before sending, and mid-length ones die with no response."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef5c",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Cut-off output can also appear with no limit involved. In another chat, saved replies stop mid-sentence after an error shows up partway through."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f356",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now spots replies cut off at the limit. Elsewhere, replies stop at the limit even though the visible text is much shorter than the limit allows."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dfe": [
+      {
+        "target": "6b1ec5f1c4d1418be15243c8",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has complete summaries for long notes. Elsewhere, unparseable replies from successful calls are also mishandled, and the damage is a wrong decision on a person's post."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5bb",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Taking a cut-off reply as usable can hide what is missing. Another team now sees accuracy fall, with urgent tickets recorded as minor."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef57",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "A raised limit can still fall short. Another team's very high limit leaves some long reports ending abruptly, sent out as finished."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f356",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now checks why a reply stopped before parsing it. Another service sees the same cut-off, yet its visible JSON is far shorter than the limit it hit."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dfc",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243c8": [
+      {
+        "target": "6b1ec5f1c4d1418be1524395",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Here an unusual reply was mistaken for a removal. In another job, the same quiet kind of reply leaves a case idle for days."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5ce",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Refused posts now go to a person, but other successful replies still arrive unfinished, and the next step downstream breaks on them."
+      }
+    ],
+    "6b1ec5f1c4d1418be1524395": [
+      {
+        "target": "6b1ea87d1a78ac436febf5ce",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now knows a successful response can still be an unfinished turn. Elsewhere, a reply arrives fine, yet the web app crashes when it reads it."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5ce": [
+      {
+        "target": "6b1d7cf181addcdf3e580c2d",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Boxes drawn from returned field coordinates all land off target, shifted and scaled by the same amount, though the model and prompt otherwise work well."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dfe",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "The team now catches cut-off replies. Next is a job where every automatic retry of a failed summary fails again, and the notes never get through."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef57",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "A higher output limit stopped the crashes here. In another job the limit is already generous, yet some reports still end abruptly and reach users as if finished."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f356",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can spot cut-off answers. In another job, long filings lose the end of their results, though what arrives looks quite small."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c2d": [
+      {
+        "target": "6b1e884307f8c470f7a60182",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Adding a tool with many optional parameters makes an order agent's requests suddenly fail with a schema complexity error."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e74",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The boxes now line up, but large images get shrunk before the model sees them. Next, fine print turns unreadable and findings get pinned to the wrong picture."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60183",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Pulling out only the words would miss anything on screen that isn't text. Next, a team feeds a model just extracted text, and its labels go wrong when layout decides."
+      }
+    ],
+    "6b1e884307f8c470f7a60182": [
+      {
+        "target": "6b1e9a291a78ac436febf54c",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The order agent's requests go through again. Elsewhere, a signup service's schema is rejected with a 400 before any generation starts, though the product rules still need enforcing."
+      }
+    ],
+    "6b1e9a291a78ac436febf54c": [
+      {
+        "target": "6b1d6e6813af21933e292e75",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Tariff questions to a customs assistant end in fetch errors, and the few pages that do load swamp the conversation."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef62",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The signup requests now go through. Another team sees every request fail with a 400 right after a model upgrade, and it still wants direct answers."
+      }
+    ],
+    "6b1d6e6813af21933e292e75": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef7f",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Analysts reviewing a stack of contracts get answers that miss later clauses, credit clauses to the wrong contract, and wander from the question."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef7f": [
+      {
+        "target": "6b1c29475ec63bc1a685f320",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Labeling each contract helped, but suppose the same dozen contracts go out with every request. Requests become bulky and slow, and findings still credit clauses to the wrong contract."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6019b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The contracts are now clearly separated, but reviewers still can't confirm which document and passage back each finding, and some findings still land on the wrong source."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60186",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Leaving things as they were would keep later material overlooked. Another team's contract service now gets weak answers on long PDFs, and its page references are off by several pages."
+      }
+    ],
+    "6b1c29475ec63bc1a685f320": [
+      {
+        "target": "6b1d6e6813af21933e292e7d",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The findings now name the right source, but reviewers still can't see which passage backs each statement. Another team faces auditors who want every claim tied to a source link."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6019b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Findings now name the right contract, but reviewers still can't see the exact passage behind each one. Next, a team faces that same doubt over two PDFs."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef7f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Sources are now named and requests are small. Another team pastes its contracts as plain text and still sees clauses credited to the wrong contract."
+      }
+    ],
+    "6b1d6e6813af21933e292e7d": [
+      {
+        "target": "6b1d6e6813af21933e292eb0",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Every statement now carries a link to its source. The trouble is that reviewers find the cited spans too ragged: they cut a unit short or run two together."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6019b",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now tie each statement to where it came from. Next, two similar contracts are compared, and some findings get credited to the wrong one."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf584",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Every statement now points back to its source. Next, a team answering from policy documents finds requests failing after one more document, and one source never gets credited."
+      }
+    ],
+    "6b1d6e6813af21933e292eb0": [
+      {
+        "target": "6b1d7cf181addcdf3e580c28",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Compliance report requests run for many minutes, clients give up waiting, and the company proxy cuts connections that sit idle too long."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c28": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef4d",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Several TypeScript services each parse responses their own way, and a freshly released content block type forces scattered, inconsistent fixes."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f339",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Reports now generate in the background and land in storage. Next, some stored reports end partway even though nothing ever looked like a failure."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e8c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The report job now runs apart from the user's request. Here analysts wait on one long call, the biggest requests are refused, and others die silently."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef4d": [
+      {
+        "target": "6b1e884307f8c470f7a60183",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Billing-page screenshots in a support tool get unreliable labels whenever the answer hinges on which panel shows an error or a disabled button."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5bd",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Counting on replies to keep one shape goes wrong at another team: easy tickets fail to parse and drag down measured accuracy."
+      }
+    ],
+    "6b1e884307f8c470f7a60183": [
+      {
+        "target": "6b1d6e6813af21933e292e74",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team's model now sees the evidence directly. With several detailed photos in one request, though, reports mix up which picture shows what, and fine print becomes unreadable."
+      }
+    ],
+    "6b1d6e6813af21933e292e74": [
+      {
+        "target": "6b1e884307f8c470f7a6019b",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Each photo now has a name the findings can cite. Another team compares two similar contracts and sees claims credited to the wrong document."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60183",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Swapping pictures for written descriptions would leave the repair call without the visible damage. Another team sends only extracted text and gets shaky labels where appearance decides."
+      }
+    ],
+    "6b1e884307f8c470f7a6019b": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef48",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Whole policy-manual requests get rejected, and the pages that do get through burn plenty of tokens."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef7f",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Treating two contracts as one source would leave findings credited to the wrong contract. Another team pastes six contracts together and sees clauses overlooked and misattributed."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef48": [
+      {
+        "target": "6b1e884307f8c470f7a6017b",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Users of a policy assistant see a summary that stops mid-sentence, even though the input barely touched the context window."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60183",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "The requests now fit and cost less. Another team feeds Claude only the words from its pages, and its answers go wrong wherever appearance mattered."
+      }
+    ],
+    "6b1e884307f8c470f7a6017b": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef57",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The handler now treats a cut-off as unfinished. Elsewhere, reports end abruptly even though the output cap is set high, and users get them as complete."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dfe",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Sending the same request again can look harmless. In another job, long notes fail on every retry, and each response still comes back as a success."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f356",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now reads why a reply ended. In another service, replies hit the cap even though the visible text is far shorter than it."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef57": [
+      {
+        "target": "6b1e884307f8c470f7a60186",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Questions about specific pages get weak answers in a contract-analysis service, and page references drift for documents that open with roman-numeral front matter."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f356",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now checks why a reply ended before calling it finished. Next, a service gets JSON cut off mid-array, with far more output counted than anyone can see."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f339",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Cut-off reports are now caught instead of delivered. Next, a streamed report stops partway after a good response and is stored as finished."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6017b",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team has seen a reply stop short even with a generous ceiling. Next, a summary breaks off mid-sentence although the input was tiny next to the model's capacity."
+      }
+    ],
+    "6b1e884307f8c470f7a60186": [
+      {
+        "target": "6b1e9a291a78ac436febf584",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Staff questions to an HR assistant go unanswered when requests fail after a new appendix joins, and parental leave answers never cite the leave policy."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6017b",
+        "type": "REPAIRS",
+        "answer": 4,
+        "line": "Allowing longer replies would not have made the page answers any sharper. Now a team finds a reply that stops mid-sentence, though plenty of room was left."
+      }
+    ],
+    "6b1e9a291a78ac436febf584": [
+      {
+        "target": "6b1ea87d1a78ac436febf5af",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's sources are now consistent and readable. Elsewhere, a job attaching several files also gets a 400 on every run, and retries only repeat the failure."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5af": [
+      {
+        "target": "6b1ea87d1a78ac436febf5bb",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Accuracy slips for a ticket-routing team after a new field is added, with urgent tickets landing as low priority."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf59e",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Resending the same bad request never made it succeed. Now another team's customers wait a long time, then see a generic failure, with 400s in the logs."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf558",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The file requests now go through with the right block types. Elsewhere, a team gets a 400 on some file downloads while others work."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dc5",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The script's request is valid everywhere now. Another CI step refers to a file by ID, and only the CI run fails, with a different error."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5bb": [
+      {
+        "target": "6b1e9a291a78ac436febf54d",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Developer sessions pass through an internal gateway where each first request is rejected and retried, while tool definitions crowd the context window."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dfe",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Sending the same request again would only add delay and cost. Another team's long notes fail on every retry, though each response comes back as a success."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5bd",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Cut-off replies are now caught. Accuracy can also drop with no truncation at all, as when short tickets fail to parse and count as wrong."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5b7",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "With complete replies, priority is no longer defaulted to low. Another worker still mislabels high-priority tickets, and its errors grow later in each batch."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f356",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Complete replies now come back for the team's tickets. Another job still loses JSON on some long documents, though the visible output is far shorter than its limit."
+      }
+    ],
+    "6b1e9a291a78ac436febf54d": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dfc",
+        "type": "NEXT",
+        "answer": null,
+        "line": "In a medication-extraction pipeline, doctors find drugs missing because lines drawn from a later addendum arrive uncited and get silently dropped."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dfc": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dfb",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1c29475ec63bc1a685f319": [
+      {
+        "target": "6b1e884307f8c470f7a6017e",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The reply now appears as it is written, but reviewers can't see any of the reasoning behind it, and later tool turns must keep working."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef5c",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The draft now appears as Claude writes it, but some saved drafts come back ending mid-sentence. The team has to work out why."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5b2",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now streams replies as they are written. Next, a streamed booking call builds confirmation cards, and every card reaches phones with the date and time blank."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e7c",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Drafts now show up as Claude writes them. On long responses, though, the service's memory keeps climbing, and generation carries on after users close the page."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b6",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Live text now fixes the spinner problem. Elsewhere, a script asking for one very long file gets nothing for minutes, then fails, and every retry repeats it."
+      }
+    ],
+    "6b1e884307f8c470f7a6017e": [
+      {
+        "target": "6b1c29475ec63bc1a685f321",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Streaming code written by a developer reports an empty stop reason and almost no output tokens on every call, skewing billing and alerts."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf583",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The panel now fills, and every saved turn carries its reasoning forward. After a few dozen turns, requests start nearing the input limit."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e77",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now keeps reasoning blocks intact across turns. Another team trims its saved assistant turn to cut tokens, and every follow-up with tool results is rejected."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5b2",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The handler now deals with more than plain text in the stream. Next, a streamed booking tool call produces confirmation cards with an empty date and time."
+      }
+    ],
+    "6b1c29475ec63bc1a685f321": [
+      {
+        "target": "6b1ea87d1a78ac436febf5b2",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Reading an early stream event gave empty values. Another team builds booking cards from a stream, and their date and time come out blank."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f339",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now reads its numbers from the end of the stream, but under heavy load some reports stop partway and still get stored as finished."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c36",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The dashboard now shows real usage, but finance finds billed output tokens far above the text anyone can read and suspects a billing error."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5b2": [
+      {
+        "target": "6b1ec5f1c4d1418be15243cb",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Cards are built once the tool call ends. But on a weak connection a stream can stop early, and the reply may still look finished."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e9c",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The card now waits for the whole tool call. But a call can stop partway, and the app may still act on the half it received."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5b3",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "The cards now fill in, but some streamed replies still fail. The first piece of a tool call throws an error, and so does an event nobody planned for."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243cb": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef5c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now catches cut-off lists, but starting over each time is slow, costly and can change the list. Elsewhere, saved replies stop mid-sentence after a mid-stream error."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef57",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now tell a finished reply from a cut-off one. Another team's reports also end abruptly and pass as finished, though they allowed plenty of output room."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef5c": [
+      {
+        "target": "6b1ea87d1a78ac436febf5b3",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Booking-assistant replies sometimes fail when the stream handler throws on the first fragment of a tool input and again on a ping event."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf55e",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now keeps the partial text and handles the failure. When they report these failures, they're asked exactly which requests were hit, and they have nothing to point to."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dfe",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Cut-off replies under a success status are handled for one kind of failure. Another team's replies look the same, yet resending keeps failing."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf59d",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows a reply can fail partway through. Elsewhere, replies stop after a few words yet look finished, despite retry logic."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5b3": [
+      {
+        "target": "6b1d6e6813af21933e292e7c",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Memory swells during long responses in a Python service that feeds a slow browser connection, and abandoned streams keep running."
+      }
+    ],
+    "6b1d6e6813af21933e292e7c": [
+      {
+        "target": "6b1ec5f1c4d1418be15243b6",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Pipeline-test generation in a Python script ends in a timeout error after several minutes for the biggest pipelines, and every automatic retry ends identically."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6017b",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Shortening replies to ease memory would leave users with half-finished text. Next, a summary reaches a user ending mid-sentence, and the team must decide what it means."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a9",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now ends work when a browser leaves. In another team, a technician's tablet drops signal in a shaft, and a half-finished diagnosis vanishes."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243b6": [
+      {
+        "target": "6b1d6e6813af21933e292e8c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Streaming got the largest requests through. Now a portal where analysts wait sees huge requests refused before sending, and mid-length ones vanish with no response."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f339",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The big test files now arrive without timing out. Next, under heavy load, some long reports stop partway through and still get stored as finished."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f356",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The script now gets whole files without timing out, but a response can still stop short. Elsewhere, a parser chokes on findings cut off mid-array."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c28",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here a long wait was one script's timeout. Next, a web endpoint has long report waits where clients quit and a proxy cuts idle connections."
+      }
+    ],
+    "6b1d6e6813af21933e292e8c": [
+      {
+        "target": "6b1c29475ec63bc1a685f339",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The reports now stream through the proxy in full. Next, a stream breaks partway through, and the team has to work out what the half-finished report is."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6017b",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Cutting the output cap would let the calls go through. The reports would then reach analysts ending mid-sentence, with nothing to show they are unfinished."
+      }
+    ],
+    "6b1c29475ec63bc1a685f339": [
+      {
+        "target": "6b1ea87d1a78ac436febf59d",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now treats in-stream errors as failures. Another team's assistant cuts replies short during a sale, its retries look fine, and the browser shows them as finished."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf55e",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now catches and handles failed streams. When it takes the problem to the provider's support, support asks which exact requests were affected, and the team can't say."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef57",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Reports cut off by an overload are now caught. Another generator also hands users half-finished reports as complete, yet no error event or failure shows up anywhere."
+      }
+    ],
+    "6b1ea87d1a78ac436febf59d": [
+      {
+        "target": "6b1e9a291a78ac436febf55e",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "With failed replies now caught and resent, the team wants the provider to look into the overloads. Support asks which requests were hit, and the team can't say."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f319",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Holding a reply back until it is complete leaves customers staring at nothing. Another team's long drafts take up to forty seconds, and users think the tool has frozen."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dfe",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Elsewhere, replies also come back with a good status and end early, and resending the same request fails again every time. Retries don't help."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf59f",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1e9a291a78ac436febf55e": [
+      {
+        "target": "6b1e9a291a78ac436febf553",
+        "type": "NEXT",
+        "answer": null,
+        "line": "After an incident, support cannot say which specific requests misbehaved or which live prompt version produced them, since logs hold only timestamps and customer IDs."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf553",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Time ranges alone would leave support sifting through piles of requests. Another team's logs point to no single call either."
+      }
+    ],
+    "6b1e9a291a78ac436febf553": [
+      {
+        "target": "6b1e9a291a78ac436febf55f",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Now the team can point to exactly which calls went wrong, but the assistant's odd refusals are still unexplained and nobody has looked inside those calls."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f33d",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team can now name each call and its setup, but similar reports still get different results, and nobody knows what the assistant actually received."
+      }
+    ],
+    "6b1e9a291a78ac436febf55f": [
+      {
+        "target": "6b1c29475ec63bc1a685f33d",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now reads full traces to explain odd behavior. Another team has similar inputs getting different results, and it has never kept a full copy of what was sent."
+      }
+    ],
+    "6b1c29475ec63bc1a685f33d": [
+      {
+        "target": "6b1e9a291a78ac436febf558",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Saving audit copies of uploaded spreadsheets is the goal for an analytics app, but every download attempt returns a 400 error while chart downloads work."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601b2",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows to look at what the model really received. Next, the same item gets different ratings on resubmission, and people blame the model's randomness."
+      }
+    ],
+    "6b1e9a291a78ac436febf558": [
+      {
+        "target": "6b1e884307f8c470f7a601a0",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now knows why those file downloads fail. Next, a service's file request is refused with a permission error while its other calls still work."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dc5",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now knows why spreadsheet downloads fail. Next, another job asks for a stored file and gets told it doesn't exist, though it works elsewhere."
+      }
+    ],
+    "6b1e884307f8c470f7a601a0": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dc5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now explain a blocked file request. A CI job references a file that works on a developer's machine, but it fails there and hangs until timeout."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef45",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "The team now knows some failures never clear however often they are repeated. A billing service's logs mix several error kinds, and every one burns ten attempts."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf558",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team has seen a file request fail even though everything else works. Now an app gets some files back fine, but every spreadsheet download returns an error."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dc5": [
+      {
+        "target": "6b1ea87d1a78ac436febf59e",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The step now finds its file, but the job spent minutes resending a request that could never work. Another team's customers wait through the same kind of repeated failure."
+      }
+    ],
+    "6b1ea87d1a78ac436febf59e": [
+      {
+        "target": "6b1d6e6813af21933e292e7a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now retries only errors that can clear by themselves. But what if the API stays overloaded for minutes while shoppers keep waiting?"
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7df3",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now retries only for rate limits and overload. Elsewhere, one rate-limit failure keeps coming back on every resend, and customers wait about a minute for an error."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e86",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team learned a 400 can mean a bad request body. Elsewhere, every request suddenly gets a 400 with no recent change."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef45",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows a resend only helps when the failure can pass. Another service logs several error kinds at once, and some fail through all ten attempts."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf59d",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1d6e6813af21933e292e7a": [
+      {
+        "target": "6b1ee1b8c1f210081aba7df3",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's page now fails fast when the API is overloaded. At another company, replies also hang for about a minute before failing, and the retries never help."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef45",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Capping retries during overload kept the workers free. Now a service retries every failed call ten times, and its logs show several different errors, some failing every time."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7df3": [
+      {
+        "target": "6b1d6e6813af21933e292e86",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Replies now fail at once with a short message, but customers still get no answers. Another team's service suddenly fails completely, and nothing was deployed."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e7a",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Retrying a blocked account only made customers wait for nothing. Now a different failure shows up, and the waiting again hurts the whole page."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf59e",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The wrapper now gives up quickly on one kind of failure. Another team's customers also wait long and then fail, and the logs show a different error."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f325",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team learned that some 429s can never succeed on a retry. Another service gets 429s right after a big launch, though its requests are valid."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef45",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now stops retrying an error that can't recover. Another service logs a whole mix of failures, and some keep failing through every attempt."
+      }
+    ],
+    "6b1d6e6813af21933e292e86": [
+      {
+        "target": "6b1c29475ec63bc1a685f325",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team has seen a sudden wave of failures that no code change can fix. Next, valid requests fail after a traffic jump but work when replayed later."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf59e",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "The team now knows that sending the same rejected request again changes nothing. Next, some customers wait a long time and then get only a generic failure."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef45",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Waiting and retrying does nothing once a cap is hit. Another service retries every failure ten times, and some calls never succeed."
+      }
+    ],
+    "6b1c29475ec63bc1a685f325": [
+      {
+        "target": "6b1e9a291a78ac436febf559",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Backoff retries carried the launch through a short spike. Another service has no client library, hits 429s every hour on a bulk run, and wants to avoid the errors."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef4a",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Retrying everything at once would keep the pressure on and make more calls fail. Another team's weekend import hits errors within minutes, and its retries fail again immediately."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7df3",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now knows a rate-limit error can be a passing blip. Another team gets the same error on every reply, and customers wait about a minute before it fails."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e7a",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Default retries rescued the launch traffic. Now an API problem lasts several minutes, and those same waits leave the checkout page slow."
+      }
+    ],
+    "6b1e9a291a78ac436febf559": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef4a",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Weekend import bursts from a museum's cataloging service hit rate-limit errors within minutes, and many retried requests fail again right away."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef4a",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "The team now paces its calls. Elsewhere, an import hits throttling within minutes of starting, and every quick resend of the refused requests fails again."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7df3",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now slows down when the API says it is busy. Another team sees 429s that never clear, and customers wait a minute before replies fail."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef45",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The service now reads the limit information and waits when told to. Next, a billing client's logs show a mix of failures, and some never succeed however often they're retried."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef4a": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef45",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now backs off on throttled calls. Elsewhere, a service retries every failure ten times, and some of those requests never succeed however long they wait."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7df3",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now knows how to pace calls and wait out throttling. Another team also sees 429s, but waiting and resending only makes every reply fail after a long delay."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef45": [
+      {
+        "target": "6b1d6e6813af21933e292e87",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The client now treats each kind of failure differently, but every error still raises the same alarm, so serious ones are buried among harmless ones."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7df3",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Waiting out a block that lasts days would only stall callers. A chat team now sees every reply fail after customers wait about a minute."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f325",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Giving up on every throttled call turns short slowdowns into lost work. A service now sees valid requests rejected right after a sudden jump in traffic."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dfe",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Retries that never succeed show up elsewhere too. A summarizer's long notes fail every attempt, even though each response comes back as a success."
+      }
+    ],
+    "6b1d6e6813af21933e292e87": [
+      {
+        "target": "6b1d6e6813af21933e292e7b",
+        "type": "NEXT",
+        "answer": null,
+        "line": "One customer pays twice when a charge tool's response is lost and the application retries, though charges must happen at most once."
+      }
+    ],
+    "6b1d6e6813af21933e292e7b": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dd6",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has charges that are safe to retry. In another shop, a timeout and an error still ended with customers charged twice."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dd6": [],
+    "6b1e9a291a78ac436febf562": [
+      {
+        "target": "6b1d6e6813af21933e292e8a",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has dropped the old reasoning settings. Another service on the same move fails every request, and its monthly bill also runs above forecast."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c34",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team's requests now succeed, but logs show many responses with no reasoning block at all, and an engineer files a bug about it."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef62",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Not every failure after an upgrade comes from reasoning settings. Another team's requests now fail with a 400 although it only wants direct answers."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60188",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Requests now run on the new model, but reasoning varies from call to call and nobody has measured the quality. Another team faces this on a cheaper model."
+      }
+    ],
+    "6b1d6e6813af21933e292e8a": [
+      {
+        "target": "6b1d7cf181addcdf3e580c34",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The service runs again and the bill is tracked properly. But in the logs some answers show no reasoning at all, and an engineer calls it a bug."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef7b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Requests now succeed and costs follow reported usage. Next, another team sees billed output several times the visible answer and must decide what to change."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf561",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The requests now succeed and the bill matches real usage. Next, a team on the larger model gets thinner analyses and fewer tool calls than it expected."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e8d",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Rejected requests on a new model can have more than one source. Here is another team whose calls all fail before any generation starts."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c34": [
+      {
+        "target": "6b1ea87d1a78ac436febf5bd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now accepts that simple requests come back without a thinking block. Next, a scoring job marks many of those short replies as wrong."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f32e",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team knows Claude may reason less on easy requests. Elsewhere, a prompt still misses long chains of evidence on hard cases despite clearer instructions and examples."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf562",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Say the team set reasoning the old way, with a fixed allowance on every call. After a move to a newer model, every request comes back with an error."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5bd": [
+      {
+        "target": "6b1d7cf181addcdf3e580c36",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Reading an invoice, a finance analyst finds billed output tokens far above the visible thinking and answer text combined, and suspects a billing error."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c34",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "The parser now copes with any reply shape. Elsewhere, a colleague sees easy requests come back with no reasoning shown and wants to file it as a fault."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5bb",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Scoring now reads every reply. After a change to the output format, though, accuracy falls again, urgent tickets land as low priority, and replies stop partway."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c36": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef7b",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now explain why billed tokens exceed the visible text. Next, the thinking text is missing altogether, the gap is bigger, and two quick fixes are proposed."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf59f",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The invoice gap is explained, but thinking still eats a lot of tokens per request. Here a shopping assistant's replies stop mid-sentence and start slowly."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f321",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now trusts the per-response token counts for billing. Next, the dashboard fed from live streamed calls shows almost no output tokens on every call."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef7b": [
+      {
+        "target": "6b1c29475ec63bc1a685f32e",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Cheaper reasoning keeps the bill in check, but the hardest cases may suffer. Another team has hard cases its careful prompt still gets wrong, and needs to measure the gap."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f356",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Capping output near the visible answer length looks like an easy saving. A team that did this finds some long-document answers broken and cut off."
+      }
+    ],
+    "6b1c29475ec63bc1a685f32e": [
+      {
+        "target": "6b1d6e6813af21933e292e77",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Every follow-up in a Python tool-using service fails with a bad-request error complaining that thinking blocks were modified."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243aa",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The harder cases now get deeper reasoning and better results, but some finished outputs stop before the end and can't be used."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a0",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Reaching for a randomness setting to steer results leads to a check that fails on correct replies and to requests that error out."
+      }
+    ],
+    "6b1d6e6813af21933e292e77": [
+      {
+        "target": "6b1e9a291a78ac436febf583",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now sends each assistant turn back whole and the follow-ups work. After many turns, though, the history grows until requests near the context limit."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e8d",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The tool-result requests now pass. Another service that reasons and then calls a tool also gets a 400, but it fails before any generation starts."
+      }
+    ],
+    "6b1e9a291a78ac436febf583": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef79",
+        "type": "NEXT",
+        "answer": null,
+        "line": "At a math-tutoring service, many responses now come back empty with a refusal and a reasoning-extraction category since the model change."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243aa",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team kept high effort and got the history to fit. Elsewhere, a team that raised effort finds finished-looking summaries stopping before their last sections."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef79": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dfb",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Teachers now get the reasoning from the response itself. Next, some complex answers fail to reach the records system, while simple ones still go through."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dfb": [
+      {
+        "target": "6b1ec5f1c4d1418be15243aa",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The handler now finds the summary whenever there is one, but a response can still come back unfinished. Next, long summaries stop before their final sections."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dfe",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The handler now reads the right block, but some long notes still never import. Every attempt returns a success status and an unfinished summary."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5bd",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Another team's scoring run now has short, simple tickets marked wrong, and the measured accuracy sinks for no clear reason."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243aa": [
+      {
+        "target": "6b1c29475ec63bc1a685f356",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Long filings sometimes leave a patent-review service with truncated JSON that ends mid-array, while the output token count far exceeds the visible text."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f356",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Another team sees JSON cut off mid-array, though the visible text is far shorter than the limit they set. They must work out where the tokens went."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e9c",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The summaries now finish, but some outputs will still hit the limit. Another team's agent acts on a cut-off response and saves broken pages."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf59f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here the team kept the quality and gave the output more room. Another team's shop assistant also cuts replies off, but its customers expect quick answers."
+      }
+    ],
+    "6b1c29475ec63bc1a685f356": [
+      {
+        "target": "6b1ea87d1a78ac436febf59f",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The bigger cap lets the findings finish, but every answer can now cost more and take longer. Next, a shopping assistant is cut off and slow."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dfe",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The higher cap may still not be enough for some long filings, and resending is the obvious reflex. Next, a team's resends all fail."
+      }
+    ],
+    "6b1ea87d1a78ac436febf59f": [
+      {
+        "target": "6b1c29475ec63bc1a685f356",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Hiding the reasoning from the response can look like it frees space. Another team gets cut-off output with empty reasoning, yet it still runs out of room."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf561",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team stopped replies from being cut off by too much thinking. Now a team sees the opposite: a new model doing less work than before."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243aa",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team stopped the cut-off replies by asking for less effort. Another team is happy with its better summaries, yet long ones still end before the final sections."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf59d",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Replies now finish within the cap. On a busy sale weekend, though, some replies stop after a few words, and the browser still shows them as done."
+      }
+    ]
+  },
+  "hashes": {
+    "6b1ea87d1a78ac436febf5a6": "72d4901c5c730a8c",
+    "6b1ec5f1c4d1418be15243bb": "7a4374b22f4c3efa",
+    "6b1d7cf181addcdf3e580c54": "a0636dfbe7d2b6ce",
+    "6b1c38fe4d57ee71a269ef46": "17fcaf2118fec355",
+    "6b1ee1b8c1f210081aba7ded": "0411aae30802e433",
+    "6b1e884307f8c470f7a60198": "e81bcb3ee54433fa",
+    "6b1c38fe4d57ee71a269ef51": "09e0bd6a3c1c75ed",
+    "6b1ec5f1c4d1418be152439e": "ba9fceabfbcaca28",
+    "6b1ea87d1a78ac436febf5b7": "169d1e1f9cea06d8",
+    "6b1e884307f8c470f7a601a1": "d6b64dcb88dd9de8",
+    "6b1e9a291a78ac436febf549": "d251265ddfc276e0",
+    "6b1c38fe4d57ee71a269ef3c": "d649438bb54ec6f8",
+    "6b1c29475ec63bc1a685f330": "a2ba43d8f3df3226",
+    "6b1c38fe4d57ee71a269ef72": "6a6345f6253e5f6c",
+    "6b1ea87d1a78ac436febf5a9": "5e12c252d3868dbb",
+    "6b1e884307f8c470f7a60187": "c89e6fa9f0dfaa02",
+    "6b1d6e6813af21933e292ea4": "879665a03efa7b3e",
+    "6b1ea87d1a78ac436febf5c3": "51f01cfdab4703c0",
+    "6b1c38fe4d57ee71a269ef3f": "7f505232e0843acd",
+    "6b1d7cf181addcdf3e580c1b": "1c068af3302bb916",
+    "6b1d6e6813af21933e292e99": "6b67ccbb3dfd394b",
+    "6b1e884307f8c470f7a601ae": "7d0f52b30595acde",
+    "6b1d7cf181addcdf3e580c1f": "0e7c0f98ad80361a",
+    "6b1d6e6813af21933e292e70": "473632e145286df9",
+    "6b1c38fe4d57ee71a269ef62": "7a0d1eb7590bad85",
+    "6b1ee1b8c1f210081aba7dc2": "5f31a741496dcb73",
+    "6b1c29475ec63bc1a685f340": "1c8cefe548cf4d79",
+    "6b1d6e6813af21933e292e8d": "9f3647ab8d295d14",
+    "6b1e884307f8c470f7a60188": "b5cf27c1f332152d",
+    "6b1e9a291a78ac436febf561": "5119f02ea027bc23",
+    "6b1d7cf181addcdf3e580c31": "aa3a473b5a43dfbb",
+    "6b1e884307f8c470f7a601a7": "a11e091a906366b9",
+    "6b1c38fe4d57ee71a269ef5d": "19b5abc00d75a731",
+    "6b1ea87d1a78ac436febf5a1": "c3301dab6d13766c",
+    "6b1ea87d1a78ac436febf597": "2d2e3e8b5301f9a4",
+    "6b1ec5f1c4d1418be15243ab": "f4cdb2fe93f859c0",
+    "6b1e9a291a78ac436febf55b": "5543088e6841c0d9",
+    "6b1c38fe4d57ee71a269ef44": "5cbb1c8e9678642d",
+    "6b1d7cf181addcdf3e580c25": "f0f3bf58a962eb0f",
+    "6b1d7cf181addcdf3e580c29": "a39e01f16b1bf757",
+    "6b1d6e6813af21933e292e83": "1039df35abfc45a9",
+    "6b1c29475ec63bc1a685f33d": "14e06da7bf50ada5",
+    "6b1e9a291a78ac436febf55f": "e490f6d6488f8629",
+    "6b1e9a291a78ac436febf553": "4a0c90f7b0ec97a3",
+    "6b1e9a291a78ac436febf55e": "c566f22a5b249f9a",
+    "6b1d6e6813af21933e292e87": "4491a7e523cdde81",
+    "6b1c38fe4d57ee71a269ef58": "57d83a6dab78ef4e",
+    "6b1d6e6813af21933e292e89": "aa88385510833713",
+    "6b1c38fe4d57ee71a269ef5a": "1e61468f2a81b801",
+    "6b1e884307f8c470f7a601b2": "7f1b2f094898b3f7",
+    "6b1ea87d1a78ac436febf5a0": "32c082a37c966c84",
+    "6b1d6e6813af21933e292e7b": "2d09f3e10fffa5f1",
+    "6b1ee1b8c1f210081aba7dd6": "7d902155b5619582",
+    "6b1e9a291a78ac436febf558": "78e0a151c3ebbb78",
+    "6b1e884307f8c470f7a601a0": "4b133b06b567da64",
+    "6b1ee1b8c1f210081aba7dc5": "b0a0c419adfa8fc1",
+    "6b1d6e6813af21933e292e86": "12ac1902f4a88516",
+    "6b1ea87d1a78ac436febf59e": "01087a8de82f33e2",
+    "6b1ee1b8c1f210081aba7df3": "842f5d180e8e73a3",
+    "6b1c38fe4d57ee71a269ef45": "e3392dab5beedc5a",
+    "6b1c29475ec63bc1a685f325": "7a64af9150a04c19",
+    "6b1c38fe4d57ee71a269ef4a": "023eaeaf0e1fadf7",
+    "6b1e9a291a78ac436febf559": "fc561eb1a8c5673d",
+    "6b1d6e6813af21933e292e7a": "761f3114baac5c2a",
+    "6b1c29475ec63bc1a685f319": "7c0c732596795b97",
+    "6b1d6e6813af21933e292e8c": "56ba40dcb03c575a",
+    "6b1ec5f1c4d1418be15243b6": "6229f3de067fb570",
+    "6b1c29475ec63bc1a685f321": "bb479c0339907517",
+    "6b1ec5f1c4d1418be15243cb": "13419cbd0e1b4e72",
+    "6b1c38fe4d57ee71a269ef5c": "0c42a279157d851a",
+    "6b1c29475ec63bc1a685f339": "1e9e03f1db6ba445",
+    "6b1ea87d1a78ac436febf59d": "324b80b1704c878d",
+    "6b1ea87d1a78ac436febf5b2": "e25cccbc1b963e50",
+    "6b1ea87d1a78ac436febf5b3": "8010c10c3129bca7",
+    "6b1e884307f8c470f7a6017e": "2a7776a1d2d5789b",
+    "6b1d6e6813af21933e292e7c": "79b559462c16712a",
+    "6b1e884307f8c470f7a6017b": "4eae7f5ac583a97e",
+    "6b1c38fe4d57ee71a269ef57": "7424818458f110dd",
+    "6b1d6e6813af21933e292e9c": "f455a32c94cfa8f9",
+    "6b1ea87d1a78ac436febf5bb": "0c6af2290c8c3ca4",
+    "6b1ea87d1a78ac436febf5ce": "5f0d99186a081a15",
+    "6b1ee1b8c1f210081aba7dfe": "8d91c44929b7ca60",
+    "6b1ec5f1c4d1418be1524395": "7b470e2be21c529c",
+    "6b1ec5f1c4d1418be15243c8": "62c2574788dfecf0",
+    "6b1e9a291a78ac436febf54c": "648f06e24ed2c139",
+    "6b1e884307f8c470f7a60182": "2aafbcb582b52194",
+    "6b1e9a291a78ac436febf54d": "bd557ca0ea070510",
+    "6b1d6e6813af21933e292e75": "dd2b3a980ff87020",
+    "6b1d7cf181addcdf3e580c28": "c26d0d3a9720099f",
+    "6b1c38fe4d57ee71a269ef4d": "ae7fe80b2c5e24f9",
+    "6b1e884307f8c470f7a60183": "c2d3fa61d8ac8483",
+    "6b1d6e6813af21933e292e74": "f9eb82351dc117ae",
+    "6b1d7cf181addcdf3e580c2d": "84f06d4c6cc20657",
+    "6b1e884307f8c470f7a60186": "a47298f73d2af362",
+    "6b1c38fe4d57ee71a269ef7f": "1f62193f5970d692",
+    "6b1e884307f8c470f7a6019b": "e568bc2ca99aeb22",
+    "6b1c29475ec63bc1a685f320": "aa754f13454d9a85",
+    "6b1c38fe4d57ee71a269ef48": "0847f0de2b3497f6",
+    "6b1e9a291a78ac436febf584": "128138e1399a645b",
+    "6b1d6e6813af21933e292e7d": "e7c807dd2bdd7c67",
+    "6b1d6e6813af21933e292eb0": "cdd0ed25666d0dbc",
+    "6b1ee1b8c1f210081aba7dfc": "bdcfef03c15561f8",
+    "6b1ea87d1a78ac436febf5af": "f3b6de8880e6bf2e",
+    "6b1c29475ec63bc1a685f356": "9969b5c9183383b6",
+    "6b1ec5f1c4d1418be15243aa": "0876939666847806",
+    "6b1ea87d1a78ac436febf59f": "6a84c8327fa94bac",
+    "6b1c38fe4d57ee71a269ef7b": "949aedd9cf91ae14",
+    "6b1d7cf181addcdf3e580c36": "9e4d9c4160de952a",
+    "6b1d6e6813af21933e292e8a": "6c1b23b3663b553f",
+    "6b1e9a291a78ac436febf562": "05fbb0d65750c10f",
+    "6b1d7cf181addcdf3e580c34": "8ccfb64e30fc7bdd",
+    "6b1c29475ec63bc1a685f32e": "38c6103e7c05368b",
+    "6b1ea87d1a78ac436febf5bd": "ff1d9e9e6d6243a7",
+    "6b1ee1b8c1f210081aba7dfb": "99be248063d9db91",
+    "6b1d6e6813af21933e292e77": "9e8dd609c525e4d7",
+    "6b1c38fe4d57ee71a269ef79": "7c3d28f8a6a2635b",
+    "6b1e9a291a78ac436febf583": "2d4fc023e9e362e8"
+  }
+}

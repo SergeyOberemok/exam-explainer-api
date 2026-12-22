@@ -5,24 +5,32 @@ The path is computed, without a model. `--draft` asks once for the texts around 
 writes everything to a file for the user to approve; nothing is stored in the database.
 `--finish` then splits the approved draft: the path with its doors goes to the campaign
 file, which names no company, and the texts go into the theme's file (`api/themes`).
+`--refresh` builds a finished campaign's path and doors again after its links changed.
 
 Usage: uv run python scripts/draft_campaign.py [DATABASE_URL] --domain KEY
            [--kind developer] [--acts HUB,HUB,...] [--compare] [--show]
            [--finish FILE.json] [--draft --goal TEXT --meter TEXT] [--dry-run] [--model M] [--out FILE.json]
-           [--theme KEY]
+           [--theme KEY] [--attempts 5] [--refresh]
   --acts     the acts' order (problem keys); default: the order most links support. A few
              small problems can share an act: a,b+c,d (b is the act's key). With --compare
              it only says which problems share an act
   --goal     what the section is for, one phrase (the user sets it)
   --meter    what the meter shows, one phrase
-  --compare  build the path for every order of the acts and rank them (more than 6 acts:
-             the order most links support and those one moved act away from it)
+  --compare  build the path for the 12 act orders most links support and rank them (more
+             than 6 acts: the best order and those one moved act away from it)
   --show     print the path
   --theme    the theme the texts are written for (default: the built-in one)
   --finish   take an approved draft: ask ICA for a line for each step no link joins, write
              the path, every question's doors and the text hashes to --out (default
              data/campaigns/<domain>-<kind>.json) and the texts into the theme, both for
              scripts/load_campaign.py
+  --refresh  take the campaign file instead of a draft: same acts in the same order, same
+             questions in each, no text of any theme touched. The order inside the acts and
+             the doors follow the links of today; a line between two unrelated questions
+             that still follow each other is kept, only new steps get a new one. Nothing is
+             written when nothing changed
+  --attempts how many replies --draft may take to pass its gate; a section of many
+             questions needs more
   --dry-run  print the prompt of --draft; ask no model
 """
 
@@ -50,6 +58,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from link_questions import Linker, load_questions  # noqa: E402
 from load_campaign import FILES  # noqa: E402
 
+# Act orders --compare builds a path for: one path of a large section takes seconds.
+COMPARED = 12
+
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -63,9 +74,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--show", action="store_true")
     p.add_argument("--draft", action="store_true")
     p.add_argument("--finish", type=Path)
+    p.add_argument("--refresh", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--model", default=DEFAULT_MODEL, choices=list(get_args(ModelId)))
     p.add_argument("--out", type=Path)
+    p.add_argument("--attempts", type=int, default=5)
     p.add_argument("--theme", default=themes.DEFAULT, choices=themes.theme_keys())
     # Read by the helpers of link_questions.
     p.set_defaults(ids=None, chapter=None, concurrency=1)
@@ -84,6 +97,12 @@ def describe(path: cp.Path) -> str:
             f"{joins}/{len(path.acts) - 1} act changes do; {len(path.backwards)} links run backwards")
 
 
+def compare(questions, edges, ranked: list, titles: dict[str, str]) -> list[str]:
+    """One line per act order, best first, for the `COMPARED` best of `ranked`."""
+    built = [(cross, cp.main_path(questions, edges, order)) for cross, order in ranked[:COMPARED]]
+    return [f"{cross:+3} | {' > '.join(titles[a][:14] for a, _ in path.acts)} | {describe(path)}" for cross, path in built]
+
+
 def act_groups(spec: str | None, hubs: list[str]) -> dict[str, list[str]]:
     """The problems of each act by its key, in order: from `--acts`, else one act each."""
     groups = [g.split("+") for g in spec.split(",")] if spec else [[h] for h in hubs]
@@ -100,6 +119,7 @@ def path_entry(hubs: list[str], ids: list[str]) -> dict:
 async def write_texts(
     llm, model: str, theme: themes.Theme, domain: str, goal: str, meter: str,
     path: list[dict], by_id: dict, titles: dict[str, str], dry_run: bool = False,
+    attempts: int = 5,
 ) -> themes.CampaignTexts | None:
     """The frame texts of a path (`path_entry` items) for a theme, asked of ICA and
     checked against every question. Prints the prompt instead with `dry_run`."""
@@ -122,7 +142,7 @@ async def write_texts(
         return cp.reply_errors(parsed, act_questions) + [f"names {n}, another company" for n in named]
 
     parsed, meta = await ask_validated(
-        llm, model, user, system=system, what="campaign", max_attempts=5, validate=errors,
+        llm, model, user, system=system, what="campaign", max_attempts=attempts, validate=errors,
         schema=cp.CampaignReply, label=domain)
     reply = cp.CampaignReply.model_validate(parsed)
     print(f"{domain}: {meta.attempts} attempt(s), {meta.total_tokens} tokens")
@@ -135,9 +155,20 @@ async def write_texts(
     })
 
 
-async def finish(args, questions, edges) -> int:
-    draft = json.loads(args.finish.read_text(encoding="utf-8"))
-    texts = themes.CampaignTexts.model_validate({**draft["texts"], "status": "approved"})
+def lines_of(campaign: dict, questions) -> dict[tuple[str, str], str]:
+    """The lines a finished campaign has between unrelated questions, by step, but those
+    of a question edited since."""
+    same = {q.id for q in questions if campaign["hashes"].get(q.id) == text_hash(q.doc)}
+    return {
+        (a, d["target"]): d["line"] for a, items in campaign["doors"].items() for d in items
+        if d["type"] == cp.NEXT and {a, d["target"]} <= same
+    }
+
+
+async def finish(args, questions, edges, draft: dict, kept: dict[tuple[str, str], str] | None = None) -> int:
+    """Write the campaign file of an approved draft, and its texts, when it brings any,
+    into the theme. `kept` are lines to use again."""
+    texts = themes.CampaignTexts.model_validate({**draft["texts"], "status": "approved"}) if "texts" in draft else None
     by_id = {q.id: q for q in questions}
     ids = [i for a in draft["path"] for i in a["question_ids"]]
     if sorted(ids) != sorted(by_id):
@@ -146,8 +177,9 @@ async def finish(args, questions, edges) -> int:
                    {(e["source"], e["target"]): e for e in edges})
     last = {ids[-1] for _, ids in path.acts}
     # An act change has its bridge.
-    pairs = [(by_id[a], by_id[b]) for a, b, e in path.steps if e is None and a not in last]
-    passages, meta = {}, None
+    steps = [(a, b) for a, b, e in path.steps if e is None and a not in last]
+    passages, meta = {s: kept[s] for s in steps if s in (kept or {})}, None
+    pairs = [(by_id[a], by_id[b]) for a, b in steps if (a, b) not in passages]
     if pairs:
         system, user = cp.passage_messages(pairs)
         llm = build_llm(get_settings())
@@ -158,29 +190,49 @@ async def finish(args, questions, edges) -> int:
         finally:
             await llm.aclose()
         lines = cp.PassagesReply.model_validate(parsed).lines
-        passages = {(a.id, b.id): line.strip() for (a, b), line in zip(pairs, lines)}
+        passages |= {(a.id, b.id): line.strip() for (a, b), line in zip(pairs, lines)}
     campaign = {
         **{k: draft[k] for k in ("domain", "kind")}, "status": "approved",
         **{k: draft[k] for k in ("goal_brief", "meter_brief", "path")},
-        "ica": meta.model_dump() if meta else None,
+        "ica": meta.model_dump() if meta else draft.get("ica"),
         "doors": cp.doors(path, passages),
         # A question's id differs between databases; its text hash does not.
         "hashes": {q.id: text_hash(q.doc) for q in questions},
     }
     key = themes.campaign_key(args.domain, args.kind)
+    new = {(a.id, b.id) for a, b in pairs}
     out = args.out or FILES / f"{key}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(campaign, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
-    theme = themes.load_theme(draft["theme"])
-    theme.campaigns[key] = texts
-    print(f"{len(passages)} lines, {meta.attempts if meta else 0} attempt(s); wrote {out} and {themes.save_theme(theme)}")
+    print(f"{len(passages)} lines, {len(new)} new, {meta.attempts if meta else 0} attempt(s); wrote {out}")
+    if texts:
+        theme = themes.load_theme(draft["theme"])
+        theme.campaigns[key] = texts
+        print(f"wrote {themes.save_theme(theme)}")
     for (a, b), line in passages.items():
-        print(f"- {line}\n    to: {by_id[b].stem[:130]}")
+        if (a, b) in new:
+            print(f"- {line}\n    to: {by_id[b].stem[:130]}")
     return 0
+
+
+def unchanged(campaign: dict, path: cp.Path, questions) -> bool:
+    """Whether a campaign file already has this path, these links and these texts."""
+    def linked(doors: dict) -> dict:
+        return {a: [d for d in items if d["type"] != cp.NEXT] for a, items in doors.items()}
+
+    return (
+        [a["question_ids"] for a in campaign["path"]] == [ids for _, ids in path.acts]
+        and linked(campaign["doors"]) == linked(cp.doors(path, {}))
+        and campaign["hashes"] == {q.id: text_hash(q.doc) for q in questions}
+    )
 
 
 async def main(argv: list[str]) -> int:
     args = parse_args(argv)
+    campaign = None
+    if args.refresh:
+        campaign = json.loads((FILES / f"{themes.campaign_key(args.domain, args.kind)}.json").read_text(encoding="utf-8"))
+        args.acts = ",".join("+".join(a.get("hubs") or [a["hub"]]) for a in campaign["path"])
     client = AsyncMongoClient(database_url(args.database_url))
     try:
         db = client.get_default_database()
@@ -201,9 +253,7 @@ async def main(argv: list[str]) -> int:
         hubs = list(groups)
         ranked = cp.act_orders(edges, act, hubs) if args.compare or not args.acts else []
         if args.compare:
-            built = [(cross, cp.main_path(questions, edges, order)) for cross, order in ranked]
-            for cross, path in built:
-                print(f"{cross:+3} | {' > '.join(titles[a][:14] for a, _ in path.acts)} | {describe(path)}")
+            print("\n".join(compare(questions, edges, ranked, titles)))
             return 0
         order = hubs if args.acts else list(ranked[0][1])
         path = cp.main_path(questions, edges, order)
@@ -216,11 +266,16 @@ async def main(argv: list[str]) -> int:
                 for i in ids:
                     e = follows.get(i)
                     print(f"  {e['type'] if e else '-':<15}{i[-5:]} d{by_id[i].difficulty} {by_id[i].stem[:95]}")
+        entries = [path_entry(groups[hub], ids) for hub, ids in path.acts]
+        if campaign:
+            if unchanged(campaign, path, questions):
+                print("nothing changed")
+                return 0
+            return await finish(args, questions, edges, {**campaign, "path": entries}, lines_of(campaign, questions))
         if not (args.draft or args.dry_run or args.finish):
             return 0
         if args.finish:
-            return await finish(args, questions, edges)
-        entries = [path_entry(groups[hub], ids) for hub, ids in path.acts]
+            return await finish(args, questions, edges, json.loads(args.finish.read_text(encoding="utf-8")))
         if args.out:
             # Before the call: its reply must not be lost to a missing folder.
             args.out.parent.mkdir(parents=True, exist_ok=True)
@@ -228,7 +283,7 @@ async def main(argv: list[str]) -> int:
         try:
             texts = await write_texts(
                 llm, args.model, themes.load_theme(args.theme), args.domain, args.goal, args.meter,
-                entries, by_id, titles, args.dry_run)
+                entries, by_id, titles, args.dry_run, args.attempts)
         finally:
             await llm.aclose()
         if texts is None:

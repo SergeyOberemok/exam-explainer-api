@@ -1,0 +1,1027 @@
+{
+  "domain": "agents",
+  "kind": "developer",
+  "status": "approved",
+  "goal_brief": "long work split so that every agent does its own part",
+  "meter_brief": "how well the agents work as one team",
+  "path": [
+    {
+      "hub": "an-agent-can-reach-tools-its-job-does-not-need",
+      "question_ids": [
+        "6b1ee1b8c1f210081aba7dd0",
+        "6b1ee1b8c1f210081aba7de0",
+        "6b1e9a291a78ac436febf548",
+        "6b1c29475ec63bc1a685f342",
+        "6b1c38fe4d57ee71a269ef3d",
+        "6b1d6e6813af21933e292ea8",
+        "6b1ec5f1c4d1418be152439d",
+        "6b1ec5f1c4d1418be152439f",
+        "6b1ec5f1c4d1418be152439a",
+        "6b1ec5f1c4d1418be15243ca",
+        "6b1ea87d1a78ac436febf5be",
+        "6b1ee1b8c1f210081aba7dca"
+      ]
+    },
+    {
+      "hub": "steps-fixed-in-advance-or-left-to-the-model",
+      "hubs": [
+        "steps-fixed-in-advance-or-left-to-the-model",
+        "agent-machinery-the-task-does-not-need"
+      ],
+      "question_ids": [
+        "6b1e9a291a78ac436febf579",
+        "6b1d7cf181addcdf3e580c1a",
+        "6b1e9a291a78ac436febf54a",
+        "6b1e884307f8c470f7a60179",
+        "6b1c29475ec63bc1a685f31b",
+        "6b1e884307f8c470f7a6019f",
+        "6b1e9a291a78ac436febf546",
+        "6b1c29475ec63bc1a685f33f",
+        "6b1d6e6813af21933e292ea5",
+        "6b1ea87d1a78ac436febf5c0",
+        "6b1d7cf181addcdf3e580c16",
+        "6b1ec5f1c4d1418be15243ce",
+        "6b1d7cf181addcdf3e580c4c",
+        "6b1d6e6813af21933e292e71",
+        "6b1d7cf181addcdf3e580c18",
+        "6b1d7cf181addcdf3e580c1e",
+        "6b1ee1b8c1f210081aba7def"
+      ]
+    },
+    {
+      "hub": "a-coordinator-that-delegates-badly-or-not-at-all",
+      "hubs": [
+        "a-coordinator-that-delegates-badly-or-not-at-all",
+        "a-subagent-knows-only-what-it-is-given",
+        "quality-drops-on-large-inputs"
+      ],
+      "question_ids": [
+        "6b1e9a291a78ac436febf568",
+        "6b1c29475ec63bc1a685f32b",
+        "6b1d7cf181addcdf3e580c1c",
+        "6b1e9a291a78ac436febf57a",
+        "6b1c38fe4d57ee71a269ef42",
+        "6b1e884307f8c470f7a60176",
+        "6b1e884307f8c470f7a601aa",
+        "6b1d6e6813af21933e292ea2",
+        "6b1c38fe4d57ee71a269ef71",
+        "6b1e884307f8c470f7a601ab",
+        "6b1d6e6813af21933e292e6e",
+        "6b1ee1b8c1f210081aba7de5",
+        "6b1ec5f1c4d1418be152438a",
+        "6b1ec5f1c4d1418be1524391",
+        "6b1d7cf181addcdf3e580c19",
+        "6b1c38fe4d57ee71a269ef3b"
+      ]
+    }
+  ],
+  "ica": {
+    "model_id": "claude-sonnet-5-5",
+    "finish_reason": "stop",
+    "total_tokens": 3546,
+    "attempts": 1
+  },
+  "doors": {
+    "6b1ee1b8c1f210081aba7dd0": [
+      {
+        "target": "6b1ee1b8c1f210081aba7de0",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The subagent now sees only the tools it needs. Next, the team connects an outside vendor's tool server, and the agent places an order nobody approved."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef3d",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "A record alone leaves the damage in place. Next, a purchase order can go out before any manager agrees."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ea8",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The helper now holds only what its job needs. Next, a shared code reviewer must cite lines but never change files."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7de0": [
+      {
+        "target": "6b1e9a291a78ac436febf548",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Three review subagents check each release at a localization service, and one of them has just edited a string file."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152439a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The order tool is now blocked, but the vendor keeps adding tools. Next, a note-driven call runs a tool nobody asked for and nobody needed."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243ca",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has narrowed one agent's tools. Next, an app meant only to read schedules still changes shifts that no manager approved."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152439f",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team stopped an unwanted order. Next, a job meant only to re-read decided claims still changes one after a note claims approval."
+      }
+    ],
+    "6b1e9a291a78ac436febf548": [
+      {
+        "target": "6b1c29475ec63bc1a685f342",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has reviewers that can look but not touch. Next is a cleanup job whose whole purpose is removing files, in a bucket holding live customer assets."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ea8",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows how to keep review helpers from editing. Next, a repository-wide reviewer must also cite lines, keep the main conversation clean, and be shared."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152439f",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The reviews now hold only read tools. Next, an unattended audit job with a read-only tool list still changes a decided claim after a receipt note."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152439d",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Reviewers can only read now, and the coordinator holds the power to act. Next, a reader of employee notes ends up approving a claim itself."
+      }
+    ],
+    "6b1c29475ec63bc1a685f342": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef3d",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has an agent that proposes and a narrow step that acts. Next, an irreversible purchase needs a manager's sign-off that may take hours."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5be",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The agent's own judgment no longer decides deletions. Elsewhere, an agent reading outsiders' documents was talked into changing a supplier's bank account and paying."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef3d": [
+      {
+        "target": "6b1d6e6813af21933e292ea8",
+        "type": "NEXT",
+        "answer": null,
+        "line": "On a platform team, developers want a security reviewer for their changes, one that cites file names and line numbers without touching anything."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7de0",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Leaving ordering reachable means one stray message can send a binding order with nobody's sign-off. Here, an agent reads a supplier reply and places one."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf546",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The agent now stops at the purchase order and picks up after the manager answers. Next, a longer process has to pause for days and still be traceable."
+      }
+    ],
+    "6b1d6e6813af21933e292ea8": [
+      {
+        "target": "6b1ec5f1c4d1418be152439d",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The reviewer can now read but not write. Next, a team's readers of employee receipts end up approving a claim after reading one note."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243ca",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has a reviewer that truly can't edit anything. Elsewhere, a job meant only to read schedules is changing them, though only two read tools were named."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dca",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has a reviewer meant only to read. Then a contractor's change shows a reviewer obeying a hidden comment and editing a script that guards the repository."
+      }
+    ],
+    "6b1ec5f1c4d1418be152439d": [
+      {
+        "target": "6b1ec5f1c4d1418be152439f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The readers can no longer approve anything. Another read-only job was told by a receipt note that a claim was pre-approved, and it still changed one."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e6e",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The readers can no longer approve claims, but the coordinator still takes their reports as given. Elsewhere, helpers return conflicting figures and nobody checks them before release."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5be",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Rules written for the model can be talked around. In another case, one line in an invoice got an agent to change a supplier's bank account."
+      }
+    ],
+    "6b1ec5f1c4d1418be152439f": [
+      {
+        "target": "6b1ec5f1c4d1418be152439a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The review job can no longer reach the approve tool, but the claims server keeps adding tools. Next, a note gets an agent to call one nobody planned for."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152439d",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The review job now cannot approve anything. Elsewhere, a reader meant only to read receipts approved a claim after seeing a note."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5be",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The review job is locked out of write tools. Another team's agent reads outside invoices, and one line got a bank account changed."
+      }
+    ],
+    "6b1ec5f1c4d1418be152439a": [
+      {
+        "target": "6b1ec5f1c4d1418be15243ca",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The agent's toolset is now limited to what it needs. Another application reaches a shared server with only a few tools named, yet it still makes changes nobody approved."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152439f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team has shut out tools the agent never needed. Now a review job that must not change anything approves a decided claim after one note."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5be",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "One agent now holds only the tools it needs. In another case, an invoice line gets an agent to change a supplier's bank account before paying."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243ca": [
+      {
+        "target": "6b1ea87d1a78ac436febf5be",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Payroll now sees only the tools it needs. Elsewhere, an agent reading outside documents was talked into changing a bank account, and the money then moved."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152439f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Payroll is now limited to its read tools. Another read-only job also lists only read tools, yet a write call ran after a note asked for it."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243ce",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5be": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dca",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has stopped one agent from acting on planted text. Elsewhere, a reviewer obeys a comment in a contractor's file and quietly weakens a safeguard."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5c0",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The bank account can no longer be changed, but the agent still schedules payments. Now payments go out before the order check finishes, or without it."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dca": [
+      {
+        "target": "6b1e9a291a78ac436febf548",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Putting a reader in a separate instance keeps its input apart, but the helper itself can still act. Next, a review job meant only to read has changed a file."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152439f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The reviewer can no longer touch the hook scripts. Another read-only job was swayed by a note and changed a decided claim."
+      }
+    ],
+    "6b1e9a291a78ac436febf579": [
+      {
+        "target": "6b1d7cf181addcdf3e580c1a",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A developer building a small invoice application sketches an architecture for extracting fields and then checking them against business rules."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60179",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team has learned to avoid adding machinery nobody has measured a need for. Next is a process with known steps, where auditors want a predictable path."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c1a": [
+      {
+        "target": "6b1e9a291a78ac436febf54a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has a plain, reliable pipeline for standard documents. Then a document arrives in a layout nobody planned for, and the next move is unclear."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c18",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "The team would carry extra machinery for a simple job. Elsewhere, a bigger system is planned though a small prototype already works."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c16",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Picture a team that took on layers it didn't need. Its agent now skips a key instruction in about one run in five, and nobody can say what Claude receives."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5c0",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has a lean invoice pipeline. Next, another invoice job lets the model drive, and some payments go out early."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60179",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "A fixed job stayed simple. Now a longer claims job needs language understanding in one step, while auditors demand a predictable path."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f31b",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The order of work is settled. Now a model drafts text inside some stages, and auditors cannot be shown that nothing gets skipped or reordered."
+      }
+    ],
+    "6b1e9a291a78ac436febf54a": [
+      {
+        "target": "6b1e884307f8c470f7a60179",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Unfamiliar layouts needed judgment. Another team knows every step in advance and answers to auditors, yet must choose how much freedom the model gets."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ea5",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team keeps routine work on a fixed path. Another team also runs a fixed sequence of checks, but most of its tickets get stuck partway."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f33f",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has a fixed routine with flexibility only for odd cases. Next, a review needs mandatory checks, open-ended digging and audit proof."
+      }
+    ],
+    "6b1e884307f8c470f7a60179": [
+      {
+        "target": "6b1c29475ec63bc1a685f31b",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Bank auditors reviewing account closures cannot tell whether a stage ever gets jumped or shuffled by whatever the model writes."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5c0",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Imagine the model choosing its own tool order each turn. Here an invoice team finds payments going out before the check returns, and checks skipped."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f32b",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has a fixed path with a recorded result for every step. Next, a planning job needs several kinds of expertise, and the steps differ with each request."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f33f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Auditors want proof again, but now only part of the job follows a known path. The rest depends on evidence that changes with each case."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf546",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has a coded path with one human handoff. Next is a longer process with two sign-offs that can sit idle for days."
+      }
+    ],
+    "6b1c29475ec63bc1a685f31b": [
+      {
+        "target": "6b1e884307f8c470f7a6019f",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Gates now hold the order steady. Next, a claim review must send work back to an earlier stage when evidence falls short."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ea5",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The bank's fixed order is what auditors want. Another team also runs a fixed list of checks, yet most of its tickets get stuck partway."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c4c",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has a fixed order enforced by code. Another team also fixes its split up front, yet its edits miss files and overlap."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf546",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The steps now run in a fixed, logged order, but a case can stop at a failed gate or wait for days."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f33f",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Every step is now fixed and provable. Next is a review where the first checks are fixed but the work after them is different for each case."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5c0",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Order no longer depends on the model. Another team's agent pays before its check returns, and sometimes skips it when a document says so."
+      }
+    ],
+    "6b1e884307f8c470f7a6019f": [
+      {
+        "target": "6b1e9a291a78ac436febf546",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has stages with enforced rules for moving between them. Next, a longer process must pause for days and still be inspected and resumed."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e71",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Claims now go back when evidence falls short, but one that never improves could cycle for good. Next, a job must turn failed checks into fixes."
+      }
+    ],
+    "6b1e9a291a78ac436febf546": [
+      {
+        "target": "6b1c29475ec63bc1a685f33f",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Fixed stages and sign-offs worked when everything was known in advance. Now a review has mandatory checks plus a case-by-case investigation, and auditors want proof."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ea5",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team has seen a fully known process run in a fixed order. Now a support process also runs in a fixed order, yet most tickets stall."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5c0",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has a process whose order and approvals are enforced. Elsewhere, an invoice agent pays too early in some runs and skips the order check in others."
+      }
+    ],
+    "6b1c29475ec63bc1a685f33f": [
+      {
+        "target": "6b1d6e6813af21933e292ea5",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has rigid checks and an open-ended investigation. Another team also runs a fixed list of steps, but most of its tickets get stuck."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5c0",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Suppose the agent were trusted to order its own steps. Another team sees that: money goes out before a check returns, and some checks never run."
+      }
+    ],
+    "6b1d6e6813af21933e292ea5": [
+      {
+        "target": "6b1ea87d1a78ac436febf5c0",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's agent now picks its own checks. Another team's agent also picks its own steps, but it sometimes pays before the lookup returns and sometimes skips it."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f31b",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Last time a fixed sequence stalled on cases needing different steps. Now a bank repeats four steps, and auditors want proof of order."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf546",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here the steps could not be planned ahead. In the next case the whole process is mapped out, yet it pauses for days and must resume cleanly."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6019f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "A fixed sequence stalled when cases needed different steps. Now a claim review has known stages, but must return to an earlier one."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f33f",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The agent now adapts to each ticket, but risky actions need sign-off and someone must show the required checks always ran. Next case faces exactly that."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5c0": [
+      {
+        "target": "6b1d7cf181addcdf3e580c16",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Researchers on another team watch their agent skip a key instruction every so often, while nobody can say what text actually reaches the model."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5be",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The job runs in a fixed order, but invoice text still reaches the model. One invoice tells it to change a bank account."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ea5",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The invoice job works because every invoice needs the same steps. Another team also runs fixed checks in a set order, yet most of its tickets stall."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c16": [
+      {
+        "target": "6b1ec5f1c4d1418be15243ce",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Managers at a grocery chain get wrong answers to questions spanning systems, like who is on shift when the next dairy delivery arrives."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c1a",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Trading one wrapped-up layer for another would leave the team just as blind to what the model receives. A new small job now asks how much machinery it needs."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7de5",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now read what is sent on each request. Next, a rule the agent was clearly given still goes missing from part of its output."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243ce": [
+      {
+        "target": "6b1d7cf181addcdf3e580c4c",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Chaining lookups fixed the team's answers. Another team also split its work into three fixed parts, yet its results miss files and overlap. Is the trouble the same?"
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243ca",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has one loop that can use all three systems. Soon the traces show schedule changes being made that no store manager signed off on."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c4c": [
+      {
+        "target": "6b1d6e6813af21933e292e71",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now gets a planned set of edits merged into one change, but nothing yet shows it works. What happens when the check fails?"
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef3b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has a planner that splits each request at run time, but the returned pieces may still clash. Another team's reports show this."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ea2",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team fixed overlap and gaps by planning the split per request. Another team plans per request too, yet its workers still repeat searches and miss a topic."
+      }
+    ],
+    "6b1d6e6813af21933e292e71": [
+      {
+        "target": "6b1d7cf181addcdf3e580c18",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Prototype results for an HR policy question assistant are in, and a team weighs them against its plan for a multi-agent system."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c18": [
+      {
+        "target": "6b1d7cf181addcdf3e580c1e",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team keeps its single call because the results back it. Another team weighs one call against two, and reviewers want to see a middle result."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c19",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has a baseline to judge extra complexity against. Elsewhere, a single run mixes up material and runs out of room before the job finishes."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c1e": [
+      {
+        "target": "6b1ee1b8c1f210081aba7def",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has separate stages that teachers can inspect. Another team split its work into parts and got thinner explanations and a much bigger bill per claim."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601aa",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "With review in place, another job hits trouble: a helper sent to fix a failure wastes its first dozen moves hunting around, sometimes on a wrong target."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6019f",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Each stage now has its own checks before the next runs. A claim review adds a catch: incomplete evidence must send work backward."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7def": [
+      {
+        "target": "6b1e9a291a78ac436febf568",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now keeps everything in one place, but some jobs bring far more text than a single request can hold, and those requests start failing."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be1524391",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has one context holding the evidence. Another team keeps its helpers separate on purpose, yet their summaries leave out details the main agent needs to screen papers."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ea2",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's bill fell once the evidence stayed together. Another team keeps parallel helpers, yet token use quadrupled and a requested topic went uncovered."
+      }
+    ],
+    "6b1e9a291a78ac436febf568": [
+      {
+        "target": "6b1c29475ec63bc1a685f32b",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A facilities-planning team sketches a coordinator that chooses specialists for each renovation request, and must put a name to the pattern it has built."
+      }
+    ],
+    "6b1c29475ec63bc1a685f32b": [
+      {
+        "target": "6b1d7cf181addcdf3e580c1c",
+        "type": "NEXT",
+        "answer": null,
+        "line": "On a demand-forecasting team, bills run high, and the main agent does nearly all the data cleaning itself instead of handing it off."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7def",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The lead now hands work to specialists and gets short results back. Next, customer explanations leave out the reasons while costs climb."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef3b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The lead now splits requests among specialists and collects their work. Next, final reports contradict themselves and some claims have no sources."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60176",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Picture one agent holding every area's work in a single running history. On a mixed inquiry it starts redoing finished work and forgets which part is still open."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c1c": [
+      {
+        "target": "6b1e9a291a78ac436febf57a",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The cleaning helper now runs cheaply. Another team has two helpers, and only one of them should get cheaper. Its simple lookups are still billed at top rates."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef42",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Cleaning work is now handed off reliably. A team that fans work out to many helpers saw one run cost several times the expected amount."
+      }
+    ],
+    "6b1e9a291a78ac436febf57a": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef42",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The lookup bill now matches the work. Another team's single run still cost several times what they expected, and it isn't clear why."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef42": [
+      {
+        "target": "6b1e884307f8c470f7a60176",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A university's inquiry assistant juggles admissions, scholarship and housing questions, but keeps redoing finished work and losing track of the issue still open."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef71",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The scans now run in parallel within a set budget. Another team's assistant also launches a crowd of helpers, even for trivial questions, and cost and delay climb."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7def",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The run is now capped and still parallel. Another team split its job among helpers and sees costs jump while the customer explanations lose their reasons."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ea2",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The scans stay parallel within a known budget. Another team's parallel helpers use four times the tokens, repeat each other's searches, and still miss a requested topic."
+      }
+    ],
+    "6b1e884307f8c470f7a60176": [
+      {
+        "target": "6b1e884307f8c470f7a601aa",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Each area now has its own specialist, but one specialist burns its first steps hunting for the thing it was meant to work on, sometimes choosing wrongly."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e6e",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "With specialists in place, the team sees them repeat calls, run out of budget, and report different figures for the same period, all released unchecked."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601ab",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has specialists for each area. Next, a specialist is set up with its own tools, yet the main agent still handles everything itself."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c18",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team split a tangled job across several agents because one agent kept failing at it. Elsewhere, a team has a bigger design planned, but its small prototype already runs."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7def",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Splitting the work cleared up the confusion here, but another team that split theirs now gets explanations missing their reasons and a sharply higher bill."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf579",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has specialists coordinated by an orchestrator, because one agent kept failing. Elsewhere, a team must choose between a one-call prototype and a bigger multi-agent plan."
+      }
+    ],
+    "6b1e884307f8c470f7a601aa": [
+      {
+        "target": "6b1d6e6813af21933e292ea2",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The hand-off now names the failing test, but other delegated jobs still go out as one-liners. Work overlaps, a requested topic gets missed, and the bill balloons."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef3b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The helper now starts on the right test, but on another team the finished write-up has parts that disagree and claims nobody can trace."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be1524391",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team knows a helper sees only what it is handed. Next, a review leans on sources that never should have counted."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7de5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The helper now gets the facts for this one job. But a rule the team set for every report goes missing in another helper's output."
+      }
+    ],
+    "6b1d6e6813af21933e292ea2": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef71",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Each helper now has its own clear job. The next trouble is how many the lead starts: simple questions seem to get as big a crowd as broad ones."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef42",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The cost here is under control. In another job, a scan launches dozens of helpers, some starting more of their own, and the bill is several times what was expected."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be1524391",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The helpers now have distinct jobs. Next, a literature review keeps citing papers that should have been left out, and the summaries are thin."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef71": [
+      {
+        "target": "6b1e884307f8c470f7a601ab",
+        "type": "NEXT",
+        "answer": null,
+        "line": "On a support platform, traces show every billing request landing on the main agent, with no delegation ever happening."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef42",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Effort now fits each kind of question. Elsewhere, one scanning job starts dozens of helpers, some starting more of their own, and the bill is several times what was expected."
+      }
+    ],
+    "6b1e884307f8c470f7a601ab": [
+      {
+        "target": "6b1d6e6813af21933e292e6e",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A coordinator's specialists loop on identical lookups, run out of budget, and send back clashing figures that the coordinator publishes without a second look."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c1c",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Spending more on the helper would not have moved any work to it. Another team has high costs and a cleaning helper that rarely gets work."
+      }
+    ],
+    "6b1d6e6813af21933e292e6e": [
+      {
+        "target": "6b1ee1b8c1f210081aba7de5",
+        "type": "NEXT",
+        "answer": null,
+        "line": "In a financial reporting pipeline, a statement-reading helper returns figures without naming their documents, so the final report arrives missing its sources."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7def",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team kept its specialist roles and tightened control over them. Elsewhere a similar split gives thin customer explanations and a much higher bill for small jobs."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef3b",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has limits and checks before anything is published. Another team's reports still come out with sections that contradict each other and claims that have no sources."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7de5": [
+      {
+        "target": "6b1ec5f1c4d1418be152438a",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The helper now follows the source rule on every run. Next, readers return summaries missing key details, and papers that should be excluded get cited."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef3b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The helper now names its sources, but nobody checks that it does so correctly. Next, a team's final reports contradict themselves and carry uncited claims."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601ab",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Rules for the helper's runs have to reach it some other way. Meanwhile, a team's specialist exists with tools, yet the main agent does every request itself."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601aa",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Tightening the main agent's own rules would leave the helper unchanged. Next, a helper is sent to fix a failing test and wastes many calls hunting for it."
+      }
+    ],
+    "6b1ec5f1c4d1418be152438a": [
+      {
+        "target": "6b1ec5f1c4d1418be1524391",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The readers now get the criteria and report study details. Another team has a similar gap: summaries lack the design details, and papers that should be excluded get cited."
+      }
+    ],
+    "6b1ec5f1c4d1418be1524391": [
+      {
+        "target": "6b1d7cf181addcdf3e580c19",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Procurement staff scoring vendors against a security rubric find one vendor's evidence bleeding into another's score, and the context fills before the recommendation arrives."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef3b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The helpers now report what screening needs, but across dozens of papers the reports may differ. Another team's final reports contradict themselves and lack citations."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7de5",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "The readers now get what they need to judge each paper. Elsewhere, a rule every figure must carry its source is set, yet a helper's reports come back without any."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7def",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here the helpers stayed and received fuller instructions. On another team, a helper that writes explanations also lacks the reasons, and each claim costs far more than before."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c19": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef3b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The vendors are now scored separately, but the scores may not line up. Another team's combined reports contradict themselves and have claims with no sources."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7def",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Splitting the work into separate contexts kept each vendor apart. Another team split its job in a similar way, and now its output is thin and the bill has jumped."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef3b": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef42",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Let workers hand work down the chain and one run could fan out into dozens of helpers, with a bill several times the plan."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601aa",
+        "type": "REPAIRS",
+        "answer": 4,
+        "line": "Another team handed a fix to a helper that was assumed to know what had just been discussed, and the helper wasted a dozen calls hunting for its target."
+      }
+    ]
+  },
+  "hashes": {
+    "6b1d6e6813af21933e292ea8": "e1bad3a8ccb16593",
+    "6b1e9a291a78ac436febf548": "54a847bbddefa9a6",
+    "6b1ee1b8c1f210081aba7dca": "cd3b7be01955299c",
+    "6b1ee1b8c1f210081aba7dd0": "6b8938c1072de6c0",
+    "6b1ec5f1c4d1418be152439d": "0a05d4dc52c40bb0",
+    "6b1ec5f1c4d1418be152439f": "ef88a6ebc90752cd",
+    "6b1ec5f1c4d1418be152439a": "0cae897be99df1dc",
+    "6b1ec5f1c4d1418be15243ca": "35b3255ef08776ec",
+    "6b1ee1b8c1f210081aba7de0": "9c97b7465e30ed65",
+    "6b1ea87d1a78ac436febf5be": "ffa07d22159d017a",
+    "6b1c29475ec63bc1a685f342": "e7b0a6b300e83519",
+    "6b1c38fe4d57ee71a269ef3d": "456e230964c6e03a",
+    "6b1e884307f8c470f7a601aa": "84b2af83636005c2",
+    "6b1d6e6813af21933e292ea2": "c16e03936cb52a38",
+    "6b1ec5f1c4d1418be152438a": "fc04665886292314",
+    "6b1ec5f1c4d1418be1524391": "4fdbc5d62b6eaae5",
+    "6b1ee1b8c1f210081aba7de5": "04d4d0f164a51d06",
+    "6b1e884307f8c470f7a601ab": "0ff5ed9fa0932ea8",
+    "6b1d7cf181addcdf3e580c1c": "74d01174806c0f70",
+    "6b1e9a291a78ac436febf57a": "17e503197d6e5315",
+    "6b1e884307f8c470f7a60176": "bc2eee3149e689fb",
+    "6b1c29475ec63bc1a685f32b": "4a3c6715e488c578",
+    "6b1d7cf181addcdf3e580c19": "57d575afe6263463",
+    "6b1c38fe4d57ee71a269ef3b": "9b518a154bb7131b",
+    "6b1d6e6813af21933e292e6e": "f3b49617075c3d9d",
+    "6b1c38fe4d57ee71a269ef71": "c2b17c0d8c866874",
+    "6b1c38fe4d57ee71a269ef42": "0df3cc4b60feb9c1",
+    "6b1e884307f8c470f7a60179": "0ceaea99b5dbb712",
+    "6b1c29475ec63bc1a685f31b": "5a43673c48158f7f",
+    "6b1ea87d1a78ac436febf5c0": "2dd95f6fe219788c",
+    "6b1e9a291a78ac436febf546": "e9639ede5619095f",
+    "6b1e884307f8c470f7a6019f": "dc0cbaf9120fca56",
+    "6b1d7cf181addcdf3e580c1e": "828988d00d3a8b28",
+    "6b1c29475ec63bc1a685f33f": "d3d254de49311a12",
+    "6b1e9a291a78ac436febf54a": "34a303781f4bbccf",
+    "6b1d6e6813af21933e292ea5": "c3238cfda11d0b6c",
+    "6b1ec5f1c4d1418be15243ce": "b4fb4a98f7df848c",
+    "6b1d7cf181addcdf3e580c4c": "be363241f7c1d447",
+    "6b1d6e6813af21933e292e71": "e43cc3d46e6ec027",
+    "6b1d7cf181addcdf3e580c16": "de5819b3f40e6a40",
+    "6b1d7cf181addcdf3e580c18": "04fdcdc3e434143b",
+    "6b1e9a291a78ac436febf579": "2acc7244667b309b",
+    "6b1d7cf181addcdf3e580c1a": "7fa4f3195512b7ca",
+    "6b1ee1b8c1f210081aba7def": "dca016200fd4d562",
+    "6b1e9a291a78ac436febf568": "e02019f27532f5b6"
+  }
+}

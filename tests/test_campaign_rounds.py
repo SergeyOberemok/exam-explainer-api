@@ -285,3 +285,26 @@ def test_a_round_plays_an_edited_question_at_the_end_of_its_act_without_doors(st
     assert [c["id"] for c in body["items"]][:2] == [ids[3], ids[4]]
     assert answer(client, base, ids[4], 2)["doors"] == []
     assert [d["type"] for d in answer(client, base, ids[3])["doors"]] == ["LEADS_TO"]
+
+
+def test_a_campaign_of_one_act_ends_with_that_act(many):  # noqa: F811
+    ids, client, _ = many
+    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection(
+        [{"key": "one", "title": "One", "order": 0, "question_ids": ids}])
+    app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(
+        [{"key": "claude", "domains": [{"key": "cost", "title": "Cost", "order": 0, "capabilities": [
+            {"title": "All", "problem_keys": ["one"]}]}]}])
+    app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection([{
+        "domain": "cost", "kind": "architect", "title": "T", "goal": "G", "opening": "O",
+        "meter": {"name": "Bill", "levels": ["a", "b", "c", "d", "e"]},
+        "acts": [{"hub": "one", "title": "Act 1", "intro": "INTRO-1", "outro": "OUTRO-1", "question_ids": ids}],
+        "bridges": [], "endings": {"good": "ENDING-G", "mixed": "ENDING-M", "bad": "ENDING-B"}, "doors": {},
+    }])
+    base, body = start(client)
+    assert [c["id"] for c in body["items"]] == ids
+    for qid in ids:
+        assert "OUTRO" not in (view := client.get(f"{base}/campaign").text) and "ENDING" not in view
+        answer(client, base, qid)
+    end = client.get(f"{base}/campaign").json()
+    assert end["finished"] and end["endings"]["good"] == "ENDING-G"
+    assert [(a["outro"], a["bridge"]) for a in end["acts"]] == [("OUTRO-1", "")]

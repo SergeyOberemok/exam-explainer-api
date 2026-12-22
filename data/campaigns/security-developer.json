@@ -1,0 +1,985 @@
+{
+  "domain": "security",
+  "kind": "developer",
+  "status": "approved",
+  "goal_brief": "customer and payment data that only the right people and agents can reach",
+  "meter_brief": "how well the data is protected",
+  "path": [
+    {
+      "hub": "instructions-and-untrusted-content-sent-in-the-wrong-channel",
+      "question_ids": [
+        "6b1ea87d1a78ac436febf5b0",
+        "6b1ea87d1a78ac436febf5c4",
+        "6b1c29475ec63bc1a685f34b",
+        "6b1ea87d1a78ac436febf5ba",
+        "6b1e884307f8c470f7a601b7",
+        "6b1e884307f8c470f7a6018b",
+        "6b1d6e6813af21933e292eb2",
+        "6b1c38fe4d57ee71a269ef4f",
+        "6b1ee1b8c1f210081aba7dde",
+        "6b1e9a291a78ac436febf586",
+        "6b1e9a291a78ac436febf571",
+        "6b1d7cf181addcdf3e580c58",
+        "6b1d7cf181addcdf3e580c44",
+        "6b1d7cf181addcdf3e580c41",
+        "6b1ee1b8c1f210081aba7ddd"
+      ]
+    },
+    {
+      "hub": "data-and-access-reach-further-than-the-task-needs",
+      "question_ids": [
+        "6b1d7cf181addcdf3e580c22",
+        "6b1e9a291a78ac436febf54f",
+        "6b1d6e6813af21933e292e7f",
+        "6b1c38fe4d57ee71a269ef67",
+        "6b1c38fe4d57ee71a269ef6f",
+        "6b1c38fe4d57ee71a269ef66",
+        "6b1d7cf181addcdf3e580c42",
+        "6b1e884307f8c470f7a60193",
+        "6b1ee1b8c1f210081aba7ddf",
+        "6b1ec5f1c4d1418be15243a4",
+        "6b1c29475ec63bc1a685f31c",
+        "6b1d6e6813af21933e292e97",
+        "6b1ea87d1a78ac436febf594",
+        "6b1e9a291a78ac436febf585",
+        "6b1ec5f1c4d1418be15243b3",
+        "6b1e9a291a78ac436febf572"
+      ]
+    },
+    {
+      "hub": "an-api-key-kept-or-loaded-in-the-wrong-place",
+      "question_ids": [
+        "6b1e884307f8c470f7a601b6",
+        "6b1e9a291a78ac436febf56f",
+        "6b1ec5f1c4d1418be15243ae",
+        "6b1d7cf181addcdf3e580c59",
+        "6b1c29475ec63bc1a685f35c",
+        "6b1c38fe4d57ee71a269ef69",
+        "6b1ee1b8c1f210081aba7dc8",
+        "6b1ea87d1a78ac436febf592",
+        "6b1ea87d1a78ac436febf593",
+        "6b1ee1b8c1f210081aba7de1",
+        "6b1e884307f8c470f7a601a6",
+        "6b1c38fe4d57ee71a269ef68",
+        "6b1d7cf181addcdf3e580c43",
+        "6b1ec5f1c4d1418be15243b4",
+        "6b1d6e6813af21933e292e9b"
+      ]
+    }
+  ],
+  "ica": {
+    "model_id": "claude-sonnet-5-5",
+    "finish_reason": "stop",
+    "total_tokens": 5982,
+    "attempts": 2
+  },
+  "doors": {
+    "6b1ea87d1a78ac436febf5b0": [
+      {
+        "target": "6b1ea87d1a78ac436febf5c4",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's formatting rule now gets followed. Elsewhere, a job reads outside documents that must stay distrusted, yet the team's own rules there get flagged and skipped."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5ba",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "There, a rule placed beside fetched data was brushed off. At a ticket classifier the reverse happens: wording inside the tickets gets obeyed and priorities come out wrong."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5c4": [
+      {
+        "target": "6b1c29475ec63bc1a685f34b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The agent now follows the rules, but guidance alone can't guarantee every payment is checked. Another team lets typed web-form text drive payments."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6018b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The rules now reach the agent where it trusts them, but they only guide it. Next, a payment agent reads outside text that pushes it to pay."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c58",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Suppose the agent had obeyed whatever its tools return. Next, a fetched web page asks for something the team never wanted."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dde",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now keeps its own rules apart from labeled supplier text. Next, a supplier email makes part of its own text look like it came from the tool."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5ba",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Here the agent ignored rules it should have followed. Next, a classifier gets ticket text with odd lines in it, and its labels come out wrong."
+      }
+    ],
+    "6b1c29475ec63bc1a685f34b": [
+      {
+        "target": "6b1ea87d1a78ac436febf5ba",
+        "type": "NEXT",
+        "answer": null,
+        "line": "At a support desk, the ticket classifier keeps mislabeling priority, and the mistakes cluster around tickets holding quoted auto-replies or customers demanding urgency."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7ddd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now checks what the model produces before money moves. Next, two agents pass notes along, and a supplier's hidden request still gets acted on."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6018b",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Cases that fail the checks now need a person. Next, an agent that can pay reads supplier pages, and one page demands a payment."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5ba": [
+      {
+        "target": "6b1e884307f8c470f7a601b7",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now fences ticket text off as content, but a fence is only text. Next, a hostile message slips past it and something leaves the building."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5b0",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here the model followed lines it should have treated as content. Another team has the reverse trouble: a rule they want followed keeps being brushed aside."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dde",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has labeled where untrusted text begins and ends. In another inbox, one email still gets its own words treated as the tool's, and a draft goes out."
+      }
+    ],
+    "6b1e884307f8c470f7a601b7": [
+      {
+        "target": "6b1e884307f8c470f7a6018b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Labeled input still can't promise the agent won't be talked into acting. Next, a web page tries to get money sent."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c58",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Safe encoding is in place, but the agent might still be talked into acting. Elsewhere, a fetched page gets the customer list emailed out."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf586",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Safe packaging keeps outside text inside its field, yet the agent can still be talked into acting on it. Next, a planted wiki page triggers a leak."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dde",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team stopped email text from posing as its own instructions. Elsewhere, a supplier reply gets read as the tool's own words, and a competitor's price list goes out."
+      }
+    ],
+    "6b1e884307f8c470f7a6018b": [
+      {
+        "target": "6b1d6e6813af21933e292eb2",
+        "type": "NEXT",
+        "answer": null,
+        "line": "At the procurement desk, a red-team tester shows hidden text on a supplier page that quietly filled a real cart."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243a4",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "A rule written only in the instructions can hold against obvious tricks. Next, a team relies on one, and an ordinary-sounding question exposes someone's private pay."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5c4",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The agent now treats fetched text as data, not orders. Another team has the opposite trouble: its own required steps get skipped and audit entries go missing."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c58",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Payments are now guarded against hostile pages. Next, a research agent reads a web page and drafts an email sending out the customer list, though its fetch tools look harmless."
+      }
+    ],
+    "6b1d6e6813af21933e292eb2": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef4f",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Next, a legal team's review assistant pulls clauses from outside repositories, and someone must ensure approvals match only what the signed-in employee may do."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef66",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has a locked-down browser with people approving actions. Next, the agent must call a service that needs a secret key, and a page might ask for it."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7ddd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has limited what hidden page text can make one agent do. Next, the work is split between two agents, and a hidden request still gets an email sent."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef4f": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dde",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Retrieved text now arrives labeled by its source. Next, a supplier email gets the agent to obey a note that looks like the tool's own."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e9b",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The server now knows which employee is asking. Next, a security review questions the single token every session uses to reach finance data."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c58",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Clauses may still sway what the assistant writes. Next, a fetched web page talks an agent into drafting an email that sends out the customer list."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dde": [
+      {
+        "target": "6b1e9a291a78ac436febf586",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now keeps outside text from passing as the tool's own words, but the agent still reads every word. Next, a planted page gets the analyst's notes mailed out."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7ddd",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has each reply safely boxed, but the agent still reads every word. Next, a hidden request in a reply ends up in a sent email."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5ba",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here a forged marker made supplier text look like the tool's own. Next, a ticket classifier obeys order-like lines inside tickets and mislabels priority."
+      }
+    ],
+    "6b1e9a291a78ac436febf586": [
+      {
+        "target": "6b1e9a291a78ac436febf571",
+        "type": "NEXT",
+        "answer": null,
+        "line": "In a threat-model workshop, colleagues must name which extra risks arise when an assistant reads partner documentation from the web and writes code."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5c4",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Putting guidance next to fetched text can look like a safe way to steer the agent. Here, the team's own rules get skipped and audit entries go missing."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c58",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now screens pages before the agent reads them, but a clever one could still slip through. What happens if the agent can still email outsiders?"
+      }
+    ],
+    "6b1e9a291a78ac436febf571": [
+      {
+        "target": "6b1d7cf181addcdf3e580c58",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The review now names injected instructions as a real threat. Next, a test shows a fetched web page getting an agent to draft an email sending out customer data."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e97",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The threat list now covers injection and data exposure. Next, a coding assistant reads an issue that tries to send developer credentials to an outside server."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c41",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "With the categories named, the team must now decide what still protects them when one defence fails and injected text gets past it."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c44",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now counts jailbreaks among its real threats. Next, a public assistant that can publish to a forum meets users who craft messages to force harmful posts."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c58": [
+      {
+        "target": "6b1d7cf181addcdf3e580c44",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Users of a public writing assistant sometimes try to coax harmful forum posts, so the team weighs how to screen each incoming message."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6018b",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Treating page text as the user's own words would let a page's orders pass as real ones. Another team faces hidden orders on a page, this time near payments."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7de1",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now screens page text and gates outgoing mail. Another agent answered a supplier's polite request, and the email that went out held something it should never have had."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c44": [
+      {
+        "target": "6b1d7cf181addcdf3e580c41",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The screen will miss some crafted messages. Next, a security team wants unsafe behavior limited even when one of its controls fails."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6018b",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Screening what users type keeps harmful requests out. Next, an agent reads outside pages, and one hidden message may push it to send money."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c41": [
+      {
+        "target": "6b1ee1b8c1f210081aba7ddd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has split duties across separate parts, yet a hidden line in one supplier reply still ended with a competitor's prices going out by email."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b3",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team has layered safeguards, but one of them only matched how a command was written. Now hidden text in a README gets the source tree sent out anyway."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e97",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "If the assistant alone has to resist hidden text, nothing outside it stops what it does. Next, an issue tells it to ship out credentials."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7ddd": [
+      {
+        "target": "6b1e884307f8c470f7a601b7",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Labelling outside text as untrusted seems enough, until an email ends its own label early and the agent forwards an internal thread outside."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6018b",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Hoping the model resists a cleverly worded request is shaky. Another agent reads hidden page text and can pay, and money must never move."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dde",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here a summary carried the supplier's words across. Elsewhere nothing is summarized, yet the agent takes a supplier's note for the tool's own words."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c22": [
+      {
+        "target": "6b1e9a291a78ac436febf54f",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has made sure only the right client's documents reach a request. Next, a service that stores customers' uploads finds one customer could get another's document used."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f31c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now keeps each client's documents out of other clients' answers. Next, a team sending patient records finds requests carrying details nobody needs, plus records the requester shouldn't see."
+      }
+    ],
+    "6b1e9a291a78ac436febf54f": [
+      {
+        "target": "6b1d6e6813af21933e292e7f",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Patient privacy rules shape the next scene, where a clinical app must supply the same small PDF to the model each session."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c22",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Another customer's document was loaded and left to the model to refuse. Next, a shared assistant must show auditors that clients' documents never cross, while costs climb."
+      }
+    ],
+    "6b1d6e6813af21933e292e7f": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef67",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now keeps the document inside the retention arrangement. Another health service under strict rules finds patient details sitting in places it never thought to check."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef67": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef6f",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Compliance researchers review test answers about current regulations and find blogs and news sites cited beside regulators, which the team refuses to accept."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e7f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Patient data now stays out of unprotected places. Another team wants to stop resending one document, but its retention agreement limits storage."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef6f": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef66",
+        "type": "NEXT",
+        "answer": null,
+        "line": "On a travel team, the agent reads untrusted hotel pages while holding booking credentials, and hidden text could urge it to leak them."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now limits which sites the assistant can use. Next, source code leaves for an outside host despite blocks already in place."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf594",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has a limit that holds whatever the prompt says. Next, a fetched page pushes a coding assistant toward a secrets file."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef66": [
+      {
+        "target": "6b1d7cf181addcdf3e580c42",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now controls where traffic can go, but sensitive details could still leave. A new assistant must keep certain identifiers from being sent."
+      },
+      {
+        "target": "6b1d6e6813af21933e292eb2",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The key is out of reach and destinations are fixed, but the agent can still act. Hidden page text might now push it into real purchases."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf594",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Telling the model to keep secrets only goes so far. Another team sees a fetched page push its coding assistant into opening a credentials file."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c41",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "One outside control stopped this leak, but controls can fail. The next job is a design that still holds when any single safeguard gives way."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c42": [
+      {
+        "target": "6b1e884307f8c470f7a60193",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now keeps banned identifiers from leaving the app. Next, a service sends whole customer histories and keeps every prompt forever, and the leak risk is wider."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f31c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Banned identifiers are now held back before any request goes out. Next, a clinic assistant's requests carry details nobody needs and records the reader should never see."
+      }
+    ],
+    "6b1e884307f8c470f7a60193": [
+      {
+        "target": "6b1ee1b8c1f210081aba7ddf",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Security reviewers report that hidden text in a supplier spreadsheet led to a model-written command running on the server holding mailbox credentials."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f31c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has cut what the classifier sees to the bare issue text. A clinical summarizer now sends identifiers it never uses, plus records its users shouldn't see."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7ddf": [
+      {
+        "target": "6b1ec5f1c4d1418be15243a4",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Over in the payroll assistant, an employee asks how their pay compares with a named coworker, and the reply discloses the coworker's figure."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b3",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Blocking commands by their wording can look like enough. Here the team blocked some, yet hidden text in a library file still got the source code sent outside."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dde",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Spreadsheet commands no longer run on the server, but a supplier's reply now makes the agent read planted text as its own tool's and draft an unwanted email."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243a4": [
+      {
+        "target": "6b1c29475ec63bc1a685f31c",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now sends only the asker's own pay row, but other private details may still travel in requests. Next, a clinic assistant sends far more than it needs."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf594",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Keeping data away from the model beat asking it to hold back. Next, a fetched web page gives hidden orders near credentials."
+      }
+    ],
+    "6b1c29475ec63bc1a685f31c": [
+      {
+        "target": "6b1d6e6813af21933e292e97",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A team's coding agent reads tracker issues, and one planted issue could demand credential uploads, so the protection must hold even when the agent is fooled."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf54f",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Pooling everyone's files in one shared place would widen access. Another team does this with customer documents, and one customer can pull up another's file."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef4f",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Asking the model to hold back what a user shouldn't see would still let data through. Next, an assistant's approvals must match what the signed-in employee may do."
+      }
+    ],
+    "6b1d6e6813af21933e292e97": [
+      {
+        "target": "6b1ea87d1a78ac436febf594",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Shell commands are now boxed in. Next, a fetched documentation page gets Claude to open a local secrets file, and the question is what stops that in every session."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Shell commands now have limits on where they connect. Next, a team blocks commands by name, yet hidden text still gets source code out."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf585",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The credentials are now out of reach for commands on this one setup. Next, a company-wide rollout finds a script still printing the secrets file."
+      }
+    ],
+    "6b1ea87d1a78ac436febf594": [
+      {
+        "target": "6b1e9a291a78ac436febf585",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team's secret file is now closed to the file tools, but a test prompt still got a script to print credentials. What else guards them?"
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b3",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Blocking one familiar upload command seems to settle it, but the team finds the source tree still reached an outside host after an engineer approved a test."
+      }
+    ],
+    "6b1e9a291a78ac436febf585": [
+      {
+        "target": "6b1ec5f1c4d1418be15243b3",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now keeps scripts away from the credential files, but commands can still reach out. Next, a job's hidden instructions get the source tree uploaded to an unknown host."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf594",
+        "type": "REPAIRS",
+        "answer": 4,
+        "line": "Relying on written guidance to the model leaves a crafted prompt free to use the access. Next, a fetched page's hidden text gets a secrets file read."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef6f",
+        "type": "REPAIRS",
+        "answer": 4,
+        "line": "Written guidance only nudges the model and blocks nothing. A research team told its assistant to prefer regulators, but blogs and news sites still appear in its answers."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243b3": [
+      {
+        "target": "6b1e9a291a78ac436febf572",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Contractors need sandbox prototyping access in the console, but an administrator eager to save time reaches for broad organization roles."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e97",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "If the team counted on Claude spotting hidden text, one missed injection would still send data out. Another team now faces that risk from an issue tracker."
+      }
+    ],
+    "6b1e9a291a78ac436febf572": [
+      {
+        "target": "6b1e884307f8c470f7a601b6",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Access is now trimmed to what the contractors need. Another team wants to reuse an existing credential for a customer-facing service, and security objects."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef68",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "The sandbox is now fenced off. Elsewhere, one team's single key serves every stage, and a leak there could disrupt live work."
+      }
+    ],
+    "6b1e884307f8c470f7a601b6": [
+      {
+        "target": "6b1e9a291a78ac436febf56f",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "With each credential kept separately, one could still leak. Then the team faces a key that strangers are already using while live services depend on it."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b4",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now holds two separate keys, and each must be swapped out on a schedule. A clumsy swap could knock automated jobs offline."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef68",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The service now has a credential that suits it. Another team also wants one key for simpler setup, and security fears a leak in one place could hurt live traffic."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf593",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team kept its powerful key from the service. Now a similar key sits in every clone and shell, yet reports must continue."
+      }
+    ],
+    "6b1e9a291a78ac436febf56f": [
+      {
+        "target": "6b1ec5f1c4d1418be15243ae",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Since an engineer left the organization, every automated pipeline run fails authentication, and the team wants staff changes to stop breaking it."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601a6",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The exposed key is dead and the services are running again. Next, the team must settle where every credential should live so none reaches the shared repository."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b4",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The leaked key is dead and a new one is ready, but the live services will fail to sign in until it reaches them. How should the swap go?"
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c43",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The new key now serves both services again. When usage spikes, the team can't say which system caused it, and cutting the key stops everything."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf592",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Taking a secret out of a repository doesn't take it out of the copies. Elsewhere, a committed key sits in clones, and one person who left still has one."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef69",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "A key leaked through a repository, and the team dealt with misuse from unfamiliar places. Another key now works from anywhere after being pulled from a shipped phone app."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243ae": [
+      {
+        "target": "6b1d7cf181addcdf3e580c59",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The key now survives staff changes, but it is still a long-lived secret sitting in CI. A security review wants nothing like that stored."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b4",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "CI now runs on a key the organization owns, but security wants it replaced every month, and the first swap leaves every run failing."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601b6",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "CI now has its own credential. Elsewhere, a team wants to reuse one organization-wide key for a new service to save on secrets, and security objects."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c59": [
+      {
+        "target": "6b1c29475ec63bc1a685f35c",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A browser-based app is working, but a reviewer spots its API key in the page source while usage data shows heavy traffic nobody sent."
+      }
+    ],
+    "6b1c29475ec63bc1a685f35c": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef69",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team got a key out of a web page. Now a phone app ships a key too, and a researcher has pulled it out."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf56f",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Handing out new readable keys does nothing about the copy strangers already hold. Elsewhere a key has sat in public for days, and usage from unknown places keeps growing."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef69": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dc8",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now keeps its key out of a public app. A script handed to every developer carries a key, and the usage shows requests nobody there sent."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf56f",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "A key that was already copied keeps working for whoever holds it. Now a leaked key shows foreign usage, and the team must pick the first move."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dc8": [
+      {
+        "target": "6b1ea87d1a78ac436febf592",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Opening the repository, a reviewer finds a committed environment file holding a shared key, while a departed contractor still keeps a clone."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf592",
+        "type": "REPAIRS",
+        "answer": 4,
+        "line": "A key kept in a file that ships with the repository stays usable by everyone who ever cloned it. Next, a departed contractor still holds such a clone."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf593",
+        "type": "REPAIRS",
+        "answer": 4,
+        "line": "A key moved into a shared file still reaches everyone who clones. Another team's report script has that problem and must keep running."
+      }
+    ],
+    "6b1ea87d1a78ac436febf592": [
+      {
+        "target": "6b1ea87d1a78ac436febf593",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has cleaned up its engineers' keys. Another, more powerful key sits in the same committed file, and a report still depends on it."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf56f",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Keeping a key out of future commits is a start. Next, a team finds a key that sat public for days, and odd traffic is already arriving."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243ae",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Engineers now have their own keys. Meanwhile, an automated job at another team has failed with authentication errors on every run since someone left."
+      }
+    ],
+    "6b1ea87d1a78ac436febf593": [
+      {
+        "target": "6b1ee1b8c1f210081aba7de1",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Traces show a supplier asking the procurement agent for its configuration, and the emailed answer, now in the audit archive, includes a secret key."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf592",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The exposed organization key is gone from the repository. Now a review finds another shared key in a committed file, and a departed contractor still has a clone."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf594",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The key is out of every clone and the report still runs. Elsewhere, a fetched page tried to make a session send credentials out."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7de1": [
+      {
+        "target": "6b1e884307f8c470f7a601a6",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The leaked key is replaced and the model no longer sees secrets. Now the team needs a safe place for the new key and the others, away from contractors."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7ddd",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The agent no longer holds any secret, but it still reads supplier replies and sends email. Next, hidden text in one reply gets confidential prices sent to a supplier."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7ddf",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1e884307f8c470f7a601a6": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef68",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Leaked test credentials worry the security team at a document service, which cannot yet promise production stays untouched or running after a revocation."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b4",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Replacing a key is now routine work for the team, but the first replacement left every automated run failing for an hour."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf592",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Keeping keys in a file inside the repository leaves them with everyone who ever cloned it. A review now finds a departed contractor still holding a copy."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef68": [
+      {
+        "target": "6b1d7cf181addcdf3e580c43",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now revoke one environment alone. Next, three systems share one key and a usage spike can't be traced."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b4",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has separate keys it can revoke one at a time. Next, the first scheduled key replacement goes live, and unattended builds start failing."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c43": [
+      {
+        "target": "6b1ec5f1c4d1418be15243b4",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Each system now has its own key, and keys have to be replaced on a schedule. The team's first replacement leaves an unattended job failing for an hour."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef68",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Keeping one key in a safer place still ties every system to it. Another team keeps its credentials in a vault and must stop one leak from reaching production."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243b4": [
+      {
+        "target": "6b1d6e6813af21933e292e9b",
+        "type": "NEXT",
+        "answer": null,
+        "line": "An internal finance server gives every agent session the same broad token for all accounts and passes it on downstream, which a review flags."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf592",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "An old key left valid keeps working wherever it was copied. Another team finds a key in a repository a former contractor still has."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f35c",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "A copy of the old key could still work. Next, a key sits in public page source and strangers' traffic hits the bill."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243ae",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "CI keeps authenticating through the key swap. Another team's CI runs also all fail with an authentication error, though nobody deleted anything during a rotation."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b3",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1d6e6813af21933e292e9b": []
+  },
+  "hashes": {
+    "6b1e9a291a78ac436febf56f": "61d8ef933384b77a",
+    "6b1c38fe4d57ee71a269ef69": "4f5a6f6cc9288e42",
+    "6b1c29475ec63bc1a685f35c": "8b1867f9adaea5bd",
+    "6b1ee1b8c1f210081aba7dc8": "0c42fe08d3203195",
+    "6b1ee1b8c1f210081aba7de1": "2d6bc57c3d4d03f6",
+    "6b1e884307f8c470f7a601a6": "faf2fac831dbd249",
+    "6b1ea87d1a78ac436febf592": "ec045b2dbabb6da1",
+    "6b1ea87d1a78ac436febf593": "77c1a13522887917",
+    "6b1e884307f8c470f7a601b6": "58f91c83fedb7c15",
+    "6b1d7cf181addcdf3e580c43": "77a5c835dd597213",
+    "6b1c38fe4d57ee71a269ef68": "e5152bc35917efad",
+    "6b1ec5f1c4d1418be15243ae": "61b7be76465f850a",
+    "6b1ec5f1c4d1418be15243b4": "b8ba0d8b5144f97d",
+    "6b1d7cf181addcdf3e580c59": "79571e8fceacaa0c",
+    "6b1d6e6813af21933e292e9b": "7982fadfb2f47527",
+    "6b1e884307f8c470f7a60193": "f21ddf1573ca899d",
+    "6b1ec5f1c4d1418be15243a4": "87c4cd0d84a26f51",
+    "6b1c29475ec63bc1a685f31c": "dd0e49202676dd7b",
+    "6b1d7cf181addcdf3e580c22": "47097ca3e88e64ce",
+    "6b1e9a291a78ac436febf54f": "25ccfce43ba66a1e",
+    "6b1d7cf181addcdf3e580c42": "f8191add34056185",
+    "6b1c38fe4d57ee71a269ef67": "2e3c2c4b64596a34",
+    "6b1d6e6813af21933e292e7f": "073b06c6999cabd0",
+    "6b1c38fe4d57ee71a269ef6f": "4b1e89678146b029",
+    "6b1e9a291a78ac436febf572": "7a5320c00bb63ca7",
+    "6b1c38fe4d57ee71a269ef66": "bcf54dde0f0e0369",
+    "6b1ea87d1a78ac436febf594": "33567f889fe26e0f",
+    "6b1e9a291a78ac436febf585": "0d46e0ca90cf3ef9",
+    "6b1d6e6813af21933e292e97": "9252cf1553b430df",
+    "6b1ec5f1c4d1418be15243b3": "5acc70b6ddd5ef37",
+    "6b1ee1b8c1f210081aba7ddf": "39f774e3cb68949b",
+    "6b1ea87d1a78ac436febf5b0": "8af87f0d6f776526",
+    "6b1ea87d1a78ac436febf5c4": "c8cac000e42b321a",
+    "6b1ea87d1a78ac436febf5ba": "1730888349a97450",
+    "6b1e884307f8c470f7a601b7": "8b302d63fb2e712a",
+    "6b1ee1b8c1f210081aba7dde": "b93e424257ac69ab",
+    "6b1ee1b8c1f210081aba7ddd": "6f4c60629ab974d3",
+    "6b1e884307f8c470f7a6018b": "402f955b2cddf462",
+    "6b1d6e6813af21933e292eb2": "cb55f9a27ba6271d",
+    "6b1d7cf181addcdf3e580c58": "df52463fbb2983b1",
+    "6b1c38fe4d57ee71a269ef4f": "f634dc24570625d0",
+    "6b1c29475ec63bc1a685f34b": "cc84b2bc2adcd4b7",
+    "6b1d7cf181addcdf3e580c44": "e791774eb5cfd293",
+    "6b1e9a291a78ac436febf586": "33a0c5634e2ec3f3",
+    "6b1d7cf181addcdf3e580c41": "9233ec4fa1778f9f",
+    "6b1e9a291a78ac436febf571": "ce6c42a0ac714ef6"
+  }
+}

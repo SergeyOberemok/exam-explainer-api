@@ -618,6 +618,31 @@ async def test_the_repair_note_shows_the_reply_as_the_code_repaired_it():
     assert '"keep": 1' in prompts[1] and '"cut"' not in prompts[1]
 
 
+async def test_a_reply_that_is_no_json_is_sent_back_with_what_is_wrong():
+    from claude_exam.api.llm.errors import LlmBadReply
+
+    broken = '{"why": "the tool says "Inventory lookup" and no more"}'
+    prompts = []
+
+    class Ica(OverIca):
+        async def chat_model(self, model, prompt, **kw):
+            prompts.append(prompt)
+            body = '{"why": "fine"}' if "NOT VALID JSON" in prompt and not self.stubborn else broken
+            return {"choices": [{"message": {"content": body}, "finish_reason": "stop"}]}
+
+    def call(stubborn):
+        ica = Ica()
+        ica.stubborn = stubborn
+        return ask.ask_validated(ica, MODEL, "go", system="s", what="x", validate=lambda p: [], max_attempts=2)
+
+    parsed, meta = await call(False)
+    assert parsed == {"why": "fine"} and meta.attempts == 2
+    assert prompts[0] == "go" and broken in prompts[1]
+    with pytest.raises(LlmBadReply) as failed:
+        await call(True)
+    assert failed.value.reply == broken and len(prompts) == 4
+
+
 async def test_resolve_is_outdated_with_its_flow_and_an_old_record_shape_still_reads(monkeypatch):
     q = review_question()
     mongo, ica = FakeMongo([q]), ScriptedIca()

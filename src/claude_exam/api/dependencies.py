@@ -12,6 +12,7 @@ from claude_exam.api.collections import database
 from claude_exam.api.config import Settings, get_settings
 from claude_exam.api.findings.repository import (
     CampaignRepository,
+    ThemeRepository,
     CapabilityMapRepository,
     EntityCatalogRepository,
     KnowledgeRelationRepository,
@@ -512,6 +513,14 @@ def get_async_campaigns_collection(request: Request) -> AsyncCollection:
 AsyncCampaignsCollectionDep = Annotated[AsyncCollection, Depends(get_async_campaigns_collection)]
 
 
+def get_async_game_theme_collection(request: Request) -> AsyncCollection:
+    """`game_theme`: the theme the game shows (`scripts/load_campaign.py --theme`)."""
+    return database(request)[collections.GAME_THEME]
+
+
+AsyncGameThemeCollectionDep = Annotated[AsyncCollection, Depends(get_async_game_theme_collection)]
+
+
 def get_card_findings(
     problems: ProblemRepoDep,
     findings: QuestionFindingsRepoDep,
@@ -519,12 +528,13 @@ def get_card_findings(
     capability_map: CapabilityMapRepoDep,
     relations: AsyncKnowledgeRelationsCollectionDep,
     campaigns: AsyncCampaignsCollectionDep,
+    theme: AsyncGameThemeCollectionDep,
 ) -> CardFindings:
     """What the game may see of the vault's findings (`game/card_findings.py`), with the
     learning tiers of the curated relations."""
     return CardFindings(
         problems, findings, colours, capability_map, KnowledgeRelationRepository(relations),
-        CampaignRepository(campaigns),
+        CampaignRepository(campaigns), ThemeRepository(theme),
     )
 
 

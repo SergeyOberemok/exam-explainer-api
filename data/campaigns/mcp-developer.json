@@ -1,0 +1,733 @@
+{
+  "domain": "mcp",
+  "kind": "developer",
+  "status": "approved",
+  "goal_brief": "one shared set of connections every team can reuse",
+  "meter_brief": "how well the systems are connected",
+  "path": [
+    {
+      "hub": "a-capability-offered-as-the-wrong-kind-of-primitive",
+      "hubs": [
+        "a-capability-offered-as-the-wrong-kind-of-primitive",
+        "writing-an-mcp-server-that-already-exists"
+      ],
+      "question_ids": [
+        "6b1e884307f8c470f7a60194",
+        "6b1c29475ec63bc1a685f332",
+        "6b1c29475ec63bc1a685f328",
+        "6b1d7cf181addcdf3e580c47",
+        "6b1c29475ec63bc1a685f35d",
+        "6b1ec5f1c4d1418be15243bf",
+        "6b1ee1b8c1f210081aba7dd2",
+        "6b1c29475ec63bc1a685f322",
+        "6b1e9a291a78ac436febf577",
+        "6b1d7cf181addcdf3e580c48",
+        "6b1d7cf181addcdf3e580c46",
+        "6b1ee1b8c1f210081aba7dce",
+        "6b1ee1b8c1f210081aba7dcd",
+        "6b1ea87d1a78ac436febf5a5",
+        "6b1c38fe4d57ee71a269ef7d",
+        "6b1c29475ec63bc1a685f35e",
+        "6b1e884307f8c470f7a601a8",
+        "6b1e9a291a78ac436febf588",
+        "6b1ea87d1a78ac436febf5b6",
+        "6b1c29475ec63bc1a685f346",
+        "6b1e884307f8c470f7a6019d",
+        "6b1d7cf181addcdf3e580c45"
+      ]
+    },
+    {
+      "hub": "mcp-s-client-server-plumbing-misread",
+      "question_ids": [
+        "6b1d6e6813af21933e292e80",
+        "6b1ee1b8c1f210081aba7dd8",
+        "6b1ee1b8c1f210081aba7dd4",
+        "6b1ea87d1a78ac436febf5a7",
+        "6b1e9a291a78ac436febf550",
+        "6b1ec5f1c4d1418be15243c1",
+        "6b1d6e6813af21933e292e9f",
+        "6b1ea87d1a78ac436febf5c1",
+        "6b1ea87d1a78ac436febf5c2",
+        "6b1e884307f8c470f7a60185",
+        "6b1c38fe4d57ee71a269ef6d"
+      ]
+    },
+    {
+      "hub": "an-mcp-server-works-for-one-engineer-not-for-the-team-or-ci",
+      "question_ids": [
+        "6b1d7cf181addcdf3e580c5a",
+        "6b1e9a291a78ac436febf555",
+        "6b1d6e6813af21933e292e9e",
+        "6b1c38fe4d57ee71a269ef6e",
+        "6b1e884307f8c470f7a601b8",
+        "6b1ec5f1c4d1418be152439b"
+      ]
+    }
+  ],
+  "ica": {
+    "model_id": "claude-sonnet-5-5",
+    "finish_reason": "stop",
+    "total_tokens": 11056,
+    "attempts": 1
+  },
+  "doors": {
+    "6b1e884307f8c470f7a60194": [
+      {
+        "target": "6b1c29475ec63bc1a685f332",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has a catalog clients can list and read, plus a scoring operation. But the content keeps changing during the day, and clients may hold stale copies."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a7",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The server now publishes reference material and operations in their proper roles. Next, a team reaches such a server from its backend, and Claude answers without the published reference text."
+      }
+    ],
+    "6b1c29475ec63bc1a685f332": [
+      {
+        "target": "6b1c29475ec63bc1a685f328",
+        "type": "NEXT",
+        "answer": null,
+        "line": "At a team that codes with an assistant daily, the question is how to cover safe repository edits and a proprietary release approval."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a7",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Documents are now readable context and edits are actions. Elsewhere, actions run but the readable material never reaches Claude, so answers cite nothing."
+      }
+    ],
+    "6b1c29475ec63bc1a685f328": [
+      {
+        "target": "6b1d7cf181addcdf3e580c47",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has reused ready-made editing instead of rebuilding it. Another team built its own edit and command tools, and its agent keeps sending broken requests."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5c2",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has a narrow approval tool wired in. Next, calls to a connected tool keep getting stopped by an approval step and rejected."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c45",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team had a clear split between ready-made and custom. Now a ready-made tool covers almost everything but one required check, and the team can't pick a path."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c47": [
+      {
+        "target": "6b1c29475ec63bc1a685f35d",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Traces at a platform team's incident server show postmortem drafts appearing unprompted, while engineers have no deliberate way to start one."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf588",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "If the edits and commands ran somewhere away from the customer's own files, they couldn't touch them. Here, an assistant can't open pages kept inside a private network."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5b6",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Think of the work running off in a separate place, apart from the customer's systems. Here, a script can't reach the clinic's internal system, and nobody can pause it."
+      }
+    ],
+    "6b1c29475ec63bc1a685f35d": [
+      {
+        "target": "6b1ec5f1c4d1418be15243bf",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Whenever a vendor changes its merchant-name service, a bank's developers must patch copied schemas and forwarding handlers by hand before lookups work again."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f332",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Offering drafts for clients to read would leave engineers with no way to start one. Another server now needs both browsing and edits."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60194",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Making documents available to read starts nothing by itself. Another team now needs one server to offer both reference material and a computed result, each matching its role."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243bf": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dd2",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Reviewers examining inventory tooling find repeated reserve logic across teams, and one copy lets unconfirmed reservations linger for days."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dd8",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The vendor's tools now load without copies, but the backend must send a sign-in token with every request. Hours after a deploy, every call starts failing."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c1",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The vendor's tools now arrive on their own. Another team's tool, wired up in what looks like the same way, fails on every lookup in testing."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dd2": [
+      {
+        "target": "6b1c29475ec63bc1a685f322",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has one implementation that several applications share. Next comes a single agent that needs two functions from its own codebase, with no permission prompts."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dce",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Inventory logic now lives in one place. Next, groups with no use for a new tool call it, and its owners wait weeks."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has stock logic in one place. Next, a costly purchase goes through with nobody signing off, and teams' code still differs."
+      }
+    ],
+    "6b1c29475ec63bc1a685f322": [
+      {
+        "target": "6b1e9a291a78ac436febf577",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A colleague wants one packaging style for everything, so the engineer must explain how a returns playbook and live order access differ."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5c2",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's lookups now run without prompts. Next, a team lists its lookup tool as approved, yet every call is still stopped and rejected by an approval step."
+      }
+    ],
+    "6b1e9a291a78ac436febf577": [
+      {
+        "target": "6b1d7cf181addcdf3e580c48",
+        "type": "NEXT",
+        "answer": null,
+        "line": "An organization needs a code-review procedure and an issue tracker connection shared across its coding assistant and a review bot, without duplicating effort."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dce",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Each capability now has a home. Elsewhere, a team's written method sits inside a shared tool, and unrelated assistants keep calling it."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c48": [
+      {
+        "target": "6b1d7cf181addcdf3e580c46",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Developers want an endpoint checklist applied as they write code, and a file-heavy dependency audit that must not swamp their main conversation."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef6e",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The tracker server is now shared. Next, every developer must connect to it with their own credential, and no secret can end up in the repository."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dcd",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Picture each application keeping its own tracker code. The tracker's rules then change, one team misses the update, and its records come out wrong."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef7d",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Picture an assistant answering from a stored copy of fast-changing data. People start hearing figures that were only right yesterday."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dce",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "A team's written method now sits on a shared server. Unrelated applications keep calling it, and its owners wait weeks for each change."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c46": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dce",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has each procedure where it fits. Next, a buyers' reorder method sits somewhere shared: unrelated assistants keep calling it, and buyers wait weeks for each change."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dce": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dcd",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5b6",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "A script that fetches company data by itself may never get through to it. Another team's prototype hits that wall, with calls failing."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dcd": [
+      {
+        "target": "6b1ea87d1a78ac436febf5a5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has one place for the reservation rule. Another team with copied handlers finds a large parts order went through with nobody approving it."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e9e",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has one shared inventory server for every application. Next, the server has to know who is calling and let each caller do only what it should."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dd2",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5a5": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef7d",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Testing an electronics retailer's shopping assistant reveals quoted prices that are a day stale, even though flash sales change them many times daily."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dcd",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Suppose each team kept running its own copy of the tools. Then one API change reaches two copies, and the third quietly keeps the old behavior."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dd4",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has an order that waits for a supervisor. Another team has the opposite trouble: customers report orders they never confirmed, though nothing was skipped on purpose."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a7",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef7d": [
+      {
+        "target": "6b1c29475ec63bc1a685f35e",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Stale prices were fixed by querying the company's own live service. Now another assistant needs current competitor prices and announcements, and no such service exists for it."
+      }
+    ],
+    "6b1c29475ec63bc1a685f35e": [
+      {
+        "target": "6b1e884307f8c470f7a601a8",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Public research now arrives with checkable sources. Next, the same assistant must judge whether a customer's order earns a discount, using rules kept in a private database."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef7d",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "The team now gets current facts with sources. Picture a team that refreshes its data only overnight: answers quote yesterday's prices during a sale."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf588",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Public pages now load with citations. In another team, public pages load fine, but every internal runbook comes back with an error."
+      }
+    ],
+    "6b1e884307f8c470f7a601a8": [
+      {
+        "target": "6b1e9a291a78ac436febf588",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows which tool fits public research and which fits private data. Another assistant reads public pages fine, but every internal runbook returns an error."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f35e",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Public research needs fresh, checkable sources. Next, a team that wants competitor news and prices wants no search system of its own to build or run."
+      }
+    ],
+    "6b1e9a291a78ac436febf588": [
+      {
+        "target": "6b1ea87d1a78ac436febf5b6",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The job now reads internal pages from inside the network. Next, a rescheduling feature calls a clinic system and fails in testing, and the backend never sees the request."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c1",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's own code now reads internal pages that outside services can't reach. Elsewhere, another team's private tool is set up in the request, yet every lookup fails."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5b6": [
+      {
+        "target": "6b1c29475ec63bc1a685f346",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Archive teams, each on a different application, need reusable cataloging procedures and shared live collection lookups, with no copying of application code between them."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dd4",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "The team now holds the change until the patient agrees. Another team moved its tools to a shared server, and customers now report orders they never confirmed."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c1",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "The team now makes the call from inside its own network. Another team's tool server is private, and every lookup the assistant tries fails in testing."
+      }
+    ],
+    "6b1c29475ec63bc1a685f346": [
+      {
+        "target": "6b1e884307f8c470f7a6019d",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has the procedures and the live lookups placed. Another team has three needs, including a small one-off helper, and no clear rule for where each belongs."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dcd",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Each team keeping its own copy of the service wiring can seem fine until the service changes. Then one application quietly behaves differently from the rest."
+      }
+    ],
+    "6b1e884307f8c470f7a6019d": [
+      {
+        "target": "6b1d7cf181addcdf3e580c45",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has a basis for choosing. Next, a ready-made tool covers almost everything needed except one required check, and the team must decide what to do."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dcd",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "The team has matched each capability to a home. If every app kept its own lookup, a rule change could reach only some."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf577",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "The team has a playbook that describes how lookups go. Next, someone proposes packaging every capability the same way, and live order and inventory access is at stake."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c45": [],
+    "6b1d6e6813af21933e292e80": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dd8",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The service now reaches the two tools with its sign-in token. Hours after a deploy, every call starts getting rejected, busy or quiet."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a7",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Counting on the connection to bring over everything the server publishes would leave Claude answering without the text it needs, and that is what the team sees."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152439b",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "A server that only runs as a process on one laptop gives the live agent nothing to call. The team must also let only its own agent in."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c1",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The same request setup worked for a server that was reachable and needed sign-in. Now every lookup fails against a server inside the bank's network."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dd8": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dd4",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c1",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Another team's tool server exists too, and its address and settings look right, yet every lookup of it fails in testing."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dd4": [
+      {
+        "target": "6b1ea87d1a78ac436febf5a7",
+        "type": "NEXT",
+        "answer": null,
+        "line": "In a service assistant's traces, the history lookup runs fine, yet the manual text never arrives and answers cite no section."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243bf",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The order step now waits for the customer's Confirm. At another bank, a vendor's lookup service keeps changing, and the assistant's lookups break after each change."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5a7": [
+      {
+        "target": "6b1e9a291a78ac436febf550",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Security rules keep a cloud-hosted agent from reaching the inventory server inside the corporate network, and credentials must stay out of its definition."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f35d",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The manual now reaches Claude because it is something Claude can call. Next, a server has a Claude-called workflow that fires uninvited, and engineers can't start it themselves."
+      }
+    ],
+    "6b1e9a291a78ac436febf550": [
+      {
+        "target": "6b1ec5f1c4d1418be15243c1",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's agent now reaches its private server without opening the network. Another team lists a private server in its request, yet every lookup fails."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243c1": [
+      {
+        "target": "6b1d6e6813af21933e292e9f",
+        "type": "NEXT",
+        "answer": null,
+        "line": "While a design platform's project-creation tool runs, it needs a template, a title and sometimes a third-party key that nobody knew beforehand."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dcd",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Dispute lookups work without a second copy of the tool. Elsewhere, three teams each wrote the same tool handlers, and after an API change one assistant behaves differently."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf550",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "A backend that bridges to the private server solved this for the fraud team. Another team's cloud-run agent has no such backend, and its network allows nothing in."
+      }
+    ],
+    "6b1d6e6813af21933e292e9f": [
+      {
+        "target": "6b1ea87d1a78ac436febf5c1",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Scheduling a payment makes a freight team's agent log unparseable messages from its local payments server, and the tool call then fails."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5c1": [
+      {
+        "target": "6b1ea87d1a78ac436febf5c2",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152439b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The payments calls now go through cleanly, but a server reachable over the network could take calls from anyone. The security lead wants only one caller allowed."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e9e",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Payments no longer break, but a server open to the network raises a new worry. The team must decide how remote users reach it and prove who they are."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5c2": [
+      {
+        "target": "6b1e884307f8c470f7a60185",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Where the audit log text should be, an agent's conversation shows only a file path, and the developer wonders whether data vanished."
+      }
+    ],
+    "6b1e884307f8c470f7a60185": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef6d",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Before teammates depend on a local server for engineering documents and conversion, the developer must decide how to verify its listings and bad-input handling."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef6d": [
+      {
+        "target": "6b1d7cf181addcdf3e580c5a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The server now lists and handles inputs correctly on its own. Next the whole team has to use it, and their setups are already drifting apart."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf555",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The server passes its checks on one machine. Now the whole team needs it, and the first shared setup is rejected for holding personal secrets."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c5a": [
+      {
+        "target": "6b1e9a291a78ac436febf555",
+        "type": "NEXT",
+        "answer": null,
+        "line": "The secret scanner rejects a shared ticketing config full of pasted tokens, and staging and production addresses differ between developers."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef6e",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "One token committed for everyone would sit in every clone and blur who did what. Another team must now share one setup without that."
+      }
+    ],
+    "6b1e9a291a78ac436febf555": [
+      {
+        "target": "6b1d6e6813af21933e292e9e",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Offices in several cities need to reach a central inventory service, with each user's identity checked and ordinary web infrastructure in the path."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c5a",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Setting the server up by hand on each machine leaves new hires without it, some machines on an old address, and tokens sitting in plain text."
+      }
+    ],
+    "6b1d6e6813af21933e292e9e": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef6e",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Everyone in a repository needs the same deployment server setup in their coding sessions, yet no token may be committed or shared between people."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dd8",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Sign-in works and calls go through. Then, some hours after each deploy, every tool call from the backend starts being rejected."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e80",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The server is reachable and secured. Now a backend service wants Claude to use just two of its tools, with no client code written."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dcd",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Elsewhere, three teams each wrote their own version of the same inventory tools. After a rule change, one team's assistant starts doing the wrong thing."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601b8",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has one shared endpoint with real sign-in. Next, a similar tool must serve hundreds of people, and each person may see only their own records."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef6e": [
+      {
+        "target": "6b1e884307f8c470f7a601b8",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Everyone shares one setup, but each person runs their own copy. Next the team must serve hundreds of users and a hosted agent."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c5a",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Setting up each machine by hand leaves newcomers without the server and old addresses lingering. Another team is dealing with exactly that, and a review has found exposed tokens."
+      }
+    ],
+    "6b1e884307f8c470f7a601b8": [
+      {
+        "target": "6b1ec5f1c4d1418be152439b",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has a shared, identity-aware service. Next, a production agent must use a lookup server, and only that agent may call it."
+      }
+    ],
+    "6b1ec5f1c4d1418be152439b": [
+      {
+        "target": "6b1e9a291a78ac436febf550",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The hosted agent can now call the server with a session credential. Next, a server that nobody outside the office network may reach has to serve the same agent."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c1",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The hosted agent now reaches the server by its address. Another team has also put a server address in a request, yet every lookup fails."
+      }
+    ]
+  },
+  "hashes": {
+    "6b1e884307f8c470f7a60194": "25ee6452e9480870",
+    "6b1c29475ec63bc1a685f332": "803a4e68cded42a3",
+    "6b1c29475ec63bc1a685f35d": "924eb246383d938c",
+    "6b1e884307f8c470f7a601a8": "3bef9003704f4746",
+    "6b1c29475ec63bc1a685f35e": "dc1cebea57073811",
+    "6b1e9a291a78ac436febf588": "e69f098d21c05183",
+    "6b1ea87d1a78ac436febf5b6": "1ab8dd57d23b849c",
+    "6b1c29475ec63bc1a685f322": "4eee2a3e28c8371b",
+    "6b1d7cf181addcdf3e580c47": "5ab2c665def7e8fd",
+    "6b1c29475ec63bc1a685f328": "bd9b0859d2fc8915",
+    "6b1d7cf181addcdf3e580c45": "d01bd3a7f4996ea8",
+    "6b1e9a291a78ac436febf577": "b216cde2d51e1cd6",
+    "6b1c29475ec63bc1a685f346": "c13bef105f9fcfc2",
+    "6b1d7cf181addcdf3e580c48": "3f6a65b691ded4ad",
+    "6b1d7cf181addcdf3e580c46": "c7708393ba9954bf",
+    "6b1ee1b8c1f210081aba7dce": "ee997cd2d11a1833",
+    "6b1ee1b8c1f210081aba7dcd": "11edfbf296743b47",
+    "6b1ee1b8c1f210081aba7dd2": "ec7850b537629d17",
+    "6b1ea87d1a78ac436febf5a5": "3101a92ba938eb69",
+    "6b1e884307f8c470f7a6019d": "e3ff711205333b51",
+    "6b1c38fe4d57ee71a269ef7d": "3aa8cad8b14daceb",
+    "6b1ec5f1c4d1418be15243bf": "41a03f8c46804923",
+    "6b1ea87d1a78ac436febf5c1": "660b258bddfe4996",
+    "6b1c38fe4d57ee71a269ef6d": "17f0f51645b7c569",
+    "6b1d6e6813af21933e292e80": "39ba1ae0af45dfcf",
+    "6b1ec5f1c4d1418be15243c1": "593906a089eb78dc",
+    "6b1e9a291a78ac436febf550": "3eecd9b71a13e77c",
+    "6b1ee1b8c1f210081aba7dd8": "4a1eb664d2802590",
+    "6b1ee1b8c1f210081aba7dd4": "8475ede221cd3511",
+    "6b1ea87d1a78ac436febf5a7": "a4a6032d5ab38b88",
+    "6b1ea87d1a78ac436febf5c2": "34f9e0086a4f3312",
+    "6b1e884307f8c470f7a60185": "e9a6907541d62aa8",
+    "6b1d6e6813af21933e292e9f": "cb2de60110ed9b6b",
+    "6b1c38fe4d57ee71a269ef6e": "a16f85cea365f71f",
+    "6b1d7cf181addcdf3e580c5a": "a892550e364fd18c",
+    "6b1e9a291a78ac436febf555": "a69238f4ca8a1b58",
+    "6b1e884307f8c470f7a601b8": "aec0859c36ad8b45",
+    "6b1d6e6813af21933e292e9e": "c89a0a5b0d4009bd",
+    "6b1ec5f1c4d1418be152439b": "7481bc8877251fb2"
+  }
+}

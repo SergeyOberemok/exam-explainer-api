@@ -417,6 +417,16 @@ def contradictions(edges: Iterable[dict]) -> list[tuple[str, str, str]]:
     return sorted((a, b, t) for a, b, t in have if t in ("LEADS_TO", "DEEPENS") and a < b and (b, a, t) in have)
 
 
+def against_order(edges: Iterable[dict], order: Iterable[str]) -> set[tuple[str, str, str]]:
+    """Of each pair that leads both ways (`contradictions`), the link (source, target,
+    type) to drop: the one that runs against the teaching order `order`."""
+    at = {i: n for n, i in enumerate(order)}
+    return {
+        (b, a, t) if at.get(a, len(at)) <= at.get(b, len(at)) else (a, b, t)
+        for a, b, t in contradictions(edges)
+    }
+
+
 # --- 5. the audit --------------------------------------------------------------------
 
 BACKWARDS = "LEADS_BACK"

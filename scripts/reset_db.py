@@ -38,6 +38,7 @@ CURATED = (
     collections.ENTITY_CATALOG,
     collections.KNOWLEDGE_RELATIONS,
     collections.CAMPAIGNS,
+    collections.GAME_THEME,
 )
 # Kept too: what the players did (learned questions, their resets, and the rounds a
 # reinstalled game resumes). A round whose question's text changed leaves it out.

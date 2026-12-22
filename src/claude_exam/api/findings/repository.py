@@ -261,3 +261,16 @@ class CampaignRepository:
 
     async def get(self, domain: str, kind: str) -> dict | None:
         return await self.collection.find_one({"domain": domain, "kind": kind})
+
+
+class ThemeRepository:
+    """`game_theme`: the theme the game shows (`api/themes`: key, company, intro, chapter
+    texts), one document, as `scripts/load_campaign.py` stored it."""
+
+    KEY = "active"
+
+    def __init__(self, collection: AsyncCollection) -> None:
+        self.collection = collection
+
+    async def get(self) -> dict | None:
+        return await self.collection.find_one({"_id": self.KEY})

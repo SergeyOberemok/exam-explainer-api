@@ -1,10 +1,13 @@
 """The main path of a section and the campaign told along it: pure logic.
 
 - `main_path`: the section's questions in one order, act by act (an act is a problem
-  hub), so that as many steps as possible follow a question link
-  (`question_links.py`). No model decides it. `act_orders` compares the orders of acts.
+  hub, or a few small ones under the first one's key), so that as many steps as possible
+  follow a question link (`question_links.py`). No model decides it. `act_orders` compares
+  the orders of acts.
 - `messages` / `reply_errors`: the one ICA call that drafts the texts around the path:
-  goal, meter, acts, the lines that join two acts, endings. The user approves them.
+  goal, meter, acts, the lines that join two acts, endings. The user approves them. They
+  are the only part that names the company, and are kept in the theme (`api/themes`);
+  `with_texts` puts them on the path, so another theme changes nothing else.
 
 What a player reads before an act's questions (title, goal, opening, an act's title and
 intro, a line into an act) is written from their key-free symptoms and must not give an
@@ -398,20 +401,34 @@ def doors(path: Path, passages: dict[tuple[str, str], str]) -> dict[str, list[di
 DOOR_ORDER = (NEXT, "LEADS_TO", "REPAIRS", "CONTRASTS_WITH", "DEEPENS", SAME_CASE)
 
 
-def stored(finished: dict, id_of: dict[str, str]) -> tuple[dict, list[str]]:
-    """What `campaigns` holds of a finished campaign file, for a database whose questions
-    have the ids `id_of` (by text hash), and the file's ids no question there matches
-    (gone or edited): those leave the path, and so do the doors to them. `hashes` is kept
-    by the new ids, so the game can tell when a question is edited later."""
+TEXTS = ("title", "goal", "opening", "meter", "endings")
+
+
+def with_texts(campaign: dict, texts: dict) -> dict:
+    """A campaign (its `acts` have a `hub`) told with a theme's texts
+    (`themes.CampaignTexts`, dumped): the acts' and bridges' by act key. Path and doors
+    are not touched. KeyError when the texts lack an act."""
+    acts = [{**a, **texts["acts"][a["hub"]]} for a in campaign["acts"]]
+    bridges = [texts["bridges"][a["hub"]] for a in campaign["acts"][:-1]]
+    return {**campaign, **{f: texts[f] for f in TEXTS}, "acts": acts, "bridges": bridges}
+
+
+def stored(finished: dict, texts: dict, id_of: dict[str, str]) -> tuple[dict, list[str]]:
+    """What `campaigns` holds of a finished campaign file told with `texts`, for a
+    database whose questions have the ids `id_of` (by text hash), and the file's ids no
+    question there matches (gone or edited): those leave the path, and so do the doors to
+    them. `hashes` is kept by the new ids, so the game can tell when a question is edited
+    later. An act of several problems has them all in `hubs`; `hub`, the first, is its
+    key and station."""
     here = {i: id_of[h] for i, h in finished["hashes"].items() if h in id_of}
     acts = [
-        {"hub": p["hub"], **a, "question_ids": [here[i] for i in p["question_ids"] if i in here]}
-        for a, p in zip(finished["acts"], finished["path"])
+        {**p, "question_ids": [here[i] for i in p["question_ids"] if i in here]}
+        for p in finished["path"]
     ]
     doors_ = {
         here[a]: [{**d, "target": here[d["target"]]} for d in items if d["target"] in here]
         for a, items in finished["doors"].items() if a in here
     }
-    kept = ("domain", "kind", "title", "goal", "opening", "meter", "bridges", "endings")
     hashes = {here[i]: h for i, h in finished["hashes"].items() if i in here}
-    return {**{k: finished[k] for k in kept}, "acts": acts, "doors": doors_, "hashes": hashes}, [i for i in finished["hashes"] if i not in here]
+    doc = {"domain": finished["domain"], "kind": finished["kind"], "acts": acts, "doors": doors_, "hashes": hashes}
+    return with_texts(doc, texts), [i for i in finished["hashes"] if i not in here]

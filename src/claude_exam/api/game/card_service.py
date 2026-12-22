@@ -44,8 +44,9 @@ from claude_exam.api.kinds import kind_of
 from claude_exam.api.objective_catalog import OBJECTIVES
 from claude_exam.api.pattern_catalog import is_pattern
 from claude_exam.api.questions.repository import QuestionRepository
-from claude_exam.api.scenario_catalog import BY_KEY, COMPANY, COMPANY_INTRO, SCENARIOS, STAGES
+from claude_exam.api.scenario_catalog import BY_KEY, SCENARIOS, STAGES
 from claude_exam.api.schemas.findings import MAP_ROOT
+from claude_exam.api.themes import ShownTheme, shown
 from claude_exam.knowledge.routes import Route, Station, chapter_routes
 from claude_exam.api.schemas.game import (
     SCOPE_CONTEXT,
@@ -560,7 +561,7 @@ class CardService(RoundRules):
         campaign: dict, index: FindingsIndex
     ) -> Callable[[dict], tuple[tuple, str]]:
         """The campaign's own order, act by act. A question newer than the campaign comes
-        at the end of the act whose problem it is in."""
+        at the end of the act whose problems (`hubs`, else its one `hub`) it is in."""
         path = {
             qid: (n, i, a["hub"])
             for n, a in enumerate(campaign["acts"])
@@ -569,7 +570,8 @@ class CardService(RoundRules):
         late = {
             qid: (n, MAX_ROUND_QUESTIONS, a["hub"])
             for n, a in reversed(list(enumerate(campaign["acts"])))
-            for qid in index.question_ids.get(a["hub"], [])
+            for hub in a.get("hubs") or [a["hub"]]
+            for qid in index.question_ids.get(hub, [])
         }
 
         def locate(doc: dict) -> tuple[tuple, str]:
@@ -1165,8 +1167,7 @@ class CardService(RoundRules):
         passages and links from the questions `scope` serves, and a station with none of
         them is left out. 404 `chapter_not_found` for a key no chapter has; a chapter
         without served questions has no stations."""
-        scenario = BY_KEY.get(chapter)
-        if scenario is None:
+        if chapter not in BY_KEY:
             raise errors.ChapterNotFound()
         index = await self._findings()
         route = (await self._routes(scope, index))[chapter]
@@ -1180,10 +1181,11 @@ class CardService(RoundRules):
         route.passages.sort(key=lambda p: position[p.problem])
         route.stations = stations
         refs = {p.key: p for p in index.problems}
+        text = (await self._theme()).chapters[chapter]
         return GameChapterRoute(
             chapter=chapter,
-            title=scenario.title,
-            district=scenario.district,
+            title=text.title,
+            district=text.district,
             stations=[
                 GameRouteStation(
                     **refs[s.key].model_dump(), count=s.count, tier=s.tier, stage=s.stage
@@ -1212,14 +1214,20 @@ class CardService(RoundRules):
                     counts[t] = counts.get(t, 0) + 1
         return GameTagList(items=[game_tag(k, counts[k]) for k in sorted(counts)])
 
+    async def _theme(self) -> ShownTheme:
+        """The company and chapter texts to show (`themes.shown`)."""
+        return shown(await self.findings.load_theme() if self.findings is not None else None)
+
     async def story(self, scope: Scope = Scope()) -> GameStory:
         counts: dict[tuple, int] = {}
         docs = await self.cards.summaries(scope)
         for doc in docs:
             key = (doc.get("scenario"), doc.get("stage"))
             counts[key] = counts.get(key, 0) + 1
+        theme = await self._theme()
         chapters = []
         for scenario in SCENARIOS:
+            text = theme.chapters[scenario.key]
             stages = [
                 GameStage(key=s.key, title=s.title, count=counts.get((scenario.key, s.key), 0))
                 for s in STAGES
@@ -1227,14 +1235,14 @@ class CardService(RoundRules):
             chapters.append(
                 GameChapter(
                     key=scenario.key,
-                    title=scenario.title,
-                    district=scenario.district,
-                    intro=scenario.intro,
-                    outro=scenario.outro,
+                    title=text.title,
+                    district=text.district,
+                    intro=text.intro,
+                    outro=text.outro,
                     count=sum(s.count for s in stages),
                     stages=stages,
                 )
             )
         return GameStory(
-            company=COMPANY, intro=COMPANY_INTRO, chapters=chapters, total=len(docs)
+            company=theme.company, intro=theme.intro, chapters=chapters, total=len(docs)
         )

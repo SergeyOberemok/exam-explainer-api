@@ -1,0 +1,692 @@
+{
+  "domain": "tools",
+  "kind": "developer",
+  "status": "approved",
+  "goal_brief": "an assistant that finishes its jobs without someone watching",
+  "meter_brief": "how far people trust it to run alone",
+  "path": [
+    {
+      "hub": "tool-results-sent-back-in-the-wrong-shape",
+      "question_ids": [
+        "6b1e884307f8c470f7a6018d",
+        "6b1ea87d1a78ac436febf5a8",
+        "6b1c29475ec63bc1a685f32d",
+        "6b1c38fe4d57ee71a269ef7a"
+      ]
+    },
+    {
+      "hub": "the-agent-loop-ends-at-the-wrong-time",
+      "hubs": [
+        "the-agent-loop-ends-at-the-wrong-time",
+        "forced-tool-calls-that-repeat-or-multiply"
+      ],
+      "question_ids": [
+        "6b1d6e6813af21933e292e78",
+        "6b1d6e6813af21933e292ea7",
+        "6b1ea87d1a78ac436febf5ca",
+        "6b1ee1b8c1f210081aba7dc1",
+        "6b1e9a291a78ac436febf574",
+        "6b1d6e6813af21933e292e73",
+        "6b1ec5f1c4d1418be152438b",
+        "6b1ea87d1a78ac436febf5a4",
+        "6b1ec5f1c4d1418be15243be",
+        "6b1c29475ec63bc1a685f31d",
+        "6b1e884307f8c470f7a60181",
+        "6b1ee1b8c1f210081aba7de8",
+        "6b1ee1b8c1f210081aba7ddc"
+      ]
+    },
+    {
+      "hub": "the-agent-picks-the-wrong-tool",
+      "hubs": [
+        "the-agent-picks-the-wrong-tool",
+        "an-all-caps-rule-makes-the-agent-overdo-it"
+      ],
+      "question_ids": [
+        "6b1c29475ec63bc1a685f31e",
+        "6b1c29475ec63bc1a685f357",
+        "6b1ec5f1c4d1418be15243cc",
+        "6b1d6e6813af21933e292e9d",
+        "6b1e884307f8c470f7a60177",
+        "6b1e884307f8c470f7a60189",
+        "6b1c38fe4d57ee71a269ef6a",
+        "6b1e9a291a78ac436febf556",
+        "6b1c29475ec63bc1a685f34e",
+        "6b1ec5f1c4d1418be15243a6",
+        "6b1d7cf181addcdf3e580c17",
+        "6b1ee1b8c1f210081aba7dda",
+        "6b1e9a291a78ac436febf580"
+      ]
+    },
+    {
+      "hub": "an-empty-result-and-a-failure-look-the-same",
+      "hubs": [
+        "an-empty-result-and-a-failure-look-the-same",
+        "the-agent-can-t-tell-what-kind-of-failure-it-hit"
+      ],
+      "question_ids": [
+        "6b1d7cf181addcdf3e580c49",
+        "6b1d6e6813af21933e292ea3",
+        "6b1ec5f1c4d1418be15243c9",
+        "6b1c38fe4d57ee71a269ef6b",
+        "6b1ee1b8c1f210081aba7dee",
+        "6b1ea87d1a78ac436febf5b5"
+      ]
+    }
+  ],
+  "ica": {
+    "model_id": "claude-sonnet-5-5",
+    "finish_reason": "stop",
+    "total_tokens": 6882,
+    "attempts": 1
+  },
+  "doors": {
+    "6b1e884307f8c470f7a6018d": [
+      {
+        "target": "6b1ea87d1a78ac436febf5a8",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team knows a requested call expects an answer back. Now one call is held for a person's approval, and the user's next message gets rejected."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e78",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now returns each tool result and lets Claude carry on. Next, Claude asks for two lookups in one reply, and the order prices come back wrong."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e73",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now returns the lookup result, but longer tasks need several lookups in a row, and some stop halfway with a promise of another lookup."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a4",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "If the short note were shown as the answer, the user would be left waiting for information that never comes. Another team sees exactly that on a tablet."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5a8": [
+      {
+        "target": "6b1c29475ec63bc1a685f32d",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The held order now gets its reply and the chat carries on. Another service sends a tool result, yet the API refuses the request as a mismatch."
+      }
+    ],
+    "6b1c29475ec63bc1a685f32d": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef7a",
+        "type": "NEXT",
+        "answer": null,
+        "line": "At a support desk, the agent's replies keep arriving nearly blank right after a tool runs, and the team must choose what to do."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a8",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's history now pairs each call with its result. Elsewhere a tool call is held for sign-off, and the technician's next question gets the request rejected."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef7a": [
+      {
+        "target": "6b1ec5f1c4d1418be152438b",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now gets full replies after tool calls. Elsewhere, a job also stops early and saves unfinished work as final, and the cause isn't the same."
+      }
+    ],
+    "6b1d6e6813af21933e292e78": [
+      {
+        "target": "6b1d6e6813af21933e292ea7",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Reading the session logs, a team finds work declared finished in a summary while some tests in the suite still fail."
+      }
+    ],
+    "6b1d6e6813af21933e292ea7": [
+      {
+        "target": "6b1ea87d1a78ac436febf5ca",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has a check at session end. Next, an unattended agent calls its migration done, yet no tests ran afterward."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5ca": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dc1",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "With finishing gated, an agent that can't pass may keep retrying. Next, an unattended job cycles between edits and tests until the runner kills it, leaving no report."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf574",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now hold an agent back from finishing. Elsewhere, an agent stops after only some items of a long request."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf580",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has a firm check on how the agent finishes. Another agent's pull requests fix the bug but arrive padded with extra changes, and reviewers can't keep up."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dc1": [
+      {
+        "target": "6b1e9a291a78ac436febf574",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Halfway through a long multi-part request, the coding assistant stops with several items undone, and the team must pick how to keep it going."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f34e",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The CI job now ends itself and reports the failure. Elsewhere, an agent has a good answer after a few searches but keeps going until its job is killed."
+      }
+    ],
+    "6b1e9a291a78ac436febf574": [
+      {
+        "target": "6b1d6e6813af21933e292e73",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has a way to push Claude on when it stops short. Next, an inventory agent also quits halfway, with a reply promising a lookup that never happens."
+      },
+      {
+        "target": "6b1d6e6813af21933e292ea7",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Claude can now keep going by judging the conversation. Next, another team needs done to mean passing tests, and fears endless retries."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f31d",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now keep Claude working through every item. Next, another long-running agent hands back only a partial plan, and the trouble started after a recent change."
+      }
+    ],
+    "6b1d6e6813af21933e292e73": [
+      {
+        "target": "6b1ec5f1c4d1418be152438b",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now handles unfinished multi-step work. Elsewhere, long research sessions also end early and save a half-finished result as the final one."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60181",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The loop now follows tool requests through to the end. But when a tool keeps failing, runs can drag on for hours and nobody is told."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c49",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The loop now runs every tool Claude asks for until the task is done. Next, an update fails to go through, yet customers are told it worked."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a4",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's loop now keeps going while Claude asks for tools. Elsewhere, a loop shows a short note as the final answer, and the promised lookup never happens."
+      }
+    ],
+    "6b1ec5f1c4d1418be152438b": [
+      {
+        "target": "6b1ea87d1a78ac436febf5a4",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Now the search loop carries on after a pause. In another backend, replies also end early, showing a short note while the promised lookup never happens."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5a4": [
+      {
+        "target": "6b1ec5f1c4d1418be15243be",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Replies that stop at a promise to check now finish properly. Next, a bank's streaming chat shows the same half-sentence endings, plus failures at busy times."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60181",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The loop now carries each request through to a cited answer. Next, a tool keeps failing the same way and runs drag on for hours."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152438b",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Notes sitting beside tool requests no longer end the turn early. Next, another team's long research sessions also end early and save an unfinished review as final."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a8",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243be": [
+      {
+        "target": "6b1c29475ec63bc1a685f31d",
+        "type": "NEXT",
+        "answer": null,
+        "line": "On a long modernization job, the agent now often refuses the migration or hands back a partial plan, and the team must sort it out."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a8",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Lookups now finish, but a transfer request has to wait for the customer's confirmation. While it waits, the customer may write again, and the chat could break."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef7a",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The cut-off replies came from a handler that ignored what the model asked for. Another team sees nearly empty replies after tool calls, and retrying doesn't help."
+      }
+    ],
+    "6b1c29475ec63bc1a685f31d": [
+      {
+        "target": "6b1e884307f8c470f7a60181",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The budget now fits real usage, so jobs finish. But some runs still drag on for hours, and nobody sees when one is stuck."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152438b",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The job now runs to the end instead of stopping early. Elsewhere, another agent also hands back an unfinished result as if it were final, and no budget is involved."
+      }
+    ],
+    "6b1e884307f8c470f7a60181": [
+      {
+        "target": "6b1ee1b8c1f210081aba7de8",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Runs now stop at a known bound. Next, a helper on one search step keeps rewording queries for hours while the main job waits."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f34e",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Runs now stop at a bound. Next, a research job has a supported answer after a few searches, yet keeps searching until timeout."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7de8": [
+      {
+        "target": "6b1ee1b8c1f210081aba7ddc",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The search now stops on time, but a run cut short may hand back only part of what it found. What reaches the reader?"
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f34e",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now stop a search that loops for hours. Another agent finds its answer within a few searches, yet keeps searching until the job is killed."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7ddc": [
+      {
+        "target": "6b1c29475ec63bc1a685f34e",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Suppose the team had left runs with no limit. Buyers would wait on work that never ends. Here, a research job keeps searching long after it has an answer."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be152438b",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now catches partial comparisons. Elsewhere, a backend saves unfinished work as final after long sessions, and the reason it stopped differs."
+      }
+    ],
+    "6b1c29475ec63bc1a685f31e": [
+      {
+        "target": "6b1c29475ec63bc1a685f357",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's tools are now picked correctly. Another team's chat gets a stock question for one size and answers confidently without any lookup."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e9d",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "With clear descriptions in place, someone wants to shorten them to save tokens. Meanwhile an agent has sometimes acted when it should only have looked."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef6a",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Two tools now have clear names and descriptions. Next, a catalog of dozens arrives, wrong picks continue, and the definitions swamp every request."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf556",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Two tools are sorted out. Now dozens of overlapping tools from several services arrive, and wrong picks still happen on about one call in six."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243cc",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Two look-alike tools are now told apart. Next, three shared tools serve two applications, and a question about Saturday's shifts lands in the wrong system."
+      }
+    ],
+    "6b1c29475ec63bc1a685f357": [
+      {
+        "target": "6b1ec5f1c4d1418be15243cc",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The agent now reaches for its tool when stock comes up. Another assistant does call a tool, but it picks one that answers from the wrong place."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c9",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Stock questions now reach the lookup. Next, when a store's connection drops, managers are told items are out of stock, though no check ever finished."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef6a",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The agent now picks up its lookup tool when asked. Picture the catalog growing to dozens of tools, with requests getting heavy and lookups often going to the wrong one."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243cc": [
+      {
+        "target": "6b1d6e6813af21933e292e9d",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A reviewer wants the warehouse agent's tool descriptions trimmed to save tokens, yet the agent has sometimes acted when it should only have looked."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef6a",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Loading definitions only when needed can look like a way to cut the cost. A team with a huge catalog of lookups still sees wrong picks and a heavy bill."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dda",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here the wrong tool was picked because nothing told the tools apart. Elsewhere, dozens of near-identical tools get mixed up, and the order is rejected afterwards."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf556",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Clear names helped with three tools. Another team has forty overlapping tools from several services, and the wrong one is chosen about one call in six."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c9",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1d6e6813af21933e292e9d": [
+      {
+        "target": "6b1e884307f8c470f7a60177",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Support engineers watch response times keep climbing while escalation decisions, pulled from reply text, get missed or misread whenever the wording shifts."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef6a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The detailed descriptions stay, but with dozens of tools from many servers they swamp every request, and lookups still go to the wrong tool."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f31e",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Names alone would leave the agent guessing which tool fits. Another team has two generic tools, and its assistant often calls the wrong one."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf556",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Telling two similar tools apart was manageable. Now forty overlapping tools from different services share thin descriptions, and the wrong one gets picked about one call in six."
+      }
+    ],
+    "6b1e884307f8c470f7a60177": [
+      {
+        "target": "6b1e884307f8c470f7a60189",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Triaging issues on a machine without a command-line helper, a developer sees rate limits hit often and huge JSON payloads flooding the session."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6018d",
+        "type": "REPAIRS",
+        "answer": 4,
+        "line": "A reply that only says the refund went through changes nothing in billing. Next, a reply comes back mid-turn, asking for something, with a short note in front."
+      }
+    ],
+    "6b1e884307f8c470f7a60189": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef6a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "GitHub now works cleanly, but the team will connect more services. Soon the agent carries a huge set of tools, costs climb, and it picks wrongly."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef6a": [
+      {
+        "target": "6b1e9a291a78ac436febf556",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's tools now have clear names and descriptions. Another team has forty overlapping tools from three services, and about one call in six still goes to the wrong one."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dda",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team has a big tool catalog that confuses Claude. Another team has seventy tools with almost the same names, and orders get rejected after a wrong pick."
+      }
+    ],
+    "6b1e9a291a78ac436febf556": [
+      {
+        "target": "6b1c29475ec63bc1a685f34e",
+        "type": "NEXT",
+        "answer": null,
+        "line": "In the research assistant's traces, a supported answer appears early, yet the searches keep coming until the job timeout finally kills the run."
+      }
+    ],
+    "6b1c29475ec63bc1a685f34e": [
+      {
+        "target": "6b1ec5f1c4d1418be15243a6",
+        "type": "NEXT",
+        "answer": null,
+        "line": "With the leak plugged, the regression suite now fails on overtime-rate and pay-band questions, where answers drop amounts or say the assistant doesn't know."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60181",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's runs now end once the answer is supported. Another team's agent also runs for hours, and nobody can predict its cost."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7de8",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's research runs now stop soon after an answer is supported. Another team's report job still runs for over two hours and misses its deadline."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243a6": [
+      {
+        "target": "6b1d7cf181addcdf3e580c17",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Deep into long runs, a coding agent changes directories to run tests, then its edits land in the wrong files despite a detailed prompt."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c17": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dda",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has an interface that is harder to misuse. Next, an ordering assistant sometimes picks a similarly named location, and orders bounce."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dda": [
+      {
+        "target": "6b1e9a291a78ac436febf580",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Reviewers open pull requests for narrow bug tickets and find sprawling extras: untouched modules gaining tests, rewritten docstrings, and nearby code refactored."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf556",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team stopped wrong-menu picks among lookalike tools. Another team has forty tools from several services, and the assistant still picks the wrong one about one call in six."
+      }
+    ],
+    "6b1e9a291a78ac436febf580": [
+      {
+        "target": "6b1ea87d1a78ac436febf5ca",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's pull requests now stay small. Another team has a step it asked for in the prompt, but the agent sometimes skips it and unchecked work still reaches review."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c49": [
+      {
+        "target": "6b1d6e6813af21933e292ea3",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Failures now reach Claude as errors, but at another team a booking agent resubmits the same rejected request dozens of times until the user leaves."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60181",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Errors now flow back to Claude, but a run that keeps hitting the same failure can go on for hours, with unpredictable cost and no sign it is stuck."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef6b",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "A silent failure leaves the assistant guessing. Now a courier lookup keeps timing out, and users hear that no delivery is possible."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c9",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "A result with nothing in it leaves the assistant guessing. At another team, a dropped store connection leads managers to hear that items are out of stock."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dee",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has seen a failed update reported as a success. Next, a claims agent turns away covered customers after an ordinary-looking lookup."
+      }
+    ],
+    "6b1d6e6813af21933e292ea3": [
+      {
+        "target": "6b1ec5f1c4d1418be15243c9",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now sends Claude the real reason a call failed. Elsewhere, a lookup that never finished leads the assistant to give managers a confident, wrong answer."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f34e",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The booking loop now stops after a few failed calls. Another agent has a different problem: it already has its answer, yet keeps searching until the job is killed."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243c9": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef6b",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Someone booking a delivery is told none is possible, though the courier's availability service was only unreachable at that moment."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5a8",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "The team now gets honest failure reports from lookups. Elsewhere, a held-back order leaves the model's request unanswered, and the technician's next message is refused."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef6b": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dee",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now tell an unreachable service from a real empty answer. Next, customers with valid warranties are being declined, and the traces show a plain 'no record found'."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c9",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Suppose a failed lookup still came back looking like a normal answer. Then managers on weak connections might be told items are gone when nobody checked."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c49",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Letting a failed call look like an ordinary result leaves people hearing something untrue. Another team's tool hides its failures like that, and customers think their change was saved."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dee": [
+      {
+        "target": "6b1ea87d1a78ac436febf5b5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "A failed lookup must not pass for a real negative answer. At another team, patients hear that nothing is open during a nightly outage, and the fix has extra conditions."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243c9",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "A failed call can come back with nothing in it, which reads as a real answer. At another team, managers hear items are gone."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5b5": []
+  },
+  "hashes": {
+    "6b1d6e6813af21933e292e78": "372875806fb849c2",
+    "6b1c29475ec63bc1a685f31e": "fba567101499befe",
+    "6b1c38fe4d57ee71a269ef6a": "17d2cc08802e3e7f",
+    "6b1ec5f1c4d1418be15243cc": "281982464031107a",
+    "6b1e9a291a78ac436febf556": "e8c177de9b306f4d",
+    "6b1ee1b8c1f210081aba7dda": "183b5088034cdb53",
+    "6b1d6e6813af21933e292e9d": "db7a96de76e37f77",
+    "6b1c29475ec63bc1a685f357": "99a465e884844938",
+    "6b1d7cf181addcdf3e580c17": "a4d9145c039121ba",
+    "6b1e884307f8c470f7a60177": "5dc1d9e50afba056",
+    "6b1e884307f8c470f7a60189": "70b45f59e54caab1",
+    "6b1c29475ec63bc1a685f34e": "5db3ab7095839e64",
+    "6b1e9a291a78ac436febf580": "72ec94ee0fee9aec",
+    "6b1ec5f1c4d1418be15243a6": "a1c3ab78fdec8bba",
+    "6b1d6e6813af21933e292e73": "c6e2ef3ab5c14749",
+    "6b1ea87d1a78ac436febf5a4": "1f0e2561e5a75559",
+    "6b1ec5f1c4d1418be15243be": "3e6206b518f0c64c",
+    "6b1ec5f1c4d1418be152438b": "07304a403e9be179",
+    "6b1ea87d1a78ac436febf5ca": "7e992033e2147ed1",
+    "6b1d6e6813af21933e292ea7": "b2424ec5bf041982",
+    "6b1e9a291a78ac436febf574": "7c0d3afae02bade5",
+    "6b1e884307f8c470f7a60181": "09ef259a08fcfe31",
+    "6b1ee1b8c1f210081aba7dc1": "70742cc556fcf62b",
+    "6b1ee1b8c1f210081aba7de8": "360d4902a896ee71",
+    "6b1ee1b8c1f210081aba7ddc": "52c3adf65fb806e8",
+    "6b1c29475ec63bc1a685f31d": "a7b75f5d119e3f24",
+    "6b1e884307f8c470f7a6018d": "7c0bc1392d7b84c9",
+    "6b1c29475ec63bc1a685f32d": "2499886362f002e4",
+    "6b1c38fe4d57ee71a269ef7a": "df5268d25ae7e358",
+    "6b1ea87d1a78ac436febf5a8": "17a030916241a152",
+    "6b1d7cf181addcdf3e580c49": "7a81f2302f20bded",
+    "6b1c38fe4d57ee71a269ef6b": "224e0e2a8973d62f",
+    "6b1ea87d1a78ac436febf5b5": "57f48120ab74fb4b",
+    "6b1ec5f1c4d1418be15243c9": "00cbcf1579344aee",
+    "6b1ee1b8c1f210081aba7dee": "ac699eeb30c20ecd",
+    "6b1d6e6813af21933e292ea3": "bfb84dc8b1934062"
+  }
+}

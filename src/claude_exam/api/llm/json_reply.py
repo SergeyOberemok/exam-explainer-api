@@ -1,7 +1,7 @@
 import json
 import re
 
-from claude_exam.api.llm.errors import LlmBadReply
+from claude_exam.api.llm.errors import LlmNotJson
 
 
 def extract_json(raw: str) -> dict:
@@ -10,7 +10,7 @@ def extract_json(raw: str) -> dict:
     Strips an accidental markdown fence, then falls back to the first JSON object in
     the text (a model sometimes follows its object with a second one or with prose),
     and last to the span from the first "{" to the last "}".
-    Raises `LlmBadReply` (502) if no JSON object can be parsed.
+    Raises `LlmNotJson` (a `LlmBadReply`, 502) if no JSON object can be parsed.
     """
     text = raw.strip()
     fence_match = re.search(r"```(?:json)?\s*(.*?)```", text, re.DOTALL)
@@ -28,9 +28,9 @@ def extract_json(raw: str) -> dict:
             except json.JSONDecodeError:
                 parsed = json.loads(text[start : end + 1])
         except json.JSONDecodeError:
-            raise LlmBadReply(
+            raise LlmNotJson(
                 f"model returned non-JSON output: {exc}. Raw: {raw[:300]}"
             ) from exc
     if not isinstance(parsed, dict):
-        raise LlmBadReply(f"model returned {type(parsed).__name__}, expected a JSON object")
+        raise LlmNotJson(f"model returned {type(parsed).__name__}, expected a JSON object")
     return parsed

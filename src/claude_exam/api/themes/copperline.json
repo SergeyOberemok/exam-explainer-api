@@ -1,0 +1,286 @@
+{
+  "key": "copperline",
+  "status": "approved",
+  "company": "Copperline",
+  "intro": "Copperline sells home goods online and runs on a billing system older than most of its engineers. You are its first Claude architect. Its teams are waiting for you, each with a system to build on Claude, and each will bring you its decisions and its incidents.",
+  "chapters": {
+    "dev-tools": {
+      "title": "Know the Legacy",
+      "district": "The Archive",
+      "intro": "The platform team wants an agent that helps engineers explore the legacy billing code, generate boilerplate and automate chores, using the built-in tools and MCP servers. Nobody fully understands that code any more. Start here.",
+      "outro": "Engineers now ask the agent before they ask each other, and the billing code has a map."
+    },
+    "support": {
+      "title": "The Front Desk",
+      "district": "Front Desk",
+      "intro": "The support team wants an agent that resolves returns, billing disputes and account issues on first contact, using get_customer, lookup_order, process_refund and escalate_to_human, and that hands over to a person when it should. The target is 80% resolved at first contact.",
+      "outro": "The agent closes most cases alone, and the people behind it get cases they can act on."
+    },
+    "pipeline": {
+      "title": "Guard the Pipeline",
+      "district": "The Pipeline",
+      "intro": "The delivery team wants Claude Code in CI/CD: reviewing pull requests, generating tests and commenting where it matters, without burying developers in false positives.",
+      "outro": "Reviews arrive before the coffee does, and developers read them."
+    },
+    "research": {
+      "title": "The Research Desk",
+      "district": "Research Desk",
+      "intro": "The strategy team wants a research system: a coordinator that delegates to subagents for web search, document analysis, synthesis and report writing, and produces reports whose every claim has a source.",
+      "outro": "Leadership reads the reports and, more to the point, trusts the citations."
+    },
+    "workflow": {
+      "title": "Set Up the Workbench",
+      "district": "The Workshop",
+      "intro": "The application team wants Claude Code in its daily work: writing and refactoring code, debugging and documentation, with shared slash commands, CLAUDE.md files and a clear sense of when to plan first and when to just do it.",
+      "outro": "A new engineer gets the team's conventions with the first pull, and big changes start with a plan."
+    },
+    "extraction": {
+      "title": "Read the Paperwork",
+      "district": "The Records Room",
+      "intro": "The finance team wants a system that pulls invoices, contracts and forms into structured records, checks every record against a JSON schema, and hands clean data to the billing system without hand fixes.",
+      "outro": "Invoices file themselves, and the records that reach billing are ones nobody has to check twice."
+    },
+    "dev-api": {
+      "title": "Run the Engine Room",
+      "district": "The Engine Room",
+      "intro": "The web team wants one shared service that calls Claude directly from Copperline's applications: a live shopping assistant, large overnight catalogue jobs and a move to newer models. Replies must feel quick, failures must be traceable, and finance wants a bill that stops surprising it.",
+      "outro": "The shopping assistant answers fast, the overnight jobs cost less, and when a request fails, the team can find it and say why."
+    },
+    "dev-release": {
+      "title": "Prove It Before Launch",
+      "district": "The Test Bench",
+      "intro": "The quality team wants a release process for everything Copperline builds on Claude: prompts, evaluations, and services whose output other systems read. Teams keep asking whether their work is ready to ship, and so far the answer has been that it looked fine.",
+      "outro": "Teams ship with evidence in hand and a way back ready, and the code downstream reads what Claude sends."
+    },
+    "dev-agents": {
+      "title": "Mind the Back Office",
+      "district": "The Warehouse",
+      "intro": "The operations team wants an agent that works through long jobs on its own: reconciling orders against stock, chasing carriers, preparing forecasts and reports. It uses tools into inventory, shipping and billing, and subagents for the heavy reading. Some jobs run for hours, and some are picked up days later.",
+      "outro": "Long jobs finish, resume and hand over without losing their thread, and the agent reaches only for what the job needs."
+    },
+    "dev-guardrails": {
+      "title": "Fit the Locks",
+      "district": "The Vault",
+      "intro": "The security and integrations team wants a shared layer that connects Claude agents to Copperline's payments, orders and customer data, one that many teams can reuse. Card numbers, refunds and customer records all pass through it, and the auditors are already asking questions.",
+      "outro": "Agents reach only what they need, the rules hold on every call, and nobody relies on a prompt to keep a secret."
+    },
+    "dev-setup": {
+      "title": "Write the House Rules",
+      "district": "The Rulebook",
+      "intro": "The developer experience team wants Claude Code configured the same way across twenty teams: shared conventions, skills for repeat chores, room for personal preferences, and unattended runs in CI. Every team has its own habits, and none of them agree.",
+      "outro": "Every team starts from the same setup, personal tweaks stay personal, and the unattended runs finish without anyone watching."
+    }
+  },
+  "campaigns": {
+    "cost-developer": {
+      "status": "approved",
+      "title": "A Bill Without Surprises",
+      "goal": "Make the monthly Claude bill something finance can forecast and no longer be surprised by.",
+      "opening": "Copperline's web team is building one shared service that calls Claude from the company's applications. It will run a live shopping assistant, large overnight catalogue jobs and a move to newer models. Finance wants the bill to stop surprising it. Before deciding, the team works through cases from other teams facing the same choices.",
+      "meter": {
+        "name": "Monthly Bill",
+        "levels": [
+          "Low and steady",
+          "Predictable",
+          "Drifting up",
+          "Over forecast",
+          "Wildly off"
+        ]
+      },
+      "acts": {
+        "token-use-and-cost-estimated-instead-of-measured": {
+          "title": "Numbers That Do Not Match",
+          "intro": "The team starts with the forecast. In these cases, invoices land far from what teams expected, and nobody can say which workload or which kind of token caused the gap. Copperline is about to forecast its own bill, so it studies why others missed.",
+          "outro": "The team can now tie spend to real usage by workload, model and token category. It can count a request before sending it. Forecasts rest on reported numbers. The spend itself is still high."
+        },
+        "cost-or-latency-attacked-with-the-wrong-lever": {
+          "title": "Slow and Costly Everywhere",
+          "intro": "Now the team looks at cases where spend is high or replies are slow, and people disagree on how to fix it. Easy requests cost as much as hard ones, and nobody wants quality to drop.",
+          "outro": "The team can now fit model, effort and prompt length to each workload. It checks each choice on its own data for quality, speed and cost. Long inputs still go in again and again."
+        },
+        "the-same-large-input-paid-for-on-every-request": {
+          "title": "Same Input Billed Again",
+          "intro": "In these cases the same long content goes in with every request. Little changes between calls, yet the input line climbs. Some teams also see slow first replies after quiet periods or releases.",
+          "outro": "The team can now keep stable content at the front of each request. It can set how long that content lives and keep settings steady. Rising cache read counts confirm that the reuse works. The overnight work has not been touched yet."
+        },
+        "batch-api-when-to-use-it-and-how-to-match-the-results-back": {
+          "title": "The Overnight Pile",
+          "intro": "Some work runs overnight and nobody waits for it. In these cases it still costs a lot. Results also go missing or land on the wrong record, and failed work gets redone.",
+          "outro": "The team can now send bulk work at half price and stack that with reuse of shared input. It matches every result to its source and saves results in time. It retries only what failed. Live users still see replies at once."
+        }
+      },
+      "bridges": {
+        "token-use-and-cost-estimated-instead-of-measured": "Forecasts now rest on real counts and usage by workload. Still, the invoice stays high, and routine requests cost and wait as much as hard ones.",
+        "cost-or-latency-attacked-with-the-wrong-lever": "Each workload now has a model and effort that fit it. But the same long documents and histories still go in full with every request, and input cost keeps climbing.",
+        "the-same-large-input-paid-for-on-every-request": "Repeated input now costs less. What remains is the overnight work. Nobody waits for it, yet it makes up a large part of the bill."
+      },
+      "endings": {
+        "good": "The bill comes in close to the forecast. Finance can see which workload drives each line and why. Live traffic stays fast, and the overnight jobs cost far less. Nobody at Copperline waits for the invoice to find out what happened.",
+        "mixed": "The bill is smaller and mostly close to the forecast. A few lines still move without a clear reason. Finance trusts most of the number, not all of it. The team knows which parts still need counting and checking.",
+        "bad": "The bill still surprises finance. The team did learn to count tokens, match models to work, reuse repeated input and track every batch result. It can go through the cases again and rebuild the forecast on those habits."
+      },
+      "ica": {
+        "model_id": "claude-sonnet-5-5",
+        "finish_reason": "stop",
+        "total_tokens": 20959,
+        "attempts": 2
+      }
+    },
+    "mcp-developer": {
+      "status": "approved",
+      "title": "One Set of Connections",
+      "goal": "Build one shared set of connections that every Copperline team can reuse",
+      "opening": "Copperline's security and integrations team wants one shared way to connect agents to payments and orders. Today each team wires its own. The team studies cases from other companies that faced the same decisions, then builds its own version.",
+      "meter": {
+        "name": "Connection Health",
+        "levels": [
+          "Seamless",
+          "Linked",
+          "Patchy",
+          "Fragile",
+          "Severed"
+        ]
+      },
+      "acts": {
+        "a-capability-offered-as-the-wrong-kind-of-primitive": {
+          "title": "Capabilities Offered the Wrong Way",
+          "intro": "The team first has to decide how each capability reaches an agent. The cases show copies that drift apart, requests that arrive malformed, and features rebuilt from scratch. Before building anything shared, the team needs to know what each capability is.",
+          "outro": "Each capability now has a fitting home. Readable data, actions, engineer-started workflows and procedures are separate things. One shared server holds the tools once. Still open is how Claude and that server actually talk."
+        },
+        "mcp-s-client-server-plumbing-misread": {
+          "title": "Calls That Fail in Transit",
+          "intro": "The shared server exists on paper. Now the team looks at cases where it is connected but nothing works. Calls get rejected, results go missing, and messages cannot be read. The team wants to know why before anyone depends on it.",
+          "outro": "The team can now connect Claude to the server and expose only the tools it needs. It can keep credentials fresh, keep risky actions behind a person's confirmation, and test the server first. Still open is how every developer gets the same setup."
+        },
+        "an-mcp-server-works-for-one-engineer-not-for-the-team-or-ci": {
+          "title": "Setup Differs on Every Machine",
+          "intro": "The server works for the people who built it. The cases now show new hires without it, old addresses on some machines, and tokens left in plain sight. Many teams and users must reach the same server, and each must see only their own data.",
+          "outro": "The server is defined once and shared through the repository. Secrets stay with each person, and one deployment serves many users and the production agent. The team now has one set of connections that every team can reuse."
+        }
+      },
+      "bridges": {
+        "a-capability-offered-as-the-wrong-kind-of-primitive": "Each capability has its form, and the shared logic lives in one place. The trouble is that calls between agents and what they connect to fail in ways nobody can explain.",
+        "mcp-s-client-server-plumbing-misread": "The server connects, and its tools are tested and limited. The trouble is that every developer sets it up differently, with stray URLs and tokens in the wrong places."
+      },
+      "endings": {
+        "good": "Every team now reaches payments, orders and customer data through the same connections. New hires get the setup on day one, and each user sees only their own data. The shared layer is ready for the next team to adopt.",
+        "mixed": "The shared layer works and several teams use it. A few gaps remain. Some capabilities are still offered the wrong way, and some setups still differ between machines. The team knows which cases to revisit before the next team joins.",
+        "bad": "The shared layer is not ready. Some teams still keep their own copies, and some calls still fail. The team did learn how to match capabilities to mechanisms, trace failed calls and set up scope. It can go again with that knowledge."
+      },
+      "ica": {
+        "model_id": "claude-sonnet-5-5",
+        "finish_reason": "stop",
+        "total_tokens": 32941,
+        "attempts": 4
+      }
+    },
+    "tools-developer": {
+      "status": "approved",
+      "title": "Jobs That Finish Themselves",
+      "goal": "Run long back-office jobs from start to finish without anyone watching.",
+      "opening": "Copperline's operations team wants an agent for its long jobs: reconciling orders against stock, chasing carriers, preparing forecasts. Some jobs run for hours. Others are picked up days later. The team studies cases from other teams, each facing a decision Copperline is about to make too.",
+      "meter": {
+        "name": "Operator Trust",
+        "levels": [
+          "Runs alone",
+          "Light checks",
+          "Spot checks",
+          "Watched closely",
+          "Not trusted"
+        ]
+      },
+      "acts": {
+        "tool-results-sent-back-in-the-wrong-shape": {
+          "title": "Lookup Results Break the Next Request",
+          "intro": "Before the agent can run anything long, it has to hold a clean exchange with its tools. The team studies cases where a lookup comes back, the next request fails or returns nothing useful, and the cause is unclear. Every later step depends on this exchange.",
+          "outro": "The team can now continue a conversation after a lookup without the next request failing or coming back empty. Each result goes back matched to the call it answers, in the right place. Still open: when a job counts as finished."
+        },
+        "the-agent-loop-ends-at-the-wrong-time": {
+          "title": "Runs End at the Wrong Time",
+          "intro": "With results flowing, the team must decide when a job is really finished. Its cases show runs that end early, runs that report success with work undone, and runs that never end. Some also request tools in the wrong order or send partial reports to people.",
+          "outro": "The loop now runs while stop_reason is tool_use and exits otherwise. Unfinished work is held back. Turn limits end stuck runs with an explicit error. Partial results no longer go out as final. Still open: which tool the agent reaches for."
+        },
+        "the-agent-picks-the-wrong-tool": {
+          "title": "Wrong Tool, Wrong Amount of Work",
+          "intro": "Runs now end properly, but the agent often does the wrong thing along the way. The cases show wrong tools, missing arguments, bloated requests, and work nobody asked for. The team needs to see why before trusting it near real systems.",
+          "outro": "Tools now have distinct names and detailed descriptions. Definitions load only when searched for. Prompts state when work is done and what is allowed. File paths are absolute and key arguments are required. Still open: what happens when a tool itself fails."
+        },
+        "an-empty-result-and-a-failure-look-the-same": {
+          "title": "Failure Looks Like Nothing",
+          "intro": "The agent now picks its tools well, but tools sometimes fail. The cases show people told something false after a save that never happened or a lookup that never completed. The team needs to know what the agent actually saw.",
+          "outro": "Failures now come back as a tool_result with is_error true and a message naming the cause. The agent retries, asks for a correction, reports a failed lookup, or hands off to a person. Nothing is stated as fact unless it was checked."
+        }
+      },
+      "bridges": {
+        "tool-results-sent-back-in-the-wrong-shape": "Results now go back in the right shape. The trouble shows next: runs end when work remains, or keep going when they should have ended.",
+        "the-agent-loop-ends-at-the-wrong-time": "Runs now end when they should. The trouble shows next: the agent reaches for the wrong tool, or does far more than the job asked.",
+        "the-agent-picks-the-wrong-tool": "The agent picks tools well and stays in scope. The trouble shows next: when a tool fails, what the agent reports is sometimes wrong."
+      },
+      "endings": {
+        "good": "Long jobs now finish, resume and hand over without losing their thread. The agent reaches only for what each job needs and reports failures as failures. The operations team lets it run overnight and reads the report in the morning.",
+        "mixed": "Most jobs now finish on their own, but some gaps remain. The team still checks certain runs by hand before relying on them. Trust has grown, but the agent is not yet left alone with the long jobs.",
+        "bad": "The agent still stalls, overreaches or misreports, so the team keeps watching every run. It now knows where the gaps are: the exchange with tools, the end of the loop, tool choice and failure handling. It can go again."
+      },
+      "ica": {
+        "model_id": "claude-sonnet-5-5",
+        "finish_reason": "stop",
+        "total_tokens": 34643,
+        "attempts": 4
+      }
+    },
+    "cc-developer": {
+      "status": "approved",
+      "title": "One Setup for Twenty Teams",
+      "goal": "Every team starts from the same setup, with personal tweaks kept personal and unattended runs working.",
+      "opening": "At Copperline, the developer experience team supports twenty product teams that use the same coding assistant. Each team has its own habits, and none of them agree. Before any setup goes out, the team works through cases from other companies that faced the same decisions.",
+      "meter": {
+        "name": "Setup Match",
+        "levels": [
+          "Identical",
+          "Close",
+          "Similar",
+          "Scattered",
+          "Clashing"
+        ]
+      },
+      "acts": {
+        "changing-risky-code-before-understanding-it": {
+          "title": "Plans That Miss the Mark",
+          "intro": "Results often miss what developers wanted, and corrections eat many turns. The lead also refuses long specifications for small tasks. The team studies how other teams decide how much to settle before a file is edited, since all twenty teams need the same starting habit.",
+          "outro": "Requests now name the file, the scenario and an existing example to follow. Plan mode comes first, then edits are accepted in the same session. Big changes land as small tested commits. Repeat chores still have no shared home."
+        },
+        "skills-that-run-when-they-shouldn-t-or-load-the-wrong-copy": {
+          "title": "Procedures That Misfire",
+          "intro": "Repeat chores come out differently on every team. Written procedures help only if they reach the right people and run at the right moment. The cases show procedures that never appear, crowd every session, or start when nobody asked.",
+          "outro": "Procedures now live as committed files in the project, with descriptions that say when they apply. Risky ones run only when typed, and heavy reading stays in a fork. Arguments fill in the ticket ID. Reaching every developer is still open."
+        },
+        "a-convention-only-one-person-gets": {
+          "title": "A Convention Only One Person Gets",
+          "intro": "Conventions sit in one developer's head or in pasted copies that drift apart. New developers start without them. Personal choices leak into shared files. The team looks at how other companies get shared conventions to everyone while keeping personal ones private.",
+          "outro": "Shared conventions are committed with the code and reviewed like code. Imports and a team plugin marketplace keep one copy for every repository and CI run. Personal preferences stay in private files. Loading all of it sensibly is still open."
+        },
+        "conventions-that-apply-to-some-files-or-to-the-whole-team": {
+          "title": "Conventions in the Wrong Place",
+          "intro": "The shared conventions now exist, but they do not always arrive well. Sessions carry conventions they do not need, miss ones they do, or ignore them when run through other tools. The team studies where and when other teams load each convention.",
+          "outro": "Each convention now loads when matching files are touched, and a short root file holds what everyone needs. Imports cover other tools and bots, and plugin costs are measured. Every team can start from the same setup."
+        }
+      },
+      "bridges": {
+        "changing-risky-code-before-understanding-it": "Requests and plans now follow one habit. Repeat chores are still done differently on every team, and the written procedures fail in their own ways.",
+        "skills-that-run-when-they-shouldn-t-or-load-the-wrong-copy": "Procedures are shared and kept under control. But a procedure helps only the people who have it, and some developers still start without the conventions.",
+        "a-convention-only-one-person-gets": "Shared files now reach everyone, and personal choices stay personal. The trouble now is that some sessions carry far more than the task needs, while others miss what they should follow."
+      },
+      "endings": {
+        "good": "All twenty teams start from the same setup. Conventions load where they apply, skills run when intended, and personal tweaks stay local. The unattended runs finish without anyone watching. The developer experience team can roll it out with confidence.",
+        "mixed": "Most teams now share a setup, but some gaps remain. A few rules load in the wrong place, and a few personal choices still leak through. The team knows which cases to revisit before the rollout reaches every group.",
+        "bad": "The teams still differ in many ways, and the rollout has to wait. The team learned how shared rules, skills and personal settings should be kept apart, and how each should load. It can go through the cases again and build a better setup."
+      },
+      "ica": {
+        "model_id": "claude-sonnet-5-5",
+        "finish_reason": "stop",
+        "total_tokens": 47393,
+        "attempts": 5
+      }
+    }
+  }
+}

@@ -1,0 +1,939 @@
+{
+  "domain": "cc",
+  "kind": "developer",
+  "status": "approved",
+  "goal_brief": "every team works from the same setup",
+  "meter_brief": "how alike the teams' setups are",
+  "path": [
+    {
+      "hub": "changing-risky-code-before-understanding-it",
+      "question_ids": [
+        "6b1c38fe4d57ee71a269ef47",
+        "6b1c29475ec63bc1a685f32f",
+        "6b1d6e6813af21933e292e6d",
+        "6b1c38fe4d57ee71a269ef4c",
+        "6b1c29475ec63bc1a685f34a",
+        "6b1c38fe4d57ee71a269ef4b"
+      ]
+    },
+    {
+      "hub": "skills-that-run-when-they-shouldn-t-or-load-the-wrong-copy",
+      "question_ids": [
+        "6b1e9a291a78ac436febf576",
+        "6b1d7cf181addcdf3e580c23",
+        "6b1e884307f8c470f7a6018e",
+        "6b1d6e6813af21933e292e8b",
+        "6b1c29475ec63bc1a685f352",
+        "6b1ee1b8c1f210081aba7dc3",
+        "6b1ee1b8c1f210081aba7dc6",
+        "6b1ea87d1a78ac436febf590",
+        "6b1ec5f1c4d1418be15243ba",
+        "6b1d6e6813af21933e292e82",
+        "6b1d7cf181addcdf3e580c4e",
+        "6b1e9a291a78ac436febf57d"
+      ]
+    },
+    {
+      "hub": "a-convention-only-one-person-gets",
+      "question_ids": [
+        "6b1e884307f8c470f7a60197",
+        "6b1d7cf181addcdf3e580c21",
+        "6b1ec5f1c4d1418be15243b5",
+        "6b1c29475ec63bc1a685f34c",
+        "6b1ea87d1a78ac436febf5ab",
+        "6b1d7cf181addcdf3e580c2c",
+        "6b1d7cf181addcdf3e580c2e",
+        "6b1ea87d1a78ac436febf5aa",
+        "6b1d6e6813af21933e292ea0",
+        "6b1e9a291a78ac436febf54e",
+        "6b1c38fe4d57ee71a269ef53",
+        "6b1e9a291a78ac436febf55d",
+        "6b1d7cf181addcdf3e580c4f",
+        "6b1ec5f1c4d1418be15243b9",
+        "6b1ec5f1c4d1418be15243ad"
+      ]
+    },
+    {
+      "hub": "conventions-that-apply-to-some-files-or-to-the-whole-team",
+      "question_ids": [
+        "6b1c38fe4d57ee71a269ef55",
+        "6b1ea87d1a78ac436febf591",
+        "6b1e9a291a78ac436febf573",
+        "6b1c29475ec63bc1a685f324",
+        "6b1e884307f8c470f7a601ad",
+        "6b1c38fe4d57ee71a269ef56",
+        "6b1ee1b8c1f210081aba7dc9",
+        "6b1ee1b8c1f210081aba7dd5",
+        "6b1ee1b8c1f210081aba7dd3",
+        "6b1e884307f8c470f7a60192",
+        "6b1c38fe4d57ee71a269ef52",
+        "6b1c29475ec63bc1a685f333",
+        "6b1c38fe4d57ee71a269ef40",
+        "6b1c38fe4d57ee71a269ef4e",
+        "6b1ee1b8c1f210081aba7dc7"
+      ]
+    }
+  ],
+  "ica": {
+    "model_id": "claude-sonnet-5-5",
+    "finish_reason": "stop",
+    "total_tokens": 7448,
+    "attempts": 1
+  },
+  "doors": {
+    "6b1c38fe4d57ee71a269ef47": [
+      {
+        "target": "6b1c29475ec63bc1a685f32f",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Small tasks now come out right with short, specific requests. A bigger feature has only a two-line ticket, and surprises keep turning up halfway through the build."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef4b",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Short requests were missing details Claude could not infer. Here the developer writes far more, yet Claude still works from partial information and each request takes minutes."
+      }
+    ],
+    "6b1c29475ec63bc1a685f32f": [
+      {
+        "target": "6b1d6e6813af21933e292e6d",
+        "type": "NEXT",
+        "answer": null,
+        "line": "At an infrastructure team, engineers want to inspect the agent's proposed approach to a network change before any file is touched, then see the same session carry on smoothly."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f324",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Notes kept in the always-loaded instructions file reach every session. The team now sees what a big shared file does to unrelated work."
+      }
+    ],
+    "6b1d6e6813af21933e292e6d": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef4c",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Reviewers crowd around a failing integration test, unable to tell which part of one sprawling commit broke it, while the team hopes to keep its logging improvements."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef4c": [
+      {
+        "target": "6b1c29475ec63bc1a685f34a",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now undo one concern without losing the rest. The next job is a rewrite across dozens of security-sensitive files that reviewers won't approve as one patch."
+      }
+    ],
+    "6b1c29475ec63bc1a685f34a": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef4b",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A developer chasing a failing build keeps typing out where the code lives and retyping log excerpts, while the assistant still seems to work from partial details."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef4c",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Picture the whole change landing as one big patch. A test breaks, nobody can say which edit caused it, and undoing it would throw away work the team wants."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f32f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Splitting a big change was about size. Now a new feature starts from a two-line ticket, and surprises keep turning up halfway through the build."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef4b": [
+      {
+        "target": "6b1e884307f8c470f7a60197",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Claude now reads the full log. Some material lasts and some is a one-off, and this team keeps retyping the same project rules at the start of every session."
+      }
+    ],
+    "6b1e9a291a78ac436febf576": [
+      {
+        "target": "6b1d7cf181addcdf3e580c23",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Over on a teammate's machine, which signs in with a key instead of a chat login, the release-notes procedure is nowhere to be found, though everyone needs it."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e82",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The procedure now loads on demand. Next, one workflow must never start unless a person asks for it, and another fills the main conversation with file reads."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60192",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Loading a whole procedure into every session wastes context. Here a team's sessions burn tokens at startup and on searches, and it must find where the waste comes from."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef55",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The procedure now loads only for release reviews. Next, a team's sessions load conventions for several file types, even for a tiny edit."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c23": [
+      {
+        "target": "6b1e884307f8c470f7a6018e",
+        "type": "NEXT",
+        "answer": null,
+        "line": "In a tightly scoped agent service, the procedure files sit on disk with sharp descriptions, yet the agent never reaches for them, even when requests match."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5aa",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The skill now reaches every teammate in this repository. Next, the same procedure sits in many client repositories, and release notes come out different from client to client."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef55",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Text that every session loads, whether or not it's needed, crowds the working context. One team's repository shows how large that cost gets."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef4e",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The skill now reaches everyone however they sign in. Elsewhere, a team's written conventions work in one tool, but a new bot ignores them."
+      }
+    ],
+    "6b1e884307f8c470f7a6018e": [
+      {
+        "target": "6b1d6e6813af21933e292e8b",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A marketing team's deck-building app pays for a long brand guide on every request, even quick questions that produce no file, while file-building needs extra assets."
+      },
+      {
+        "target": "6b1d6e6813af21933e292e8b",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Loading everything up front costs money. Another app pays for a huge guide on every request, even quick questions with no file."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dc3",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Skills can now be called when a request fits. On another team, a skill is listed as available but a test-fixing request never brings it in."
+      }
+    ],
+    "6b1d6e6813af21933e292e8b": [
+      {
+        "target": "6b1c29475ec63bc1a685f352",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The brand bundle now loads only when a document is requested. Another team repeats a multi-step routine by hand, and results change whenever someone forgets a step."
+      }
+    ],
+    "6b1c29475ec63bc1a685f352": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dc3",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Everyone now has the same workflow, but in an automated run it sits listed and never gets used, and one step can't find its helper."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5aa",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The workflow now works well in one repository, but the team serves many client repositories, and release notes start coming out differently between them."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60197",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Loading a long procedure at launch would put it in front of every task. Another team now has a shared instruction file swelling with detailed reference text."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c4e",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here a pasted procedure became a shared workflow that loads when a request fits. Another team's pasted procedure caused trouble when it started without anyone asking."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dc3": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dc6",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The skill now loads in CI and finds its helper, but the job still has to run the tests. Every test run gets refused, and unverified fixes reach reviewers."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243ba",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The skill now loads when tests fail, but a looser match brings new trouble. Another team's skill starts on questions nobody meant it for, and it changes data."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5aa",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Copies placed by hand reach some machines and not others, and they slowly differ. Another team sees its release notes vary from client to client for this reason."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6018e",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Skills that never get used can have more than one cause. Here the files are in place and the descriptions are specific, yet Claude still never calls them."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dc6": [
+      {
+        "target": "6b1ea87d1a78ac436febf590",
+        "type": "NEXT",
+        "answer": null,
+        "line": "On the billing service, engineers each paste their own drifting copy of a long endpoint procedure into chat, and the platform team wants a single shared version."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dc3",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1ea87d1a78ac436febf590": [
+      {
+        "target": "6b1ec5f1c4d1418be15243ba",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Now everyone shares one command, but the job may start on its own. Here, a similar shared command keeps running during unrelated questions, with real side effects nobody asked for."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5aa",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Drifting copies can come back in other forms. Here the procedure is already packaged and committed, yet the output still differs from one repository to the next."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243ba": [
+      {
+        "target": "6b1d6e6813af21933e292e82",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team stopped the unrequested fixture loads, but other workflows still run on defaults. Next, a publishing workflow must stay in human hands."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c4e",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Claude no longer starts that loader on its own. Now a deploy procedure pasted by hand is already in context, and Claude launched a deploy after judging a fix ready."
+      }
+    ],
+    "6b1d6e6813af21933e292e82": [
+      {
+        "target": "6b1d7cf181addcdf3e580c4e",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A team's staging deploy procedure gets pasted into sessions, and last month the assistant launched a deploy unprompted, so they want that made impossible."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c4e",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Leaving the steps loaded means Claude weighs when to publish. Another team's staging deploy started unasked once a fix looked ready, and they want that impossible."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c4e": [
+      {
+        "target": "6b1e9a291a78ac436febf57d",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Support engineers paste the same long triage prompt several times a day, swapping only a ticket identifier, and want a shared, versioned way to run it."
+      }
+    ],
+    "6b1e9a291a78ac436febf57d": [
+      {
+        "target": "6b1e884307f8c470f7a60197",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Triage is now one named command. Another team keeps retyping test and style rules at the start of every session and wants them there without asking."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf576",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "The team now runs triage by name. Next, a long review procedure must be available for release reviews without taking up room in every other session."
+      }
+    ],
+    "6b1e884307f8c470f7a60197": [
+      {
+        "target": "6b1d7cf181addcdf3e580c21",
+        "type": "NEXT",
+        "answer": null,
+        "line": "One developer's sessions slow down because a shared documentation-linting plugin runs during unrelated prototype work, and they want it off for themselves alone."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f324",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The shared file now loads for everyone, but it keeps growing. Small frontend edits carry every rule, and some rules get applied where they don't belong."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5ab",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "A new teammate joins, and her sessions ignore the conventions the lead wrote down. The team has to work out why they never reach her."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c4f",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Team-wide instructions are in place. Now one developer has personal test details and style preferences that must not reach teammates or leak into the wrong projects."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf573",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's conventions now load for everyone. Next, new hires want every reply to explain its reasoning, while experienced engineers on the same repository still want short answers."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c21": [
+      {
+        "target": "6b1ec5f1c4d1418be15243b5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The plugin is off for one developer only. Now a different developer's sessions are behaving unlike the team's agreed setup, and nobody sees why."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243b5": [
+      {
+        "target": "6b1c29475ec63bc1a685f34c",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Her sessions now match the pin, but nothing shows who set a different choice, so it could quietly return. Another team faces exactly that mystery."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf55d",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Editing the shared file would push her choice onto every machine and run. Next, a team must place shared rules and one private loosening."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b9",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Her stray personal file simply took over, and removing it fixed things. Next, an engineer's personal file sits beside the shared one, and his results come out mixed."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243ba",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1c29475ec63bc1a685f34c": [
+      {
+        "target": "6b1ea87d1a78ac436febf5ab",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now trace why one session departs from the shared setup. Next, a new developer's sessions ignore the written conventions, and nothing shows them loading."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf55d",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team has decided what to enforce and what to leave as defaults. Now one developer needs a looser rule for themselves that teammates must never receive."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows how a committed model choice can be overridden. Next, one member's sessions start on a different version while the automated runs follow the pin."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5ab": [
+      {
+        "target": "6b1d7cf181addcdf3e580c2c",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Across a monorepo's service folders, the assistant follows different API and testing rules, because the copied convention text no longer matches from one folder to the next."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243ad",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Every clone now loads the same conventions, but rules that must always run are the next worry. A colleague's change slips through with no test and no review."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dc9",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's conventions now show up in every clone. Elsewhere, a file of naming rules is shared, yet developers' sessions still produce badly named files."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5aa",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c2c": [
+      {
+        "target": "6b1d7cf181addcdf3e580c2e",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Inside a consulting team's many repositories, each project holds its own pasted copy of the coding standards, and sessions now follow different versions depending on where they run."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601ad",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has one maintained source, but all of it loads in every session. Next, a bloated file starts to cause missed rules and wasted context."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf591",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The shared conventions now live in one place, but everything still reaches every session. Next, Claude runs the wrong service's test command after edits."
+      },
+      {
+        "target": "6b1e884307f8c470f7a60197",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Private copies would leave each developer with different rules and new teammates with none. Another team keeps retyping the same instructions at the start of every session."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dd3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Sharing conventions through imports worked for the team. In another shared repository, the import lines exist, yet sessions behave as if the rules were never there."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dc7",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Pulling one shared file into several instruction files kept the rules consistent. Elsewhere, a newly committed file makes long-followed build rules quietly stop applying."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c2e": [
+      {
+        "target": "6b1ea87d1a78ac436febf5aa",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The standards now live in one place. Elsewhere, a release-notes routine was copied into many client repositories, and its output has started to differ."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dd3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now keeps one shared copy of the rules, but sessions in two directories still write code as if those rules were never there."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5aa": [
+      {
+        "target": "6b1d6e6813af21933e292ea0",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "One shared release now reaches every repository, but a platform team wants a whole mixed setup delivered to twenty teams in one step, without hand copying."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf54e",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Everyone now installs the same versioned release, but weeks later some machines still behave as if an old release were installed, and a known bug stays."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c2e",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Drifting skill copies are sorted out, but the same kind of drift shows up in standards text pasted into nine repositories, and sessions follow different rules."
+      }
+    ],
+    "6b1d6e6813af21933e292ea0": [
+      {
+        "target": "6b1e9a291a78ac436febf54e",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has one install command and a way to publish new versions. Weeks later, a published bug fix still hasn't reached most developers."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5aa",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Copying files around feels quick at first. Elsewhere, a working procedure was copied into many repositories, and months later its results differ from client to client."
+      }
+    ],
+    "6b1e9a291a78ac436febf54e": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef53",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A new project's team holds shared instruction and settings files with no secrets, and must choose where they live so changes stay reviewable and release-aligned."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef53": [
+      {
+        "target": "6b1e9a291a78ac436febf55d",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The shared permission rules now go through review with the code. One developer wants a looser rule for their own sessions, and it must never be committed."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c4f",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The shared setup now travels with the code and its reviews. One developer wants personal test details and a reply style that teammates must never receive. Where do they go?"
+      }
+    ],
+    "6b1e9a291a78ac436febf55d": [
+      {
+        "target": "6b1d7cf181addcdf3e580c4f",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Personal overrides now stay out of the team's history, but the developer wants one habit to follow them into every project, while some personal details stay private."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243ad",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Shared rules and personal overrides now have separate homes, but a colleague edits a file and neither the test nor the pull request review runs."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c4f": [
+      {
+        "target": "6b1ec5f1c4d1418be15243b9",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The personal preferences now stay out of git. But what if one engineer's private notes and the team's rules disagree? His results come out in two styles."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243b9": [
+      {
+        "target": "6b1ec5f1c4d1418be15243ad",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The test style is now consistent, but guidance alone can't promise a check will happen. Next, a colleague's change goes through and neither the test nor the review runs."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf591",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Mixed results there came from instructions that disagreed. Next, another team sees Claude run the wrong service's tests after editing a different service."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243b5",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "His sessions now match what the CI runner sees. Next, another member's sessions start on a different model version than the automated runs, though the team set one."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243ad": [
+      {
+        "target": "6b1d7cf181addcdf3e580c21",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Both checks now apply to everyone's work. Elsewhere, one developer finds a shared tool slowing unrelated work and wants it off for themselves only."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef55": [
+      {
+        "target": "6b1ea87d1a78ac436febf591",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "A long instruction file made every session carry guidance it didn't need. Next, in a monorepo, that same habit makes Claude run the wrong service's tests."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dd5",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Rules now load when matching files are touched. Next, order code written elsewhere skips the order rule, and a test order is charged twice."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c2c",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Keeping a separate copy of the guidance in every service folder looks simple, but soon different services follow different rules for the same kind of work."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef52",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Trimming what the instructions load fixed one kind of waste. Now sessions start slowly and use more context again, and the team can't tell what is responsible."
+      }
+    ],
+    "6b1ea87d1a78ac436febf591": [
+      {
+        "target": "6b1e9a291a78ac436febf573",
+        "type": "NEXT",
+        "answer": null,
+        "line": "During onboarding, junior engineers need responses that explain and teach, while experienced colleagues in the same repository expect the usual brisk, concise replies."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5ab",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Instructions kept only on one person's machine don't reach anyone else. Next, a new developer's sessions ignore conventions the lead wrote down."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f324",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Splitting instructions into several files doesn't help if every session still carries all of them. Next, contributors see backend rules applied to frontend files."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf590",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1e9a291a78ac436febf573": [
+      {
+        "target": "6b1c29475ec63bc1a685f324",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Contributors making small frontend edits find the entire convention file loaded each time, and backend rules keep getting applied to component files."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf576",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Loading only on a task match leaves many replies unchanged; next, a team wants a procedure loaded for just one kind of task."
+      }
+    ],
+    "6b1c29475ec63bc1a685f324": [
+      {
+        "target": "6b1e884307f8c470f7a601ad",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A sprawling instruction file has grown so long that some rules get overlooked, yet API and component conventions must still apply whenever work happens in their folders."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dd5",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Rules now load only where they apply. Another team kept an important rule in one folder, and a staging order was charged twice."
+      }
+    ],
+    "6b1e884307f8c470f7a601ad": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef56",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The conventions now sit in separate files, but the team has to confirm each one really loads. One new file seems missing from the session's list."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef56": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dc9",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The package file turned out to be fine. Now another team's conventions file is missing from the listing too, and new files keep breaking its naming rules."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601ad",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "The package rules now load only when they're needed. Elsewhere, a huge shared file loads every folder's conventions into every session, and Claude starts missing some of its rules."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dc9": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dd5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Conventions now load at launch for every game. Next, a rule kept in one folder never reaches a session working elsewhere, and a staging order is charged twice."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef56",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's conventions now show up in the listing. Next, a developer finds a new package rules file missing from the same listing and fears it is broken."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5ab",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Shared conventions now reach every developer's session. Next, a new teammate's sessions ignore the team's conventions, and her listing shows no project instructions at all."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dc7",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dd5": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dd3",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The order rule is now in context from launch. Another team has a shared rules file that sessions seem to ignore, and their code ships without a required step."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243ad",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The rule now loads for everyone, but Claude may still skip it. Next, a team finds that a colleague's edit slipped past every check they thought they had."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c23",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Keeping a rule in one person's own setup would leave teammates' sessions without it. Elsewhere, a skill one developer relies on never shows up for a teammate."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef53",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "A rule that only one developer's sessions load leaves everyone else's retries unprotected. Another team now has to decide where shared instructions and settings should live."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dd3": [
+      {
+        "target": "6b1e884307f8c470f7a60192",
+        "type": "NEXT",
+        "answer": null,
+        "line": "In a large monorepo, sessions burn tokens on repeated searches and opening candidate files, and every session begins by loading a hefty instruction file."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c2e",
+        "type": "REPAIRS",
+        "answer": 4,
+        "line": "Copying a shared file into each place seems to work, until someone edits one copy. Another team now finds its sessions following different versions of the same standards."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dd5",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The rules now reach both sessions. Another team's rule file exists, yet a session broke it and an order was charged twice."
+      }
+    ],
+    "6b1e884307f8c470f7a60192": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef52",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Searching and startup instructions are now lean, but a month later sessions begin slowly and use more context, and nobody can say which additions are responsible."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf590",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Pasting steps into chat each time means everyone carries a slightly different version. Next, engineers find their copies of a twelve-step procedure no longer agree."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef55",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The rare procedures no longer weigh on every session, but another team's long instruction file still loads everything for each small edit across mixed file types."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef52": [
+      {
+        "target": "6b1c29475ec63bc1a685f333",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A contract-review workflow that behaved well in the chat product now returns backend API output that disregards its tone, required sections and refusal rules."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf576",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Loading everything at the start of every session is what bloats context. Next, the team has one long, stable procedure that only one kind of task needs."
+      }
+    ],
+    "6b1c29475ec63bc1a685f333": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef40",
+        "type": "NEXT",
+        "answer": null,
+        "line": "An internal coding assistant, built with an agent toolkit, handles file and shell tools less carefully since the team supplied its own standards text."
+      },
+      {
+        "target": "6b1ec5f1c4d1418be15243ad",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The rules now live in code, open to anyone's edits. Next, a colleague removes a section from them, and no check seems to notice."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef40": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef4e",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The assistant now keeps its careful tool habits and the team's standards. A different bot on the same team ignores the review conventions written in the repository."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef4e": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dc7",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The bot now applies the written conventions. On another team, sessions followed their build conventions until a new conventions file was committed, and then stopped for every developer."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7dc7": [
+      {
+        "target": "6b1ea87d1a78ac436febf5ab",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "The team has its conventions loading for some developers. A new developer then joins, and her sessions ignore the written conventions while her context listing shows no project instructions."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7dd5",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The build conventions now load for everyone. Next, a rule for one part of the codebase goes missing, and an order is charged twice."
+      }
+    ]
+  },
+  "hashes": {
+    "6b1c29475ec63bc1a685f32f": "dccb08a70a48c3b2",
+    "6b1c29475ec63bc1a685f34a": "e00c56c92dfa1cd1",
+    "6b1d6e6813af21933e292e6d": "994d8b8cc57a6e23",
+    "6b1c38fe4d57ee71a269ef4c": "d75693c4c3556994",
+    "6b1c38fe4d57ee71a269ef47": "495b51d189f8fb50",
+    "6b1c38fe4d57ee71a269ef4b": "a1f7522116d0b312",
+    "6b1c29475ec63bc1a685f324": "9b7f0deb407bff9d",
+    "6b1e884307f8c470f7a601ad": "3f88b0273eee860d",
+    "6b1c38fe4d57ee71a269ef55": "9e3939ebe9592398",
+    "6b1ea87d1a78ac436febf591": "03d60c24169f6d73",
+    "6b1c38fe4d57ee71a269ef56": "b1d7897075028509",
+    "6b1ee1b8c1f210081aba7dc9": "d42c84abe5044794",
+    "6b1ee1b8c1f210081aba7dd5": "65e16c91e77d6905",
+    "6b1ee1b8c1f210081aba7dc7": "8c704f85d32d90ec",
+    "6b1ee1b8c1f210081aba7dd3": "2104cdcdc8b4e9f9",
+    "6b1c38fe4d57ee71a269ef4e": "afc4e07320cfa0b3",
+    "6b1c29475ec63bc1a685f333": "b5888d9a7badc42c",
+    "6b1c38fe4d57ee71a269ef40": "bf5edcd8b8645165",
+    "6b1e9a291a78ac436febf573": "56bb378a5e8c41bf",
+    "6b1e884307f8c470f7a60192": "582e131d955acf73",
+    "6b1c38fe4d57ee71a269ef52": "5d3dd7cda44b831f",
+    "6b1e884307f8c470f7a60197": "b218d0d6216e523d",
+    "6b1ea87d1a78ac436febf5ab": "cae4cd79ff3b1bb8",
+    "6b1ec5f1c4d1418be15243b9": "62dee11016e0dff4",
+    "6b1d7cf181addcdf3e580c4f": "231f2c86299aa15a",
+    "6b1d7cf181addcdf3e580c2c": "83807f61abd63b42",
+    "6b1d7cf181addcdf3e580c2e": "c216679df4bd06a0",
+    "6b1c38fe4d57ee71a269ef53": "f4dad1db04898831",
+    "6b1e9a291a78ac436febf55d": "7def92c943f22026",
+    "6b1ec5f1c4d1418be15243b5": "f68260692e199aa6",
+    "6b1c29475ec63bc1a685f34c": "bd2a9275489b959c",
+    "6b1ec5f1c4d1418be15243ad": "811a393d8247134a",
+    "6b1d7cf181addcdf3e580c21": "7c27088d37f86c81",
+    "6b1d6e6813af21933e292ea0": "49924b48b9c2774b",
+    "6b1ea87d1a78ac436febf5aa": "d21b603f5ae9d81c",
+    "6b1e9a291a78ac436febf54e": "47a5647b6c7695de",
+    "6b1e9a291a78ac436febf576": "edac4c72d54f26c7",
+    "6b1c29475ec63bc1a685f352": "475176f752777d13",
+    "6b1ea87d1a78ac436febf590": "e59be14e3cb2e6c9",
+    "6b1e9a291a78ac436febf57d": "747772af087300fb",
+    "6b1d7cf181addcdf3e580c23": "796e874359fe21d1",
+    "6b1d7cf181addcdf3e580c4e": "de722ada17519811",
+    "6b1ec5f1c4d1418be15243ba": "57e9c6146a960dba",
+    "6b1d6e6813af21933e292e82": "8f422f84e8d99929",
+    "6b1ee1b8c1f210081aba7dc6": "c216baad42a66f44",
+    "6b1e884307f8c470f7a6018e": "4b0d38c8ad08f9bc",
+    "6b1ee1b8c1f210081aba7dc3": "052288ed9b7067ae",
+    "6b1d6e6813af21933e292e8b": "01c929188db5e9fe"
+  }
+}

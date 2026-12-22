@@ -103,6 +103,19 @@ curl -X POST "http://127.0.0.1:8000/examination/pipeline/backfill?only_missing=t
 
 To remove the questions too, drop the database in `mongosh` (`use <db>; db.dropDatabase()`) and import the exam file again.
 
+## Telling the story at another company
+
+The game's setting (Copperline) is a theme, one file in `src/claude_exam/api/themes/`. To swap it:
+
+```bash
+uv run python scripts/write_theme.py --key coffee-shop --brief "A chain of coffee shops with an ordering app"
+# read the file it wrote and set each "status" to "approved", then:
+uv run python scripts/load_campaign.py --theme coffee-shop
+uv run python scripts/load_campaign.py --theme copperline   # and back
+```
+
+Questions, links, paths and progress stay as they are. Details: `.claude/rules/story.md`, **Themes**.
+
 ## Docker
 
 Only the FastAPI service runs in the container; MongoDB is external.

@@ -16,7 +16,8 @@ Usage: uv run python scripts/link_questions.py [DATABASE_URL]
            [--dry-run] [--audit] [--settle] [--check] [--out FILE]
   --limit N   round 1 for only the first N questions, as a trial (no later rounds)
   --dry-run   print each question's candidates and the first prompt; ask no ICA model
-  --settle    apply the audit verdicts; asks no model
+  --settle    apply the audit verdicts, and keep one of two links that lead both ways;
+              asks no model
   --check     only report the stored links; exit 1 on a gap or a contradiction
   --out FILE  write the links as Markdown for a review (holds the answer key)
 
@@ -274,6 +275,8 @@ class Linker:
 
         after = [s for r in records for e in r["links"] if (s := settled(e))]
         clash = {(x, y) for a, b, _ in ql.contradictions(after) for x, y in ((a, b), (b, a))}
+        after = [s for s in after if not (s.get("was") and (s["source"], s["target"]) in clash)]
+        backwards = ql.against_order(after, self.by_id)
         for r in records:
             links, gone = [], []
             for e in r["links"]:
@@ -281,6 +284,9 @@ class Linker:
                 # A corrected type must not lead against the opposite link.
                 if s and s.get("was") and (s["source"], s["target"]) in clash:
                     s = None
+                # Both directions held: the one along the teaching order stays.
+                if s and (s["source"], s["target"], s["type"]) in backwards:
+                    s, e = None, {**e, "audit": {**(e.get("audit") or {}), "verdict": "BOTH_WAYS"}}
                 (gone if s is None else links).append(e if s is None else s)
                 retyped += s is not None and s["type"] != e["type"]
                 kept += s is not None and s["type"] == e["type"]

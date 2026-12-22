@@ -15,6 +15,9 @@ DECOMPOSITION = "question_decomposition"
 CASE = "question_case"
 QUESTION_LINKS = "question_links"
 CAMPAIGNS = "campaigns"
+# The theme the game shows (one document: company and chapter texts; `themes/`), written
+# with `campaigns` by `scripts/load_campaign.py`. Without it the built-in theme is shown.
+GAME_THEME = "game_theme"
 # The composed game documents (`compose.py`; the game reads them through `CardRepository`).
 GAME_QUESTION = "game_question"
 # Game rounds (`RoundRepository`, expire 30 days after they were last played).

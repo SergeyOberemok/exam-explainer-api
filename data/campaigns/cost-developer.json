@@ -2,51 +2,8 @@
   "domain": "cost",
   "kind": "developer",
   "status": "approved",
-  "title": "A Bill Without Surprises",
-  "goal": "Make the monthly Claude bill something finance can forecast and no longer be surprised by.",
-  "opening": "Copperline's web team is building one shared service that calls Claude from the company's applications. It will run a live shopping assistant, large overnight catalogue jobs and a move to newer models. Finance wants the bill to stop surprising it. Before deciding, the team works through cases from other teams facing the same choices.",
-  "meter": {
-    "name": "Monthly Bill",
-    "levels": [
-      "Low and steady",
-      "Predictable",
-      "Drifting up",
-      "Over forecast",
-      "Wildly off"
-    ]
-  },
-  "acts": [
-    {
-      "title": "Numbers That Do Not Match",
-      "intro": "The team starts with the forecast. In these cases, invoices land far from what teams expected, and nobody can say which workload or which kind of token caused the gap. Copperline is about to forecast its own bill, so it studies why others missed.",
-      "outro": "The team can now tie spend to real usage by workload, model and token category. It can count a request before sending it. Forecasts rest on reported numbers. The spend itself is still high."
-    },
-    {
-      "title": "Slow and Costly Everywhere",
-      "intro": "Now the team looks at cases where spend is high or replies are slow, and people disagree on how to fix it. Easy requests cost as much as hard ones, and nobody wants quality to drop.",
-      "outro": "The team can now fit model, effort and prompt length to each workload. It checks each choice on its own data for quality, speed and cost. Long inputs still go in again and again."
-    },
-    {
-      "title": "Same Input Billed Again",
-      "intro": "In these cases the same long content goes in with every request. Little changes between calls, yet the input line climbs. Some teams also see slow first replies after quiet periods or releases.",
-      "outro": "The team can now keep stable content at the front of each request. It can set how long that content lives and keep settings steady. Rising cache read counts confirm that the reuse works. The overnight work has not been touched yet."
-    },
-    {
-      "title": "The Overnight Pile",
-      "intro": "Some work runs overnight and nobody waits for it. In these cases it still costs a lot. Results also go missing or land on the wrong record, and failed work gets redone.",
-      "outro": "The team can now send bulk work at half price and stack that with reuse of shared input. It matches every result to its source and saves results in time. It retries only what failed. Live users still see replies at once."
-    }
-  ],
-  "bridges": [
-    "Forecasts now rest on real counts and usage by workload. Still, the invoice stays high, and routine requests cost and wait as much as hard ones.",
-    "Each workload now has a model and effort that fit it. But the same long documents and histories still go in full with every request, and input cost keeps climbing.",
-    "Repeated input now costs less. What remains is the overnight work. Nobody waits for it, yet it makes up a large part of the bill."
-  ],
-  "endings": {
-    "good": "The bill comes in close to the forecast. Finance can see which workload drives each line and why. Live traffic stays fast, and the overnight jobs cost far less. Nobody at Copperline waits for the invoice to find out what happened.",
-    "mixed": "The bill is smaller and mostly close to the forecast. A few lines still move without a clear reason. Finance trusts most of the number, not all of it. The team knows which parts still need counting and checking.",
-    "bad": "The bill still surprises finance. The team did learn to count tokens, match models to work, reuse repeated input and track every batch result. It can go through the cases again and rebuild the forecast on those habits."
-  },
+  "goal_brief": "a monthly Claude bill that finance can forecast and is no longer surprised by",
+  "meter_brief": "how well the monthly bill keeps to its forecast",
   "path": [
     {
       "hub": "token-use-and-cost-estimated-instead-of-measured",
@@ -130,18 +87,10 @@
     }
   ],
   "ica": {
-    "draft": {
-      "model_id": "claude-sonnet-5-5",
-      "finish_reason": "stop",
-      "total_tokens": 20959,
-      "attempts": 2
-    },
-    "passages": {
-      "model_id": "claude-sonnet-5-5",
-      "finish_reason": "stop",
-      "total_tokens": 11284,
-      "attempts": 1
-    }
+    "model_id": "claude-sonnet-5-5",
+    "finish_reason": "stop",
+    "total_tokens": 11284,
+    "attempts": 1
   },
   "doors": {
     "6b1e884307f8c470f7a60199": [

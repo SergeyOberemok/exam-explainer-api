@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 
 from claude_exam.api.findings.repository import (
     CampaignRepository,
+    ThemeRepository,
     CapabilityMapRepository,
     KnowledgeRelationRepository,
     ProblemColourRepository,
@@ -109,6 +110,7 @@ class CardFindings:
         capability_map: CapabilityMapRepository | None = None,
         relations: KnowledgeRelationRepository | None = None,
         campaigns: CampaignRepository | None = None,
+        theme: ThemeRepository | None = None,
     ) -> None:
         self.problems = problems
         self.findings = findings
@@ -116,6 +118,11 @@ class CardFindings:
         self.capability_map = capability_map
         self.relations = relations
         self.campaigns = campaigns
+        self.theme = theme
+
+    async def load_theme(self) -> dict | None:
+        """The theme the game shows (`ThemeRepository`), None for the built-in one."""
+        return await self.theme.get() if self.theme is not None else None
 
     async def load_campaign(self, domain: str, kind: str) -> dict | None:
         """The approved campaign of a map domain in one exam (`CampaignRepository`), None

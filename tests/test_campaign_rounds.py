@@ -199,15 +199,15 @@ def test_the_campaign_of_an_unknown_round_is_404(story):
 
 def test_a_campaign_file_is_stored_under_this_databases_ids():
     finished = {
-        "domain": "cost", "kind": "developer", "title": "T", "goal": "G", "opening": "O", "meter": {},
-        "bridges": [], "endings": {}, "status": "approved",
-        "acts": [{"title": "A", "intro": "I", "outro": "X"}],
+        "domain": "cost", "kind": "developer", "status": "approved",
         "path": [{"hub": "h", "question_ids": ["old1", "old2", "old3"]}],
         "hashes": {"old1": "h1", "old2": "h2", "old3": "h3"},
         "doors": {"old1": [{"target": "old2", "type": "NEXT", "answer": None, "line": "l"},
                            {"target": "old3", "type": "LEADS_TO", "answer": None, "line": "m"}], "old2": []},
     }
-    doc, missing = cp.stored(finished, {"h1": "new1", "h3": "new3"})
+    texts = {"title": "T", "goal": "G", "opening": "O", "meter": {}, "bridges": {}, "endings": {},
+             "acts": {"h": {"title": "A", "intro": "I", "outro": "X"}}}
+    doc, missing = cp.stored(finished, texts, {"h1": "new1", "h3": "new3"})
     assert missing == ["old2"]
     assert doc["acts"] == [{"hub": "h", "title": "A", "intro": "I", "outro": "X", "question_ids": ["new1", "new3"]}]
     assert [d["target"] for d in doc["doors"]["new1"]] == ["new3"] and "status" not in doc

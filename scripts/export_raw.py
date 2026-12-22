@@ -43,7 +43,7 @@ from pathlib import Path
 from pydantic import ValidationError
 from pymongo import MongoClient
 
-from claude_exam.api import collections
+from claude_exam.api import collections, themes
 from claude_exam.api.config import database_url
 from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
@@ -67,6 +67,7 @@ from claude_exam.api.scenario_catalog import (
 )
 from claude_exam.api.schemas.game import GameFlow
 from claude_exam.knowledge import link_records
+from claude_exam.knowledge.campaign import with_texts
 from claude_exam.section_map import folder_for_section
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -493,7 +494,15 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
     if relations is not None:
         write_if_changed(out / RELATIONS_FILE, render(relations))
     if not (section or source or limit):  # a part of the bank would leave links out
-        campaigns = list(db[collections.CAMPAIGNS].find())
+        # The vault tells the built-in theme's story, whichever one the game shows, so that
+        # a swap renames no page.
+        told = themes.load_theme().campaigns
+        campaigns = [
+            with_texts(c, told[key].model_dump())
+            if (key := themes.campaign_key(c["domain"], c["kind"])) in told
+            and {a["hub"] for a in c["acts"]} == set(told[key].acts) else c
+            for c in db[collections.CAMPAIGNS].find()
+        ]
         links = link_records.links_of(db[collections.QUESTION_LINKS].find(), campaigns, current)
         if any(links.values()) or (out / QUESTION_LINKS_FILE).exists():
             write_if_changed(out / QUESTION_LINKS_FILE, render(links))

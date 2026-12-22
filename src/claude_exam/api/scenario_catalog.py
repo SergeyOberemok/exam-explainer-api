@@ -24,9 +24,10 @@ back into the story, beat and resolution prompts and outdates that chapter's rec
 **Structure and skin.** A chapter's structure (`ChapterDef`: its key, the marker that
 claims a paragraph or the capability-map domains that place questions, its cast) is kept
 apart from its themed text (`SKIN`: title, district, intro, outro, with `COMPANY` and
-`COMPANY_INTRO`), so the company can be reskinned by replacing the text alone. Keys are
-theme-neutral and never change (story records and round filters name them). A reskin
-outdates the story records that read the changed intros (a story backfill).
+`COMPANY_INTRO`), which is read from the built-in theme's file (`themes/copperline.json`;
+edit the texts there). Keys are theme-neutral and never change (story records and round
+filters name them). The game can show another theme (`themes/`, `CardService.story`); the
+constants here stay the built-in one's, so swapping the theme outdates no step.
 
 **Chapters placed by domain.** A kind whose questions share no paragraph (`kinds.py`:
 developer questions) gets its chapter from the vault's curation instead: the question's
@@ -43,6 +44,7 @@ from typing import NamedTuple
 
 from claude_exam.api.kinds import has_chapters
 from claude_exam.api.text import squash
+from claude_exam.api.themes import DEFAULT, load_theme
 
 
 class ScenarioDef(NamedTuple):
@@ -90,13 +92,9 @@ class StageDef(NamedTuple):
     description: str
 
 
-COMPANY = "Copperline"
-COMPANY_INTRO = (
-    "Copperline sells home goods online and runs on a billing system older than most of "
-    "its engineers. You are its first Claude architect. Its teams are waiting for you, "
-    "each with a system to build on Claude, and each will bring you its decisions and "
-    "its incidents."
-)
+_THEME = load_theme(DEFAULT)
+COMPANY = _THEME.company
+COMPANY_INTRO = _THEME.intro
 
 # The structure, in play order: first the chapters that claim a scenario paragraph
 # (architect questions), then those placed by capability-map domain (developer
@@ -115,100 +113,9 @@ CHAPTERS: tuple[ChapterDef, ...] = (
     ChapterDef("dev-setup", domains=("cc", "ci")),
 )
 
-# The skin: each chapter's themed text, by key.
+# The skin: each chapter's themed text, by key (the built-in theme's).
 SKIN: dict[str, ChapterText] = {
-    "dev-tools": ChapterText(
-        "Know the Legacy", "The Archive",
-        "The platform team wants an agent that helps engineers explore the legacy billing "
-        "code, generate boilerplate and automate chores, using the built-in tools and MCP "
-        "servers. Nobody fully understands that code any more. Start here.",
-        "Engineers now ask the agent before they ask each other, and the billing code "
-        "has a map.",
-    ),
-    "support": ChapterText(
-        "The Front Desk", "Front Desk",
-        "The support team wants an agent that resolves returns, billing disputes and "
-        "account issues on first contact, using get_customer, lookup_order, "
-        "process_refund and escalate_to_human, and that hands over to a person when it "
-        "should. The target is 80% resolved at first contact.",
-        "The agent closes most cases alone, and the people behind it get cases they can "
-        "act on.",
-    ),
-    "pipeline": ChapterText(
-        "Guard the Pipeline", "The Pipeline",
-        "The delivery team wants Claude Code in CI/CD: reviewing pull requests, "
-        "generating tests and commenting where it matters, without burying developers in "
-        "false positives.",
-        "Reviews arrive before the coffee does, and developers read them.",
-    ),
-    "research": ChapterText(
-        "The Research Desk", "Research Desk",
-        "The strategy team wants a research system: a coordinator that delegates to "
-        "subagents for web search, document analysis, synthesis and report writing, and "
-        "produces reports whose every claim has a source.",
-        "Leadership reads the reports and, more to the point, trusts the citations.",
-    ),
-    "workflow": ChapterText(
-        "Set Up the Workbench", "The Workshop",
-        "The application team wants Claude Code in its daily work: writing and "
-        "refactoring code, debugging and documentation, with shared slash commands, "
-        "CLAUDE.md files and a clear sense of when to plan first and when to just do it.",
-        "A new engineer gets the team's conventions with the first pull, and big changes "
-        "start with a plan.",
-    ),
-    "extraction": ChapterText(
-        "Read the Paperwork", "The Records Room",
-        "The finance team wants a system that pulls invoices, contracts and forms into "
-        "structured records, checks every record against a JSON schema, and hands clean "
-        "data to the billing system without hand fixes.",
-        "Invoices file themselves, and the records that reach billing are ones nobody has "
-        "to check twice.",
-    ),
-    "dev-api": ChapterText(
-        "Run the Engine Room", "The Engine Room",
-        "The web team wants one shared service that calls Claude directly from "
-        "Copperline's applications: a live shopping assistant, large overnight catalogue "
-        "jobs and a move to newer models. Replies must feel quick, failures must be "
-        "traceable, and finance wants a bill that stops surprising it.",
-        "The shopping assistant answers fast, the overnight jobs cost less, and when a "
-        "request fails, the team can find it and say why.",
-    ),
-    "dev-release": ChapterText(
-        "Prove It Before Launch", "The Test Bench",
-        "The quality team wants a release process for everything Copperline builds on "
-        "Claude: prompts, evaluations, and services whose output other systems read. "
-        "Teams keep asking whether their work is ready to ship, and so far the answer has "
-        "been that it looked fine.",
-        "Teams ship with evidence in hand and a way back ready, and the code downstream "
-        "reads what Claude sends.",
-    ),
-    "dev-agents": ChapterText(
-        "Mind the Back Office", "The Warehouse",
-        "The operations team wants an agent that works through long jobs on its own: "
-        "reconciling orders against stock, chasing carriers, preparing forecasts and "
-        "reports. It uses tools into inventory, shipping and billing, and subagents for "
-        "the heavy reading. Some jobs run for hours, and some are picked up days later.",
-        "Long jobs finish, resume and hand over without losing their thread, and the "
-        "agent reaches only for what the job needs.",
-    ),
-    "dev-guardrails": ChapterText(
-        "Fit the Locks", "The Vault",
-        "The security and integrations team wants a shared layer that connects Claude "
-        "agents to Copperline's payments, orders and customer data, one that many teams "
-        "can reuse. Card numbers, refunds and customer records all pass through it, and "
-        "the auditors are already asking questions.",
-        "Agents reach only what they need, the rules hold on every call, and nobody "
-        "relies on a prompt to keep a secret.",
-    ),
-    "dev-setup": ChapterText(
-        "Write the House Rules", "The Rulebook",
-        "The developer experience team wants Claude Code configured the same way across "
-        "twenty teams: shared conventions, skills for repeat chores, room for personal "
-        "preferences, and unattended runs in CI. Every team has its own habits, and none "
-        "of them agree.",
-        "Every team starts from the same setup, personal tweaks stay personal, and the "
-        "unattended runs finish without anyone watching.",
-    ),
+    key: ChapterText(t.title, t.district, t.intro, t.outro) for key, t in _THEME.chapters.items()
 }
 
 SCENARIOS: tuple[ScenarioDef, ...] = tuple(

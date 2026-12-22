@@ -23,7 +23,7 @@ from collections.abc import Callable
 from pydantic import BaseModel
 
 from claude_exam.api.errors import ApiError
-from claude_exam.api.llm.errors import LlmBadReply, LlmCutOff, ReplyRejected
+from claude_exam.api.llm.errors import LlmBadReply, LlmCutOff, LlmNotJson, ReplyRejected
 from claude_exam.api.llm.json_reply import extract_json
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ChatRequest
@@ -130,6 +130,16 @@ def repair_note(previous: dict, errors: list[str]) -> str:
     )
 
 
+def json_note(reply: str, error: str) -> str:
+    """What the model gets after a reply that is no JSON: without it, it often makes the
+    same slip again (a quoted name inside a text, its quotes not escaped)."""
+    return (
+        f"\n\nYOUR PREVIOUS REPLY:\n{reply}\n\n"
+        f"IT IS NOT VALID JSON ({error}). Reply with the same JSON object, valid this time. "
+        "Inside a text, use single quotes around names, never double quotes."
+    )
+
+
 async def ask_validated(
     llm: InterrogationService,
     model_id: str,
@@ -149,7 +159,8 @@ async def ask_validated(
     may not be there), then `validate` on the result: an empty list accepts the reply; a
     non-empty one (sentences the model can act on) sends it back with them, up to
     `max_attempts` replies in all, after which this raises `ReplyRejected` (502) with the
-    last faults. `validate` may itself raise (a reply of the wrong shape is not worth
+    last faults. A reply that is no JSON object is sent back too (`json_note`), and raises
+    `LlmNotJson` when it is the last one. `validate` may itself raise (a reply of the wrong shape is not worth
     repairing). The returned metadata counts the tokens of all attempts. `label` names
     the question in the log. The transformed reply is what is returned and what a repair
     note shows, so the model is never asked to fix what the code already removed.
@@ -157,16 +168,23 @@ async def ask_validated(
     errors: list[str] = []
     parsed: dict = {}
     tokens = 0
+    note = ""
     for attempt in range(1, max_attempts + 1):
-        parsed, meta = await ask_json(
-            llm,
-            model_id,
-            user + (repair_note(parsed, errors) if errors else ""),
-            system=system,
-            what=what,
-            max_tokens=max_tokens,
-            schema=schema,
-        )
+        try:
+            parsed, meta = await ask_json(
+                llm,
+                model_id,
+                user + note,
+                system=system,
+                what=what,
+                max_tokens=max_tokens,
+                schema=schema,
+            )
+        except LlmNotJson as exc:
+            if attempt == max_attempts:
+                raise
+            note = json_note(exc.reply or "", str(exc.__cause__ or "no object found"))
+            continue
         tokens += meta.total_tokens
         if transform is not None:
             parsed = transform(parsed)
@@ -175,6 +193,7 @@ async def ask_validated(
             meta.total_tokens = tokens
             meta.attempts = attempt
             return parsed, meta
+        note = repair_note(parsed, errors)
         logger.info(
             "%s of %s rejected by its gate on reply %d of %d: %s",
             what,

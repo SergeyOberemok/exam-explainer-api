@@ -239,3 +239,10 @@ def test_a_smaller_selection_keeps_the_replies_about_questions_outside_it(monkey
     assert [r["round"] for r in asyncio.run(linker.current())] == [1]
     # Only the links inside the selection are reported.
     assert [(e["source"], e["target"]) for e in asyncio.run(linker.edges())] == [("a", "b")]
+
+
+def test_of_two_links_that_lead_both_ways_the_one_against_the_teaching_order_goes():
+    both = [edge("b", "a", "DEEPENS"), edge("a", "b", "DEEPENS"), edge("a", "c"), edge("c", "b", "CONTRASTS_WITH")]
+    assert ql.against_order(both, ["a", "b", "c"]) == {("b", "a", "DEEPENS")}
+    assert ql.against_order(both, ["b", "a", "c"]) == {("a", "b", "DEEPENS")}
+    assert ql.against_order(both[1:], ["b", "a"]) == set()

@@ -55,6 +55,11 @@ class LlmBadReply(LlmError):
     detail = "the model reply could not be used"
 
 
+class LlmNotJson(LlmBadReply):
+    """A finished reply that cannot be parsed as a JSON object: `ask_validated` sends it
+    back with the parser's complaint."""
+
+
 class LlmCutOff(LlmBadReply):
     """The reply was cut off at the token limit (`finish_reason` "length"): asking again
     with the same limit repeats it, so a job does not retry. Same status and code as

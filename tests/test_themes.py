@@ -179,6 +179,9 @@ def test_a_faulty_or_unapproved_theme_writes_nothing():
     unread = cafe({"x-dev": ["a", "b"]})
     unread.status = "proposed"
     assert "not approved" in lc.load(db, unread, {"x-dev": small_campaign()})[0]
+    # The vault names a campaign's page by its title.
+    twice = {k: {**small_campaign(), "kind": k[2:]} for k in ("x-dev", "x-arch")}
+    assert lc.load(db, cafe({k: ["a", "b"] for k in twice}), twice) == ["x-dev and x-arch have the same title"]
     unread = cafe({"x-dev": ["a", "b"]})
     unread.campaigns["x-dev"].short.status = "proposed"
     assert lc.load(db, unread, {"x-dev": small_campaign()}) == ["x-dev: its short texts are not approved"]

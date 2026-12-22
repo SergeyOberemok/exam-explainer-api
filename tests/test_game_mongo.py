@@ -15,6 +15,7 @@ import pytest
 from bson import ObjectId
 from pymongo import AsyncMongoClient
 
+from claude_exam.api import collections
 from claude_exam.api.game import card_service, errors, repository
 from claude_exam.api.game.card_repository import CardRepository
 from claude_exam.api.game.card_service import CardService
@@ -117,7 +118,7 @@ async def test_multi_select_picks_are_conditional_on_the_picks_before(db):
         RoundRepository(db["game_rounds"]),
         QuestionRepository(db["examination"]),
     )
-    rid = ObjectId((await svc.create_round(10, "", "")).round_id)
+    rid = ObjectId((await svc.create_round(10, "", "any")).round_id)
 
     first = await svc.answer(rid, qid, 3)
     assert (first.scored, first.is_correct, first.correct_indices) == (False, True, [])

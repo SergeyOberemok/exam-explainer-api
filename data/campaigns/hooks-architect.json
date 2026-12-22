@@ -1,0 +1,496 @@
+{
+  "domain": "hooks",
+  "kind": "architect",
+  "status": "approved",
+  "goal_brief": "Make the refund and data rules hold on every request",
+  "meter_brief": "how reliably the rules hold",
+  "path": [
+    {
+      "hub": "data-has-to-be-corrected-on-its-way-in-or-out-of-a-tool",
+      "question_ids": [
+        "6b0da10b0812eafe54e025c5",
+        "6b13edc649144dd929f95e0c",
+        "6b0da10b0812eafe54e025eb",
+        "6b129afc55aaf8c7ed8e5130",
+        "6b129afc55aaf8c7ed8e513c",
+        "6b13edc649144dd929f95df5"
+      ]
+    },
+    {
+      "hub": "a-rule-the-prompt-asks-for-is-skipped-in-a-few-percent-of-runs",
+      "hubs": [
+        "a-rule-the-prompt-asks-for-is-skipped-in-a-few-percent-of-runs",
+        "a-hook-or-permission-rule-that-does-not-apply-when-it-should"
+      ],
+      "question_ids": [
+        "6b14020a46f82fd1330e7dac",
+        "6b140b9946f82fd1330e7dd5",
+        "6b140b9946f82fd1330e7ddd",
+        "6b13e3c349144dd929f95d9f",
+        "6b140b9946f82fd1330e7dd1",
+        "6b14020a46f82fd1330e7db4",
+        "6b0da10b0812eafe54e025e6",
+        "6b129afc55aaf8c7ed8e512b",
+        "6b13edc649144dd929f95df3",
+        "6b129afc55aaf8c7ed8e5134",
+        "6b13e3c349144dd929f95db2",
+        "6b14020a46f82fd1330e7db5",
+        "6b13e3c349144dd929f95db4",
+        "6b0da10b0812eafe54e025c7",
+        "6b13edc649144dd929f95df8"
+      ]
+    }
+  ],
+  "ica": {
+    "model_id": "claude-sonnet-5-5",
+    "finish_reason": "stop",
+    "total_tokens": 8002,
+    "attempts": 2
+  },
+  "doors": {
+    "6b0da10b0812eafe54e025c5": [
+      {
+        "target": "6b13edc649144dd929f95e0c",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A reviewer on a research team opens the generated reports and finds dates that are wrong or contradict one another from section to section."
+      }
+    ],
+    "6b13edc649144dd929f95e0c": [
+      {
+        "target": "6b0da10b0812eafe54e025eb",
+        "type": "NEXT",
+        "answer": null,
+        "line": "On a support team's refund agent, engineers watch a batch of refund calls get rejected because order and customer identifiers are missing."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dac",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "The team now has a hook that fixes results. Elsewhere, a spending limit check sits in a similar hook, yet over-limit refunds still go through."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e513c",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Another team's conversion code runs on every tool call, yet the model still gets raw timestamps and numeric codes."
+      },
+      {
+        "target": "6b13edc649144dd929f95df3",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Dates arrive in one format. Next, an agent still breaks a written rule now and then, and the team wants that never to happen."
+      }
+    ],
+    "6b0da10b0812eafe54e025eb": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5130",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A developer reads a coding agent's transcript and spots the full raw test-runner output sitting in the model's context beside a short summary."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dac",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Refund inputs now arrive intact. The team next tries to hold refunds to a cap with a hook, but over-cap refunds still complete and the money has already moved."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5130": [
+      {
+        "target": "6b129afc55aaf8c7ed8e513c",
+        "type": "NEXT",
+        "answer": null,
+        "line": "In a customer-service agent's logs, a developer finds the model working from raw Unix timestamps and numeric status codes despite the conversion code running."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e513c",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "A fix that arrives after the agent has moved on changes nothing the model reads. Another team's cleanup code runs, yet the model still works from raw values."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dac",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Now the team has a hook that shapes what the model reads. Next, a different check meant to cap refunds sits on a tool, yet over-cap refunds still go through."
+      },
+      {
+        "target": "6b13edc649144dd929f95df5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now controls what the model reads from one tool. Next, an agent gets results from several tools, each in its own format, and needs one consistent view."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e513c": [
+      {
+        "target": "6b13edc649144dd929f95df5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Cleaning up two tools worked. Now several more tools join, each returning results in its own shape, and the team wants the model to see one consistent format."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5130",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "The team now has readable values reaching the model. Next, a hook meant to shrink test output to a short summary still leaves the model reading the entire raw output."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dac",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The model now reads clean dates and names. Elsewhere, a refund rule runs in the logs, yet over-limit refunds still go through."
+      }
+    ],
+    "6b13edc649144dd929f95df5": [
+      {
+        "target": "6b14020a46f82fd1330e7dac",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here a hook reshapes what the model reads; next, a hook meant to cap refunds still lets oversized ones go through."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5130",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "A hook that only attaches a note leaves the original output in front of the model. Next, a test runner's long output still reaches the model in full."
+      }
+    ],
+    "6b14020a46f82fd1330e7dac": [
+      {
+        "target": "6b140b9946f82fd1330e7dd5",
+        "type": "NEXT",
+        "answer": null,
+        "line": "At a support organization's policy meeting, one rule sets a firm refund limit while another expresses a preference for trying to resolve cases first."
+      },
+      {
+        "target": "6b13e3c349144dd929f95d9f",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Over-cap refunds now stop before they run. The team adds more checks on the same call, and none may let a large refund through."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5134",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "The cap is now enforced in code. Elsewhere, a rule that exists only in the instructions still gets skipped in a few sessions, and the audit demands it never happen."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7ddd",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "A check that runs beside the agent lets the refund finish anyway. A new rule now needs refunds above a set amount stopped and handed to a person."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025c5",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "A check after the tool finishes can't stop the call. Now another job's tools return mixed date formats and findings come out misordered."
+      },
+      {
+        "target": "6b13edc649144dd929f95e0c",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now knows a check placed after the call can't stop it. Next, a research team's reports show wrong, inconsistent dates from tool results."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025c7",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "One rule is now blocked before the call runs. A coordinator has a similar gap: in some runs a step starts too early and reports ship without citations."
+      }
+    ],
+    "6b140b9946f82fd1330e7dd5": [
+      {
+        "target": "6b140b9946f82fd1330e7ddd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has chosen to block over-limit refunds in code. Now they need a rule that stops only the big refunds and sends them to a person."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dac",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "If a limit check only reported after the fact, the money would already be gone. Another team sees refunds above their cap still completing."
+      },
+      {
+        "target": "6b13e3c349144dd929f95db4",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Relying on instructions alone would let the odd over-limit refund slip through. Another team has the rule in every prompt, yet audits still catch breaches."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dd1",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The hard cap is now enforced and the softer preference stays in words. Next is a refund rule that has an exception tied to what the customer says."
+      }
+    ],
+    "6b140b9946f82fd1330e7ddd": [
+      {
+        "target": "6b13e3c349144dd929f95d9f",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Large refunds are now blocked. The team wants audit records and promotional approvals added next, and they must make sure no new rule lets an over-limit refund through."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dac",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Another team sees refunds above their cap still completing. Their logs show the money had already moved by the time the limit check ran."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5134",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "A written rule usually holds, but not every time. An audit now finds a few refunds that ran with no customer lookup, and compliance wants none."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025e6",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Blocking by amount only looks at one call. Now the team needs one step to happen before another, and a skipped step caused real damage."
+      }
+    ],
+    "6b13e3c349144dd929f95d9f": [
+      {
+        "target": "6b140b9946f82fd1330e7dd1",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A team drafts the written policy for its support agent: offer a replacement before refunding, unless the customer explicitly insists on a refund."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dac",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Now picture a cap check that exists but is wired so refunds above the limit still complete, and the logs show the check ran too late."
+      },
+      {
+        "target": "6b13edc649144dd929f95df3",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "A rule written only in the prompt looks fine until logs show the agent breaking it now and then, and the team needs a guarantee."
+      }
+    ],
+    "6b140b9946f82fd1330e7dd1": [
+      {
+        "target": "6b14020a46f82fd1330e7db4",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team kept a context-dependent policy in the prompt, and that fit it. Now a strict order-of-steps rule, written the same way, gets skipped in some runs."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dac",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Reporting a problem after the refund is done leaves the money gone. Next, the team has a refund limit check running, yet oversized refunds still complete."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dd5",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The replacement rule bends with what the customer says. Next, the team has one refund rule that must never bend, beside a softer habit."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5134",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The replacement rule can bend with context. Now another prompt rule gets skipped in a few sessions, and compliance wants it never skipped."
+      }
+    ],
+    "6b14020a46f82fd1330e7db4": [
+      {
+        "target": "6b0da10b0812eafe54e025e6",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has the order enforced on every run. Elsewhere, an agent applies a schema change without the safety check first, and one run does real damage."
+      },
+      {
+        "target": "6b13edc649144dd929f95df8",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The rule is now enforced outside the prompt. Another team already has such a check running, yet some commands it should stop still get through."
+      },
+      {
+        "target": "6b13e3c349144dd929f95db4",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The ordering rule now holds on every run. Next, a ban on certain websites still gets broken in a few research runs."
+      }
+    ],
+    "6b0da10b0812eafe54e025e6": [
+      {
+        "target": "6b129afc55aaf8c7ed8e512b",
+        "type": "NEXT",
+        "answer": null,
+        "line": "On a platform team, engineers trying to run a migration against staging through their agent find every attempt refused, just like production."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e512b",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "The team's code check stands in front of a tool call. Here a similar check stops every call, harmless ones too, and engineers can't run anything."
+      },
+      {
+        "target": "6b13edc649144dd929f95df8",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has a code check standing in front of the risky step, but an audit finds forbidden actions still going through in some unattended runs."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5134",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has a required step enforced before a risky action. Elsewhere, an audit finds money moving without the prior check, and compliance wants that to never happen."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e512b": [
+      {
+        "target": "6b13edc649144dd929f95df3",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Reviewing logs after automated refactors, a team lead sees the agent occasionally edited files in the migrations directory despite the prohibition, and wants certainty."
+      },
+      {
+        "target": "6b13edc649144dd929f95df3",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "A rule the model is only told can still be skipped. Another team has such a rule about protecting certain files, yet logs show those files changing."
+      }
+    ],
+    "6b13edc649144dd929f95df3": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5134",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Blocking a forbidden target is settled. Now a rule about doing one step before another is skipped in a few sessions, and compliance wants zero."
+      },
+      {
+        "target": "6b13edc649144dd929f95df8",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now blocks those edits in code. An audit of unattended runs then finds commands the safeguard should have stopped went through anyway."
+      },
+      {
+        "target": "6b13e3c349144dd929f95db4",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Protected files are now safe; next, a research job must avoid certain sites by contract, yet audits still find a few visits there."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5134": [
+      {
+        "target": "6b13e3c349144dd929f95db2",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The refund step is now locked behind its prerequisite. In another system, a coordinator sometimes starts a step before the work it depends on returns, and reports ship incomplete."
+      },
+      {
+        "target": "6b13edc649144dd929f95df8",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Refunds now rest on one guard in code. In unattended runs, the team finds calls it should have stopped went through."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dd1",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Unverified refunds are now blocked outright. Another refund rule has an exception for insistent customers, and the team must choose how to enforce it."
+      }
+    ],
+    "6b13e3c349144dd929f95db2": [
+      {
+        "target": "6b14020a46f82fd1330e7db5",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Engineers running an unattended multi-agent system ask for a complete record of each subagent the main agent starts and when it finishes."
+      },
+      {
+        "target": "6b13edc649144dd929f95df8",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now enforces the rule in code, not in the prompt. On unattended runs, an audit shows some calls that should have been stopped still went through."
+      }
+    ],
+    "6b14020a46f82fd1330e7db5": [
+      {
+        "target": "6b13e3c349144dd929f95db4",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now see every delegation as it happens. Elsewhere, a team needs more than a record: a licensing rule is still broken in about 3% of runs."
+      },
+      {
+        "target": "6b13edc649144dd929f95df8",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team logs every delegation in code, but code can break too. Next, a guard script crashed and the actions it guarded ran anyway."
+      }
+    ],
+    "6b13e3c349144dd929f95db4": [
+      {
+        "target": "6b0da10b0812eafe54e025c7",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now forbid a call outright. Next, a coordinator launches work in the wrong order, and reports come out with missing citations."
+      },
+      {
+        "target": "6b13edc649144dd929f95df8",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The restricted-domain check now runs as code, but audits of unattended runs show forbidden actions still going through when the check itself breaks."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dd1",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "A hard ban belongs in code. Now the team has a refund policy with an exception that turns on what the customer says."
+      }
+    ],
+    "6b0da10b0812eafe54e025c7": [
+      {
+        "target": "6b13edc649144dd929f95df8",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now relies on a check that runs before each action. Another audit finds runs where the check misfired and the blocked actions still went through."
+      },
+      {
+        "target": "6b13e3c349144dd929f95db2",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Writing the order down and hoping it holds would leave some reports still going out incomplete. Another team has that rule in place and still sees it broken."
+      }
+    ],
+    "6b13edc649144dd929f95df8": [
+      {
+        "target": "6b13edc649144dd929f95df3",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Relying on the model to refuse only works most of the time. Next, a team with a written rule sees it broken now and then and wants a guarantee."
+      }
+    ]
+  },
+  "hashes": {
+    "6b13edc649144dd929f95df8": "600ce4fb47de194d",
+    "6b0da10b0812eafe54e025e6": "8206f9183e71b9aa",
+    "6b0da10b0812eafe54e025c7": "225b8d56a6d89dd4",
+    "6b13e3c349144dd929f95db2": "11b739d7031538a0",
+    "6b129afc55aaf8c7ed8e5134": "20173cfa39449941",
+    "6b129afc55aaf8c7ed8e512b": "1c3668353842cd32",
+    "6b13e3c349144dd929f95db4": "80e14ec7ddfa9fb4",
+    "6b13edc649144dd929f95df3": "b5d8ba68234975a0",
+    "6b13e3c349144dd929f95d9f": "c7d543939bee1f79",
+    "6b14020a46f82fd1330e7dac": "df8b53eca4c0e14e",
+    "6b140b9946f82fd1330e7ddd": "a08d9992d7010ae3",
+    "6b140b9946f82fd1330e7dd5": "820bd3f40f0effb5",
+    "6b140b9946f82fd1330e7dd1": "fb5add7cc0c04528",
+    "6b14020a46f82fd1330e7db4": "b831af67e91e6ca4",
+    "6b14020a46f82fd1330e7db5": "3f7a5db5e3cb5f96",
+    "6b0da10b0812eafe54e025c5": "407f67bc32e3e355",
+    "6b13edc649144dd929f95e0c": "66c4a2da3d7044fb",
+    "6b13edc649144dd929f95df5": "67903ad169de9bba",
+    "6b0da10b0812eafe54e025eb": "6fe5be42c634b68e",
+    "6b129afc55aaf8c7ed8e5130": "5de10a3f1d8a55a1",
+    "6b129afc55aaf8c7ed8e513c": "db63ed3ff0c72ae2"
+  },
+  "joins": {}
+}

@@ -1,0 +1,298 @@
+{
+  "domain": "prompts",
+  "kind": "architect",
+  "status": "approved",
+  "goal_brief": "Have two reviewers reach the same verdict from the same instructions",
+  "meter_brief": "how consistent the verdicts are",
+  "path": [
+    {
+      "hub": "code-written-to-pass-the-tests-instead-of-to-work",
+      "hubs": [
+        "code-written-to-pass-the-tests-instead-of-to-work",
+        "new-tests-repeat-what-the-suite-already-covers"
+      ],
+      "question_ids": [
+        "6b13e3c349144dd929f95da9",
+        "6b13edc649144dd929f95de0",
+        "6b14020a46f82fd1330e7dc6",
+        "6b14020a46f82fd1330e7dce",
+        "6b129afc55aaf8c7ed8e510e",
+        "6b140b9946f82fd1330e7e0b"
+      ]
+    },
+    {
+      "hub": "judgement-calls-left-vague",
+      "question_ids": [
+        "6b129afc55aaf8c7ed8e511c",
+        "6b129afc55aaf8c7ed8e511a",
+        "6b129afc55aaf8c7ed8e5116",
+        "6b129afc55aaf8c7ed8e5122",
+        "6b140b9946f82fd1330e7deb",
+        "6b0da10b0812eafe54e025d2",
+        "6b13edc649144dd929f95dd9",
+        "6b14020a46f82fd1330e7d97",
+        "6b14020a46f82fd1330e7d9e"
+      ]
+    }
+  ],
+  "ica": {
+    "model_id": "claude-sonnet-5-5",
+    "finish_reason": "stop",
+    "total_tokens": 2513,
+    "attempts": 1
+  },
+  "doors": {
+    "6b13e3c349144dd929f95da9": [
+      {
+        "target": "6b13edc649144dd929f95de0",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A developer opens the date-normalization function the coding agent produced, which handles the supplied cases but breaks on other valid date formats."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dce",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has the samples running as checks. Next, one of those checks fails, then the whole suite goes green, yet nulls are still mishandled in practice."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dc6",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has a general rule that the samples only check. Next, a full failing suite is handed over to turn green, and the diff looks suspicious."
+      }
+    ],
+    "6b13edc649144dd929f95de0": [
+      {
+        "target": "6b14020a46f82fd1330e7dc6",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The date function now works beyond its sample cases. Another team gives the model a full failing test suite, lets it loop until all pass, and the diff looks suspicious."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5116",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has examples the model no longer copies as the whole job. Another team's reviewer has labeled examples and gives uneven verdicts on new variants."
+      }
+    ],
+    "6b14020a46f82fd1330e7dc6": [
+      {
+        "target": "6b14020a46f82fd1330e7dce",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has a general solution checked by tests. Next, one test fails, the suite suddenly goes green, and the script still mishandles nulls."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e511c",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "The team asks a reviewer to speak up only when it is very sure. Developers still get a stream of comments on things the team accepts."
+      }
+    ],
+    "6b14020a46f82fd1330e7dce": [
+      {
+        "target": "6b129afc55aaf8c7ed8e510e",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Scanning a freshly generated batch of payment-module unit tests, a developer notices several cases that cover the same scenarios as the existing spec file."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e510e": [
+      {
+        "target": "6b140b9946f82fd1330e7e0b",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The developer's request now avoids repeats, but the team's nightly job still writes tests that repeat covered cases and don't look like the team's own."
+      }
+    ],
+    "6b140b9946f82fd1330e7e0b": [
+      {
+        "target": "6b129afc55aaf8c7ed8e511c",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Trusting the model's own sureness leaves the same bad output. A reviewer elsewhere is just as sure, yet developers stop reading its comments."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e511c": [
+      {
+        "target": "6b129afc55aaf8c7ed8e511a",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The reviewer now reports only chosen kinds of findings, but the numbers show some kinds are wrong half the time and developers merge without reading anything."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d9e",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Once findings are ranked by importance, the same label starts landing on very different problems, and the job cannot trust it to decide what needs a person."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d97",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Clear report-or-skip rules fixed the review. Now an extraction job tells the model to skip what it is unsure about, and identical documents give different fields each run."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e511a": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5116",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The noisy categories are off and trust is returning, but they must return. Another team's examples work on near copies, not new variants."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e511c",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Tagging noisy findings with a note would leave them on the page, still ignored. Another team told to report only what it is sure of still gets unwanted style comments."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025d2",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Asking for stricter judgment would leave the same wrong findings in place and trust still falling. Another team's reviewer, told to flag only important issues, still floods developers with noise."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5116": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5122",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The examples now carry reasons, but look-alike cases remain. Next, a reviewer taught to accept one handler idiom starts staying silent on real dropped errors too."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e511c",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Another review prompt asks for only very certain findings, yet developers still get comments on style matters, and they start tuning the reviewer out."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025d2",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's reviewer now has reasons behind its verdicts. Next, developers drown in trivial comments and begin ignoring even the real bug reports."
+      },
+      {
+        "target": "6b13edc649144dd929f95de0",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The reviewer now judges new handlers sensibly. Another team's few examples also mislead the model, and its output works only on the cases it was shown."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5122": [
+      {
+        "target": "6b140b9946f82fd1330e7deb",
+        "type": "NEXT",
+        "answer": null,
+        "line": "At the review desk, reviewers watch clean invoices land in the flagged queue while plainly unreadable documents slip through without any flag."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e511c",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Putting a score next to each finding wouldn't change which problems get raised. Another team tried that kind of number, and developers still got buried in comments they stopped reading."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5116",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's examples now mark where the line falls. Another team's examples give verdicts on exception handlers, yet new variants still get uneven judgments."
+      },
+      {
+        "target": "6b13e3c349144dd929f95da9",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "There, a few examples got stretched far beyond what the team meant. Now a developer gives three sample rows, and the returned fix covers only those rows."
+      }
+    ],
+    "6b140b9946f82fd1330e7deb": [
+      {
+        "target": "6b0da10b0812eafe54e025d2",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "With routing now following clear conditions, the team meets a reviewer whose comments pile up on trivia until developers ignore even the real bug reports."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e511c",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "The team now has flags that follow a stated test. Elsewhere, a reviewer is told to report only what it is very sure of, and developers still drown in comments."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d9e",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Flags now follow a checkable test. Next, each finding gets a severity label that decides review or auto-accept, and unlike problems keep getting the same label."
+      }
+    ],
+    "6b0da10b0812eafe54e025d2": [
+      {
+        "target": "6b13edc649144dd929f95dd9",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The reviewer now has clearer rules, but the numbers show one kind of finding is often wrong, and developers have started dismissing everything it posts."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e511c",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Another team told their reviewer to report only what it is very sure of, yet comments on style keep arriving and developers tune out."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d97",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Now take a team's invoice extraction job: on identical documents, some ambiguous fields show up in one run and vanish in the next."
+      }
+    ],
+    "6b13edc649144dd929f95dd9": [
+      {
+        "target": "6b14020a46f82fd1330e7d97",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Across repeated extraction runs over identical invoices, the team sees ambiguous fields appear in one run and vanish in the next."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e511c",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Leaning on the reviewer's own sense of certainty to filter findings would keep the noise coming. Here the prompt asks for near-certainty, yet developers still get comments they ignore."
+      }
+    ],
+    "6b14020a46f82fd1330e7d97": [
+      {
+        "target": "6b14020a46f82fd1330e7d9e",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Extraction is now steady, but validation findings get severity labels that treat real arithmetic errors and harmless formatting differences alike, so routing to review is unreliable."
+      }
+    ],
+    "6b14020a46f82fd1330e7d9e": [
+      {
+        "target": "6b129afc55aaf8c7ed8e511c",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Asking the model how sure it feels doesn't settle where the line falls. Another team set a certainty cutoff, and developers still get a stream of unwanted comments."
+      }
+    ]
+  },
+  "hashes": {
+    "6b0da10b0812eafe54e025d2": "0662414b55ddf619",
+    "6b129afc55aaf8c7ed8e511c": "168373bffff0d795",
+    "6b129afc55aaf8c7ed8e511a": "ad3d0f72dba357cd",
+    "6b13edc649144dd929f95dd9": "f0f0c8894bbdd074",
+    "6b129afc55aaf8c7ed8e5116": "9773c8e64b990709",
+    "6b129afc55aaf8c7ed8e5122": "76f13c2a67989f7c",
+    "6b14020a46f82fd1330e7d97": "1dd15d109e7cde0d",
+    "6b140b9946f82fd1330e7deb": "388a61b0ff30a6f9",
+    "6b14020a46f82fd1330e7d9e": "a32cb8770e5af8cc",
+    "6b13e3c349144dd929f95da9": "0fb2b8ac918d2453",
+    "6b13edc649144dd929f95de0": "9806c52cef104805",
+    "6b14020a46f82fd1330e7dc6": "48da4be3a09b2749",
+    "6b14020a46f82fd1330e7dce": "030cdf098936676e",
+    "6b129afc55aaf8c7ed8e510e": "720355df2cfb93e2",
+    "6b140b9946f82fd1330e7e0b": "752255006e924156"
+  },
+  "joins": {}
+}

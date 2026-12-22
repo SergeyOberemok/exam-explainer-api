@@ -29,6 +29,7 @@ import networkx as nx
 from pydantic import BaseModel, ValidationError
 
 from claude_exam.api.game.domain import correct_indices
+from claude_exam.api.kinds import has_chapters
 from claude_exam.api.pipeline.case import setting_names
 from claude_exam.api.pipeline.decompose import invented_numbers
 from claude_exam.api.pipeline.leaks import answer_only, answer_words, leak, points_at_correct
@@ -367,10 +368,11 @@ def links_of_reply(parsed: dict, q: LinkQuestion, asked: list[str], direction: s
 
 def same_case_links(questions: list[LinkQuestion]) -> list[dict]:
     """The questions that share a scenario paragraph, each linked to the next in the
-    order given (their teaching order)."""
+    order given (their teaching order). Not where the paragraph is the question's chapter
+    (architect questions): dozens share it, so it joins nothing and would hide the gaps."""
     groups: dict[str, list[LinkQuestion]] = {}
     for q in questions:
-        if q.paragraph:
+        if q.paragraph and not has_chapters(q.doc):
             groups.setdefault(normalize(q.paragraph), []).append(q)
     return [
         {"source": a.id, "target": b.id, "type": SAME_CASE, "answer": None,

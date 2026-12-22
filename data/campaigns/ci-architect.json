@@ -1,0 +1,167 @@
+{
+  "domain": "ci",
+  "kind": "architect",
+  "status": "approved",
+  "goal_brief": "Give every pull request a review that developers act on",
+  "meter_brief": "how much developers heed the review",
+  "path": [
+    {
+      "hub": "running-claude-code-headless-in-ci",
+      "question_ids": [
+        "6b0da10b0812eafe54e025ea",
+        "6b140b9946f82fd1330e7e0a",
+        "6b13e3c349144dd929f95da4",
+        "6b13edc649144dd929f95dec",
+        "6b140b9946f82fd1330e7e00",
+        "6b13e3c349144dd929f95da5",
+        "6b140b9946f82fd1330e7e07",
+        "6b0da10b0812eafe54e025fa",
+        "6b129afc55aaf8c7ed8e511e",
+        "6b0da10b0812eafe54e025f9"
+      ]
+    }
+  ],
+  "ica": {
+    "model_id": "claude-sonnet-5-5",
+    "finish_reason": "stop",
+    "total_tokens": 3500,
+    "attempts": 1
+  },
+  "doors": {
+    "6b0da10b0812eafe54e025ea": [
+      {
+        "target": "6b140b9946f82fd1330e7e0a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Reviews now run on their own for every pull request. After follow-up commits, developers see the same comments posted again and start ignoring them."
+      },
+      {
+        "target": "6b13e3c349144dd929f95da5",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The review now runs unattended and the script can read what comes back. But the findings must come back with file, line, severity and message every time."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7e00",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Picture a review step that just starts Claude and waits. The build sits there with no review and no verdict until the runner kills it."
+      }
+    ],
+    "6b140b9946f82fd1330e7e0a": [
+      {
+        "target": "6b13e3c349144dd929f95da4",
+        "type": "NEXT",
+        "answer": null,
+        "line": "At another team, a nightly job feeds a dashboard whose parser breaks on some mornings after receiving prose or loose JSON."
+      }
+    ],
+    "6b13e3c349144dd929f95da4": [
+      {
+        "target": "6b13edc649144dd929f95dec",
+        "type": "NEXT",
+        "answer": null,
+        "line": "In a CI script elsewhere, a jq step reaches into the result field and pulls out chatty prose where schema-matching data should be."
+      },
+      {
+        "target": "6b13edc649144dd929f95dec",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Keeping the reader on the run's plain text answer would still hand it chatter instead of data. A CI step with a schema in place hits exactly that."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7e07",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now gets checked data from the run. Some nights the response arrives without it, and the script that uses it crashes, leaving pull requests with no comments."
+      }
+    ],
+    "6b13edc649144dd929f95dec": [
+      {
+        "target": "6b140b9946f82fd1330e7e00",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A pipeline step that reviews pull request diffs sits frozen on every run until the runner's timeout kills the job, leaving no review."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7e07",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now reads the validated data, but on some pull requests the posting script crashes and no review comments show up."
+      }
+    ],
+    "6b140b9946f82fd1330e7e00": [
+      {
+        "target": "6b13e3c349144dd929f95da5",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The review now runs and exits cleanly in the pipeline, but the script can't reliably turn free text into inline comments. Findings keep breaking the parsing."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025ea",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "A result format alone would leave the job waiting for input. Another pipeline needs reviews with no human involved, failing builds on results."
+      }
+    ],
+    "6b13e3c349144dd929f95da5": [
+      {
+        "target": "6b140b9946f82fd1330e7e07",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The script now reads checked findings, but on some pull requests the posting step crashes and those PRs get no review comments at all."
+      },
+      {
+        "target": "6b13e3c349144dd929f95da4",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Asking only for JSON output looks tidy, but another team's nightly job shows a parser still failing now and then on answers that come back as prose."
+      }
+    ],
+    "6b140b9946f82fd1330e7e07": [
+      {
+        "target": "6b0da10b0812eafe54e025fa",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Commits from an automated boilerplate-update workflow land on pull request branches, but the required status checks never start and merging stays blocked."
+      }
+    ],
+    "6b0da10b0812eafe54e025fa": [
+      {
+        "target": "6b129afc55aaf8c7ed8e511e",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team's required checks now run on Claude's commits, but when they fail and Claude is told to try again, the retries rarely get anywhere."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e511e": [
+      {
+        "target": "6b0da10b0812eafe54e025f9",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's retry loop now shows which expectations broke. Another team's job writes tests for each pull request, yet many fail at once and engineers must repair them."
+      }
+    ],
+    "6b0da10b0812eafe54e025f9": [
+      {
+        "target": "6b129afc55aaf8c7ed8e511e",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Tests that get run and checked now settle the team's problem. Another team already reruns its failing tests automatically, yet its attempts still don't converge on a passing result."
+      }
+    ]
+  },
+  "hashes": {
+    "6b0da10b0812eafe54e025ea": "2472d3c2522c3fd0",
+    "6b13e3c349144dd929f95da4": "411673314839baf0",
+    "6b13e3c349144dd929f95da5": "57483757d091158c",
+    "6b13edc649144dd929f95dec": "eada0a0207319202",
+    "6b0da10b0812eafe54e025f9": "707d7eeb541e7f2e",
+    "6b129afc55aaf8c7ed8e511e": "067d356fc41f039b",
+    "6b0da10b0812eafe54e025fa": "a05e3e9667ec851d",
+    "6b140b9946f82fd1330e7e00": "3042fa88870c4f3b",
+    "6b140b9946f82fd1330e7e07": "445c85bf64500c78",
+    "6b140b9946f82fd1330e7e0a": "557b3ef7f5b1251f"
+  },
+  "joins": {}
+}

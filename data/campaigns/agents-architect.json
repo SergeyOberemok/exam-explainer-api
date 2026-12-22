@@ -1,0 +1,1537 @@
+{
+  "domain": "agents",
+  "kind": "architect",
+  "status": "approved",
+  "goal_brief": "Design a research team of agents whose work adds up to one answer",
+  "meter_brief": "how well the parts fit together",
+  "path": [
+    {
+      "hub": "steps-fixed-in-advance-or-left-to-the-model",
+      "question_ids": [
+        "6b13e3c349144dd929f95dae",
+        "6b14020a46f82fd1330e7db3",
+        "6b140b9946f82fd1330e7dd2",
+        "6b13edc649144dd929f95def",
+        "6b13e3c349144dd929f95d95",
+        "6b14020a46f82fd1330e7db9",
+        "6b140b9946f82fd1330e7dfe",
+        "6b13edc649144dd929f95e0b",
+        "6b0da10b0812eafe54e025f5"
+      ]
+    },
+    {
+      "hub": "a-subagent-knows-only-what-it-is-given",
+      "question_ids": [
+        "6b140b9946f82fd1330e7dd3",
+        "6b129afc55aaf8c7ed8e5135",
+        "6b140b9946f82fd1330e7de4",
+        "6b0da10b0812eafe54e025c1",
+        "6b13e3c349144dd929f95dbb",
+        "6b140b9946f82fd1330e7df0",
+        "6b13edc649144dd929f95df2",
+        "6b0da10b0812eafe54e025df",
+        "6b0da10b0812eafe54e025de",
+        "6b0da10b0812eafe54e025c3",
+        "6b129afc55aaf8c7ed8e512d",
+        "6b13edc649144dd929f95df1",
+        "6b0da10b0812eafe54e025d3",
+        "6b14020a46f82fd1330e7da9",
+        "6b13e3c349144dd929f95d97",
+        "6b13e3c349144dd929f95db3",
+        "6b13edc649144dd929f95e09"
+      ]
+    },
+    {
+      "hub": "escalating-too-often-or-too-rarely",
+      "hubs": [
+        "escalating-too-often-or-too-rarely",
+        "a-handoff-the-receiver-cannot-act-on"
+      ],
+      "question_ids": [
+        "6b13e3c349144dd929f95dab",
+        "6b140b9946f82fd1330e7df6",
+        "6b14020a46f82fd1330e7da6",
+        "6b14020a46f82fd1330e7dae",
+        "6b129afc55aaf8c7ed8e5112",
+        "6b13e3c349144dd929f95da1",
+        "6b129afc55aaf8c7ed8e5136",
+        "6b0da10b0812eafe54e025e3",
+        "6b0da10b0812eafe54e025f0",
+        "6b13edc649144dd929f95e01",
+        "6b140b9946f82fd1330e7ddf",
+        "6b14020a46f82fd1330e7dcc",
+        "6b13edc649144dd929f95dfc",
+        "6b0da10b0812eafe54e025db"
+      ]
+    },
+    {
+      "hub": "quality-drops-on-large-inputs",
+      "question_ids": [
+        "6b14020a46f82fd1330e7dc1",
+        "6b129afc55aaf8c7ed8e5117",
+        "6b0da10b0812eafe54e025ce",
+        "6b0da10b0812eafe54e025da",
+        "6b13edc649144dd929f95e04",
+        "6b0da10b0812eafe54e025ef",
+        "6b14020a46f82fd1330e7da1",
+        "6b13e3c349144dd929f95dc7",
+        "6b13edc649144dd929f95e06",
+        "6b13e3c349144dd929f95dcd",
+        "6b129afc55aaf8c7ed8e5143"
+      ]
+    },
+    {
+      "hub": "a-coordinator-that-delegates-badly-or-not-at-all",
+      "question_ids": [
+        "6b13e3c349144dd929f95db7",
+        "6b129afc55aaf8c7ed8e512f",
+        "6b140b9946f82fd1330e7dd4",
+        "6b14020a46f82fd1330e7daa",
+        "6b13edc649144dd929f95df9",
+        "6b129afc55aaf8c7ed8e5131",
+        "6b13edc649144dd929f95dfd",
+        "6b13e3c349144dd929f95dc0",
+        "6b14020a46f82fd1330e7dba",
+        "6b14020a46f82fd1330e7dbc",
+        "6b129afc55aaf8c7ed8e512a"
+      ]
+    },
+    {
+      "hub": "an-agent-can-reach-tools-its-job-does-not-need",
+      "question_ids": [
+        "6b14020a46f82fd1330e7dbf",
+        "6b140b9946f82fd1330e7df4",
+        "6b14020a46f82fd1330e7da3",
+        "6b0da10b0812eafe54e025c2",
+        "6b13e3c349144dd929f95d9b",
+        "6b13e3c349144dd929f95d96",
+        "6b14020a46f82fd1330e7db0",
+        "6b13edc649144dd929f95dff",
+        "6b129afc55aaf8c7ed8e512e",
+        "6b0da10b0812eafe54e025d5"
+      ]
+    }
+  ],
+  "ica": {
+    "model_id": "claude-sonnet-5-5",
+    "finish_reason": "stop",
+    "total_tokens": 26064,
+    "attempts": 2
+  },
+  "doors": {
+    "6b13e3c349144dd929f95dae": [
+      {
+        "target": "6b14020a46f82fd1330e7db3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team fixed how exploration gets delegated to subagents. A similar-looking job now asks how to break testing work on an undocumented module into steps."
+      },
+      {
+        "target": "6b13edc649144dd929f95e04",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Subagents now choose their own routes and send back reports. Some may still reach readers with unsupported claims, and nothing yet checks them before delivery."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025f5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now gives investigators a goal instead of a script. Next, a legacy module nobody understands is handed over, and the team can't say what the work consists of."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dd2",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team let helpers pick their route. Now a support agent faces billing disputes whose right steps only appear once account data is seen."
+      }
+    ],
+    "6b14020a46f82fd1330e7db3": [
+      {
+        "target": "6b140b9946f82fd1330e7dd2",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Over at billing support, disputes range from duplicate charges to missed discounts, and the team weighs how the agent should plan its investigation."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dfe",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Running one set routine on every job would skip whatever turns up midway. Another team does this, and its finished reports are missing whole areas."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025ce",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Covering a huge input in one sweep leaves gaps and loose ends. The team now sees a big code review contradict itself and miss changes that ripple across files."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025f5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows how to plan work whose parts only show up during exploration. Next, a billing module that nobody can describe."
+      }
+    ],
+    "6b140b9946f82fd1330e7dd2": [
+      {
+        "target": "6b13edc649144dd929f95def",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The billing agent now follows the evidence. Another team's subagents get eight numbered steps, and investigations fail whenever a codebase is laid out differently."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025f0",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The agent now chooses its own steps, but it needs to know when to hand a case to a person. Right now those choices look inconsistent."
+      },
+      {
+        "target": "6b13e3c349144dd929f95d95",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Disputes now get their steps from what the account shows. Order-status questions always need the same two lookups, yet their answers vary and cost more than they should."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025f5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has seen steps come from what the account data shows. Now a code module nobody understands needs tests, and nobody can list the work in advance."
+      }
+    ],
+    "6b13edc649144dd929f95def": [
+      {
+        "target": "6b13e3c349144dd929f95d95",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "A fixed step list broke on a task that varied. Now the team has a task that never varies, and its answers still differ and cost too much."
+      },
+      {
+        "target": "6b13edc649144dd929f95e0b",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Locking steps in code sends every job down one path, whatever it finds. Another team now debates fixed order versus free choice."
+      }
+    ],
+    "6b13e3c349144dd929f95d95": [
+      {
+        "target": "6b14020a46f82fd1330e7db9",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows when a fixed path pays off. Another agent hits something nobody planned for partway through its job, and the question is how it copes."
+      },
+      {
+        "target": "6b13edc649144dd929f95def",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Presetting every step for all requests would leave unusual cases with nowhere to go. Another team's job runs on a preset list of steps and keeps failing."
+      }
+    ],
+    "6b14020a46f82fd1330e7db9": [
+      {
+        "target": "6b140b9946f82fd1330e7dfe",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has seen a plan grow from what a run uncovered. Elsewhere, research reports ship with holes on subtopics that surfaced midway."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025f5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The agent now re-plans from what its tools show it. Next, engineers want tests for a legacy module nobody understands, and they can't say what the work involves."
+      }
+    ],
+    "6b140b9946f82fd1330e7dfe": [
+      {
+        "target": "6b13edc649144dd929f95e0b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The plan now bends to what the team finds, but runs cost more and are harder to repeat. When should the order stay flexible, and when should it be set?"
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc0",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's reports now follow new leads. On a broad topic, though, the reports cover just one narrow slice, and every step still finishes without errors."
+      }
+    ],
+    "6b13edc649144dd929f95e0b": [
+      {
+        "target": "6b0da10b0812eafe54e025f5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has seen that findings can decide the next step. Now a legacy module nobody understands needs tests, and nobody can list the work upfront."
+      },
+      {
+        "target": "6b13e3c349144dd929f95d95",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Now a support team lets the model decide every step: simple order-status answers differ from run to run and cost more than they should."
+      },
+      {
+        "target": "6b13edc649144dd929f95e09",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "The team lets the coordinator pick its specialists. Now questions keep landing on the wrong one, such as document questions going to web search, and a fix is needed."
+      }
+    ],
+    "6b0da10b0812eafe54e025f5": [
+      {
+        "target": "6b129afc55aaf8c7ed8e512d",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team has explored the module and is ready to hand pieces to helpers. The next trouble is what a helper gets and what it sends back."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dae",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "A step list written ahead of time would march on whatever the code shows. Next, a team's exploration helpers follow such a script and miss the real structure."
+      },
+      {
+        "target": "6b13edc649144dd929f95e06",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Packing many files into one run's context has a price. On the next job, a big review comes back with uneven depth and contradictory verdicts."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dd2",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "A set order of steps can't react to what the work turns up. Now billing disputes vary a lot, and the right steps only show once the account is open."
+      }
+    ],
+    "6b140b9946f82fd1330e7dd3": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5135",
+        "type": "NEXT",
+        "answer": null,
+        "line": "On a support team's logs, a new billing-dispute subagent keeps announcing that it has no customer record or order details to analyze."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5143",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The drafts now cite the real amounts and order IDs. Elsewhere, replies still sometimes lack the refund timeline or the policy applied, though the agent had the facts."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7df0",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The drafter now gets the facts it needs, but the team's strict citation rules still don't show up in the reports it writes."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5135": [
+      {
+        "target": "6b140b9946f82fd1330e7de4",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The dispute helper now sees its data. Next, a helper sent odd documents returns output that ignores the date and currency rules agreed earlier."
+      },
+      {
+        "target": "6b13e3c349144dd929f95d97",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now pass data in the request. But a long dispute across three orders needs the helper to see everything."
+      },
+      {
+        "target": "6b13e3c349144dd929f95db7",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The helper now has its data, and only its closing message comes back. In a larger setup, reports turn out incomplete and nobody can say what each step received."
+      }
+    ],
+    "6b140b9946f82fd1330e7de4": [
+      {
+        "target": "6b0da10b0812eafe54e025c1",
+        "type": "NEXT",
+        "answer": null,
+        "line": "In a pull request pipeline, the test-gap subagent's findings read like a generic testing handbook, naming no changed modules or collected failures."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7df0",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Longer standing instructions for the main agent would still leave the helper's output ignoring the rules. Another team sees exactly that with report formatting."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dcd",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The rules now reach the helper. Elsewhere, extraction output skips normalization on some documents even though the rules are stated and no errors appear."
+      },
+      {
+        "target": "6b13edc649144dd929f95df1",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The handoff now carries the rules. Next, one helper finishes its study, a second helper starts, and its work comes out generic."
+      },
+      {
+        "target": "6b13e3c349144dd929f95d97",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Spelling out the rules in each handoff works for a few items. After a long, tangled session, the helper needs everything said so far."
+      }
+    ],
+    "6b0da10b0812eafe54e025c1": [
+      {
+        "target": "6b13e3c349144dd929f95dbb",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Though search finished and the coordinator's prompt refers to the results, the analysis subagent reports that no documents were provided."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5131",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The review subagent now sees the real diff and failures. With several subagents running side by side, the logs show them all redoing the same work."
+      },
+      {
+        "target": "6b13e3c349144dd929f95d97",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now hand over the diff and failures, but a long investigation won't fit in a short hand-off. Next, a drafter must work from everything so far."
+      }
+    ],
+    "6b13e3c349144dd929f95dbb": [
+      {
+        "target": "6b140b9946f82fd1330e7df0",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The handoff now carries the sources. Next, the report writer produces reports that disregard the strict citation format the coordinator has spelled out."
+      },
+      {
+        "target": "6b13edc649144dd929f95dfd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows the analysis helper only gets what it is handed. A teammate then wants two helpers to pass results directly, skipping the coordinator."
+      }
+    ],
+    "6b140b9946f82fd1330e7df0": [
+      {
+        "target": "6b13edc649144dd929f95df2",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team's report rules now sit where the writer reads them. Next, a legacy-module summarizer must start with what it needs."
+      },
+      {
+        "target": "6b13edc649144dd929f95e04",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The report writer now has its own rules, but delivered reports still sometimes carry uncited claims and break the template, and nobody can say where."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5135",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The report writer now has its citation rules. On another team, a helper keeps saying it has no customer or order details, though the main agent already looked them up."
+      }
+    ],
+    "6b13edc649144dd929f95df2": [
+      {
+        "target": "6b0da10b0812eafe54e025df",
+        "type": "NEXT",
+        "answer": null,
+        "line": "CI logs show the security-review subagent never spawning while the main agent does the whole analysis and fills most of its context window."
+      },
+      {
+        "target": "6b13e3c349144dd929f95d97",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Briefing a helper by hand works for a few findings. Now the job is a long, tangled case, and the helper must work from all of it."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025c3",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Counting on the helper to already know what the main agent found would send it back through the files and into the wrong functions."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5135",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "The team may assume the helper can see what the main agent already looked up. Here, the helper keeps saying it has nothing to analyze."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025c1",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Leaving earlier findings out of the handoff means the helper starts blank. Here, a review comes back full of generic advice about nothing specific."
+      },
+      {
+        "target": "6b13edc649144dd929f95df1",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now brief one helper. But here one helper has finished its work, and the next helper's output acts as if that work never happened."
+      }
+    ],
+    "6b0da10b0812eafe54e025df": [
+      {
+        "target": "6b0da10b0812eafe54e025de",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The reviewer now runs in CI. Elsewhere, a subagent is explicitly defined with full instructions, yet the main agent still reads dozens of files itself and never hands off."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e512a",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's reviewer is now registered and CI behaves the same on every runner. Another unattended run has defined specialists, yet its coordinator still never hands off any work."
+      }
+    ],
+    "6b0da10b0812eafe54e025de": [
+      {
+        "target": "6b0da10b0812eafe54e025c3",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Now the right helper gets picked for the job. Next, a helper is picked every time, yet it repeats the reading and covers functions that should stay out."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e512a",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Another team sees the same thing: the main agent explores everything itself and its helpers never start. This time the helpers are defined, so the cause may lie elsewhere."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025df",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Delegation now works once Claude can tell what the helper is for. In the CI review job, the helper is never spawned and the main agent still does everything."
+      },
+      {
+        "target": "6b13edc649144dd929f95e09",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Now picture the team with several helpers instead of one. Requests keep landing on the wrong helper, and simple lookups go to the wrong place."
+      }
+    ],
+    "6b0da10b0812eafe54e025c3": [
+      {
+        "target": "6b129afc55aaf8c7ed8e512d",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The helper now has what the coordinator learned. Another hand-off comes after twenty turns of reading, and the result may be unusable."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025de",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Handing over findings is only half of delegation. Elsewhere a well-built helper sits unused while the main agent reads dozens of files itself and fills its own context."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5131",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The helper now gets the findings it needs. With four helpers running at once, the logs show the same shared packages read and summarized over and over."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e512d": [
+      {
+        "target": "6b13edc649144dd929f95df1",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Handing a brief to one helper works. Now a second helper starts after the first finishes and produces generic work, as if nothing had been learned."
+      },
+      {
+        "target": "6b13e3c349144dd929f95d97",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The handoff now carries what the helper needs, but the next job must rest on the whole long conversation. A short brief won't cover it."
+      }
+    ],
+    "6b13edc649144dd929f95df1": [
+      {
+        "target": "6b0da10b0812eafe54e025d3",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Production traces show the coordinator handling most billing disputes itself, often wrongly, while the billing subagent sits unused."
+      },
+      {
+        "target": "6b13edc649144dd929f95dfd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The generator now gets the conventions it needs, but a teammate wants to cut out the middle step to save time, and the team has to judge that shortcut."
+      }
+    ],
+    "6b0da10b0812eafe54e025d3": [
+      {
+        "target": "6b14020a46f82fd1330e7da9",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Billing disputes now reach the specialist, but it comes back saying it has no customer or order details to work with."
+      },
+      {
+        "target": "6b13e3c349144dd929f95d96",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Piling more detail into the specialist's own instructions would leave disputes unrouted. Another team adding a dispute specialist must get it picked reliably and keep it from causing harm."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e512a",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's coordinator now hands off disputes. On another team the coordinator also never hands anything off, though the specialists are defined, and the fix there differs."
+      }
+    ],
+    "6b14020a46f82fd1330e7da9": [
+      {
+        "target": "6b13e3c349144dd929f95d97",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now hand a helper the facts in writing. But after a long dispute over three orders, the drafter needs everything said so far."
+      }
+    ],
+    "6b13e3c349144dd929f95d97": [
+      {
+        "target": "6b13e3c349144dd929f95db3",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Nearly every request, even web-only questions with no documents, makes the coordinator spawn the document analysis subagent."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dd3",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "A drafter that starts without the case would write something vague. Another team's customer replies keep coming out generic, missing the amounts and order numbers."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5135",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Handing over only a pointer to the case leaves the helper with nothing to read. Another team's helper keeps saying it has no customer or order records."
+      }
+    ],
+    "6b13e3c349144dd929f95db3": [
+      {
+        "target": "6b13edc649144dd929f95e09",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The document step now runs only when sources exist. Elsewhere, a team has four similar helpers, and requests keep landing on the wrong one."
+      },
+      {
+        "target": "6b13edc649144dd929f95dff",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Limiting what a helper can do wouldn't have stopped it being called needlessly. Here, helpers are doing work that belongs to other roles."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e512f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "One specialist was being called when it had no work. Now every specialist runs on every request, even a simple lookup, and the bill triples."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e512a",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team stopped needless hand-offs. Another team has the opposite trouble: its coordinator never hands anything off and does all the exploring itself."
+      }
+    ],
+    "6b13edc649144dd929f95e09": [
+      {
+        "target": "6b13edc649144dd929f95e0b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Requests now reach the right subagents. The team still has to decide who controls the order when one job needs several of them."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025de",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "A subagent with a carefully written inner setup sits unused. The main agent does the exploration itself and its context fills with dozens of files."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025c2",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Clear wording fixed the routing here. Elsewhere the wording is already good, yet billing and refund requests still end up with the wrong tools."
+      }
+    ],
+    "6b13e3c349144dd929f95dab": [
+      {
+        "target": "6b140b9946f82fd1330e7df6",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Mid-run, a research coordinator holds credible sources that disagree, and a human analyst, unable to see any agent conversations, awaits the escalation."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025db",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The engineer can now act on a full summary, but notes written freely differ from case to case. Next, a queue gets tickets with almost nothing in them."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7da6",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "A handoff with just a name and a short tag leaves the receiver starting over. Next, human agents get tickets like that and redo every case."
+      },
+      {
+        "target": "6b13edc649144dd929f95dfc",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The handoff now carries one agent's findings. Next, part of the failure was investigated by helpers, and the on-call engineer can see none of their work."
+      }
+    ],
+    "6b140b9946f82fd1330e7df6": [
+      {
+        "target": "6b14020a46f82fd1330e7da6",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Human agents on the receiving end of escalations open tickets that carry only a brief issue label, and they start every investigation from scratch."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7da6",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Imagine the handoff carried only a short label. At another team, that is happening now: humans get escalated tickets and redo every case from scratch."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dae",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now sends a full summary to a human. Next, they must make every handoff arrive complete and reliable, without exposing sensitive data."
+      }
+    ],
+    "6b14020a46f82fd1330e7da6": [
+      {
+        "target": "6b14020a46f82fd1330e7dae",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Handoffs now carry what humans need. Next the team formalizes the payload's design and must choose carefully, since the format itself could cause trouble."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025db",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Handoffs now carry the case. In a harder setting, tickets come straight from the call as one-line notes, and humans redo identity checks."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7da3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Handoffs now carry what humans need. Next, the agent is pulling in sources it shouldn't when answering return questions, and its answers disagree."
+      }
+    ],
+    "6b14020a46f82fd1330e7dae": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5112",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Easy bug reports written angrily land with engineers, while hard ones written calmly are left for the assistant to fix."
+      },
+      {
+        "target": "6b13edc649144dd929f95e04",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The handoffs now always arrive complete, yet a well-formed one can still hold a wrong cause or weak advice. Another team sees defective output reach delivery."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7df6",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Pasting raw history on the receiver means they redo the work from scratch. Another team must now send an analyst, who sees no conversation, an unresolved conflict between credible sources."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5112": [
+      {
+        "target": "6b13e3c349144dd929f95da1",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The hand-off no longer follows how the reporter sounds. Another team's agent hands routine returns to a person as soon as a customer sounds annoyed."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5136",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's criteria now sit in the prompt. Elsewhere an agent already has clear criteria, yet it still sends nearly every billing dispute to a human."
+      }
+    ],
+    "6b13e3c349144dd929f95da1": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5136",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's escalation tool now reads sensibly, yet another agent still sends nearly every billing dispute to a person, and the tool's wording isn't the reason."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025db",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Handoffs now happen for the right reasons, but the people receiving them say each one arrives nearly empty, and they start the case over."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5136": [
+      {
+        "target": "6b0da10b0812eafe54e025e3",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The agent now escalates only when its rules say so. Next, cases the written rules never cover turn up, and the agent still states firm verdicts that people dispute."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025db",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The agent now escalates only the cases that need a person, but the people receiving them keep redoing the work from scratch."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025f0",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "If the handoff followed how upset the customer sounds, simple refunds would go to people while real policy gaps stayed with the agent. Another team sees exactly that."
+      },
+      {
+        "target": "6b13e3c349144dd929f95da1",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The prompt wording was the culprit here. Another team sees the same needless handoffs on routine returns and has to find where they come from."
+      }
+    ],
+    "6b0da10b0812eafe54e025e3": [
+      {
+        "target": "6b0da10b0812eafe54e025f0",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has a clear line between findings to post and cases for a person. Another agent defers inconsistently, so simple cases go to people and murky ones don't."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5112",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Sorting cases by a score the agent gives itself might look enough. Next, a team's hand-off sends easy bugs to engineers while hard ones stay with the agent."
+      }
+    ],
+    "6b0da10b0812eafe54e025f0": [
+      {
+        "target": "6b13edc649144dd929f95e01",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The agent now knows to hand off what the rules don't cover. Next, a client asks for something the rules never mention, and the agent must decide."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025db",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Cases now reach humans for the right reasons, but the tickets that arrive are thin, and the humans have to start the investigation over."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5136",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Escalation now follows checkable conditions. Another team's agent still sends nearly every billing dispute to a human, even easy ones, and the cause may differ."
+      }
+    ],
+    "6b13edc649144dd929f95e01": [
+      {
+        "target": "6b140b9946f82fd1330e7ddf",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "A rules gap now goes to a person. Elsewhere, a furious customer reports a routine double charge, and the agent weighs a handoff."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5112",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Trusting how sure the agent feels can mislead a team. In another job, easy bugs reach engineers while hard ones stay."
+      }
+    ],
+    "6b140b9946f82fd1330e7ddf": [
+      {
+        "target": "6b14020a46f82fd1330e7dcc",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team's agent now handles the angry refund itself. Next, a job arrives that plainly asks for a person, though the fault looks easy to fix."
+      },
+      {
+        "target": "6b13e3c349144dd929f95da1",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can handle a furious customer itself. Now the logs show routine returns going to people whenever someone sounds annoyed, and resolution slips."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025f0",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "In production transcripts, easy billing fixes get handed off over sharp words, while murky policy disputes stay with the agent, and resolution stalls."
+      }
+    ],
+    "6b14020a46f82fd1330e7dcc": [
+      {
+        "target": "6b13edc649144dd929f95dfc",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The job now goes straight to a person, but with almost nothing attached. Next, another failed job must reach an engineer who can't see what happened."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5112",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Handing a ticket over can look like something the agent's own sense of certainty could settle. Next, a team routes bugs that way and the routing goes wrong."
+      },
+      {
+        "target": "6b13e3c349144dd929f95da1",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here the agent had a plain instruction to hand off and was tempted to carry on. Next, another agent hands off far too often, and routine work stalls."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7ddf",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team has seen a case where the handoff was clearly demanded. Now a customer is loudly upset about a double charge but names no person."
+      }
+    ],
+    "6b13edc649144dd929f95dfc": [
+      {
+        "target": "6b0da10b0812eafe54e025db",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The handoff now stands alone, but it is free text. Another team's escalations keep arriving as one-line notes, and people redo the whole case."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dab",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "A bare ID and label leaves the reader starting over. Now an agent is stuck on a module whose owner can't see the session."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7da6",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "A handoff with just an ID and a label leaves the receiver starting from nothing. A support team sees this: tickets arrive thin and every case gets reworked."
+      }
+    ],
+    "6b0da10b0812eafe54e025db": [
+      {
+        "target": "6b14020a46f82fd1330e7dae",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Asking for fuller notes makes most tickets better, but the odd one still arrives thin. Another team now has to decide what makes a handoff dependable every time."
+      }
+    ],
+    "6b14020a46f82fd1330e7dc1": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5117",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now split tangled fixes from unrelated ones. Next, a bigger review returns six mixed findings to hand over."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5117": [
+      {
+        "target": "6b0da10b0812eafe54e025ce",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Very large pull requests produce review findings that contradict each other across files, and a changed API signature goes unnoticed in its callers."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7daa",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The unrelated fixes now go one at a time, and that is slow. The team wants independent jobs to run together and still report back clearly."
+      }
+    ],
+    "6b0da10b0812eafe54e025ce": [
+      {
+        "target": "6b0da10b0812eafe54e025da",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Contradicting findings can have more than one source. Another team's review job on huge changes starts out specific, then turns vague and contradicts itself as the run goes on."
+      },
+      {
+        "target": "6b13edc649144dd929f95e06",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Big pull requests now get consistent reviews. The team's own coordinator reviews a smaller change in one go, though, and some files get deep comments while others get thin ones."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dcd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The review now covers every file evenly. Elsewhere a team's bundles of many sections come out thorough at the start and thin at the end, with no errors."
+      }
+    ],
+    "6b0da10b0812eafe54e025da": [
+      {
+        "target": "6b13edc649144dd929f95e04",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Sometimes the generation subagent's reports carry uncited claims and break the template, and the team cannot say where quality fails."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025ef",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Large code reviews now stay sharp. Elsewhere, a reviewer checking a long report catches early mistakes, misses later ones, and contradicts itself about one figure."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dcd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Late files no longer drift into vague comments. Elsewhere, a team's bundle extraction passes every check, yet identical items near the end come back thin."
+      }
+    ],
+    "6b13edc649144dd929f95e04": [
+      {
+        "target": "6b0da10b0812eafe54e025ef",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has a review step before delivery. On very long reports, though, it catches errors early on, lets later ones through, and sometimes contradicts itself."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7df0",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Reports are now checked before delivery. Elsewhere, a report writer keeps ignoring strict citation rules that are clearly written down, and the output looks just as defective."
+      }
+    ],
+    "6b0da10b0812eafe54e025ef": [
+      {
+        "target": "6b14020a46f82fd1330e7da1",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Extraction on long contracts is rich in some sections and thin in others, catching a clause type once and missing it elsewhere."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dcd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "With the review steady across a long report, the team meets bundles whose later parts come back thin, with no errors flagged."
+      }
+    ],
+    "6b14020a46f82fd1330e7da1": [
+      {
+        "target": "6b13e3c349144dd929f95dc7",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has separate passes and a comparison step. Next, a loan packet gives rich detail for some documents, almost none for others, and income values that disagree."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dba",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Even depth inside one document is now handled. Elsewhere, every worker on a codebase survey reports success, yet whole areas of the code never appear in the results."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dcd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has even depth from section passes. Next, a bundle of sections comes back thorough early and sparse late, with no errors."
+      }
+    ],
+    "6b13e3c349144dd929f95dc7": [
+      {
+        "target": "6b13edc649144dd929f95e06",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Comments on a pull request run deep on some files, shallow on others, with the same pattern flagged in a file and approved elsewhere."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dcd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now sees the income conflicts. Next, a bundle clears every validation, yet identical bank statements come out thorough early on and sparse near the end."
+      }
+    ],
+    "6b13edc649144dd929f95e06": [
+      {
+        "target": "6b13e3c349144dd929f95dcd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Even depth for every file is now in place. Elsewhere, a job on long multi-part bundles runs without one error, yet its later parts quietly come back thin."
+      }
+    ],
+    "6b13e3c349144dd929f95dcd": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5143",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now knows a single pass can quietly shortchange some of its output. Next, billing replies occasionally leave out key details, and nobody can say where they get lost."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7de4",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Rules were ignored even though the output looked valid, and the cause was workload. Next, a helper's output also ignores date and currency formats, and the cause is different."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5143": [
+      {
+        "target": "6b13e3c349144dd929f95db7",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now see where a reply loses detail. In another system, reports also come out incomplete and nobody can tell what one stage was actually handed."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dd3",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now catch gaps in replies before they go out. Elsewhere, billing replies still miss amounts and order IDs."
+      }
+    ],
+    "6b13e3c349144dd929f95db7": [
+      {
+        "target": "6b129afc55aaf8c7ed8e512f",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Someone asks where the tests for the billing module live, and the coordinator launches its entire roster of subagents anyway, inflating latency and cost."
+      },
+      {
+        "target": "6b13edc649144dd929f95dfd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now see what its agents pass along. Another team wants findings to skip the middleman, and must keep the flow visible."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e512f": [
+      {
+        "target": "6b140b9946f82fd1330e7dd4",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Designing a coordinator over billing and order-history subagents, the team maps how context, results, failures and overlapping findings move between them."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dbb",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now sends work only to the helpers it needs, but one helper replies that it was given nothing to work on."
+      },
+      {
+        "target": "6b13edc649144dd929f95e09",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "With only some helpers running per request, the team now sees requests landing with the wrong helper, such as document questions going to web search."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7daa",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "With routing sorted, two separate investigations are ready, but the team must get them running together and the results back."
+      },
+      {
+        "target": "6b13e3c349144dd929f95db3",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Another team has the same bill problem: one helper is called on nearly every request, even when it has nothing to work on."
+      }
+    ],
+    "6b140b9946f82fd1330e7dd4": [
+      {
+        "target": "6b14020a46f82fd1330e7daa",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team has the hub and two specialists in place. Next, they must decide how to run both investigations at the same time and get both results back."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dbc",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "The team keeps reports flowing to the hub. Now a teammate wants one specialist to pass findings straight to another to save time."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5135",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "The team has split the work between specialists. Now the billing helper keeps saying it has no customer or order details, though the main agent already looked them up."
+      }
+    ],
+    "6b14020a46f82fd1330e7daa": [
+      {
+        "target": "6b13edc649144dd929f95df9",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Every subagent succeeds, yet the finished catalog of a legacy monolith lists REST clients, webhooks and middleware but omits databases and message queues."
+      }
+    ],
+    "6b13edc649144dd929f95df9": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5131",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The catalog now has an owner for every kind of integration, but the team's bill starts climbing as several workers appear to read the same files."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dba",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now knows a split can leave gaps without anyone noticing. In another survey, every worker reports success and whole parts of the system still go unmentioned."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5135",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Choosing how helpers share what they know may look like the answer. Another helper keeps saying it has no records to work with, though the main agent already fetched them."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5131": [
+      {
+        "target": "6b13edc649144dd929f95dfd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Duplicate reading is gone. Now a teammate wants one worker's results sent straight to another, and nobody could watch what passes between them."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dbc",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "The team's workers no longer repeat each other's reading. Now someone suggests that one worker send its results straight to another to save time, and nobody could see it."
+      }
+    ],
+    "6b13edc649144dd929f95dfd": [
+      {
+        "target": "6b13e3c349144dd929f95dc0",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Broad topics such as vehicle regulation get coverage of only a narrow slice, and nothing in the pipeline flags the missing areas."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dd4",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Findings that move sideways between workers leave nobody watching the exchange. Next, another team has to decide how results and failures should travel between a coordinator and two investigators."
+      }
+    ],
+    "6b13e3c349144dd929f95dc0": [
+      {
+        "target": "6b14020a46f82fd1330e7dba",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now divides broad topics more widely, but nothing confirms the combined result is complete. Next, finished work still leaves out whole parts, and no one notices."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dfe",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Another team's reports also leave gaps, and this time the opening split isn't the obvious suspect. The question is why topics that surface mid-run never get researched."
+      }
+    ],
+    "6b14020a46f82fd1330e7dba": [
+      {
+        "target": "6b14020a46f82fd1330e7dbc",
+        "type": "NEXT",
+        "answer": null,
+        "line": "To skip a routing step, a teammate proposes letting the discovery subagent hand findings straight to the boilerplate generator, and the team deliberates."
+      },
+      {
+        "target": "6b13edc649144dd929f95df9",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Another team's catalog also lacks whole kinds of integrations, even though every worker finished its part properly. Why do those kinds never appear?"
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5131",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here the trouble was areas nobody owned. On another survey the opposite appears: several workers pour effort into the same material and the token bill climbs."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7da1",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Gaps in the survey are closed. On another team, contract extraction is valid yet uneven: some sections thorough, others thin, identical clauses missed."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dfe",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now reviews findings and sends follow-up work, which adds rounds and cost. On another job, reports still skip subtopics that only appear partway through."
+      }
+    ],
+    "6b14020a46f82fd1330e7dbc": [
+      {
+        "target": "6b129afc55aaf8c7ed8e512a",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Running unattended, the coordinator never delegates to its codebase-explorer and boilerplate-writer subagents and explores everything itself in its own context."
+      },
+      {
+        "target": "6b13edc649144dd929f95df1",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Picture the generation step running with no hand-off at all: the boilerplate comes back generic, as if the exploration never happened. How does it get what it needs?"
+      }
+    ],
+    "6b129afc55aaf8c7ed8e512a": [
+      {
+        "target": "6b14020a46f82fd1330e7dbf",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Delegation now works and the helpers start. But the one meant only to answer questions about old code has begun changing files and running builds."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025c3",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team's helpers now start when the coordinator hands off work. But one of them redoes the reading and writes up functions already ruled out."
+      },
+      {
+        "target": "6b13edc649144dd929f95dff",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The helpers now start when the coordinator calls them. Next, the logs show some of them doing work well outside their jobs."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025de",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's coordinator now hands work off. On another team, an explorer helper is defined and spawning works, yet the main agent still reads dozens of files itself."
+      }
+    ],
+    "6b14020a46f82fd1330e7dbf": [
+      {
+        "target": "6b140b9946f82fd1330e7df4",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Logs show the document subagent loading search pages and forum threads whenever it can, and the team weighs how to enforce its document-only rule."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7db0",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Telling a helper to stay in its lane would still let some runs step out of it. Now a new helper must never take one costly action."
+      },
+      {
+        "target": "6b13edc649144dd929f95dff",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The explorer now only reads and searches. In a bigger system, other helpers are changing records and doing research that belongs to someone else's job."
+      }
+    ],
+    "6b140b9946f82fd1330e7df4": [
+      {
+        "target": "6b14020a46f82fd1330e7da3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has a document-only tool that holds by construction. Now a support agent with a similar open fetcher is pulling pages it shouldn't, and its answers disagree."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e512e",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team has stopped one tool from reaching the wrong sources. Now helper agents elsewhere are writing files and calling services far outside their role."
+      }
+    ],
+    "6b14020a46f82fd1330e7da3": [
+      {
+        "target": "6b0da10b0812eafe54e025c2",
+        "type": "NEXT",
+        "answer": null,
+        "line": "With shipping, loyalty and subscription tools added, the support agent picks loyalty tools for billing disputes and shipping tools for refund requests."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7df4",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "A written rule held most of the time, but stray pages still got through. Now a helper keeps loading search results and forum threads."
+      }
+    ],
+    "6b0da10b0812eafe54e025c2": [
+      {
+        "target": "6b13e3c349144dd929f95d9b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The work is now split across specialist subagents. But in the logs, the one that should only explain charges has started doing something it was never meant to do."
+      },
+      {
+        "target": "6b13edc649144dd929f95e09",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "A coordinator now has to pick the right specialist for each request. Early logs show document questions and simple lookups going to the wrong one."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025d5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Smaller tool sets fixed the choice problem there. Now a main agent has taken on a large extra tool server, and its everyday choices have become less reliable."
+      }
+    ],
+    "6b13e3c349144dd929f95d9b": [
+      {
+        "target": "6b13e3c349144dd929f95d96",
+        "type": "NEXT",
+        "answer": null,
+        "line": "The team sets up a billing-dispute subagent that should gather evidence but never issue refunds, and the coordinator should delegate disputes to it consistently."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5135",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Refund requests that come up mid-explanation now have to pass to another subagent. Once handed over, that subagent keeps saying it has nothing to work with."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7db0",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Leaving the refund tool in view and hoping the model avoids it would still let the odd refund slip through. Next, a new subagent must never be able to refund."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025c2",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The explainer now picks cleanly from two tools. Next the whole agent is given many more duties, and it starts reaching for the wrong tools."
+      }
+    ],
+    "6b13e3c349144dd929f95d96": [
+      {
+        "target": "6b14020a46f82fd1330e7db0",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Policy lets a billing-investigation subagent read customer and order data but never issue refunds, and the team looks for a configuration that guarantees this."
+      },
+      {
+        "target": "6b13e3c349144dd929f95d9b",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "A helper that is only told not to refund can still see the refund option. Another team finds one issuing refunds unprompted while just explaining fees."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025d3",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "A specialist nobody calls is no help. Another team's coordinator handles most billing disputes on its own, often wrongly, even though a billing specialist exists."
+      }
+    ],
+    "6b14020a46f82fd1330e7db0": [
+      {
+        "target": "6b13edc649144dd929f95dff",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "One locked-down investigator is done. In a bigger system with several role-based helpers, some are changing records and running searches that don't belong to their jobs."
+      },
+      {
+        "target": "6b13e3c349144dd929f95d9b",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Leaving refunds to a written instruction seemed enough. Now a different team has a subagent that explains fees, and it keeps issuing refunds nobody asked for."
+      }
+    ],
+    "6b13edc649144dd929f95dff": [
+      {
+        "target": "6b129afc55aaf8c7ed8e512e",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A read-only exploration subagent keeps writing files, and the boilerplate subagent keeps calling repository integration tools that have nothing to do with its role."
+      },
+      {
+        "target": "6b13e3c349144dd929f95db3",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Out-of-role actions are now blocked. In another system, one specialist gets pulled into nearly every request, even ones it has no business with."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e512e": [
+      {
+        "target": "6b0da10b0812eafe54e025d5",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Subagent tools are now scoped, but a newly added server is making the main agent's context heavy and its choices among everyday tools less reliable."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7db0",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "The team has seen out-of-role tools get used. Now a new billing subagent must read customer and order data and must never be able to issue a refund."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dbf",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Another team's read-only helper is editing files and running build commands, though it was only meant to answer questions about old code."
+      }
+    ],
+    "6b0da10b0812eafe54e025d5": [
+      {
+        "target": "6b0da10b0812eafe54e025c2",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Having the main agent carry fewer tool definitions steadies its choices. Another team widens one agent's toolset and sees wrong calls, even though every tool is clearly described."
+      }
+    ]
+  },
+  "hashes": {
+    "6b0da10b0812eafe54e025c2": "4db3d05ba511ca0c",
+    "6b0da10b0812eafe54e025d5": "2523b441fecce71d",
+    "6b129afc55aaf8c7ed8e512e": "823809b1daef0cf0",
+    "6b14020a46f82fd1330e7dbf": "3ffeb608af9fc438",
+    "6b13edc649144dd929f95dff": "135f4182c39d91cc",
+    "6b13e3c349144dd929f95d9b": "8f5ee569756aa881",
+    "6b13e3c349144dd929f95d96": "30f796ecc9b8838e",
+    "6b14020a46f82fd1330e7db0": "fc7965a399dccf3c",
+    "6b14020a46f82fd1330e7da3": "b446b9355228108a",
+    "6b140b9946f82fd1330e7df4": "88e332ec9de15d94",
+    "6b0da10b0812eafe54e025f0": "9983be623aaf95a2",
+    "6b13e3c349144dd929f95da1": "da4dd3516240945a",
+    "6b140b9946f82fd1330e7ddf": "46a36ec8d966a94b",
+    "6b129afc55aaf8c7ed8e5136": "7028cfb8478903c1",
+    "6b0da10b0812eafe54e025e3": "bc0f50931afaa8fa",
+    "6b129afc55aaf8c7ed8e5112": "2f0015a72abf3dc1",
+    "6b13edc649144dd929f95e01": "e1f97b5740b95220",
+    "6b14020a46f82fd1330e7dcc": "75e437e50ceb8e38",
+    "6b0da10b0812eafe54e025db": "dcee32f012418454",
+    "6b14020a46f82fd1330e7da6": "5ec9528db0e4daec",
+    "6b14020a46f82fd1330e7dae": "a1a56dd34f053359",
+    "6b13e3c349144dd929f95dab": "aa3c5f9e7584751a",
+    "6b13edc649144dd929f95dfc": "eb67aafb28eb8b36",
+    "6b140b9946f82fd1330e7df6": "423ee795d48d27c6",
+    "6b0da10b0812eafe54e025de": "df30b701a598998a",
+    "6b0da10b0812eafe54e025d3": "19aab03e3fbbdc75",
+    "6b13e3c349144dd929f95db3": "ac50c1ab10fcc584",
+    "6b13edc649144dd929f95e09": "16024904779a8644",
+    "6b0da10b0812eafe54e025c3": "d42c1ff61b98f484",
+    "6b13edc649144dd929f95df2": "54ad7ebd3c0735ac",
+    "6b0da10b0812eafe54e025c1": "1a73873ba132bd10",
+    "6b13e3c349144dd929f95dbb": "0cd03ffd43f75dec",
+    "6b13edc649144dd929f95df1": "85746afc75bc8d3b",
+    "6b129afc55aaf8c7ed8e512d": "639782c9c7188a72",
+    "6b129afc55aaf8c7ed8e5135": "18a21a52af402814",
+    "6b13e3c349144dd929f95d97": "f47f3119551a9012",
+    "6b0da10b0812eafe54e025df": "55fe1e1c1535d48a",
+    "6b14020a46f82fd1330e7da9": "6dbe0281c5eaedfb",
+    "6b140b9946f82fd1330e7dd3": "d2dc91a395ef284a",
+    "6b140b9946f82fd1330e7de4": "a469a8a66be13cd4",
+    "6b140b9946f82fd1330e7df0": "b82775fd801ed47a",
+    "6b129afc55aaf8c7ed8e512a": "c6619ad4b92be0d3",
+    "6b129afc55aaf8c7ed8e512f": "1cac4b393a0aff76",
+    "6b129afc55aaf8c7ed8e5131": "835c1f967ea27c1a",
+    "6b13e3c349144dd929f95dc0": "54d4388f74e6f211",
+    "6b13edc649144dd929f95df9": "1140fead8d0e073b",
+    "6b13e3c349144dd929f95db7": "357a5b2f946944b7",
+    "6b13edc649144dd929f95dfd": "440295caab3966db",
+    "6b14020a46f82fd1330e7dbc": "1ad8b2661e57474a",
+    "6b140b9946f82fd1330e7dd4": "54bc701e05170a0e",
+    "6b14020a46f82fd1330e7dba": "0a1cce4a01fbddd0",
+    "6b14020a46f82fd1330e7daa": "527c5f8350856911",
+    "6b13e3c349144dd929f95d95": "3ce6244809437c02",
+    "6b13edc649144dd929f95e0b": "751e4db2a764edc7",
+    "6b13e3c349144dd929f95dae": "605196f31b9d2ef8",
+    "6b13edc649144dd929f95def": "8a7960a2b4d3be62",
+    "6b14020a46f82fd1330e7db3": "8edc83fc391a6959",
+    "6b140b9946f82fd1330e7dd2": "cc8616bd95bf6c6e",
+    "6b140b9946f82fd1330e7dfe": "52039250c73dd678",
+    "6b14020a46f82fd1330e7db9": "778d5833c097cd73",
+    "6b0da10b0812eafe54e025f5": "ba8e3faea8960dc9",
+    "6b0da10b0812eafe54e025ce": "879229913aa52c11",
+    "6b0da10b0812eafe54e025da": "b0bcc1c2ca94006c",
+    "6b13edc649144dd929f95e06": "0172b54aac92ec1e",
+    "6b0da10b0812eafe54e025ef": "21bd3884e98156fa",
+    "6b13e3c349144dd929f95dc7": "6ee47c2aa008337f",
+    "6b13e3c349144dd929f95dcd": "ba142a376a589242",
+    "6b129afc55aaf8c7ed8e5117": "060875fff33582c2",
+    "6b129afc55aaf8c7ed8e5143": "91ce8759c578545b",
+    "6b13edc649144dd929f95e04": "f6a3c27d0fdfc90d",
+    "6b14020a46f82fd1330e7da1": "c80b466046e67a58",
+    "6b14020a46f82fd1330e7dc1": "0823c8f1727883d1"
+  },
+  "joins": {
+    "6b13edc649144dd929f95e09": [
+      {
+        "target": "6b13e3c349144dd929f95d96",
+        "line": "A support team is defining a new billing-dispute investigator that gathers evidence, never hands out refunds, and gets disputes from the coordinator consistently."
+      }
+    ],
+    "6b14020a46f82fd1330e7dae": [
+      {
+        "target": "6b13edc649144dd929f95dfc",
+        "line": "Midway through an automated migration, an agent fails, and an on-call engineer who cannot see any session transcripts waits for the escalation to arrive."
+      }
+    ]
+  }
+}

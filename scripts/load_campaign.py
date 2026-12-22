@@ -52,6 +52,12 @@ def faults(theme: themes.Theme, campaigns: dict[str, dict]) -> list[str]:
     found = themes.theme_errors(
         theme, BY_KEY, {k: [p["hub"] for p in c["path"]] for k, c in campaigns.items()}, others,
         {k: cp.shared_hubs(c["path"]) for k, c in campaigns.items() if sum(len(cp.hubs_of(p)) for p in c["path"]) > 1})
+    # The vault names a campaign's page by its title.
+    titled: dict[str, list[str]] = {}
+    for k in campaigns:
+        if k in theme.campaigns:
+            titled.setdefault(theme.campaigns[k].title.strip().lower(), []).append(k)
+    found += [f"{' and '.join(ks)} have the same title" for ks in titled.values() if len(ks) > 1]
     if theme.status != "approved":
         found.append('the theme is not approved: read it, then set its "status" to "approved"')
     found += [f"{k}: its texts are not approved" for k, t in theme.campaigns.items() if t.status != "approved"]

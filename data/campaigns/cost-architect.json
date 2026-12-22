@@ -1,0 +1,219 @@
+{
+  "domain": "cost",
+  "kind": "architect",
+  "status": "approved",
+  "goal_brief": "Move the work that can wait out of the way of the work that cannot",
+  "meter_brief": "how well urgent work flows",
+  "path": [
+    {
+      "hub": "batch-api-when-to-use-it-and-how-to-match-the-results-back",
+      "question_ids": [
+        "6b14020a46f82fd1330e7d9a",
+        "6b140b9946f82fd1330e7de9",
+        "6b129afc55aaf8c7ed8e5121",
+        "6b0da10b0812eafe54e025c4",
+        "6b0da10b0812eafe54e025e1",
+        "6b140b9946f82fd1330e7de2",
+        "6b13edc649144dd929f95dd2",
+        "6b13edc649144dd929f95dd5",
+        "6b140b9946f82fd1330e7de6",
+        "6b13edc649144dd929f95ddd",
+        "6b13e3c349144dd929f95dcc"
+      ]
+    }
+  ],
+  "ica": {
+    "model_id": "claude-sonnet-5-5",
+    "finish_reason": "stop",
+    "total_tokens": 3172,
+    "attempts": 1
+  },
+  "doors": {
+    "6b14020a46f82fd1330e7d9a": [
+      {
+        "target": "6b140b9946f82fd1330e7de9",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Uploads now cost full price. The team hunts for other extraction work to make cheaper, but one step breaks when they try it."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7de2",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Fast runs were only what usually happens. The weekly job has a hard Friday morning cutoff, and the team can't tell whether results will be ready."
+      }
+    ],
+    "6b140b9946f82fd1330e7de9": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5121",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Tool work had to stay live. Now another job, one people wait on, is proposed for the cheaper path because trial runs were quick."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7de2",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The batch path is cheaper, but results arrive whenever they arrive. Now a downstream system needs them by a fixed time, and nobody knows how long a batch takes."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025c4",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows tool-dependent work can't move to cheaper processing. A bigger cost-cutting push covers live customer calls and a large overnight review."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5121": [
+      {
+        "target": "6b0da10b0812eafe54e025c4",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows which job can wait and which can't. Next, leadership wants lower cost across a whole support system, with live chats and a big nightly review."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7de9",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The review stays live and the nightly job stays cheap. Now another pipeline wants the same savings, but one of its steps depends on a lookup the application runs mid-conversation."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7de2",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has kept batches for work nobody waits on. Now a weekly job has a hard deadline, and timing is unknown."
+      }
+    ],
+    "6b0da10b0812eafe54e025c4": [
+      {
+        "target": "6b0da10b0812eafe54e025e1",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The audit now runs cheaply overnight, but the morning pipeline pairs verdicts with transcripts by position, and some verdicts end up on the wrong items."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d9a",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "A teammate points to how quickly cheap processing usually finishes and wants a screen where users wait to use it. Is that safe?"
+      },
+      {
+        "target": "6b140b9946f82fd1330e7de2",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The cheaper overnight run works, but a downstream system now expects results at a fixed hour each week, and no one can say when a job will finish."
+      }
+    ],
+    "6b0da10b0812eafe54e025e1": [
+      {
+        "target": "6b140b9946f82fd1330e7de2",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Another team feeds a compliance system every Friday morning, and they weigh when to submit weekly batches without knowing how long one takes."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dcc",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Every result now lands on the right file, but some requests came back as errors. The team must recover just those files without redoing the good ones."
+      }
+    ],
+    "6b140b9946f82fd1330e7de2": [
+      {
+        "target": "6b13edc649144dd929f95dd2",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The weekly job now fits its deadline with room to spare. Another team also sees slow batches, but there developers sit waiting on them."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dcc",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The batch now lands before Friday, but some requests come back as failures. The team must recover those documents without redoing the good results."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d9a",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Counting on the usual quick finish would sometimes leave the compliance system empty on Friday. Another team now sees fast batches and wants them where users wait on screen."
+      }
+    ],
+    "6b13edc649144dd929f95dd2": [
+      {
+        "target": "6b13edc649144dd929f95dd5",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Over at a nightly code review job, reviews sometimes land on the wrong files, and only on certain runs."
+      }
+    ],
+    "6b13edc649144dd929f95dd5": [
+      {
+        "target": "6b140b9946f82fd1330e7de6",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Every result now ties back to its file, but a noticeable share fail the quality checks. The team wants the cheapest way to fix them."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dcc",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Results now match the right files, but some requests came back failed. The team must recover only those without disturbing the good ones."
+      }
+    ],
+    "6b140b9946f82fd1330e7de6": [
+      {
+        "target": "6b13edc649144dd929f95ddd",
+        "type": "NEXT",
+        "answer": null,
+        "line": "At a new team, test-case suggestions for thousands of legacy modules wait on an untried prompt, and each full run takes a day."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dcc",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Fixing the prompt and resending only the failures worked here. In another finished batch, some requests came back as errors, and sending them again gives the same error."
+      }
+    ],
+    "6b13edc649144dd929f95ddd": [
+      {
+        "target": "6b13e3c349144dd929f95dcc",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The prompt is proven and the full overnight run has finished, but some requests came back as errors while the rest look fine. The team must recover them."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7de6",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Rerunning bad outputs again and again would keep giving the same poor results. Here a full run returns many results failing validation."
+      }
+    ],
+    "6b13e3c349144dd929f95dcc": [
+      {
+        "target": "6b13edc649144dd929f95dd5",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "The failed documents are recovered. Another nightly job now reads its results file line by line, and some reviews end up attached to the wrong files."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7de6",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team has recovered its failed items. In another big run, about a tenth of the results fail validation, and a plain rerun may not help."
+      }
+    ]
+  },
+  "hashes": {
+    "6b0da10b0812eafe54e025c4": "15f7dda6f2869703",
+    "6b129afc55aaf8c7ed8e5121": "4741842c4db868d3",
+    "6b13edc649144dd929f95dd2": "b5fca5a855e9211f",
+    "6b0da10b0812eafe54e025e1": "c7382c725e7bc847",
+    "6b13edc649144dd929f95dd5": "3dfa6518d9a4917e",
+    "6b13e3c349144dd929f95dcc": "d100a4c74c9dd827",
+    "6b13edc649144dd929f95ddd": "bed601996c6e5887",
+    "6b14020a46f82fd1330e7d9a": "1a396169530804c3",
+    "6b140b9946f82fd1330e7de2": "efa86c5b422bdc0e",
+    "6b140b9946f82fd1330e7de9": "ced225b267008324",
+    "6b140b9946f82fd1330e7de6": "81bec7f9aecd8f31"
+  },
+  "joins": {}
+}

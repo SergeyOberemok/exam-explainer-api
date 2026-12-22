@@ -3,9 +3,11 @@
 import argparse
 import asyncio
 import copy
+import dataclasses
 import importlib.util
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -140,6 +142,20 @@ def test_a_door_leads_to_the_next_of_the_path_first():
     found = cp.doors(path, {("b", order[order.index("b") + 1]): "On to the next.", ("b", "a"): "Not a step."})
     assert [(d["target"], d["type"]) for d in found["a"]] == [("b", "LEADS_TO"), ("e", "CONTRASTS_WITH")]
     assert [d["type"] for d in found["b"]] == ["NEXT"]
+
+
+def test_the_frame_may_speak_of_teams_but_names_nothing_else_an_answer_proposes():
+    def named(name):
+        entity = SimpleNamespace(name=name, aliases=[], evidence=name)
+        q = dataclasses.replace(question("a"), decomposition=SimpleNamespace(entities=[entity]))
+        q.doc["prompt"]["answers"][2] = f"Require {name} to rewrite every document in one template"
+        return q
+
+    text = "Other teams have faced this, and the team reads their cases."
+    assert cp._given_away("opening", text, [named("teams")]) == []
+    assert "(the text says 'others')" in cp._given_away("opening", "It fails on some and not on others.", [named("other")])[0]
+    assert cp._given_away("opening", f"{text} Templates help.", [named("template")])
+    assert cp._given_away("opening", "Require teams to rewrite every document in one template.", [named("teams")])
 
 
 def test_the_lines_between_unrelated_questions_are_varied_and_give_nothing_away():

@@ -20,14 +20,15 @@ answer away (`leaks.py`); an act's outro and the endings come after the answers.
 
 import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import combinations, permutations
 
 from pydantic import BaseModel, ValidationError
 
 from claude_exam.api.game.domain import correct_indices
 from claude_exam.api.pipeline.case import _NOT_SETTING
-from claude_exam.api.pipeline.leaks import answer_only, answer_words, leak, points_at_correct
+from claude_exam.api.pipeline.leaks import answer_only, answer_words, leak, names_entity, points_at_correct
+from claude_exam.api.text import normalize
 from claude_exam.knowledge.question_links import SAME_CASE, LinkQuestion, line_errors
 
 # What a step along a link is worth. REPAIRS counts for nothing: its line is only for a
@@ -285,12 +286,24 @@ _LETTERS = re.compile(r"\b(?i:option|answer|choice)s? +[A-J]\b")
 _MONEY = re.compile(r"[$€£%]|\bpercent\b|\d")
 
 
+# The frame story is about teams (`_SYSTEM` asks for it), so the bare word names nothing an
+# answer proposes, even when a question's answers alone speak of "teams".
+_FRAME = re.compile(r"\bteams?\b", re.IGNORECASE)
+
+
 def _given_away(where: str, text: str, questions: Sequence[LinkQuestion]) -> list[str]:
+    # An answer is looked for in the whole text, a name in the text without the frame's word.
+    unframed = _FRAME.sub(" ", text)
     for q in questions:
-        reason = leak(text, answer_only(q.doc, q.decomposition).narrow())
-        words = answer_words(text, q.doc, q.decomposition)
+        terms = answer_only(q.doc, q.decomposition).narrow()
+        reason = leak(unframed, terms) or leak(text, replace(terms, entities=()))
+        words = answer_words(unframed, q.doc, q.decomposition)
         if reason or words:
             what = reason or f"names {', '.join(words)}"
+            # A name also counts inside a longer word: quote the one to change.
+            named = normalize(names_entity(unframed, terms.entities))
+            if named and (said := re.search(rf"\b{re.escape(named)}\w*", normalize(unframed))):
+                what += f" (the text says {said.group()!r})"
             return [f"{where} gives away a question ({q.stem[:80]!r}): {what}. Say only what is seen or wanted"]
     return []
 

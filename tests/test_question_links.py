@@ -119,6 +119,10 @@ def edge(a, b, type="LEADS_TO", **more):
 
 def test_one_company_is_a_chain_and_only_fills_unlinked_pairs():
     qs = [question(i, paragraph="Threadwell, a forum, uses Claude.") for i in "abc"] + [question("d")]
+    # An architect question's paragraph is its chapter, not a company.
+    assert ql.same_case_links(qs) == []
+    for q in qs:
+        q.doc["kind"] = "developer"
     chain = ql.same_case_links(qs)
     assert [(e["source"], e["target"]) for e in chain] == [("a", "b"), ("b", "c")]
     merged = ql.merge([edge("a", "b"), *chain])

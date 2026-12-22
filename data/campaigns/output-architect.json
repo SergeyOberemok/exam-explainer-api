@@ -1,0 +1,1034 @@
+{
+  "domain": "output",
+  "kind": "architect",
+  "status": "approved",
+  "goal_brief": "Turn incoming documents into records nobody has to retype",
+  "meter_brief": "how clean the records are",
+  "path": [
+    {
+      "hub": "output-the-code-cannot-parse",
+      "hubs": [
+        "output-the-code-cannot-parse",
+        "output-that-varies-in-shape-or-doesn-t-parse"
+      ],
+      "question_ids": [
+        "6b140b9946f82fd1330e7e02",
+        "6b140b9946f82fd1330e7dff",
+        "6b13edc649144dd929f95dd3",
+        "6b0da10b0812eafe54e025d6",
+        "6b14020a46f82fd1330e7d9b",
+        "6b0da10b0812eafe54e025d1",
+        "6b0da10b0812eafe54e025ee",
+        "6b129afc55aaf8c7ed8e5124",
+        "6b14020a46f82fd1330e7d9f",
+        "6b0da10b0812eafe54e025ed",
+        "6b14020a46f82fd1330e7d96",
+        "6b13e3c349144dd929f95dcb",
+        "6b129afc55aaf8c7ed8e510c",
+        "6b14020a46f82fd1330e7d98",
+        "6b129afc55aaf8c7ed8e5108",
+        "6b0da10b0812eafe54e025e4",
+        "6b14020a46f82fd1330e7d9c",
+        "6b129afc55aaf8c7ed8e511d"
+      ]
+    },
+    {
+      "hub": "output-that-passes-the-schema-but-is-still-wrong",
+      "question_ids": [
+        "6b13e3c349144dd929f95dc8",
+        "6b140b9946f82fd1330e7dec",
+        "6b13e3c349144dd929f95dc4",
+        "6b13edc649144dd929f95dd8",
+        "6b13e3c349144dd929f95dc9",
+        "6b140b9946f82fd1330e7de3",
+        "6b140b9946f82fd1330e7de1",
+        "6b14020a46f82fd1330e7d9d"
+      ]
+    },
+    {
+      "hub": "the-model-makes-up-values-for-missing-fields",
+      "question_ids": [
+        "6b13edc649144dd929f95dda",
+        "6b140b9946f82fd1330e7e01",
+        "6b129afc55aaf8c7ed8e5119",
+        "6b14020a46f82fd1330e7d95",
+        "6b13e3c349144dd929f95dca",
+        "6b0da10b0812eafe54e025f7",
+        "6b13e3c349144dd929f95dc5",
+        "6b13edc649144dd929f95dd7",
+        "6b13edc649144dd929f95ddb",
+        "6b13e3c349144dd929f95dce",
+        "6b14020a46f82fd1330e7d94",
+        "6b129afc55aaf8c7ed8e511b",
+        "6b140b9946f82fd1330e7e03",
+        "6b0da10b0812eafe54e025f3"
+      ]
+    }
+  ],
+  "ica": {
+    "model_id": "claude-sonnet-5-5",
+    "finish_reason": "stop",
+    "total_tokens": 5822,
+    "attempts": 1
+  },
+  "doors": {
+    "6b140b9946f82fd1330e7e02": [
+      {
+        "target": "6b140b9946f82fd1330e7dff",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Null behavior is now settled; next, a review step's comments still come out structured and labeled differently each run, despite a detailed format description."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025e4",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has examples that pin down null behavior. Next, a prompt whose examples all look alike gives steady results for one task but odd extras in others."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e510c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "With null behavior settled here, a migration script elsewhere still breaks on nulls after two written explanations. What next?"
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d98",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Concrete cases fixed the vague null instruction. Next, detailed written rules still leave similar fuzzy phrases turning into different values, even though nothing fails validation."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025ee",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has settled what the tests should expect. Now a review job's comments take different shapes each run, and the step that posts them cannot read them."
+      }
+    ],
+    "6b140b9946f82fd1330e7dff": [
+      {
+        "target": "6b13edc649144dd929f95dd3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The review comments are steadier now. Another job reads design documents, and the criteria it pulls out still come back different from run to run."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5124",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now shows the model what a good comment looks like, but an occasional malformed reply still gets rejected when the job tries to post it."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025ed",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The comment layout is steady now, yet on big pull requests some replies still arrive broken and the parser fails on them."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5108",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Review comments now keep one shape from run to run. Next, a team's summary command asks for a table, prose and a checklist, but the output keeps turning into bullets."
+      }
+    ],
+    "6b13edc649144dd929f95dd3": [
+      {
+        "target": "6b0da10b0812eafe54e025d6",
+        "type": "NEXT",
+        "answer": null,
+        "line": "At a team dashboard, a module-analysis component keeps returning replies that wrap the record in chatter or drop expected fields, and ingestion fails."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dff",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "The team could keep adding words to its instructions. Over in another review step, the format description has been rewritten many times, and comments still differ from run to run."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7e02",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Piling on longer instructions didn't steady the results. Now a prompt asks tests to cope 'gracefully' with missing values, and the runs contradict each other."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d9c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has a pattern to follow for each document structure. Next, another team sees a field come back empty on many invoices, though every invoice contains the value."
+      }
+    ],
+    "6b0da10b0812eafe54e025d6": [
+      {
+        "target": "6b14020a46f82fd1330e7d9b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Every record now has the right fields and types, yet the downstream system still turns some away because the values inside them look different from one record to the next."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025ed",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now gets output shaped to the expected structure, but on large inputs some responses still arrive cut off partway and can't be parsed."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dcb",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The responses now always parse and fit the expected shape. The team then finds that the text inside the fields still changes from run to run."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d9f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team has stopped chatty replies from breaking ingestion. Another team already has a structured extraction set up, yet its parser still fails whenever the model adds a few sentences."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025ee",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The dashboard feed now ingests cleanly. A different job also has a parser that fails intermittently, because its comments keep arriving in different structures."
+      }
+    ],
+    "6b14020a46f82fd1330e7d9b": [
+      {
+        "target": "6b0da10b0812eafe54e025d1",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Over in a research pipeline, the synthesis agent receives findings in mixed citation styles, some missing dates, and attributes claims to the wrong sources."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d98",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team's rules now give dates and amounts one form, but a field filled from vague, loosely worded text still comes out differently from run to run."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc9",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Expecting the request's schema settings to clean up messy formats would leave the same mixed values flowing downstream, as another team finds with percentages and amounts."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e511d",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Dates and amounts now arrive in one form, but another team's ticket references still come in several spellings, and the step that builds links fails."
+      }
+    ],
+    "6b0da10b0812eafe54e025d1": [
+      {
+        "target": "6b0da10b0812eafe54e025ee",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's findings now hold one shape. Next, a review job's comments keep changing structure, and the step posting them fails to parse some."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025f7",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now gets findings in one consistent shape, but the final reports still go wrong because some findings carry dates their sources never stated."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dff",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Adding more careful wording leaves the output as uneven as before. Another team rewrote its format rules several times, and its comments still differ from run to run."
+      },
+      {
+        "target": "6b13edc649144dd929f95dd3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Findings now keep one shape, but the next job, pulling criteria out of pull-request documents, still gives uneven results from one document to the next."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e510c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Findings now keep one shape. Another job's migration script still breaks on null values after two explanations; what should the developer hand over?"
+      }
+    ],
+    "6b0da10b0812eafe54e025ee": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5124",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The comments now keep a steady shape on most runs, but the team can't count on it, and one odd output still stops the posting step."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e511d",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Every comment now parses, yet the job still breaks later, because one field holds the same thing written in several different ways."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dff",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Adding more words to the format rules would leave the comments just as uneven. Another team has rewritten theirs several times and still sees them vary."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d98",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The comment layout has settled, but another team faces vague wording where similar phrases come out as different values each run, with no error raised."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5124": [
+      {
+        "target": "6b14020a46f82fd1330e7d9f",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now gets suggestions in a guaranteed shape. Another team already defined its extraction tool, but its parser still breaks intermittently when the model writes extra explanation."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5119",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now gets every result in a valid shape, but a valid shape can still say the wrong thing, and some findings get dismissed as trivial."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e511b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The suggestions now always arrive in the right shape. But for modules with no tests, some name test files that don't exist, and the pipeline fails opening them."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc5",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team's output now always has the right shape, but another team finds a field holding a believable value that the source never contained."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025ed",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Another team's JSON also gets rejected as broken, but only on the biggest pull requests, and the cut-off point looks arbitrary."
+      }
+    ],
+    "6b14020a46f82fd1330e7d9f": [
+      {
+        "target": "6b0da10b0812eafe54e025ed",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Broken JSON can have more than one source. Another job's findings now arrive torn off partway through on big pull requests, and the parser fails again."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dec",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now reads the structured data reliably, but it must work out which problems that rules out and which wrong values can still slip through."
+      },
+      {
+        "target": "6b13edc649144dd929f95dda",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Extractions now parse the same way every time, but some still come back incomplete or off-schema, and the team must decide what a second attempt can fix."
+      }
+    ],
+    "6b0da10b0812eafe54e025ed": [
+      {
+        "target": "6b14020a46f82fd1330e7d96",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's cut-off findings are sorted out. Another job's JSON also breaks its parser, but the output there is whole and has missing fields, wrong types and stray text."
+      },
+      {
+        "target": "6b13edc649144dd929f95dda",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's retry loop now handles cut-off output. Another team's retries keep failing on some records, and they must work out which failures a retry can fix."
+      }
+    ],
+    "6b14020a46f82fd1330e7d96": [
+      {
+        "target": "6b13e3c349144dd929f95dcb",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The extractions now always match the schema. Next, the team sees flags that all pass checks but say very different things in the same fields."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc4",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Every extraction now parses and fits the expected shape. Finance still reports totals that don't add up and names sitting in the wrong field."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc5",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team's output now always matches the schema. But for documents missing a clause, it shows a believable date the source never states."
+      }
+    ],
+    "6b13e3c349144dd929f95dcb": [
+      {
+        "target": "6b129afc55aaf8c7ed8e510c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's careful written field descriptions still left the content varying from run to run. Now a generated script keeps failing on nulls after two explanations."
+      },
+      {
+        "target": "6b13edc649144dd929f95dda",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Rerunning the same prompt would only raise the bill while flags keep varying. Another team retries failed extractions and finds some keep failing after several rounds."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5124",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's flags now follow one convention. Another job's output sometimes arrives broken or missing a required field, and the next step rejects it."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d98",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now gets steady flags, though every output passed the check before too. Elsewhere, similar informal quantity phrases come out as different values from run to run."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e510c": [
+      {
+        "target": "6b14020a46f82fd1330e7d98",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has a clearly defined transformation. Next, a job turns loose quantity phrases into values, and similar phrases come out differently."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dce",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Repeating the request did not help the script. Now a job retries invoices that lack an order number, and every retry returns a different number."
+      }
+    ],
+    "6b14020a46f82fd1330e7d98": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5108",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Pull request summaries from a slash command arrive with the benchmark table flattened into bullets and the design rationale broken into a list."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dcb",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "A stricter format check would pass everything and change nothing about meaning. The team meets that again with conflict flags that all validate but read differently."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc4",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "The team now has consistent quantities. Elsewhere, every invoice response parses cleanly, yet finance still finds totals that don't add up and names in the wrong field."
+      },
+      {
+        "target": "6b13edc649144dd929f95dda",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Consistent values no longer depend on error feedback. Elsewhere, a team that retries with error messages still sees some extractions fail again and again."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5108": [
+      {
+        "target": "6b0da10b0812eafe54e025e4",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has a sample that fixes the summary layout. Next, a prompt built on one kind of sample starts adding things that don't belong to other requests."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dff",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Stronger wording is one thing to try. Here a review step had its format description rewritten again and again, yet comments still come out differently each run."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025d1",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Stricter wording still left the summaries drifting between formats. Now a subagent has a detailed written format and still returns mixed citation styles and missing dates."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025d6",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The summary layout is settled. Elsewhere, a component's output looks just as unreliable, with a small share of responses breaking the dashboard that reads them."
+      }
+    ],
+    "6b0da10b0812eafe54e025e4": [
+      {
+        "target": "6b14020a46f82fd1330e7d9c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has varied cases for each kind of artifact. Next, another job returns empty values on a large share of documents, though the data is there."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dff",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Writing the conventions out in words can seem enough, but another team rewrote its format rules in detail several times and still got different structure every run."
+      }
+    ],
+    "6b14020a46f82fd1330e7d9c": [
+      {
+        "target": "6b129afc55aaf8c7ed8e511d",
+        "type": "NEXT",
+        "answer": null,
+        "line": "In a review job whose output parses cleanly, one ticket appears under several spellings, and the step that builds the tracker link breaks."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dca",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Empty fields can tempt a team into forcing an answer every time. Next, receipts show a confident-looking number that appears nowhere in the document."
+      },
+      {
+        "target": "6b13edc649144dd929f95dda",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Asking again on the same invoices only added cost and the same empty result. Next, some records still come back rejected after several rounds."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dce",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here the name was in the document and the model only had to find it. Next, another field comes back different on every attempt."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e511d": [
+      {
+        "target": "6b13edc649144dd929f95dd7",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now gets one standard ticket format. Some pull requests name no ticket at all, and their findings come back with real-looking IDs that lead nowhere."
+      }
+    ],
+    "6b13e3c349144dd929f95dc8": [
+      {
+        "target": "6b140b9946f82fd1330e7dec",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A team swaps its plain JSON prompt for an extraction tool with a strict schema and weighs which guarantees that change actually provides."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dec",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Keeping a check for absent fields might feel safe. Another team swaps a free-text JSON prompt for a schema-bound tool and asks what that really guarantees."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d9d",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team keeps a code check for rules the schema can't see. Now one invoice trips it, and they must decide what to send back for a correction."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d9b",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Records pass every shape rule, yet something downstream still rejects them. Another team has valid-looking output whose dates and amounts come out in many styles."
+      }
+    ],
+    "6b140b9946f82fd1330e7dec": [
+      {
+        "target": "6b13e3c349144dd929f95dc4",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Parsing now works every time, but finance reports records that fit the format yet carry wrong totals and misplaced names. What should the team add?"
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc8",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "If the old validation step went away, well-formed records would flow downstream unchecked. The team now has to sort out which of its checks can go."
+      }
+    ],
+    "6b13e3c349144dd929f95dc4": [
+      {
+        "target": "6b13edc649144dd929f95dd8",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Checks now catch bad numbers, but some documents disagree with themselves. The team meets a report whose summary and details clash, and a merge decision rides on it."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dce",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Mismatched totals now get caught and retried. Some invoices never contained a field, though, and on those the retries keep producing a different believable value each time."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dca",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Receipts with no purchase order number still come back with a believable number that appears nowhere in the document, and nobody can tell it from a real one."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7de1",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Well-shaped output can still hold numbers that disagree. Billing needs totals to match the lines, and the team must choose where to check that."
+      }
+    ],
+    "6b13edc649144dd929f95dd8": [
+      {
+        "target": "6b13e3c349144dd929f95dc9",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A developer proposes handling percentages and amounts written in varied styles with only numeric range keywords, and the team weighs better designs."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7de1",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "The report now carries a stated total, a computed total and a conflict flag, yet a wrong sum could still slip through unnoticed."
+      },
+      {
+        "target": "6b13edc649144dd929f95dda",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "When a report contradicts itself, asking the model again just brings back the same bad answer, attempt after attempt."
+      }
+    ],
+    "6b13e3c349144dd929f95dc9": [
+      {
+        "target": "6b140b9946f82fd1330e7de3",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Invented values carrying high confidence scores surface in an audit, having sailed through routing as trusted data."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d9d",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now checks parsed values in code, but one invoice fails because its figures disagree, and they have to decide how to ask for a corrected answer."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d98",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Standard forms are now spelled out, but the next team's vague quantity phrases still come out differently from run to run, though nothing fails validation."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d9b",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Trusting the schema alone would leave every record well-shaped but written in whatever style each source used, and the next team's downstream system keeps rejecting those records."
+      }
+    ],
+    "6b140b9946f82fd1330e7de3": [
+      {
+        "target": "6b140b9946f82fd1330e7de1",
+        "type": "NEXT",
+        "answer": null,
+        "line": "The billing integration needs the calculated total to equal the sum of the line items, and the team weighs where to enforce that."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025f3",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now catch invented values by tying each one to the source. Next, old files say nothing about owners or dates, yet the output still shows believable ones."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc4",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Values now come with supporting quotes, but nobody checks them automatically. Finance meanwhile finds wrong totals and misplaced names in records that parse cleanly."
+      }
+    ],
+    "6b140b9946f82fd1330e7de1": [
+      {
+        "target": "6b14020a46f82fd1330e7d9d",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team's code now catches totals that don't match their line items. When one invoice fails, they must decide what to send back for the second attempt."
+      },
+      {
+        "target": "6b13edc649144dd929f95dda",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now checks totals in code and retries mismatches. Some documents still fail after several retries, so the team must decide what retrying can fix."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc9",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Pushing value rules into the schema leaves bad values getting through. Now a developer wants to clean up messy percentages and amounts using only schema keywords."
+      }
+    ],
+    "6b14020a46f82fd1330e7d9d": [
+      {
+        "target": "6b13edc649144dd929f95dda",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The retry now carries the document, the earlier attempt and the exact error. Yet some failures survive every retry, so the team must work out which ones retrying can fix."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dce",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Retries now carry the source and the exact error. Yet on some invoices every retry gives a new, convincing answer and never settles."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d94",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The retry now carries the document, the earlier output and the exact error, yet another field keeps failing on every attempt."
+      }
+    ],
+    "6b13edc649144dd929f95dda": [
+      {
+        "target": "6b140b9946f82fd1330e7e01",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now knows retries can't produce facts the source lacks. In the findings schema, identifiers the pull request never mentioned keep appearing."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7de3",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "A score attached to each value looks reassuring. An audit finds invented values that passed through as trusted data with very high scores."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d94",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Here too a field fails on every attempt with the error attached. The team has to work out what is different this time."
+      }
+    ],
+    "6b140b9946f82fd1330e7e01": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5119",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Developers dismiss licensing and accessibility findings as noise because the pipeline files them under style."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dce",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Re-running the extraction can look like a way out. Another team does exactly that on invoices with no purchase order, and every run returns a different number."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d9c",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now accepts empty values where the source has nothing. Elsewhere a field comes back empty on many documents that do contain the value."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e511b",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has seen a required field produce believable but invented values. Now a test step hands back file paths that point nowhere, and the run breaks."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025f3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has stopped invented identifiers in one pipeline. In a catalog job, old files pass every check, yet engineers find team names and dates nobody wrote."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5119": [
+      {
+        "target": "6b14020a46f82fd1330e7d95",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Findings now keep their true type. Elsewhere, newer kinds of records are quietly filed under the wrong label, validation raises no error, and the reports built on them mislead."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7e03",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Findings now keep their real type. In the same review system, another field is filled with confident but made-up values on findings where it doesn't apply."
+      }
+    ],
+    "6b14020a46f82fd1330e7d95": [
+      {
+        "target": "6b13e3c349144dd929f95dca",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's categories have an honest place for unlisted values. Next, receipts with no purchase order number still come back with an invented one."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dce",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team stopped new payment methods from being forced into wrong labels. Elsewhere, invoices lacking a purchase order number get a different invented number on every retry."
+      }
+    ],
+    "6b13e3c349144dd929f95dca": [
+      {
+        "target": "6b0da10b0812eafe54e025f7",
+        "type": "NEXT",
+        "answer": null,
+        "line": "An audit of the document analysis subagent finds undated sources carrying believable dates, and the final reports reconcile timelines incorrectly."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc4",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team's fields can now report a missing value honestly, but finance starts finding figures and names that look fine and still don't match the invoice."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dce",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Asking again with the same document and the same complaint would add cost and delay. Here the team watches a number change on every attempt and never settle."
+      }
+    ],
+    "6b0da10b0812eafe54e025f7": [
+      {
+        "target": "6b13e3c349144dd929f95dc5",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A contract extraction tool returns a believable termination date for agreements that contain no termination clause at all."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dce",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Sending a doubtful value back for another attempt doesn't put a real date in the source. Another team retries invoices and gets a different number every time."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc4",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Undated sources can now say so honestly. Elsewhere a team's extractions all parse cleanly, yet finance keeps finding totals and names that are wrong."
+      }
+    ],
+    "6b13e3c349144dd929f95dc5": [
+      {
+        "target": "6b13edc649144dd929f95dd7",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Findings from pull requests that cite no ticket carry realistic-looking identifiers that point to nothing real."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d9c",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now lets absent data come back empty. On another job, fields come back empty even though every document does contain the value."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7de3",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "The team can now say a clause is missing. Elsewhere, a pipeline trusts a score the model gives itself, and an audit finds invented values rated very high."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dce",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "The team now knows a missing clause shouldn't be forced into a value. Elsewhere, a job resends the document and error on every failure, yet the answer keeps changing."
+      }
+    ],
+    "6b13edc649144dd929f95dd7": [
+      {
+        "target": "6b13edc649144dd929f95ddb",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Another ticket-related field now fails on every retry, while all the other fields pass. The team has to work out why this one never settles."
+      },
+      {
+        "target": "6b13edc649144dd929f95dda",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Asking again for every pull request without a ticket would only repeat the same demand. Next, the team has to sort out which failures a retry can fix."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e511d",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now gets a real ticket reference or an empty value. But the same ticket arrives written in different ways, and the link step breaks."
+      }
+    ],
+    "6b13edc649144dd929f95ddb": [
+      {
+        "target": "6b13e3c349144dd929f95dce",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Ticket details now reach requests, but some tickets say nothing on this. There, every retry hands back a different answer."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e511b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team fixed a stubborn field by getting the missing facts to the model. Now another field gets believable values for modules where nothing exists to fetch."
+      },
+      {
+        "target": "6b13edc649144dd929f95dda",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Extra attempts would have cost more time and money and ended in the same failure. The team now has to sort which failing extractions are worth retrying at all."
+      },
+      {
+        "target": "6b13edc649144dd929f95dd7",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Made-up values that pass validation would flow downstream unnoticed. Elsewhere in the pipeline, pull requests with no ticket still yield realistic-looking ticket IDs that point to nothing."
+      }
+    ],
+    "6b13e3c349144dd929f95dce": [
+      {
+        "target": "6b14020a46f82fd1330e7d94",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Missing numbers are now reported honestly, but someone still has to find the real ones. Next, a number field fails on every attempt, whatever the retries say."
+      },
+      {
+        "target": "6b13edc649144dd929f95dda",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Giving the job more attempts would only cost more tokens and bring a fresh invented number each time. Next, a team asks what repeated tries can really fix."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d9c",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The field can now come back empty when the value is truly absent. Next, a team sees empty vendor fields on documents that all name the vendor."
+      }
+    ],
+    "6b14020a46f82fd1330e7d94": [
+      {
+        "target": "6b129afc55aaf8c7ed8e511b",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Test generation for modules without any tests produces believable file paths that do not exist, and the pipeline fails when opening them."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7de3",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Filtering by a self-reported score would let some made-up numbers through as trusted data. An audit now finds invented values that all carried very high scores."
+      },
+      {
+        "target": "6b13edc649144dd929f95dda",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Allowing more retries would cost more and still leave the field failing. Another team now has to decide which kinds of failures a retry loop can clear."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d9c",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team has seen a field fail because the value was never in the input. Now a vendor field comes back empty even though every invoice shows the name."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e510c",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Retrying with error details changed nothing there. Here too, a script keeps failing on nulls after two written explanations, and the team must decide what to give next."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e511b": [
+      {
+        "target": "6b140b9946f82fd1330e7e03",
+        "type": "NEXT",
+        "answer": null,
+        "line": "In the code review system, findings unrelated to security arrive with plausible but invented weakness identifiers, and the team wants those values gone."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d9c",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team can now report a missing value without inventing one. Next, a job reports blank vendors even though every invoice names one."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dce",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Sending the error back and asking again only gets a fresh made-up path. Next, an invoice job retries this way and the answers keep changing."
+      },
+      {
+        "target": "6b13edc649144dd929f95ddb",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "A required field that won't settle looks like this problem. Next, a review summary has one field that fails on every retry while the rest pass."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025f3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Invented paths get caught when the pipeline opens them. Next, a catalog job passes every automated check yet holds made-up owners and dates."
+      }
+    ],
+    "6b140b9946f82fd1330e7e03": [
+      {
+        "target": "6b0da10b0812eafe54e025f3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The identifier problem is handled, but other fields may also get values with no evidence. Another team finds invented names and dates passing every check."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dce",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Asking the model again and again would only bring fresh made-up values and a bigger bill. Another team sees numbers that never settle on invoices."
+      }
+    ],
+    "6b0da10b0812eafe54e025f3": [
+      {
+        "target": "6b13edc649144dd929f95dda",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Leaning on more retries would change nothing, since the invented values already pass the check. The team now has to ask which failures a retry can really clear."
+      }
+    ]
+  },
+  "hashes": {
+    "6b0da10b0812eafe54e025f3": "d4a3a66650485088",
+    "6b0da10b0812eafe54e025f7": "60f1b1f7f5ec1634",
+    "6b13e3c349144dd929f95dc5": "9acf817cc5b6305e",
+    "6b13e3c349144dd929f95dca": "710c912b133679ce",
+    "6b13e3c349144dd929f95dce": "ae38962ca3747817",
+    "6b13edc649144dd929f95dd7": "871ca5850f84caf6",
+    "6b129afc55aaf8c7ed8e511b": "61b4ec88862fd63a",
+    "6b13edc649144dd929f95dda": "51c06d959b2f00f6",
+    "6b13edc649144dd929f95ddb": "09e9ae837ef31d36",
+    "6b129afc55aaf8c7ed8e5119": "9be10ee9cee6ad93",
+    "6b140b9946f82fd1330e7e03": "32ff833ba6ad97de",
+    "6b140b9946f82fd1330e7e01": "7512cc8be6962e06",
+    "6b14020a46f82fd1330e7d95": "cb8479efd04990e0",
+    "6b14020a46f82fd1330e7d94": "223a848aa3098ca3",
+    "6b13e3c349144dd929f95dc4": "de83bfa2bae031a0",
+    "6b13e3c349144dd929f95dc8": "ec0fb58ae05a5507",
+    "6b13e3c349144dd929f95dc9": "a118380164e211b3",
+    "6b13edc649144dd929f95dd8": "890823a95055c4ad",
+    "6b140b9946f82fd1330e7dec": "2ae3d2bdcb7c7cef",
+    "6b140b9946f82fd1330e7de1": "78673b2d413f3ae9",
+    "6b14020a46f82fd1330e7d9d": "137d675a3634b8fe",
+    "6b140b9946f82fd1330e7de3": "50eca7b179572fad",
+    "6b0da10b0812eafe54e025ed": "67a20438629e0fa2",
+    "6b14020a46f82fd1330e7d96": "f7ec895c226564d1",
+    "6b129afc55aaf8c7ed8e5124": "5ecc31c9c55e5c9c",
+    "6b14020a46f82fd1330e7d9f": "3f23398330fa852c",
+    "6b0da10b0812eafe54e025d6": "923cf948e01a2cda",
+    "6b0da10b0812eafe54e025ee": "8aee2aba8c6ec36f",
+    "6b0da10b0812eafe54e025d1": "227989c80b4c059b",
+    "6b0da10b0812eafe54e025e4": "a34cadcd030b8f7c",
+    "6b13edc649144dd929f95dd3": "241343a522e4e12e",
+    "6b13e3c349144dd929f95dcb": "1f557f495bad7fbc",
+    "6b129afc55aaf8c7ed8e5108": "b33e20ffd1070056",
+    "6b129afc55aaf8c7ed8e510c": "c9cc735a9658f451",
+    "6b129afc55aaf8c7ed8e511d": "844b9de0520695ab",
+    "6b140b9946f82fd1330e7dff": "51db01db0fa900b4",
+    "6b14020a46f82fd1330e7d98": "2fde2e79db67fab1",
+    "6b14020a46f82fd1330e7d9c": "7e9564e3fdee7343",
+    "6b140b9946f82fd1330e7e02": "4a22030add9920db",
+    "6b14020a46f82fd1330e7d9b": "3ed6bb1524cecd85"
+  },
+  "joins": {
+    "6b13edc649144dd929f95dd3": [
+      {
+        "target": "6b14020a46f82fd1330e7d9b",
+        "line": "At a data team's ingestion desk, rejected records pile up because dates show up in mixed styles and some amounts carry currency symbols."
+      }
+    ],
+    "6b0da10b0812eafe54e025d6": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5124",
+        "line": "Inside a CI pipeline, the step that posts pull request comments intermittently rejects test suggestions as malformed JSON or missing a required field."
+      }
+    ],
+    "6b0da10b0812eafe54e025ee": [
+      {
+        "target": "6b13e3c349144dd929f95dcb",
+        "line": "Reviewers inspecting conflict flags find each valid, yet location alternates between page references and paraphrases, and suggested_resolution drifts from concrete fixes to vague advice."
+      }
+    ]
+  }
+}

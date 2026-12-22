@@ -1,0 +1,1395 @@
+{
+  "domain": "cc",
+  "kind": "architect",
+  "status": "approved",
+  "goal_brief": "Let a new engineer change unfamiliar code safely from the first day",
+  "meter_brief": "how safe a change by a newcomer is",
+  "path": [
+    {
+      "hub": "changing-risky-code-before-understanding-it",
+      "question_ids": [
+        "6b13e3c349144dd929f95db1",
+        "6b13edc649144dd929f95dd1",
+        "6b140b9946f82fd1330e7e0c",
+        "6b14020a46f82fd1330e7dc5",
+        "6b14020a46f82fd1330e7dc4",
+        "6b0da10b0812eafe54e025ca",
+        "6b13edc649144dd929f95deb",
+        "6b0da10b0812eafe54e025d0",
+        "6b14020a46f82fd1330e7dbe",
+        "6b129afc55aaf8c7ed8e5128",
+        "6b140b9946f82fd1330e7e05",
+        "6b129afc55aaf8c7ed8e5123"
+      ]
+    },
+    {
+      "hub": "finding-code-with-the-wrong-built-in-tool",
+      "hubs": [
+        "finding-code-with-the-wrong-built-in-tool",
+        "a-small-file-change-misses-or-wipes-the-file"
+      ],
+      "question_ids": [
+        "6b13e3c349144dd929f95d9c",
+        "6b13edc649144dd929f95df4",
+        "6b140b9946f82fd1330e7dfa",
+        "6b0da10b0812eafe54e025f1",
+        "6b13e3c349144dd929f95dba",
+        "6b129afc55aaf8c7ed8e5137",
+        "6b13edc649144dd929f95dfb",
+        "6b13e3c349144dd929f95db9",
+        "6b0da10b0812eafe54e025e8",
+        "6b129afc55aaf8c7ed8e513b",
+        "6b13edc649144dd929f95e08",
+        "6b14020a46f82fd1330e7db6",
+        "6b140b9946f82fd1330e7df2"
+      ]
+    },
+    {
+      "hub": "a-convention-only-one-person-gets",
+      "question_ids": [
+        "6b13edc649144dd929f95de3",
+        "6b14020a46f82fd1330e7dc2",
+        "6b129afc55aaf8c7ed8e510a",
+        "6b13edc649144dd929f95de2",
+        "6b14020a46f82fd1330e7dcb",
+        "6b0da10b0812eafe54e025fb",
+        "6b140b9946f82fd1330e7e04"
+      ]
+    },
+    {
+      "hub": "conventions-that-apply-to-some-files-or-to-the-whole-team",
+      "question_ids": [
+        "6b0da10b0812eafe54e025c9",
+        "6b13e3c349144dd929f95dac",
+        "6b13e3c349144dd929f95da2",
+        "6b13e3c349144dd929f95daf",
+        "6b0da10b0812eafe54e025d4",
+        "6b13edc649144dd929f95de1",
+        "6b14020a46f82fd1330e7dc9",
+        "6b14020a46f82fd1330e7dc3",
+        "6b14020a46f82fd1330e7dbd",
+        "6b14020a46f82fd1330e7dcd",
+        "6b13edc649144dd929f95df6",
+        "6b13edc649144dd929f95de7",
+        "6b129afc55aaf8c7ed8e5114",
+        "6b13e3c349144dd929f95daa",
+        "6b140b9946f82fd1330e7e06",
+        "6b129afc55aaf8c7ed8e510b",
+        "6b0da10b0812eafe54e025c8"
+      ]
+    },
+    {
+      "hub": "skills-that-run-when-they-shouldn-t-or-load-the-wrong-copy",
+      "question_ids": [
+        "6b13e3c349144dd929f95da7",
+        "6b13edc649144dd929f95ddc",
+        "6b129afc55aaf8c7ed8e5111",
+        "6b129afc55aaf8c7ed8e5126",
+        "6b13e3c349144dd929f95da6",
+        "6b0da10b0812eafe54e025c6",
+        "6b13e3c349144dd929f95da8",
+        "6b13edc649144dd929f95df7",
+        "6b13edc649144dd929f95de8",
+        "6b0da10b0812eafe54e025e5"
+      ]
+    }
+  ],
+  "ica": {
+    "model_id": "claude-sonnet-5-5",
+    "finish_reason": "stop",
+    "total_tokens": 6974,
+    "attempts": 1
+  },
+  "doors": {
+    "6b13e3c349144dd929f95db1": [
+      {
+        "target": "6b13edc649144dd929f95dd1",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The rename went straight through. Now the team faces a rebuild touching dozens of files with unclear dependencies, and must decide how to begin."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dc4",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The tiny rename is done without ceremony, but the backlog holds bigger and murkier work, and the team can't agree which tasks deserve a reviewed approach first."
+      },
+      {
+        "target": "6b13edc649144dd929f95deb",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The rename is done in one step. Now the team has a whole backlog, and must tell which tasks need a plan."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dc5",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Putting a review step in front of a tiny edit adds ceremony without making it safer. A teammate now wants that step for every change."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7e0c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now spot a trivial edit. This sprint's queue mixes tasks of different size and clarity, and the team must sort which need a reviewed start."
+      }
+    ],
+    "6b13edc649144dd929f95dd1": [
+      {
+        "target": "6b140b9946f82fd1330e7e0c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now recognize one big, uncertain job. Next, four queued tasks of mixed size and clarity each need a sensible way to begin."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5123",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The plan is written and approved. Now the team has to turn it into real edits across dozens of files, and the way it does that matters."
+      },
+      {
+        "target": "6b13edc649144dd929f95ddc",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has an approved plan. Working through it across dozens of files piles up so much output that the useful parts get buried."
+      },
+      {
+        "target": "6b13e3c349144dd929f95db1",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team has handled one sprawling, unclear job. Now a developer has a tiny misspelled name to fix, and the fix drags on with needless steps."
+      },
+      {
+        "target": "6b13edc649144dd929f95deb",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team knows a sprawling, unclear job should start with exploring. Its backlog also has small, obvious fixes, and it's unclear whether they need the same review."
+      }
+    ],
+    "6b140b9946f82fd1330e7e0c": [
+      {
+        "target": "6b14020a46f82fd1330e7dc5",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Over coffee, a teammate pitches a policy where every change, even correcting a typo in an error message, gets a reviewed plan before any edit."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dc5",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Putting even an obvious one-line change through a review cycle only adds delay. Next, a teammate proposes that rule for every change on the team."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5123",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now knows which tasks start with a plan. Next, a developer has agreed a design for a wide refactor and must move to real edits."
+      },
+      {
+        "target": "6b13e3c349144dd929f95db1",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Holding a clearly located fix for a review adds delay and no benefit. Next, a developer who plans everything by habit faces a small cleanup."
+      }
+    ],
+    "6b14020a46f82fd1330e7dc5": [
+      {
+        "target": "6b14020a46f82fd1330e7dc4",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Trivial fixes now go straight through, but a backlog of mixed tasks is waiting, and the team disagrees about which ones need a reviewed approach before edits."
+      },
+      {
+        "target": "6b13edc649144dd929f95deb",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now lets small, clear fixes go straight through, but the backlog is a mix and nobody agrees which items can skip review."
+      },
+      {
+        "target": "6b13edc649144dd929f95dd1",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Skipping review on a big change can mean redoing it later. A developer now has a sprawling rebuild with unclear dependencies and must choose how to start."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025ca",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now spot a one-line fix. Next is a sweeping change across dozens of files, where a wrong early strategy would be costly."
+      }
+    ],
+    "6b14020a46f82fd1330e7dc4": [
+      {
+        "target": "6b0da10b0812eafe54e025ca",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can spot large, uncertain work. Now a real migration across dozens of files arrives with two rival strategies, and a wrong start would mean rewriting everything."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5123",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team has a reviewed approach for a big change. The design is agreed, but nobody is sure how to get from it to real edits."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dc5",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "The team now knows which work deserves a plan first. Then someone proposes sending every change through review, even a typo fix, and says it always lowers risk."
+      }
+    ],
+    "6b0da10b0812eafe54e025ca": [
+      {
+        "target": "6b13edc649144dd929f95deb",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team has settled how to handle the big migration, but the backlog also holds small fixes, and treating every task the same way adds needless ceremony."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5123",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has an approach it trusts for dozens of files. Next it must decide how to turn that agreement into real edits without losing the thinking behind it."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025d0",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "The team now has a plan-first session for the migration. Next, a lead wants no source file touched until a bug fix is reviewed."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dc5",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now plans its big migration before editing. Next, someone wants every change, even a typo fix, to go through the same review."
+      }
+    ],
+    "6b13edc649144dd929f95deb": [
+      {
+        "target": "6b0da10b0812eafe54e025d0",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Sorting clear tasks from risky ones was straightforward. Now an unfamiliar module has a vague corruption bug, and the lead wants approval before any file changes."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5123",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The big refactor now has a design the developer agrees with, but the code is untouched. What should the developer do next?"
+      },
+      {
+        "target": "6b140b9946f82fd1330e7e0c",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "The team has sorted one backlog, but this sprint's queue has a sprawling migration and a messy restructuring. Starting them blind could mean redoing edits everywhere."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025ca",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Picking one design and running with it looks quick until it's wrong. A 60-file logging migration has two plausible routes, and the wrong one costs a rewrite."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dc4",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Dozens of pieces rewritten on a hunch and then thrown away is what the team risks, and the next batch of work is just as mixed."
+      },
+      {
+        "target": "6b13edc649144dd929f95dd1",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "The small fixes are sorted. Now a developer faces a rebuild across dozens of files, with competing strategies and unclear dependencies, and must choose how to start."
+      }
+    ],
+    "6b0da10b0812eafe54e025d0": [
+      {
+        "target": "6b14020a46f82fd1330e7dbe",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now hold back edits until a plan is reviewed. Next, a legacy service gets a one-line request with no written requirements."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5123",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team has a remediation plan the lead can sign off, and no file has changed yet. Next they must turn that agreed plan into real edits."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dc5",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Review before editing worked well for a murky bug. Now a teammate wants the same gate on every change, including a one-line typo fix, and the cost is unclear."
+      },
+      {
+        "target": "6b13e3c349144dd929f95db1",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has a review-first routine for risky, unfamiliar work. Next, a developer applies that same routine to a tiny one-file fix, and it feels heavy."
+      }
+    ],
+    "6b14020a46f82fd1330e7dbe": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5128",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has seen that the engineer's missing requirements must be drawn out before coding. Next, an agent with a restricted setup gets the same caching job."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7e05",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has its hard design questions answered, but only inside one long, meandering conversation. The next problem is how to turn that into something to build from."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025ca",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Next the team meets a sweeping change across dozens of files, where two known approaches exist and picking wrong is costly."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025d0",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The design decisions are now settled. Next, in another unfamiliar legacy module, the lead wants the whole approach reviewed before any file changes."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5128": [
+      {
+        "target": "6b140b9946f82fd1330e7e05",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The engineer's answers now sit in a long, wandering conversation. Before any code is written, the team has to decide what to do with those decisions."
+      }
+    ],
+    "6b140b9946f82fd1330e7e05": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5123",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has a written spec and a clean start. Another team also has an agreed design and must decide how to get from it to the work."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5123": [
+      {
+        "target": "6b140b9946f82fd1330e7e05",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The plan is approved and the refactor runs. Another team has finished its design talk, but nothing is written down yet. What next?"
+      }
+    ],
+    "6b13e3c349144dd929f95d9c": [
+      {
+        "target": "6b13edc649144dd929f95df4",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A routine version bump has just finished, and the sprawling settings file now holds nothing except the single updated constant line."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025f1",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team can now change a single line without losing the rest, but in a large shared file the change gets refused because the target text appears in several places."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dfa",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Targeted changes keep the notes safe, but in a drafted report one label sits in a block repeated many times, and the change keeps being refused."
+      }
+    ],
+    "6b13edc649144dd929f95df4": [
+      {
+        "target": "6b140b9946f82fd1330e7dfa",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Targeted changes now keep the rest of a file safe. In one report, the same block repeats so exactly that no added wording picks out the one to fix."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025f1",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team can now change one line without wiping the file. On a big shared file, though, the change gets refused because the text appears in several places."
+      }
+    ],
+    "6b140b9946f82fd1330e7dfa": [
+      {
+        "target": "6b0da10b0812eafe54e025f1",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The change landed by rewriting the file. A lint config job hits the same multiple-match error, and it is not obvious the same route applies."
+      }
+    ],
+    "6b0da10b0812eafe54e025f1": [
+      {
+        "target": "6b13e3c349144dd929f95dba",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Adding unique surrounding lines pinned the change to one block. Now a report repeats the same block in five identical sections, and longer snippets still match several places."
+      },
+      {
+        "target": "6b13edc649144dd929f95df4",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Handing a tool only the changed piece can leave a file holding just that piece. Another agent's routine update ends up with a huge settings file reduced to one line."
+      },
+      {
+        "target": "6b13e3c349144dd929f95d9c",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "That block now changes in the right place. Elsewhere, a team fixed one line in its ticket notes and found only that line left."
+      }
+    ],
+    "6b13e3c349144dd929f95dba": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5137",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Inside a refund investigation, the policy function's own file has been read, and a developer now wants every code path that calls it."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025f1",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The report is fixed. Now a big shared config file gives the same refusal, with several matches where only one spot should change. Is it the same trouble?"
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5137": [
+      {
+        "target": "6b13edc649144dd929f95dfb",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team can now trace callers by name, but one search comes back looking complete while some callers are still missing from the list."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025e8",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Next, a billing dispute needs every policy document that mentions one phrase. Loading files chosen by what they are called would pull in the wrong ones."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e513b",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Next the team needs another complete list of files across the repo, but this time nothing inside the files tells which ones count."
+      }
+    ],
+    "6b13edc649144dd929f95dfb": [
+      {
+        "target": "6b13e3c349144dd929f95db9",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has the aliases. Next, a search returns one hit inside a helper, and nobody knows if the trace is finished."
+      },
+      {
+        "target": "6b13edc649144dd929f95e08",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Matching by file path alone would have left the agent with no usages. Now it must find every file that mentions a cited author, and several tools seem to fit."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e513b",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Hunting for callers is behind the team. Now the job is to list every file that follows a naming convention across all packages, and to pick the right built-in tool."
+      }
+    ],
+    "6b13e3c349144dd929f95db9": [
+      {
+        "target": "6b0da10b0812eafe54e025e8",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Mid billing dispute, the support agent faces a local library of nested regional markdown policies and needs every document mentioning a specific phrase, loading only those."
+      }
+    ],
+    "6b0da10b0812eafe54e025e8": [
+      {
+        "target": "6b129afc55aaf8c7ed8e513b",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team found policies by what the files say. Next, a developer needs every file of one kind across many packages, and must choose the right tool."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5137",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Looking only at file names would miss what is written inside the files. Now the team must find every place a refund function is called, and no one knows where."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e513b": [
+      {
+        "target": "6b13edc649144dd929f95e08",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now list files by their names. Next, they must find files by a phrase written inside them, and several tools look like they could do it."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5137",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now list every file of a certain kind. Next, duplicate refunds trigger a hunt for every caller of one function, in code nobody has mapped."
+      },
+      {
+        "target": "6b13e3c349144dd929f95db9",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now list files by name. Next, a search for where a call is used returns one lone match, and it's unclear whether that is everything."
+      }
+    ],
+    "6b13edc649144dd929f95e08": [
+      {
+        "target": "6b14020a46f82fd1330e7db6",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team can now find the author's name in the sources, but a search for a literal code snippet ends in an error instead of matches."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7df2",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has a list of files that mention the study, but the report needs the exact sentences, and the list has none."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025e8",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Another team has to settle a billing dispute from a large set of policy documents. Only a few mention the phrase, and context must stay lean."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e513b",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now find text inside documents. A new job asks for every file of one kind across many packages, and the tool choice is unclear."
+      }
+    ],
+    "6b14020a46f82fd1330e7db6": [
+      {
+        "target": "6b140b9946f82fd1330e7df2",
+        "type": "NEXT",
+        "answer": null,
+        "line": "While drafting a report, the document analysis subagent gets its search results back as a bare list of file paths, with no matching lines to quote."
+      },
+      {
+        "target": "6b13edc649144dd929f95e08",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "The search now looks inside the code. Next, a research job must find every saved source that mentions one author's citation, and the file names say nothing about it."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e513b",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "The usage search now returns matches. Next, a developer wants every file that follows a team naming convention across all packages, and must choose which built-in tool fits."
+      }
+    ],
+    "6b140b9946f82fd1330e7df2": [
+      {
+        "target": "6b13edc649144dd929f95ddc",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The agent now gets the exact lines to quote, but a common pattern across a big collection could return thousands of lines and bury the work that matters."
+      }
+    ],
+    "6b13edc649144dd929f95de3": [
+      {
+        "target": "6b14020a46f82fd1330e7dc2",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Preferences now stay with their owner. Next, a lead's routine job runs freely, yet everyone else on the team is stopped every time."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e510a",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Personal style now stays with its owner. Next, a developer's team conventions work in their own sessions, but teammates who pull the repository say Claude ignores them."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025fb",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Personal style no longer reaches teammates. Now a lead's team conventions guide their own sessions, yet newly cloned engineers get none of them."
+      }
+    ],
+    "6b14020a46f82fd1330e7dc2": [
+      {
+        "target": "6b129afc55aaf8c7ed8e510a",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Teammates who pull the repository find the API conventions ignored, even though the author's own sessions follow them faithfully."
+      },
+      {
+        "target": "6b13edc649144dd929f95df7",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The shared setup now reaches everyone. Next, one engineer gets different output from a shared command than the rest of the team, though their checkout is clean."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5111",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's shared setup now reaches everyone, but one developer wants a tweaked version of a shared command. Teammates must not notice, and the original must still run."
+      },
+      {
+        "target": "6b13e3c349144dd929f95da8",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's test approvals now reach everyone. Next, a developer's handy custom command runs fine for them, but teammates who pull get nothing."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e510a": [
+      {
+        "target": "6b13edc649144dd929f95de2",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Shared conventions now reach everyone through the repo. Next, a team gets generated tests that are shallow and ignore their shared test helpers, though nothing looks misplaced."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dc3",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Everyone now gets the conventions, but the shared file keeps growing. The team splits it into pieces and finds each session still carries the same load."
+      },
+      {
+        "target": "6b13edc649144dd929f95de1",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The shared conventions now reach the whole team, but one corner of the codebase follows different standards. Those standards should show up only when people work there."
+      },
+      {
+        "target": "6b13e3c349144dd929f95da2",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Everyone now gets the shared conventions from one committed place, but it keeps growing. Next, one legacy package needs extra rules that nobody else should carry."
+      },
+      {
+        "target": "6b13edc649144dd929f95de3",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Shared rules now live where everyone sees them. Another developer has the reverse trouble: one person's taste has spread into every teammate's sessions."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dc2",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Everyone now gets the shared conventions. Elsewhere, a lead's rules for running tests work for the lead, yet every teammate still gets asked."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7e04",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Teammates now load the shared instructions. Yet an automated job on a fresh machine still returns vague feedback that seems unaware of them."
+      }
+    ],
+    "6b13edc649144dd929f95de2": [
+      {
+        "target": "6b14020a46f82fd1330e7dcb",
+        "type": "NEXT",
+        "answer": null,
+        "line": "On teammates' machines, the testing and API conventions never take effect, and no warning hints that anything is missing."
+      },
+      {
+        "target": "6b13edc649144dd929f95de7",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team's guidance now reaches everyone, but it keeps swelling, and the points that matter most get lost in the crowd."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025fb",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Standards kept on each person's own machine would give uneven test quality. Elsewhere, a lead's conventions work for them while new engineers' sessions ignore them."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dcd",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's generated output now reflects its conventions. On another team, everything is written down and shared, yet the output still comes back ignoring it."
+      }
+    ],
+    "6b14020a46f82fd1330e7dcb": [
+      {
+        "target": "6b0da10b0812eafe54e025fb",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Two freshly cloned engineers open the memory view and find none of the lead's tool-wrapper conventions loaded, while the lead's sessions follow them."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e510b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Everyone now gets the shared rules, so the team narrows the testing rule to test files. Then editing a nested test file loads nothing."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dbd",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Rules now reach every teammate, but in one session the testing conventions are nowhere in context, and the team wonders if something broke again."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025d4",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Shared conventions now load for everyone, but one convention must follow a file type spread across four agent folders without costing context elsewhere."
+      },
+      {
+        "target": "6b13e3c349144dd929f95daf",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The shared rules now reach everyone. Next, a fresh session asked about the infrastructure conventions answers as if they didn't exist."
+      }
+    ],
+    "6b0da10b0812eafe54e025fb": [
+      {
+        "target": "6b140b9946f82fd1330e7e04",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Engineers now get the conventions after cloning. Elsewhere, automated pull request reviews give vague feedback, though they look right on one laptop."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e510a",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "A developer put shared conventions in a personal file inside the repository folder. Their own sessions behave, but teammates who pull see Claude ignore the rules."
+      },
+      {
+        "target": "6b13edc649144dd929f95de3",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's conventions now reach everyone who clones. Next, one developer's personal style choices end up steering every teammate's sessions, and they want them kept to themselves."
+      }
+    ],
+    "6b140b9946f82fd1330e7e04": [
+      {
+        "target": "6b0da10b0812eafe54e025c9",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The criteria now reach every pipeline run. But migration security conventions across many services should not load on reviews touching no migrations."
+      },
+      {
+        "target": "6b13edc649144dd929f95df6",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Now every checkout, including the pipeline's, gets the criteria. But the shared file keeps growing, and testing guidance matters only when tests are touched."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7e06",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The criteria now reach every checkout, but the shared file keeps growing. Reviews of changes with no tests in them start carrying pages of test guidance."
+      },
+      {
+        "target": "6b13edc649144dd929f95de3",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's guidance now reaches everyone who checks out the repository. Next, a developer has the reverse trouble: their own habits are showing up in teammates' sessions."
+      }
+    ],
+    "6b0da10b0812eafe54e025c9": [
+      {
+        "target": "6b13e3c349144dd929f95dac",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Inside the billing package, a memory check shows the shared standards file absent, and no error message explains why."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e510b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The migration conventions now load where they should. A similar rule for another file type stays silent on files in nested folders, with no warning."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dc3",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Moving conventions into separate pulled-in files looks tidy, but another team did that and every session still carries all of the text."
+      },
+      {
+        "target": "6b13e3c349144dd929f95daf",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The conventions now arrive only when needed. Another team has a similar rule file, yet a fresh session answers as if it didn't exist."
+      }
+    ],
+    "6b13e3c349144dd929f95dac": [
+      {
+        "target": "6b13e3c349144dd929f95da2",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The standards load for billing, but imported text arrives in full at launch. Next, the team must place rules that only one package needs."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dc3",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The shared standards now load for the package, but they arrive in full at every start. Another team split its instructions to save space, and nothing got smaller."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e510b",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The standards file now loads, but silent non-loading can have other causes. Here a team's testing conventions never appear when a nested test file is edited, and nothing warns them."
+      }
+    ],
+    "6b13e3c349144dd929f95da2": [
+      {
+        "target": "6b13e3c349144dd929f95daf",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The billing rules arrive once billing files are touched. Another team finds that at the start of a session, before any file is open, Claude ignores their conventions."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e510a",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "The billing rules now sit where the whole team can get them. Elsewhere, one developer's sessions follow the conventions while every teammate's sessions ignore them."
+      },
+      {
+        "target": "6b13edc649144dd929f95de7",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Billing conventions stay out of unrelated work. Another team's single instruction file has grown to hundreds of lines, and Claude follows its core standards less reliably."
+      },
+      {
+        "target": "6b13e3c349144dd929f95da8",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Rules now reach everyone who clones the repository. Next, a handy command works for its author, but teammates who pull the repository can't run it."
+      }
+    ],
+    "6b13e3c349144dd929f95daf": [
+      {
+        "target": "6b0da10b0812eafe54e025d4",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Across several agent folders, scattered prompt template files need strict citation formatting, shared through the repository, without costing context in sessions that never touch them."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7e06",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The conventions now show up from the first message. Next, a team finds long instructions being carried into jobs that never needed them."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dac",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here the team adds a shared file to their package's instructions, and it still doesn't appear, with no error."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e510b",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has conventions loading at the start. Next, a different team has a rule that stays silent even while the right file is being edited."
+      }
+    ],
+    "6b0da10b0812eafe54e025d4": [
+      {
+        "target": "6b13edc649144dd929f95de1",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Not every convention follows a file type. In this case one part of the monorepo has its own conventions, and the team must choose where they go."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e510b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The shared rule is now tied to a file pattern, but a test file edited in a nested folder gets none of its conventions, and nothing warns the team."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dcb",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Conventions kept on one person's machine leave everyone else's sessions ignoring them. Here a developer's own sessions follow their rules while teammates get nothing, with no warning."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dc3",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Sharing conventions with everyone is not enough if every session pays for them. Another team split its long instructions into topic files and still sees the same context use."
+      }
+    ],
+    "6b13edc649144dd929f95de1": [
+      {
+        "target": "6b14020a46f82fd1330e7dc9",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The mobile conventions now follow their folder. Next, a team has conventions for one kind of file scattered across many folders, and unrelated sessions must stay clear of them."
+      },
+      {
+        "target": "6b13e3c349144dd929f95da2",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Putting one area's rules where every session reads them means unrelated work carries them too. Another team now has rules that matter to just one old package."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025fb",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Conventions kept only in one person's own setup never reach anyone else. Here, new engineers join and the agent ignores the team's standards."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025c9",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "One folder got its own conventions, loaded only there. Now security conventions are needed in a folder that exists inside every service."
+      }
+    ],
+    "6b14020a46f82fd1330e7dc9": [
+      {
+        "target": "6b14020a46f82fd1330e7dc3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Conventions now stay out of unrelated sessions. Elsewhere, a team splits its long instruction file into topics, yet every session still carries everything."
+      },
+      {
+        "target": "6b13e3c349144dd929f95daa",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Scoped conventions stay out of unrelated sessions. Another team wants theirs known from the start, but in a fresh session Claude can't describe them when asked."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e510b",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has conventions that load only for the right files. Next, a similar setup stays silent: files in deeper folders get no conventions, and no warning appears."
+      }
+    ],
+    "6b14020a46f82fd1330e7dc3": [
+      {
+        "target": "6b14020a46f82fd1330e7dbd",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Midway through a session generating boilerplate in the handlers folder, the team notices the testing conventions absent from loaded context and wonders whether the rule is broken."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e510b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has conventions that load only for matching files. Then someone edits a test file in a nested folder, and none of the conventions appear."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025fb",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Conventions kept in one person's own file on their machine only help that person. Newly cloned copies of the repository start without any of them."
+      }
+    ],
+    "6b14020a46f82fd1330e7dbd": [
+      {
+        "target": "6b14020a46f82fd1330e7dcd",
+        "type": "NEXT",
+        "answer": null,
+        "line": "The project's main instruction file has swollen with a copied tutorial, an API reference, and runner documentation, and generated tests drift from the team's testing rules."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dc3",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "The team accepts that the testing conventions stay out of boilerplate sessions. Another team split its instructions into files hoping to save space, yet every session still loads everything."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e510b",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here the missing rule was expected. Elsewhere a team edits a test file, the conventions still don't appear, and nothing warns them. Is the rule broken?"
+      }
+    ],
+    "6b14020a46f82fd1330e7dcd": [
+      {
+        "target": "6b13edc649144dd929f95df6",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The standards stand out again, but some testing material is missing. The team wants strict conventions at test edits without a cost everywhere."
+      }
+    ],
+    "6b13edc649144dd929f95df6": [
+      {
+        "target": "6b13edc649144dd929f95de7",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A sprawling instruction file mixes universal standards with conventions that matter only for test files, and the team weighs how to reorganize it."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e510b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has a rule meant for test files, but when someone edits a test in a nested folder, none of the conventions show up."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7e06",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Another team keeps its test conventions in the main instruction file, and now reviews of changes that touch no tests still carry all of them."
+      },
+      {
+        "target": "6b13e3c349144dd929f95daa",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The test rule appears only when matching files are touched. Another team wants its rule known from the very start, yet a fresh session can't describe it."
+      }
+    ],
+    "6b13edc649144dd929f95de7": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5114",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Sessions diverge on the export rule: some follow named exports, others ignore it, and nobody can spot a pattern."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e510b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The testing conventions are now tied to test files only, but a test edited deep in a subfolder gets no conventions and nothing warns the team."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dc3",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "The team split the long file into tidy topic files, but a session unrelated to those topics still seems to carry every instruction. Why didn't the load shrink?"
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5114": [
+      {
+        "target": "6b13e3c349144dd929f95daa",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The export rule now reaches every session from the start. Another team's convention file still goes unknown in a fresh session until some work begins."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025c6",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The export rule now loads reliably. Next, a different skill misbehaves the other way: it gets run when nobody asked, and an unfinished draft goes out."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e510a",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The export rule now applies everywhere. Next, another team's conventions work in one developer's sessions, while teammates who pull the repository see Claude ignore them entirely."
+      }
+    ],
+    "6b13e3c349144dd929f95daa": [
+      {
+        "target": "6b140b9946f82fd1330e7e06",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The conventions now show up at launch in every session. Another team sees reviews that have nothing to do with those files carrying lots of unneeded instructions."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e510b",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here the rule stayed out of context because no file had been touched yet. Another team edits the very file they mean, and still nothing loads."
+      }
+    ],
+    "6b140b9946f82fd1330e7e06": [
+      {
+        "target": "6b129afc55aaf8c7ed8e510b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The conventions now load only for test files, but when someone edits a test file in a deeper folder, none of them show up and nothing warns the team."
+      },
+      {
+        "target": "6b13edc649144dd929f95df6",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Tests sit beside the code in nearly every directory, so any placement tied to particular folders misses some of them. The team needs conventions that follow test files."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dc3",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Moving the text into its own file looks tidy, but the team finds every session still carries all of it, just as before."
+      },
+      {
+        "target": "6b13e3c349144dd929f95da2",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The test rules now stay out of sessions that never touch tests. A different team has rules for one legacy package and must decide where they belong."
+      },
+      {
+        "target": "6b13e3c349144dd929f95daa",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Now the opposite trouble: in a fresh session, before any file is opened, the team asks about the conventions and Claude can't describe them."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e510b": [
+      {
+        "target": "6b0da10b0812eafe54e025c8",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now reach test files at any depth. Next comes a repository with a package per component, where tests must follow conventions but every task's context stays small."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7e06",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Loading the conventions everywhere would make test edits behave, but another job, reviewing changes with no tests, would carry a long block of instructions it never uses."
+      },
+      {
+        "target": "6b13edc649144dd929f95df6",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Conventions loading everywhere cost context on unrelated work. Here a team wants strict testing conventions only when test files are edited, wherever they sit."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dbd",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Test files in any folder now bring in the conventions. In another session the conventions are missing from context, and the team can't tell if something broke."
+      }
+    ],
+    "6b0da10b0812eafe54e025c8": [
+      {
+        "target": "6b14020a46f82fd1330e7dc3",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "The team wants to save context by splitting its instructions across several files. After the split, every session still carries all of it and the usage looks unchanged."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dbd",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "The testing conventions are now set up for test files only. In a session of plain boilerplate they are nowhere in context, and the team wonders whether something broke."
+      },
+      {
+        "target": "6b13e3c349144dd929f95daf",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "The team keeps its conventions in a rules folder. In a brand-new session, the first general question about them gets an answer that ignores them."
+      }
+    ],
+    "6b13e3c349144dd929f95da7": [
+      {
+        "target": "6b13edc649144dd929f95ddc",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Picture a skill hunting for missing tests in CI, spewing pages of exploratory output that threaten to flood the main review conversation."
+      },
+      {
+        "target": "6b13edc649144dd929f95ddc",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Moving a skill's output out of the main chat wouldn't have fixed empty commands. A different skill now buries a review under thousands of lines of output."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025c6",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Keeping Claude from starting a skill wouldn't have fixed empty commands. Elsewhere, though, a skill fires at the wrong moment and sends out an unfinished draft."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5126",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Limiting the skill's tools wouldn't have stopped empty commands. Meanwhile the team's scaffolding skill keeps interrupting developers with a prompt for every file it writes."
+      }
+    ],
+    "6b13edc649144dd929f95ddc": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5111",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A developer wants a personal tweak of the team's shared test-generation skill, without disturbing teammates or losing access to the original."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7e06",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The review conversation now stays clear of the skill's exploration noise. Elsewhere, reviews still carry a pile of instructions that have nothing to do with the change."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5111": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5126",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Each time the scaffolding skill creates its boilerplate files, developers click through a permission prompt per write, and they want relief only while it runs."
+      },
+      {
+        "target": "6b13edc649144dd929f95de8",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "A personal copy can end up answering the team's everyday command in place of the original. Here, a developer's experiment has done exactly that."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dcb",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Keeping something on one machine kept teammates safe here. Now a developer's own files work for them, yet teammates' sessions never follow the conventions."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025e5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Personal skills and shared ones live side by side, and the shared one keeps changing. After a merge, one developer still gets different behavior from everyone else."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5126": [
+      {
+        "target": "6b13e3c349144dd929f95da6",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "File writes now run freely, but the skill's build and lint commands still stop for approval, and the team won't open up shell access."
+      }
+    ],
+    "6b13e3c349144dd929f95da6": [
+      {
+        "target": "6b0da10b0812eafe54e025c6",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Deep into a long working session, the publish skill fires without anyone typing it, and an unfinished draft lands in the shared channel."
+      }
+    ],
+    "6b0da10b0812eafe54e025c6": [
+      {
+        "target": "6b13e3c349144dd929f95da8",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A developer's legacy-map command works perfectly at their own desk, yet teammates who pull the repository find nothing to run."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5114",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The publish step no longer fires by itself, but elsewhere a team coding rule is followed in some sessions and skipped in others."
+      }
+    ],
+    "6b13e3c349144dd929f95da8": [
+      {
+        "target": "6b13edc649144dd929f95df7",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The command now ships with the repository for everyone. Next, one engineer's runs of a shared command give the wrong output, though their checkout matches the team's."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025fb",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Teammates now get the command when they pull, but the lead's coding conventions reach only the lead, and new engineers' sessions ignore them completely."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025e5",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Everyone can now get the team's workflow by pulling. Elsewhere, a team revises a shared checklist and everyone pulls, yet one developer keeps getting the old steps."
+      },
+      {
+        "target": "6b13edc649144dd929f95de3",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Now the shared command reaches everyone. Next, the opposite slip: one developer's personal preferences shape every teammate's sessions, and the developer wants them kept private."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7e04",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The command now reaches everyone who pulls. Next, review criteria shape feedback on one laptop, yet the automated pipeline's reviews come back unfocused."
+      }
+    ],
+    "6b13edc649144dd929f95df7": [
+      {
+        "target": "6b13edc649144dd929f95de8",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Nothing warns the team when something gets hidden. Now a developer tries a copy of a shared skill, and the usual name runs something else."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7e04",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The shared command works for everyone again. Next, the team's automated reviews behave well on one engineer's laptop but give vague, unfocused feedback when they run elsewhere."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025e5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "That engineer now gets the team template. Next, the team revises a shared checklist, and one developer still gets the old steps after pulling and restarting."
+      }
+    ],
+    "6b13edc649144dd929f95de8": [
+      {
+        "target": "6b0da10b0812eafe54e025e5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Now the right version runs for this developer. Next, a checklist change is merged and pulled by everyone, yet one person still sees the old steps after restarting."
+      },
+      {
+        "target": "6b13edc649144dd929f95df7",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Shared command works again, but nothing warns the team when it breaks. Now one engineer's run ignores the team template despite a clean checkout."
+      }
+    ],
+    "6b0da10b0812eafe54e025e5": [
+      {
+        "target": "6b14020a46f82fd1330e7dcb",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has the updated checklist for everyone. Next, one developer's conventions work only in their own sessions, and teammates' sessions never follow them."
+      }
+    ]
+  },
+  "hashes": {
+    "6b0da10b0812eafe54e025d0": "dc9f4c245c7d730c",
+    "6b0da10b0812eafe54e025ca": "e5533a1bcbc9f24e",
+    "6b13edc649144dd929f95dd1": "cb9e4200bf6e179e",
+    "6b13e3c349144dd929f95db1": "c199d41413a3e5e0",
+    "6b13edc649144dd929f95deb": "47c7b6e335ca0ca5",
+    "6b129afc55aaf8c7ed8e5123": "eddc25d20ba3d739",
+    "6b129afc55aaf8c7ed8e5128": "1d8d5c111553d310",
+    "6b14020a46f82fd1330e7dc4": "581089450d84e1ac",
+    "6b140b9946f82fd1330e7e0c": "cdc8cffacca14c1d",
+    "6b14020a46f82fd1330e7dc5": "1a02ffa24cb946aa",
+    "6b14020a46f82fd1330e7dbe": "cec7d1e2ef2c8e6c",
+    "6b140b9946f82fd1330e7e05": "06a3b94fb129a4df",
+    "6b13e3c349144dd929f95d9c": "dc507deee05e3104",
+    "6b13edc649144dd929f95df4": "cae2a5a09a782d27",
+    "6b0da10b0812eafe54e025f1": "2f5781447508deb0",
+    "6b13e3c349144dd929f95dba": "f3f5ef222962b597",
+    "6b140b9946f82fd1330e7dfa": "da5481be9c43aa07",
+    "6b0da10b0812eafe54e025e8": "8930e1e7684b7e69",
+    "6b129afc55aaf8c7ed8e5137": "f0e047787e54717e",
+    "6b13e3c349144dd929f95db9": "a882362cffafca18",
+    "6b13edc649144dd929f95dfb": "76cd697d5995ff7b",
+    "6b13edc649144dd929f95e08": "e1f65311818a20f1",
+    "6b129afc55aaf8c7ed8e513b": "b5ab3e1ff5340222",
+    "6b14020a46f82fd1330e7db6": "cc5c8d9da4edbe04",
+    "6b140b9946f82fd1330e7df2": "cf9e61a3b499f333",
+    "6b0da10b0812eafe54e025d4": "3172b0c5533beb42",
+    "6b0da10b0812eafe54e025c8": "2f26fb498dfe59fb",
+    "6b13edc649144dd929f95df6": "a7c7af2f60e1a7d4",
+    "6b13edc649144dd929f95de7": "7d828690ae93856d",
+    "6b0da10b0812eafe54e025c9": "3154f4844c383975",
+    "6b129afc55aaf8c7ed8e510b": "6dec944ca82ef89d",
+    "6b13e3c349144dd929f95daa": "c447b67a509c15e9",
+    "6b13e3c349144dd929f95daf": "e997f22652c56e93",
+    "6b13e3c349144dd929f95da2": "10b84adc0d59c29d",
+    "6b13edc649144dd929f95de1": "e6b1aee90db9636c",
+    "6b13e3c349144dd929f95dac": "da6f6df6b87749a5",
+    "6b129afc55aaf8c7ed8e5114": "f1e0e438e41606f9",
+    "6b140b9946f82fd1330e7e06": "e1b5eb58dca77263",
+    "6b14020a46f82fd1330e7dc9": "94f49997f89e0ab1",
+    "6b14020a46f82fd1330e7dc3": "5e7c0ac6c6284a62",
+    "6b14020a46f82fd1330e7dbd": "7775d61ba4017017",
+    "6b14020a46f82fd1330e7dcd": "627e102a26d906f4",
+    "6b0da10b0812eafe54e025fb": "13b06999ae3d86f0",
+    "6b129afc55aaf8c7ed8e510a": "f4afc699c4028dd2",
+    "6b140b9946f82fd1330e7e04": "41458f2f0e1d3b6e",
+    "6b14020a46f82fd1330e7dcb": "5e8f7ddbe95dd536",
+    "6b14020a46f82fd1330e7dc2": "21ce2246e464281b",
+    "6b13edc649144dd929f95de3": "6f7561842b08860f",
+    "6b13edc649144dd929f95de2": "b42c179dd33f2bf5",
+    "6b0da10b0812eafe54e025c6": "7ab229dd05f75776",
+    "6b0da10b0812eafe54e025e5": "230c1c9f3036b297",
+    "6b13edc649144dd929f95df7": "f1346f87b2c0e5cf",
+    "6b13edc649144dd929f95de8": "fe616cd567a96dad",
+    "6b129afc55aaf8c7ed8e5111": "0fee9f6e310670ac",
+    "6b13e3c349144dd929f95da8": "368bcf94c0206c30",
+    "6b129afc55aaf8c7ed8e5126": "2d95450035c4fcb6",
+    "6b13e3c349144dd929f95da6": "00becfa85a2d4741",
+    "6b13e3c349144dd929f95da7": "1a391567cddc460a",
+    "6b13edc649144dd929f95ddc": "12e7126b05ef9019"
+  },
+  "joins": {}
+}

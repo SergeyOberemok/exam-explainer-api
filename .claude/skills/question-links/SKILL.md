@@ -10,6 +10,8 @@ Background and every rule: `.claude/rules/knowledge-graph.md`, **Question links*
 
 Before any ICA run check `/ica/health` and do the `--dry-run`. Ollama must run (embeddings). Everything below is safe to run again: only what is missing or changed is asked.
 
+The commands work on the developer questions; for the architect ones add `--kind architect` to every `write_cases.py`, `link_questions.py` and `draft_campaign.py` call. Domains can run side by side, except where they write one file: the embeddings (warm them first, one domain after another: `link_questions.py --dry-run --limit 1`) and `--finish` (the theme). A campaign's title must differ from every other's (its vault page is named by it; `load_campaign.py` refuses a repeat). Any unapproved text blocks the load of all campaigns, so load a finished batch before finishing the next.
+
 1. **Cases.** `uv run python scripts/write_cases.py --domain KEY --sample 10 --show`, read them, then without `--sample`. Every question needs one.
 2. **Links.** `uv run python scripts/link_questions.py --domain KEY`, then `--audit`, then `--settle`. Repeat while `--check` lists gaps and a round still adds links. Then `--relabel`, `--audit`, `--settle` once: it recovers pairs dropped only for a wrong type. Read the lines it prints. A question still cut off that was not compared with everything: `--rounds 6`. What stays unlinked is listed for the user, never forced.
 3. **Acts.** `uv run python scripts/draft_campaign.py --domain KEY --compare` ranks the act orders. A hub whose questions need another's topic comes after it. A hub with only a few questions shares an act with the one it is nearest to: `--acts a,b+c` (also with `--compare`). A domain of one hub is a campaign of one act.

@@ -1,0 +1,256 @@
+{
+  "domain": "mcp",
+  "kind": "architect",
+  "status": "approved",
+  "goal_brief": "Let the agents use the company's own systems without custom wiring",
+  "meter_brief": "how easily an agent reaches a system",
+  "path": [
+    {
+      "hub": "writing-an-mcp-server-that-already-exists",
+      "hubs": [
+        "writing-an-mcp-server-that-already-exists",
+        "the-agent-spends-turns-discovering-what-exists"
+      ],
+      "question_ids": [
+        "6b140b9946f82fd1330e7dd6",
+        "6b129afc55aaf8c7ed8e5133",
+        "6b140b9946f82fd1330e7def",
+        "6b13edc649144dd929f95e02",
+        "6b140b9946f82fd1330e7dda",
+        "6b129afc55aaf8c7ed8e5127"
+      ]
+    },
+    {
+      "hub": "an-mcp-server-works-for-one-engineer-not-for-the-team-or-ci",
+      "question_ids": [
+        "6b0da10b0812eafe54e025dc",
+        "6b0da10b0812eafe54e025f6",
+        "6b0da10b0812eafe54e025d7",
+        "6b13e3c349144dd929f95d93",
+        "6b14020a46f82fd1330e7db1",
+        "6b13edc649144dd929f95e07"
+      ]
+    }
+  ],
+  "ica": {
+    "model_id": "claude-sonnet-5-5",
+    "finish_reason": "stop",
+    "total_tokens": 6364,
+    "attempts": 2
+  },
+  "doors": {
+    "6b140b9946f82fd1330e7dd6": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5133",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The support agent now starts its sessions with the reference data already in view. Another team's agent still spends its first turns on schema queries and page listings."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7def",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now sees its reference data at the start. A coordinator that must hand work to others has the same slow start, before it delegates anything."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5133": [
+      {
+        "target": "6b140b9946f82fd1330e7def",
+        "type": "NEXT",
+        "answer": null,
+        "line": "The coordinator's logs show its opening turns filled with exploratory calls, as it works out which document collections exist and how each is laid out."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dd6",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Relying on a step the agent must choose to take gives uneven results. Another team's agent burns calls every session learning which policies and codes exist."
+      }
+    ],
+    "6b140b9946f82fd1330e7def": [
+      {
+        "target": "6b13edc649144dd929f95e02",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Elsewhere, a research team is adding a task tracker and a proprietary paper archive, and weighs how each backend should be connected."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dd6",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "A special lookup built for discovery still costs a call at the start of every run. Another agent loses calls each session finding out what policies and codes exist."
+      }
+    ],
+    "6b13edc649144dd929f95e02": [
+      {
+        "target": "6b140b9946f82fd1330e7dda",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Over at a support team, the agent hands difficult cases to humans, and the builders weigh what to write themselves for ticketing and refund handling."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dda",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Copying a standard tracker means chasing its quirks for no gain. A support team now wants escalation tickets and must choose what to build."
+      },
+      {
+        "target": "6b13edc649144dd929f95e07",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has a shared connector entry for the tracker, but it can't run without a secret key, and the file is committed for everyone."
+      }
+    ],
+    "6b140b9946f82fd1330e7dda": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5127",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows what to reuse and what to build. Another team faces a code host and a private internal service, and a developer wants to build both."
+      },
+      {
+        "target": "6b13edc649144dd929f95e02",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "The team's ticket feature shouldn't wait on needless building. Another team now has a standard tracker and a private archive, and must decide what to build."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5127": [
+      {
+        "target": "6b0da10b0812eafe54e025dc",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Both servers now load from the shared project file, but they need tokens, and policy forbids committing secrets. How should tokens reach each engineer?"
+      },
+      {
+        "target": "6b13edc649144dd929f95e02",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Ad hoc commands against a private service leave the agent guessing. Another team now faces two new backends, one standard, one homegrown."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dda",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "A home-built copy of a standard service's server must be updated whenever the upstream changes. A support team now wants escalations to create tickets and must decide what to build."
+      }
+    ],
+    "6b0da10b0812eafe54e025dc": [
+      {
+        "target": "6b0da10b0812eafe54e025f6",
+        "type": "NEXT",
+        "answer": null,
+        "line": "At a developer productivity team, fresh clones of the repository lack the browser verification server that works only for the engineer who added it."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025f6",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Setting up the server by hand on each machine works for the person who does it. Next, a teammate clones the repo and finds nothing."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025d7",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Setting the server up person by person leaves gaps. Now one engineer's reviews use ticket context while teammates and the build machines get nothing."
+      }
+    ],
+    "6b0da10b0812eafe54e025f6": [
+      {
+        "target": "6b0da10b0812eafe54e025d7",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Sharing a tool with teammates is solved. Now a similar tool works for one person only, and the automated pipeline can't reach it either."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025dc",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The server config now reaches every clone, but it can't start without a personal token, and the team may not commit secrets."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7db1",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Teammates now get the browser tool on clone, but a colleague's half-finished experiment would land on everyone else's machine too."
+      }
+    ],
+    "6b0da10b0812eafe54e025d7": [
+      {
+        "target": "6b13e3c349144dd929f95d93",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Sharing the server meant moving it into the repository. Another engineer needs the opposite: an unstable server that stays out of the repo and is theirs alone."
+      }
+    ],
+    "6b13e3c349144dd929f95d93": [
+      {
+        "target": "6b14020a46f82fd1330e7db1",
+        "type": "NEXT",
+        "answer": null,
+        "line": "On another team, only one engineer can reach the code-hosting integration, while an engineer's half-built log-parsing experiment risks appearing on every teammate's machine."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7db1",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "A half-finished server in the wrong place would land on everyone's machine. Next, one server must reach all contributors, another just one engineer."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025d7",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The prototype now stays private to its author. Next, another server also works only for the engineer who built it, and teammates and build runners can't reach it."
+      }
+    ],
+    "6b14020a46f82fd1330e7db1": [
+      {
+        "target": "6b13edc649144dd929f95e07",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The shared server now reaches every clone, but it needs a secret key to run. The team has to decide where that key lives."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025d7",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "A review tool works well in one engineer's sessions, but teammates' clones and the build machines can't reach it at all."
+      },
+      {
+        "target": "6b13e3c349144dd929f95d93",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Another engineer has an unstable mock server for refund testing. It must reach nobody else and stay out of the repository."
+      }
+    ],
+    "6b13edc649144dd929f95e07": [
+      {
+        "target": "6b0da10b0812eafe54e025f6",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "If everyone built their own search setup, configurations would drift apart. Here, a server works for one engineer, and teammates who clone the repo find it missing."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025d7",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Next case: one engineer's ticket server works on their own laptop, yet teammates and the build runners never see it."
+      }
+    ]
+  },
+  "hashes": {
+    "6b129afc55aaf8c7ed8e5133": "adb8a71a2d93e532",
+    "6b140b9946f82fd1330e7def": "cafae53bc1bc6314",
+    "6b140b9946f82fd1330e7dd6": "bee1da235261d11d",
+    "6b129afc55aaf8c7ed8e5127": "834b61db89b2d53c",
+    "6b13edc649144dd929f95e02": "ade1335324d2a9cc",
+    "6b140b9946f82fd1330e7dda": "c0059b7c763635b4",
+    "6b0da10b0812eafe54e025f6": "488672b1623687c1",
+    "6b0da10b0812eafe54e025d7": "61e0b683c7fedc5d",
+    "6b0da10b0812eafe54e025dc": "cf4341b17f7a59d2",
+    "6b13edc649144dd929f95e07": "ae2305181a50b06f",
+    "6b13e3c349144dd929f95d93": "a57dd05fa8b7c759",
+    "6b14020a46f82fd1330e7db1": "0a97df68096588e0"
+  },
+  "joins": {}
+}

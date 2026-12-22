@@ -1,0 +1,1135 @@
+{
+  "domain": "context",
+  "kind": "architect",
+  "status": "approved",
+  "goal_brief": "Keep long cases accurate from the first message to the last",
+  "meter_brief": "how much of the case is still right",
+  "path": [
+    {
+      "hub": "key-facts-get-lost-over-a-long-session",
+      "question_ids": [
+        "6b0da10b0812eafe54e025e7",
+        "6b13e3c349144dd929f95d9e",
+        "6b13edc649144dd929f95de4",
+        "6b0da10b0812eafe54e025cc",
+        "6b129afc55aaf8c7ed8e5115",
+        "6b129afc55aaf8c7ed8e513e",
+        "6b13edc649144dd929f95e00",
+        "6b129afc55aaf8c7ed8e5110"
+      ]
+    },
+    {
+      "hub": "verbose-work-floods-the-main-context",
+      "question_ids": [
+        "6b14020a46f82fd1330e7dc0",
+        "6b14020a46f82fd1330e7da0",
+        "6b140b9946f82fd1330e7e08",
+        "6b129afc55aaf8c7ed8e5113",
+        "6b13e3c349144dd929f95db0",
+        "6b13edc649144dd929f95ddf",
+        "6b140b9946f82fd1330e7df8",
+        "6b13edc649144dd929f95dea",
+        "6b13e3c349144dd929f95dc1",
+        "6b129afc55aaf8c7ed8e5142",
+        "6b13edc649144dd929f95de6",
+        "6b14020a46f82fd1330e7da4"
+      ]
+    },
+    {
+      "hub": "facts-lose-their-sources-in-a-handoff",
+      "question_ids": [
+        "6b129afc55aaf8c7ed8e5141",
+        "6b14020a46f82fd1330e7dca",
+        "6b0da10b0812eafe54e025dd",
+        "6b13e3c349144dd929f95d9d",
+        "6b140b9946f82fd1330e7df1",
+        "6b13e3c349144dd929f95db5",
+        "6b14020a46f82fd1330e7d99",
+        "6b140b9946f82fd1330e7de0",
+        "6b0da10b0812eafe54e025cb",
+        "6b140b9946f82fd1330e7df3"
+      ]
+    },
+    {
+      "hub": "picking-up-work-after-time-has-passed",
+      "hubs": [
+        "picking-up-work-after-time-has-passed",
+        "failed-attempts-left-in-context-steer-the-next-try"
+      ],
+      "question_ids": [
+        "6b129afc55aaf8c7ed8e513d",
+        "6b0da10b0812eafe54e025f8",
+        "6b129afc55aaf8c7ed8e510f",
+        "6b14020a46f82fd1330e7dc8",
+        "6b13e3c349144dd929f95dbf",
+        "6b13e3c349144dd929f95da0",
+        "6b129afc55aaf8c7ed8e513f",
+        "6b0da10b0812eafe54e025cf",
+        "6b13edc649144dd929f95e05",
+        "6b13e3c349144dd929f95d99",
+        "6b129afc55aaf8c7ed8e5139",
+        "6b140b9946f82fd1330e7dd9",
+        "6b140b9946f82fd1330e7ddc",
+        "6b140b9946f82fd1330e7e09",
+        "6b13e3c349144dd929f95d98",
+        "6b0da10b0812eafe54e025f2",
+        "6b129afc55aaf8c7ed8e5138",
+        "6b13e3c349144dd929f95dbc",
+        "6b129afc55aaf8c7ed8e512c"
+      ]
+    }
+  ],
+  "ica": {
+    "model_id": "claude-sonnet-5-5",
+    "finish_reason": "stop",
+    "total_tokens": 5529,
+    "attempts": 1
+  },
+  "doors": {
+    "6b0da10b0812eafe54e025e7": [
+      {
+        "target": "6b13e3c349144dd929f95d9e",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The agreed amount and choice now survive every summary. With two orders open in one session, though, a refund gets processed against the wrong one."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e513f",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team's negotiated facts now reach every request. Next, a paused dispute reopens after someone else changed the account overnight, and the agent has to pick the case back up."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025cc",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Key details now survive long histories in a support case. Elsewhere, an agent mapping a huge codebase turns vague after two hours and contradicts its own earlier findings."
+      }
+    ],
+    "6b13e3c349144dd929f95d9e": [
+      {
+        "target": "6b13edc649144dd929f95de4",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Late in a long refactoring week, the team notices Claude quoting dependency pins and migration dates that differ from what it read correctly earlier."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025e7",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The refund now goes to the right order. In another long dispute, the agent quotes a wrong amount and asks the customer to repeat a choice already made."
+      }
+    ],
+    "6b13edc649144dd929f95de4": [
+      {
+        "target": "6b0da10b0812eafe54e025cc",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Exact values are safe now. Elsewhere, a long codebase exploration leaves the agent vague and contradicting its own earlier findings."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5115",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The exact values are saved now, but teammates keep changing the code. Next, a new day's session starts blind to yesterday's conclusions while the module has moved on."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dc8",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now keeps exact facts in a file outside the conversation. Next, a scripted multi-hour job crashes midway, and its restart repeats work already finished."
+      }
+    ],
+    "6b0da10b0812eafe54e025cc": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5115",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's findings now survive inside one long session. Next a developer returns to the module day after day, and each new session repeats the earlier discovery work."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5142",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Another team's agent also forgets earlier facts in a long run, this time with dozens of order lookups in play."
+      },
+      {
+        "target": "6b13e3c349144dd929f95db0",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now keeps its findings accurate through a long exploration. Mapping a whole monolith is a different job: the conversation is nearly full before design talks even begin."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5115": [
+      {
+        "target": "6b129afc55aaf8c7ed8e513e",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Reviewing old transcripts, the team finds a customer who insisted early on that only a refund would do being offered store credit much later."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025f2",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now keeps its findings between sessions, but a teammate's overnight refactor has moved files those findings rest on, and the report must match today's code."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7ddc",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Picking up yesterday's conversation would bring back everything it read then. A teammate has since edited two files, so the team must decide what to say first."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025cc",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Findings can now survive from one day to the next, but in one long exploration the agent starts giving vague answers that contradict what it said earlier."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e513e": [
+      {
+        "target": "6b13edc649144dd929f95e00",
+        "type": "NEXT",
+        "answer": null,
+        "line": "An aggregated pile of subagent findings sits in one huge prompt, and the synthesis reports keep missing relevant material from the middle."
+      },
+      {
+        "target": "6b13e3c349144dd929f95d9e",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Customer promises now stay intact. In another session the condensed history reads correctly, yet the agent still issues a refund on the wrong order."
+      }
+    ],
+    "6b13edc649144dd929f95e00": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5110",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Another team's consolidated report keeps leaving out critical issues that two of its four scanners found, while the other two get covered."
+      },
+      {
+        "target": "6b13edc649144dd929f95dea",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The long input now reads well, but its size is still large. Another team sees answers worsen as a session runs, though few of the returned details get used."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7df3",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Cutting the findings down to a short input would make the reports vaguer about where each claim came from. Another team's long tasks show that problem."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dc0",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The findings now arrive in a readable order, but the input is still huge. Next, a later review pass gets bulky, uneven input and misses problems spanning files."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5110": [
+      {
+        "target": "6b14020a46f82fd1330e7dc0",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The report was dropping findings from the middle of a long combined input. Another team's final pass also misses issues, and it needs its own diagnosis."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7df3",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The report now covers every scanner. On longer jobs the findings get shortened before they are combined, and the report names wrong sources or none."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025cc",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's report is now complete. In another long job the agent slowly turns vague and contradicts what it found earlier, though nothing is cut off."
+      }
+    ],
+    "6b14020a46f82fd1330e7dc0": [
+      {
+        "target": "6b14020a46f82fd1330e7da0",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Now the hand-off is compact and predictable. Another team sees accuracy dropping in later checking steps after an early survey of many documents."
+      },
+      {
+        "target": "6b13e3c349144dd929f95d9d",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The hand-off now arrives in a tidy, consistent shape, but nothing shows the findings are right. Next, reviewers get conclusions and have to redo every lookup."
+      }
+    ],
+    "6b14020a46f82fd1330e7da0": [
+      {
+        "target": "6b140b9946f82fd1330e7e08",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Over in the pull request pipeline, a teammate suggests that the scanning agent should also fix the small formatting problems it spots."
+      },
+      {
+        "target": "6b13edc649144dd929f95ddf",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The survey now happens away from the coordinator. On another job, helpers are already in use, yet the main conversation still fills up fast."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc1",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The coordinator's context stays clean now. In another extraction session, accuracy still slips around the twelfth invoice, and no document survey is involved."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7da4",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "A helper now reads the documents. Next, a helper must wade through heavy billing records, and the team fears for the coordinator's context."
+      }
+    ],
+    "6b140b9946f82fd1330e7e08": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5113",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A developer facing a sprawling service full of print statements worries that listing every call site would swamp the main conversation before design begins."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5113": [
+      {
+        "target": "6b13e3c349144dd929f95db0",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has kept a call-site search from crowding the design talk. Now the search covers every dependency across a legacy monolith, and the conversation is nearly full."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025cb",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now works from short written summaries of the search, but reviewers ask where each claim comes from and nobody can point to it."
+      },
+      {
+        "target": "6b13edc649144dd929f95ddf",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The searching now happens elsewhere, but the main conversation is filling up again, this time from what comes back from that work."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5142",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Keeping bulky search output out of the main chat worked for code. Now a support case with dozens of lookups loses sight of the customer's complaint."
+      }
+    ],
+    "6b13e3c349144dd929f95db0": [
+      {
+        "target": "6b13edc649144dd929f95ddf",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Discovery now runs apart from the main chat, but the reports coming back are bulky, and the main window starts filling up again."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025cc",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Letting the chat fill and condensing it later looks cheap, but after a couple of hours the agent turns vague and contradicts what it found earlier."
+      },
+      {
+        "target": "6b13edc649144dd929f95dea",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here the bulky reads were kept out of the main chat. Elsewhere, one tool adds heavy results on every call, and answers get worse over long sessions."
+      }
+    ],
+    "6b13edc649144dd929f95ddf": [
+      {
+        "target": "6b140b9946f82fd1330e7df8",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now gets short reports back. Next, another team already gets structured reports, yet each handoff still eats most of the receiving agent's budget."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025cb",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has compact reports. Next, reviewers ask where each claim comes from, and two reports describe the same mechanism differently."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025cc",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Condensing the history once it gets long keeps the window open. After hours of work, though, the agent starts sounding vague and contradicting its earlier findings."
+      }
+    ],
+    "6b140b9946f82fd1330e7df8": [
+      {
+        "target": "6b13edc649144dd929f95dea",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Deep into long debugging sessions, a newly added tool keeps returning bulky results, and the answers get worse as they accumulate."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dc0",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The handoffs are now small and still carry what synthesis needs. Another review chain shows the same symptom: its final pass gets oversized input and misses issues."
+      }
+    ],
+    "6b13edc649144dd929f95dea": [
+      {
+        "target": "6b13e3c349144dd929f95dc1",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has stopped one tool from sending more than the job needs. Now another team's lookup runs once per invoice, and accuracy slips partway through a long session."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025cc",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Keeping the context small matters, but on another team a long exploration ends with the agent going vague and contradicting its earlier findings."
+      },
+      {
+        "target": "6b13edc649144dd929f95de6",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team has stopped one tool from bloating long sessions. Now a refactor needs answers from dozens of files, and the searching itself threatens to bury the plan."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7da4",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here the extra fields could simply go unreturned. Elsewhere, dozens of full billing records really must be read, and the team fears that bulk will exhaust the main agent's context."
+      }
+    ],
+    "6b13e3c349144dd929f95dc1": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5142",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Trimmed lookups kept the extraction accurate. Another team's agent runs dozens of lookups in one conversation and forgets the customer's original complaint and the facts already established."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025cc",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has a lean context and steady accuracy. Elsewhere, a long session also gets worse over time: the agent turns vague and contradicts what it said earlier."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7da0",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team stopped bulky lookup results from dragging down accuracy. Now another agent reads dozens of sample documents before each run, and its later validation steps get less accurate."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5142": [
+      {
+        "target": "6b13edc649144dd929f95de6",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Midway through coordinating a large refactor, the team needs to know which modules still call a deprecated payment helper, and dozens of files could match."
+      },
+      {
+        "target": "6b13e3c349144dd929f95d9d",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The investigation now returns a summary. Next, reviewers get escalations with conclusions and no sign of what backs them, so they redo every lookup."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e513e",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "The main thread now stays focused on the complaint. In another long session, a customer who ruled out one remedy is offered exactly that remedy 25 turns later."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025e7",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Shrinking the old conversation again and again blurs facts. In a long dispute, the agent quotes a wrong refund and makes the customer repeat."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5113",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Telling the agent to hold onto the key facts still leaves the bulky records piled around them. Now a huge code search threatens to flood the conversation before design starts."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc1",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Bulky lookup results crowded out the case here. In another job, an extraction session fills up with oversized lookup results, and accuracy slips partway through."
+      }
+    ],
+    "6b13edc649144dd929f95de6": [
+      {
+        "target": "6b14020a46f82fd1330e7da4",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has kept noisy searching out of the main session. Now a far bigger investigation is handed off, and the worry is what the coordinator will see."
+      },
+      {
+        "target": "6b13edc649144dd929f95ddf",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now hands searches to helpers, but the main session still fills up fast as their reports arrive. What should change?"
+      }
+    ],
+    "6b14020a46f82fd1330e7da4": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5141",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now trusts the subagent's final report to carry what the coordinator needs. Next, refund explanations built from such a report read well but cite the wrong policy version."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dca",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now knows the raw reads stay out of the main window. Next, a helper finds two credible documents that disagree, and only its closing message gets back."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025cb",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now knows the closing report has to carry the evidence. Next, reviewers can't verify an onboarding document's claims, and one disagreement between helpers has vanished."
+      },
+      {
+        "target": "6b13edc649144dd929f95ddf",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now has the raw reads kept out of the coordinator. Next, another team uses isolated helpers, and its main window still fills quickly."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5141": [
+      {
+        "target": "6b14020a46f82fd1330e7dca",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Two design documents, both credible, list different default timeout values for the same service, and only the analyzing agent's final message reaches the main session."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7df3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Each claim now travels with its source. On long jobs, though, finished reports start dropping sources or tying claims to the wrong ones."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025cb",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Every claim now arrives with its document and section. But two reports describe the same rule differently, and the final write-up shows only one."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7df1",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now keeps each claim tied to its document. Next, findings pass through several agents in a row, and final reports credit the wrong sources."
+      }
+    ],
+    "6b14020a46f82fd1330e7dca": [
+      {
+        "target": "6b0da10b0812eafe54e025dd",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team learned not to let a disagreement vanish in a hand-off. Now an escalation note states a refund as fact, and reviewers can't tell if it's true."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7de0",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Keeping only one figure would hide that a disagreement ever existed. Next, a pipeline's output holds one number per metric, yet some documents give two, and no one is told."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025cb",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now passes a conflict upward on purpose. Next, several subagents describe one mechanism differently, the final document shows just one version, and reviewers can't check any claim."
+      }
+    ],
+    "6b0da10b0812eafe54e025dd": [
+      {
+        "target": "6b13e3c349144dd929f95d9d",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team's summaries now show where each fact came from. Another billing team's handoffs state bare conclusions with nothing behind them, and reviewers still repeat every lookup."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025cb",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Facts now carry their origin and conflicts are marked. Next, a document merged from several investigators' write-ups has claims nobody can verify, and one disagreement is missing."
+      }
+    ],
+    "6b13e3c349144dd929f95d9d": [
+      {
+        "target": "6b140b9946f82fd1330e7df1",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Handoffs now show where each conclusion came from. Another team finds the right pages, yet its final reports credit the wrong sources."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025cb",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now check each finding. Next, two helpers give different accounts of the same mechanism, and the final write-up quietly shows only one."
+      },
+      {
+        "target": "6b13e3c349144dd929f95db5",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Each finding now carries its source. On another team, every claim names a source, yet reviewers still reject the reports as unverifiable."
+      }
+    ],
+    "6b140b9946f82fd1330e7df1": [
+      {
+        "target": "6b13e3c349144dd929f95db5",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Every claim now names its source and date. Reviewers still reject reports, because checking a single claim in a huge filing means reading all of it."
+      },
+      {
+        "target": "6b13edc649144dd929f95e00",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Picture all the findings poured into one huge prompt for the report writer. The report then leans on the opening and closing findings and skips relevant ones in between."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7df3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Claims now travel with their sources. On long jobs, though, reports start losing or swapping sources again, even though the helpers still return the same findings."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025cb",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Claims now keep their sources. Next, a team's helpers describe the same thing in different ways, and the final document quietly shows only one version."
+      }
+    ],
+    "6b13e3c349144dd929f95db5": [
+      {
+        "target": "6b14020a46f82fd1330e7d99",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A summary record assembled from several sources reaches downstream consumers, who cannot tell which claims have backing and which gaps come from documents that never parsed."
+      },
+      {
+        "target": "6b13edc649144dd929f95e00",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Citations can now be checked. A long pile of findings handed to one agent can still leave relevant items unused in the final report."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025cb",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Every claim now carries a quote and a place to check it. Elsewhere, a document has unverifiable claims, and a disagreement between researchers vanished from it."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7df1",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Findings now carry exact locations, but the next team's final reports pin claims on the wrong sources, though search found the right pages."
+      }
+    ],
+    "6b14020a46f82fd1330e7d99": [
+      {
+        "target": "6b140b9946f82fd1330e7de0",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now tell what the summary is missing. Next, some documents that did parse give two different figures for one metric, and the output shows only one."
+      }
+    ],
+    "6b140b9946f82fd1330e7de0": [
+      {
+        "target": "6b0da10b0812eafe54e025cb",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Competing figures now stay visible, but an onboarding document merging several investigators' reports shows one account of a disputed mechanism and nothing checkable."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7d99",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Disagreeing figures now arrive flagged. Next, a summary built from several documents leaves readers unable to tell which parts rest on sources and which are simply blank."
+      }
+    ],
+    "6b0da10b0812eafe54e025cb": [
+      {
+        "target": "6b140b9946f82fd1330e7df3",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Evidence now travels with each claim, but on much longer jobs the reports start omitting sources or crediting claims to the wrong ones."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7df8",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Claims now come with their evidence, but each handoff turns out so heavy that it uses up most of what the next step can hold."
+      },
+      {
+        "target": "6b13edc649144dd929f95ddf",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "On another job, helpers report back with whole files and every step of their thinking, and the main conversation runs out of room quickly."
+      }
+    ],
+    "6b140b9946f82fd1330e7df3": [
+      {
+        "target": "6b140b9946f82fd1330e7df8",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Claims now travel with their sources, but all those records are bulky. The team finds the handoffs eating most of the room the next step has to work in."
+      },
+      {
+        "target": "6b13edc649144dd929f95e00",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Here the reports lost their sources when findings were rewritten. Another team's writer gets every finding intact, yet still overlooks some of them in a telling pattern."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e513d": [
+      {
+        "target": "6b0da10b0812eafe54e025f8",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Resuming the right conversation works on one engineer's machine. A support service gets a follow-up days later on a server that never met the customer, and the history is missing."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7ddc",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The engineer is back in the right investigation with its history. A teammate changed some of the code overnight, so the team must choose how to start today."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dd9",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Reopening whatever ran last could land the engineer in an unrelated conversation. Another developer has the same trouble, with several sessions run since the investigation."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e510f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can now reopen the right conversation by name. Next, a long job crashes halfway, and the restarted run redoes work that was already finished."
+      }
+    ],
+    "6b0da10b0812eafe54e025f8": [
+      {
+        "target": "6b129afc55aaf8c7ed8e510f",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Partway through migrating dozens of modules to a new logging library, the coordinator crashes, and the restarted run begins redoing finished work."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e513f",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team can now reload the old dispute on any container. But two days passed and someone else worked the case, so the agent's memory may not match the account."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dd9",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Picking up whatever ran last could drop a follow-up into someone else's conversation. Another team has many sessions in one directory and needs to return to one particular investigation."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e510f": [
+      {
+        "target": "6b14020a46f82fd1330e7dc8",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has handled a crash in the module migration. A longer job with several stages crashes midway, and the restart repeats earlier stages, wasting hours."
+      },
+      {
+        "target": "6b13edc649144dd929f95de4",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Leaning on the run's own condensed memory is risky. Next, a long session repeatedly condensed starts stating wrong version numbers and dates it once read correctly."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7ddc",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The restarted job now knows what was finished. Elsewhere, an engineer reopens a paused investigation after a teammate changed two files overnight, and must pick the first prompt."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dbf",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now restart without redoing finished work. Next, a crashed research run repeats searches it had completed and loses half-finished analysis."
+      }
+    ],
+    "6b14020a46f82fd1330e7dc8": [
+      {
+        "target": "6b13e3c349144dd929f95dbf",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now resume a crashed job without redoing finished work. Next, a research run crashes hours in, and the restart repeats searches and loses partial analysis."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7ddc",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Picking a session back up looks easy, but the work moved on without it. Next, an investigation reopens after teammates changed files overnight."
+      }
+    ],
+    "6b13e3c349144dd929f95dbf": [
+      {
+        "target": "6b13e3c349144dd929f95da0",
+        "type": "NEXT",
+        "answer": null,
+        "line": "On a shared host serving many customers, a paused return case sits idle until the awaited damage photo finally arrives from the customer."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5115",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has progress saved where a restart can find it. Next, a developer starts each day with no memory of yesterday's conclusions, while teammates keep changing the code."
+      }
+    ],
+    "6b13e3c349144dd929f95da0": [
+      {
+        "target": "6b129afc55aaf8c7ed8e513f",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The case picked up because nothing had changed. Now a paused dispute reopens after a human edited the order, and context must be restored."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7ddc",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Resuming worked here because nothing had moved. Next, an engineer resumes a paused investigation after teammates changed things overnight and must choose what to say first."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e513d",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Reopening whatever ran last can drop you into someone else's conversation. An engineer's multi-day investigation sits among unrelated sessions, and the newest one may not be theirs."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e510f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The paused case picked up right where it stopped. Now a big job crashes midway, and the restarted run starts from scratch, repeating finished work."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e513f": [
+      {
+        "target": "6b0da10b0812eafe54e025cf",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Inside a pull request job on a busy shared runner, the test-generation step begins as a fresh invocation that knows nothing of the earlier diff analysis."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e513e",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "The reopened dispute now rests on current facts. In another case, a customer's firm demand has faded, and they are offered something they refused early on."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025e7",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "The team now has a clean start. Later, a longer dispute gets condensed, and the agent quotes the wrong refund amount and asks the customer to repeat a choice."
+      },
+      {
+        "target": "6b13e3c349144dd929f95da0",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Another paused case also reopens, but nobody has touched the records this time. The customer's photo arrives twenty minutes later, and the agent has to pick the case back up."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dbc",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The agent now works from current facts. In another paused job, most studied files have since been rewritten, and the team must continue without building on wrong analysis."
+      },
+      {
+        "target": "6b13e3c349144dd929f95d99",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team saw that a restored record can disagree with the live backend. Next, a recorded refund case needs replaying, and the replay could repeat real actions."
+      }
+    ],
+    "6b0da10b0812eafe54e025cf": [
+      {
+        "target": "6b13edc649144dd929f95e05",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now carry a finished analysis into later work. Next, two separate reports must both build on one evaluation, and neither may see the other."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7dd9",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Linking the two steps matters most when several jobs share one directory. Next, a developer needs to get back to one specific investigation, not whatever ran last."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e513d",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Grabbing the newest saved conversation can mean continuing work that isn't yours. Now one investigation must be reopened each day while unrelated sessions keep landing in the same repository."
+      }
+    ],
+    "6b13edc649144dd929f95e05": [
+      {
+        "target": "6b13e3c349144dd929f95d99",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team can branch one saved session into drafts. Next, a recorded refund case is replayed, and the customer might be paid twice."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5139",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team has two branches from one evaluation. Once files get written, one branch finds the other's notes and the comparison is unfair."
+      }
+    ],
+    "6b13e3c349144dd929f95d99": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5139",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The replay is now safe from real refunds. Next, two branches of one investigation run side by side, and one reads notes the other wrote."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e513f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Replaying the case risked touching live systems. Next, a paused dispute reopens after a person changed the records overnight, and the agent's earlier lookups may now be wrong."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5139": [
+      {
+        "target": "6b140b9946f82fd1330e7dd9",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Back at the desk the next morning, a developer wants to return to the double-billing investigation, though other sessions have piled up in the same directory."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5138",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now keeps each strategy's files apart. Next, a saved investigation is picked up the following day, and a teammate has rewritten code the agent relied on."
+      }
+    ],
+    "6b140b9946f82fd1330e7dd9": [
+      {
+        "target": "6b140b9946f82fd1330e7ddc",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team has the old investigation back with its full history, but a teammate edited two files it relied on overnight. What should today's first request say?"
+      },
+      {
+        "target": "6b0da10b0812eafe54e025f2",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The earlier trace is back in hand, but a refactor moved and renamed several files it covered. The final report still has to match today's repository."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e513d",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Reopening by recency shows the wrong conversation once other sessions have run. Another multi-day investigation now needs the right one each morning."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025cf",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "A review job runs one analysis step, and the next step must build on all of its findings and tool calls. The next step starts knowing nothing."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dc8",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The developer is back in the right thread. Another team's long scripted job crashes midway and, on restart, repeats work already done."
+      }
+    ],
+    "6b140b9946f82fd1330e7ddc": [
+      {
+        "target": "6b140b9946f82fd1330e7e09",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team kept an old investigation going and fixed only the parts that had changed. Now a tuning session keeps repeating the same wrong flag, however often it is corrected."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e512c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Two edited files were easy to refresh. Next, a large refactor has moved and renamed many files, and the saved findings describe paths that may not exist."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e513f",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Stale notes can also come from data, not code. Next, a person changed a customer's order overnight, and the reopened case holds yesterday's lookups."
+      }
+    ],
+    "6b140b9946f82fd1330e7e09": [
+      {
+        "target": "6b13e3c349144dd929f95d98",
+        "type": "NEXT",
+        "answer": null,
+        "line": "A teammate's committed edits to policy files landed outside the tool overnight, leaving the team unsure whether the saved audit session still matches the repository."
+      },
+      {
+        "target": "6b13edc649144dd929f95de4",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Shortening the session instead of restarting it keeps the work going. Later the team sees Claude state version numbers and dates that differ from what it read earlier."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025f2",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "A clean restart fixed this session. Now a multi-day investigation must continue after teammates moved files overnight, and the final report has to match the current repository."
+      }
+    ],
+    "6b13e3c349144dd929f95d98": [
+      {
+        "target": "6b0da10b0812eafe54e025f2",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Two edited files were easy to name. Now a refactor has moved and renamed several of twenty traced files, and the final report must match the current repository."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7ddc",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Trusting yesterday's saved reads would mean reporting on rules that have since changed. Another team resumes a long investigation after overnight edits and must choose its first prompt."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e513f",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "A customer case reopens after a human changed its records overnight. The team has to decide what the agent should start from today."
+      }
+    ],
+    "6b0da10b0812eafe54e025f2": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5138",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "You've seen how to carry an investigation past a large refactor. Another team's saved investigation faces only two rewritten files, and the same choice comes up again."
+      },
+      {
+        "target": "6b13e3c349144dd929f95d98",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Carrying on as if nothing changed would give a report that disagrees with the repository. Another team's audit meets that worry after a teammate's outside commit."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5138": [
+      {
+        "target": "6b13e3c349144dd929f95dbc",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team got yesterday's trace back with the two rewritten files checked again. Now a different job has seen nearly all its files refactored, and the old analysis may mislead."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e512c",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Now a merged refactor has reshuffled much of last week's map, and the old findings may point nowhere."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e513f",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Stale file reads were easy to point at. Now a reopened case has earlier lookups that a person may have quietly overtaken overnight, and nobody can say which ones."
+      }
+    ],
+    "6b13e3c349144dd929f95dbc": [
+      {
+        "target": "6b129afc55aaf8c7ed8e512c",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now keep stale analysis out. Next, an older exploration where a refactor moved and renamed many files, and the engineer must carry on safely."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e513f",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Old results can come back sounding current. Next, a paused dispute reopens after a person changed the customer's records overnight, and the agent has to reason correctly about it."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e512c": [
+      {
+        "target": "6b0da10b0812eafe54e025cc",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Condensing old findings into a shorter recap can look safe. Here, after hours of exploring a big system, the agent's answers stop matching what it found earlier."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5138",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team saw what to do when a refactor moved many files. Now a developer's saved investigation faces a smaller overnight change, and the way to continue it is open."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7e09",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team replaced an outdated transcript with a short brief of what still holds. Now a review prompt keeps flagging harmless code, even after three explicit corrections."
+      }
+    ]
+  },
+  "hashes": {
+    "6b0da10b0812eafe54e025dd": "5e634d9b1c4275ba",
+    "6b13e3c349144dd929f95d9d": "ef1420dd8861d295",
+    "6b0da10b0812eafe54e025cb": "afea30c4f2835596",
+    "6b13e3c349144dd929f95db5": "4388ee8870af6bb6",
+    "6b129afc55aaf8c7ed8e5141": "4a179dbdb6cb3779",
+    "6b140b9946f82fd1330e7df1": "6e88e00fa6274b1c",
+    "6b140b9946f82fd1330e7df3": "be646ef523f3bbd5",
+    "6b14020a46f82fd1330e7dca": "7000aac9fc8a49b6",
+    "6b140b9946f82fd1330e7de0": "b0955408f5afb70d",
+    "6b14020a46f82fd1330e7d99": "d947a31d0152740d",
+    "6b129afc55aaf8c7ed8e5113": "29089042786e179e",
+    "6b13edc649144dd929f95de6": "90d05a49a61126c6",
+    "6b13e3c349144dd929f95db0": "8a7c5951e0d238c7",
+    "6b13edc649144dd929f95ddf": "6abf70f9a648c675",
+    "6b129afc55aaf8c7ed8e5142": "12a9b763c91e57fd",
+    "6b13edc649144dd929f95dea": "8c01aa5347471835",
+    "6b13e3c349144dd929f95dc1": "8863699ce3d8e29a",
+    "6b14020a46f82fd1330e7da0": "15bbf5b01c283126",
+    "6b14020a46f82fd1330e7da4": "efb9f84147aa009a",
+    "6b140b9946f82fd1330e7df8": "46efe201d8a95d4b",
+    "6b14020a46f82fd1330e7dc0": "0cd4c07a55a71c52",
+    "6b140b9946f82fd1330e7e08": "ed51364f2af175a9",
+    "6b0da10b0812eafe54e025cc": "2ad7362c29b97a51",
+    "6b13edc649144dd929f95de4": "bfa6033a2622ae8d",
+    "6b129afc55aaf8c7ed8e5115": "191896bc670670cc",
+    "6b0da10b0812eafe54e025e7": "3d6d43f36b9ea303",
+    "6b129afc55aaf8c7ed8e513e": "317cb23ce120f9df",
+    "6b13e3c349144dd929f95d9e": "68fa234ddedf6c5b",
+    "6b129afc55aaf8c7ed8e5110": "53699ea920140f39",
+    "6b13edc649144dd929f95e00": "a505409d6a3908a5",
+    "6b0da10b0812eafe54e025f2": "f9a6fec32ad2b869",
+    "6b129afc55aaf8c7ed8e512c": "f384f2a128645c9b",
+    "6b13e3c349144dd929f95dbc": "dc765669e6778eb8",
+    "6b129afc55aaf8c7ed8e5138": "73a2b1d4e59afe10",
+    "6b13e3c349144dd929f95d98": "30c1a35805812c34",
+    "6b129afc55aaf8c7ed8e513f": "94ee077fefa46549",
+    "6b13e3c349144dd929f95da0": "e0cbc2822d581654",
+    "6b129afc55aaf8c7ed8e513d": "7bc7ade993219f8c",
+    "6b0da10b0812eafe54e025f8": "8a812882bef35e62",
+    "6b13edc649144dd929f95e05": "b71fee360d622f0f",
+    "6b13e3c349144dd929f95d99": "defe14459eec99be",
+    "6b129afc55aaf8c7ed8e5139": "0807b5d97460d1ee",
+    "6b129afc55aaf8c7ed8e510f": "1f5a9a5956e50b96",
+    "6b13e3c349144dd929f95dbf": "2e9f87cab58e80fa",
+    "6b140b9946f82fd1330e7dd9": "795f70076182a8ea",
+    "6b140b9946f82fd1330e7ddc": "d36952b25cc17172",
+    "6b14020a46f82fd1330e7dc8": "3b3b38d595d5c98f",
+    "6b0da10b0812eafe54e025cf": "2a47a67241dcc20f",
+    "6b140b9946f82fd1330e7e09": "7d4810e6c151ed5d"
+  },
+  "joins": {
+    "6b140b9946f82fd1330e7ddc": [
+      {
+        "target": "6b13e3c349144dd929f95d98",
+        "line": "Across the agent team's repository, a teammate's overnight commit has altered policy files, and everyone wonders whether yesterday's escalation audit matches them."
+      }
+    ]
+  }
+}

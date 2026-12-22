@@ -1,0 +1,462 @@
+{
+  "domain": "eval",
+  "kind": "architect",
+  "status": "approved",
+  "goal_brief": "Know which documents still need a human look",
+  "meter_brief": "how well doubt is placed",
+  "path": [
+    {
+      "hub": "an-overall-accuracy-figure-hides-weak-segments",
+      "question_ids": [
+        "6b13e3c349144dd929f95dc6",
+        "6b14020a46f82fd1330e7da8",
+        "6b14020a46f82fd1330e7dc7",
+        "6b13e3c349144dd929f95d94",
+        "6b140b9946f82fd1330e7dde"
+      ]
+    },
+    {
+      "hub": "a-model-grading-its-own-work",
+      "question_ids": [
+        "6b13edc649144dd929f95de5",
+        "6b129afc55aaf8c7ed8e5118",
+        "6b13edc649144dd929f95dde",
+        "6b13edc649144dd929f95dd4",
+        "6b0da10b0812eafe54e025c0",
+        "6b140b9946f82fd1330e7de7",
+        "6b140b9946f82fd1330e7de8",
+        "6b140b9946f82fd1330e7de5",
+        "6b129afc55aaf8c7ed8e5109",
+        "6b13e3c349144dd929f95dc2",
+        "6b129afc55aaf8c7ed8e5120",
+        "6b13edc649144dd929f95ded",
+        "6b0da10b0812eafe54e025ec"
+      ]
+    }
+  ],
+  "ica": {
+    "model_id": "claude-sonnet-5-5",
+    "finish_reason": "stop",
+    "total_tokens": 3067,
+    "attempts": 1
+  },
+  "doors": {
+    "6b13e3c349144dd929f95dc6": [
+      {
+        "target": "6b14020a46f82fd1330e7da8",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now knows which segments are reliable. Next, another team is asked to stop reviewing the cases its agent feels sure about, on the strength of one headline number."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5109",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now knows which segments hold up, but reviewers can only check a small share of the output. Which entries should they see?"
+      },
+      {
+        "target": "6b13e3c349144dd929f95d94",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Letting the model's own high-confidence reports decide what skips review could send confident mistakes downstream. A billing team now faces that very choice."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc2",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "If the team let the model's own sureness decide what skips review, wrong answers would slip through. Here, wrong fields score as high as right ones."
+      }
+    ],
+    "6b14020a46f82fd1330e7da8": [
+      {
+        "target": "6b14020a46f82fd1330e7dc7",
+        "type": "NEXT",
+        "answer": null,
+        "line": "At a release-engineering team, structured entries drafted from merged pull requests all pass across a reviewer's desk, and nobody can say which ones are safe to skip."
+      },
+      {
+        "target": "6b13edc649144dd929f95de5",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Confidence scores are now only a hint. Next, another team auto-approves anything its model rates highly, and several of those changes still ship with subtle bugs."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025ec",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows to look beyond one accuracy figure. Next, a research system must cut reviewer workload while a rarely seen topic area may be failing."
+      }
+    ],
+    "6b14020a46f82fd1330e7dc7": [
+      {
+        "target": "6b13e3c349144dd929f95d94",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has an error rate for the group it wants to automate. Next, another team with per-field confidence values wants to stop review on one strong overall score."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5120",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now sees where errors hide, but the confidence values it wants to route on have never been tested against known outcomes. How can it trust them?"
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc2",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Confidence scores are meant to steer review, but in another pipeline they come out high on nearly every field, right or wrong. Almost nothing gets flagged."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5109",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Letting confident entries skip review on trust alone would publish confident mistakes. Next, a huge catalog has far fewer reviewers than entries, and the team must pick."
+      }
+    ],
+    "6b13e3c349144dd929f95d94": [
+      {
+        "target": "6b140b9946f82fd1330e7dde",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team saw that a strong overall score on extraction didn't settle who can stop reviewing. Now an agent picking refund actions posts 97%, and leadership wants review gone."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc2",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now measures accuracy per field and request type, but the confidence values look odd: wrong fields score as high as right ones, so reviewers see almost nothing."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5109",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Review is now cut segment by segment, but a big run still produces far more entries than reviewers can read. The team must choose which ones a person checks."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025ec",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team has learned that an overall score can hide weak spots. Now a report system shows a high citation score, and a small niche area may be failing."
+      }
+    ],
+    "6b140b9946f82fd1330e7dde": [
+      {
+        "target": "6b13e3c349144dd929f95d94",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Automating whatever the agent rates highly lets confident wrong calls through unseen. Next, a team with billing emails and a confidence value per field plans exactly that."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7da8",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Letting highly rated cases go through unchecked would send confident but wrong decisions out to customers. Another team now faces the same push to stop reviewing its confident cases."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025c0",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "The team now trusts per-category numbers, but a safeguard where the agent rechecks its own refund decisions still lets policy-violating refunds through."
+      },
+      {
+        "target": "6b13edc649144dd929f95ded",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Reviewer time is short again, and the team must choose which generated items people read first without wasting effort on sound ones or missing wrong ones."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025ec",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Another team sees a high overall accuracy figure and wants less review, while one small corner of its work may be failing. How should it cut effort safely?"
+      }
+    ],
+    "6b13edc649144dd929f95de5": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5118",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now knows the generator's own score can't decide what ships. Next, each generated fix needs a second opinion, and it has to be set up properly."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5109",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "With self-ratings ruled out as a gate, the team still has too much output and too few reviewers. Now it must pick which entries get human eyes."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025c0",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now knows a model's own judgment isn't proof. In a refund agent, a self-check still waves through nearly every bad refund before money moves."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc2",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows a model's own rating can't gate approvals. In a data pipeline, per-field scores run high even on wrong values, so reviewers see almost nothing."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5118": [
+      {
+        "target": "6b13edc649144dd929f95dde",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now has a fix reviewed on its own merits. Next, a tool refactors a whole service, and its review must stay independent."
+      },
+      {
+        "target": "6b13edc649144dd929f95dd4",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has an independent reviewer, but it also raises findings it can't fully judge. Developers are starting to complain about wasted time on blocking comments."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7de8",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "A review by the same instance that wrote the work might look fine. Here, a data pipeline checks its own output, and nearly everything passes, wrong values included."
+      }
+    ],
+    "6b13edc649144dd929f95dde": [
+      {
+        "target": "6b13edc649144dd929f95dd4",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The reviewer now judges each change on its own, but it raises some findings it can't fully back up. Developers are tired of acting on them."
+      },
+      {
+        "target": "6b13edc649144dd929f95de5",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Letting trusted changes bypass review would send wrongly justified ones straight to the pull request. Next, a team auto-approves by score and still ships subtle bugs."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7de8",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "A check that merely repeats the original thinking would approve almost everything. Next, a team's verifier passes nearly all extractions, even ones with wrong values."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025c0",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The reviewer now judges from a clean slate. Next, a support agent re-checks its own refund decisions and still approves nearly all of them, including policy violations."
+      }
+    ],
+    "6b13edc649144dd929f95dd4": [
+      {
+        "target": "6b0da10b0812eafe54e025c0",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Auditors on a support team spread out refund cases where the amount or the order's eligibility broke policy, and the agent's own recheck had approved nearly all of them."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc2",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now routes by confidence scores that the model gives itself. Next, a similar routing step sends almost nothing to people, even though some answers are wrong."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5120",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Fewer comments is not the same as better routing, because doubtful findings can vanish before anyone sees them. Next, the team asks what makes confidence values dependable."
+      }
+    ],
+    "6b0da10b0812eafe54e025c0": [
+      {
+        "target": "6b140b9946f82fd1330e7de7",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Inside a document-extraction pipeline, reviewers watch approvals pile up while downstream validators keep rejecting records with values sitting in the wrong fields."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5118",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "A longer written justification still ended in approving flawed work. Now a generated fix needs a second review that questions it instead of echoing it."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc2",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Another team has a blind spot like this: fields later found wrong still carry top trust scores, so almost nothing reaches a human reviewer."
+      }
+    ],
+    "6b140b9946f82fd1330e7de7": [
+      {
+        "target": "6b140b9946f82fd1330e7de8",
+        "type": "NEXT",
+        "answer": null,
+        "line": "On another team, a verification pass runs over extracted records, and several of the records it approved later turn out to hold wrong values."
+      },
+      {
+        "target": "6b129afc55aaf8c7ed8e5118",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Stricter review wording still left almost everything approved. Now a generated fix needs a second look, and the team wants one that really challenges the work."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc2",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Asking the model how sure it is looks like a cheap way to spot bad values. Elsewhere, those scores are used for routing, and almost nothing gets flagged."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7de5",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "With only so many hours of human review, the team must decide which extractions to send, and the model's own confidence scores look tempting."
+      }
+    ],
+    "6b140b9946f82fd1330e7de8": [
+      {
+        "target": "6b140b9946f82fd1330e7de5",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has an independent check, but some wrong values still slip past it, and people can read only a small share of the output. Which ones?"
+      },
+      {
+        "target": "6b13edc649144dd929f95de5",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Skipping checks on results the model feels sure about seems safe. Elsewhere, a team did exactly that, and highly rated changes still shipped with subtle bugs."
+      }
+    ],
+    "6b140b9946f82fd1330e7de5": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5109",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Across a sprawling legacy codebase, a fresh service catalog is full of owners, tiers, and classifications pulled from messy header comments, and reviewer time covers only a fraction of it."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc2",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Review now goes where errors actually occur. In another pipeline, fields later found wrong still score as high as correct ones, and almost nothing reaches reviewers."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025ec",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now knows how to aim scarce review at likely errors. Next, a report system shows 96% overall and leadership wants less review."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5109": [
+      {
+        "target": "6b13e3c349144dd929f95dc2",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now sends doubtful fields to reviewers by score. The trouble is that the scores come out high almost everywhere, so hardly anything reaches a person."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7da8",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Doubtful entries now go to reviewers and the rest pass automatically. Next, a team wants to drop review of its confident cases entirely and must decide what proof it needs."
+      },
+      {
+        "target": "6b14020a46f82fd1330e7dc7",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "One overall accuracy score can look fine while a single kind of entry keeps failing. Another team wants to cut review based on exactly that score."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025ec",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Doubtful entries now go to people and the rest pass unseen. A different team sees a strong overall accuracy figure and wants to cut review further."
+      }
+    ],
+    "6b13e3c349144dd929f95dc2": [
+      {
+        "target": "6b129afc55aaf8c7ed8e5120",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has scores that differ between supported and unsupported fields, but nobody knows yet whether those scores can be trusted to decide what goes to people."
+      },
+      {
+        "target": "6b13e3c349144dd929f95d94",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has scores that rank fields, but nobody has shown they predict real errors. Next, a team wants to drop review on a strong headline figure."
+      },
+      {
+        "target": "6b0da10b0812eafe54e025ec",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "With usable scores in hand, leadership wants to cut review, and a strong overall accuracy number makes that tempting. The team can't tell where errors actually sit."
+      },
+      {
+        "target": "6b140b9946f82fd1330e7de8",
+        "type": "REPAIRS",
+        "answer": 0,
+        "line": "Having the model look over its own draft again would only repeat the agreement. Another team's check approves nearly every extraction while wrong values still reach downstream systems."
+      }
+    ],
+    "6b129afc55aaf8c7ed8e5120": [
+      {
+        "target": "6b13edc649144dd929f95ded",
+        "type": "NEXT",
+        "answer": null,
+        "line": "In a documentation group, technical writers face a mountain of generated docstrings and reference entries, with time to read only a portion before errors reach readers."
+      },
+      {
+        "target": "6b13edc649144dd929f95de5",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Scores that look steady from run to run can still be trusted too far. Here, highly rated changes get auto-approved and still ship with subtle bugs."
+      },
+      {
+        "target": "6b13e3c349144dd929f95d94",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Steadier scores can look like trustworthy ones. Another team, with a high accuracy figure in hand, is about to stop reviewing confident outputs."
+      }
+    ],
+    "6b13edc649144dd929f95ded": [
+      {
+        "target": "6b0da10b0812eafe54e025ec",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Review is now aimed at the riskiest items. Next, a research system with cited reports and a high overall accuracy score must cut reviewer workload safely."
+      },
+      {
+        "target": "6b13e3c349144dd929f95dc6",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "The team now has a way to pick what reviewers see. Next, leadership points to a strong headline accuracy number and asks to cut review further."
+      }
+    ],
+    "6b0da10b0812eafe54e025ec": [
+      {
+        "target": "6b140b9946f82fd1330e7de7",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Asking the same agent to re-check its own work would flag almost nothing. Another team sees reviews pass nearly everything while bad values keep turning up downstream."
+      }
+    ]
+  },
+  "hashes": {
+    "6b13e3c349144dd929f95d94": "1eff18cfea95a23f",
+    "6b13e3c349144dd929f95dc6": "24f0e654a5916fa8",
+    "6b14020a46f82fd1330e7da8": "e6f6e2f17fadceb6",
+    "6b140b9946f82fd1330e7dde": "20b0bd5b631edf29",
+    "6b14020a46f82fd1330e7dc7": "814e4e364938e868",
+    "6b0da10b0812eafe54e025c0": "eccdbad7d8672d19",
+    "6b129afc55aaf8c7ed8e5118": "a9c4070986b1866f",
+    "6b13edc649144dd929f95dde": "d7a83752e42752bd",
+    "6b13edc649144dd929f95de5": "f4eddb5e26b4c50a",
+    "6b13e3c349144dd929f95dc2": "dda7b63e7e5ab6d6",
+    "6b0da10b0812eafe54e025ec": "84a005e8ef04c875",
+    "6b129afc55aaf8c7ed8e5109": "20a3130ebd441b88",
+    "6b13edc649144dd929f95ded": "36f564ae29e92814",
+    "6b129afc55aaf8c7ed8e5120": "ee3449c4ea1fab11",
+    "6b13edc649144dd929f95dd4": "0945eb68e41e1376",
+    "6b140b9946f82fd1330e7de7": "d4a5f32bc31f5255",
+    "6b140b9946f82fd1330e7de8": "d8200f876a90d2e3",
+    "6b140b9946f82fd1330e7de5": "2105ea57e29f4183"
+  },
+  "joins": {}
+}

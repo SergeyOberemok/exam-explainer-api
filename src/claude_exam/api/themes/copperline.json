@@ -1377,6 +1377,970 @@
         "total_tokens": 33654,
         "attempts": 2
       }
+    },
+    "cc-architect": {
+      "status": "approved",
+      "title": "The First-Day Change",
+      "goal": "Let a new engineer change unfamiliar code safely from the first day",
+      "opening": "Copperline is about to put new engineers on unfamiliar code in their first week. The team studies cases from other teams that faced the same decisions. It wants a first change to be one nobody has to undo.",
+      "meter": {
+        "name": "Change Safety",
+        "levels": [
+          "Airtight",
+          "Sound",
+          "Shaky",
+          "Risky",
+          "Hazardous"
+        ]
+      },
+      "acts": {
+        "changing-risky-code-before-understanding-it": {
+          "title": "Ceremony Versus Rework",
+          "intro": "A newcomer's first task could be a one-word rename or a restructuring across dozens of files. The team looks at how other teams began such sessions. A wrong start costs either wasted effort or rewritten work.",
+          "outro": "The team can now match the start of a task to its size. Small, simple changes go straight through. Unfamiliar or sprawling changes get explored first, and an approach is approved before anything changes. Still open: whether the changes and searches themselves land where intended."
+        },
+        "finding-code-with-the-wrong-built-in-tool": {
+          "title": "Lost Lines, Missing Callers",
+          "intro": "Once work starts, the assistant has to change files and find code it does not know. Other teams saw whole files shrink to one line, changes refused, and searches that looked finished but missed callers.",
+          "outro": "The team can now make an edit touch only its target. It can also pick the right search for file names, contents or exact lines, and follow wrappers to every caller. Still open: whether the assistant behaves the same on a teammate's machine."
+        },
+        "a-convention-only-one-person-gets": {
+          "title": "Conventions Only One Person Follows",
+          "intro": "The same assistant gives different results on different machines. Conventions work for their author. Teammates, new hires and the pipeline get nothing, and no warning says the conventions are missing.",
+          "outro": "The team can now tell personal preferences from shared conventions and put each where the right people load it. Every checkout gets the same conventions. Still open: whether those conventions arrive in the right sessions."
+        },
+        "conventions-that-apply-to-some-files-or-to-the-whole-team": {
+          "title": "Conventions in the Wrong Place",
+          "intro": "Conventions now travel with the repository, but they must show up in the right sessions. Some fill context during unrelated work. Others never appear while the very files they are about are being changed. Nothing reports an error.",
+          "outro": "The team can now scope conventions to the files and folders they concern. Rules stay concise and load on demand, and unrelated sessions stay light. Still open: the repeat chores engineers run again and again."
+        },
+        "skills-that-run-when-they-shouldn-t-or-load-the-wrong-copy": {
+          "title": "Chores That Misfire",
+          "intro": "Repeat chores are now written up for the whole team to run. In practice they prompt too often, flood the conversation, fire unasked, or run something different on one engineer's machine.",
+          "outro": "The team can now package chores so they run once, quietly and only when asked. Every teammate gets the same version, and personal variants stay personal. Nothing is left in the way of a newcomer's first change."
+        }
+      },
+      "bridges": {
+        "changing-risky-code-before-understanding-it": "How to start a task is settled by its size. Now the work begins, and files come back changed too much or searches come back too short.",
+        "finding-code-with-the-wrong-built-in-tool": "Edits and searches land where intended. Now a teammate opens a fresh session and the assistant behaves differently from the way it did for the author.",
+        "a-convention-only-one-person-gets": "Shared conventions now reach every checkout. The instructions grow, and context fills with material that does not matter to the task. Other material is missing when it does.",
+        "conventions-that-apply-to-some-files-or-to-the-whole-team": "Conventions load where and when they belong. Now the team packages repeat chores for everyone, and some run the wrong way or not at all."
+      },
+      "endings": {
+        "good": "A newcomer's first change is planned to its size and edited precisely. Shared rules guide it, and the commands behave the same for everyone. The team lets the new engineer in on day one.",
+        "mixed": "Most of the setup holds, so a newcomer can make small changes with care. A few gaps remain in how work starts, how rules load or how commands run. The team keeps a reviewer close for the first weeks.",
+        "bad": "The first-day change is still risky. Edits overreach, rules go missing and commands misfire. The team has learned where each failure comes from and can go through the cases again."
+      },
+      "short": {
+        "status": "approved",
+        "opening": "Copperline is about to put new engineers on unfamiliar code in their first week. The team studies cases from other teams that faced the same decisions. It wants a first change to be one nobody has to undo. This time it looks at one part of the work.",
+        "endings": {
+          "good": "The first change goes in cleanly. Reviewers find nothing to undo, and the new engineer trusts what was touched. The part the team studied holds up well, and it brings the larger goal closer.",
+          "mixed": "The first change mostly holds. A few spots need a second look before anyone trusts it, and the team fixes them by hand. The part it studied helps, but it leaves gaps.",
+          "bad": "The first change has to be undone. The team loses time and some trust. It still sees where the work went wrong, keeps notes on it, and can go again."
+        },
+        "parts": {
+          "finding-code-with-the-wrong-built-in-tool": {
+            "title": "Searches That Miss Code",
+            "intro": "The team must find every place that uses a function before it changes anything. Search results come back looking complete, yet some callers seem to be missing. It is unclear when the search is truly finished.",
+            "outro": "The team can now match the search tool to the job. Grep finds file contents, Glob finds file names, and Read opens only the matches. It follows wrappers until every caller is found."
+          },
+          "a-small-file-change-misses-or-wipes-the-file": {
+            "title": "A Small Change Wipes the File",
+            "intro": "The agent makes a small change to a file. Sometimes the rest of the file is gone afterward. Other times the change fails because the target text appears in several places, and only one should change.",
+            "outro": "The team can now change one spot and leave the rest alone. Edit works when its old text is unique. Otherwise the agent reads the whole file and writes it back complete."
+          }
+        },
+        "acts": {
+          "changing-risky-code-before-understanding-it": {
+            "intro": "A newcomer's first task could be a small rename or a restructuring across many files. The team looks at how other teams began such sessions. A wrong start costs either wasted effort or rewritten work.",
+            "outro": "The team can now match the start of a task to its size. Small, simple changes go straight through. Unfamiliar or sprawling changes get explored first, and an approach is approved before anything changes."
+          },
+          "finding-code-with-the-wrong-built-in-tool": {
+            "intro": "The assistant has to change files and find code it does not know. Other teams saw whole files shrink to one line, changes refused, and searches that looked finished but missed callers.",
+            "outro": "The team can now make an edit touch only its target. It can also pick the right search for file names, contents or exact lines, and follow wrappers to every caller."
+          },
+          "a-convention-only-one-person-gets": {
+            "intro": "The assistant gives different results on different machines. Conventions work for their author. Teammates, new hires and the pipeline get nothing, and no warning says the conventions are missing.",
+            "outro": "The team can now tell personal preferences from shared conventions and put each where the right people load it. Every checkout gets the same conventions."
+          },
+          "conventions-that-apply-to-some-files-or-to-the-whole-team": {
+            "intro": "Conventions must show up in the right sessions. Some fill context during unrelated work. Others never appear while the very files they are about are being changed. Nothing reports an error.",
+            "outro": "The team can now scope conventions to the files and folders they concern. Rules stay concise and load on demand, and unrelated sessions stay light."
+          },
+          "skills-that-run-when-they-shouldn-t-or-load-the-wrong-copy": {
+            "intro": "Repeat chores are written up for the whole team to run. In practice they prompt too often, flood the conversation, fire unasked, or run something different on one engineer's machine.",
+            "outro": "The team can now package chores so they run once, quietly and only when asked. Every teammate gets the same version, and personal variants stay personal."
+          }
+        },
+        "ica": {
+          "model_id": "claude-sonnet-5-5",
+          "finish_reason": "stop",
+          "total_tokens": 9415,
+          "attempts": 2
+        },
+        "acts_ica": {
+          "model_id": "claude-sonnet-5-5",
+          "finish_reason": "stop",
+          "total_tokens": 9227,
+          "attempts": 1
+        }
+      },
+      "ica": {
+        "model_id": "claude-sonnet-5-5",
+        "finish_reason": "stop",
+        "total_tokens": 43638,
+        "attempts": 4
+      }
+    },
+    "ci-architect": {
+      "status": "approved",
+      "title": "Reviews Nobody Acts On",
+      "goal": "Give every pull request a review that developers act on",
+      "opening": "Copperline's developer experience team wants every pull request reviewed by Claude, with no one watching the run. Twenty teams will depend on it. Other teams have tried this already. Their cases show how an automated review gets ignored, and this team is about to make the same decisions.",
+      "meter": {
+        "name": "Developer Heed",
+        "levels": [
+          "Acted on",
+          "Read closely",
+          "Skimmed",
+          "Ignored",
+          "Muted"
+        ]
+      },
+      "acts": {
+        "running-claude-code-headless-in-ci": {
+          "title": "Reviews Nobody Can Use",
+          "intro": "The team wants a review on every pull request, started by no one and readable by a script that can fail the build. Other teams tried this first. Their reviews repeat themselves, break parsers, hang, block merges and leave tests broken.",
+          "outro": "Each pull request now gets a fresh non-interactive run. The script reads schema-checked structured_output and handles failures. Commits come from an app identity, and retries carry failing test names. Making this setup work for all twenty teams is still open."
+        }
+      },
+      "bridges": {},
+      "endings": {
+        "good": "Developers open the reviews and act on them. Each pull request gets one clear set of findings. The build fails when it should, and the checks run on every commit. The team has a review it can roll out to the other nineteen teams.",
+        "mixed": "Some reviews get acted on. Others still repeat themselves, miss a run or stall a merge, and developers have learned to skim. The team knows which failures cost it trust. It needs another pass before the rollout.",
+        "bad": "Most developers ignore the reviews. Parsers break, comments repeat and merges stall. The team still learned where the cases went wrong, which signals to trust and which to check. It can go again with that knowledge."
+      },
+      "ica": {
+        "model_id": "claude-sonnet-5-5",
+        "finish_reason": "stop",
+        "total_tokens": 4458,
+        "attempts": 1
+      }
+    },
+    "tools-architect": {
+      "status": "approved",
+      "title": "When the Action Goes Wrong",
+      "goal": "Let the support agent pick the right action and recover when one fails",
+      "opening": "Copperline's operations team is adding a support agent to its back office. It will look up orders, issue refunds and change accounts through tools. Before it goes live, the team studies cases from other teams that already faced the same decisions.",
+      "meter": {
+        "name": "Handled Right",
+        "levels": [
+          "Nearly all",
+          "Most",
+          "About half",
+          "Few",
+          "Almost none"
+        ]
+      },
+      "acts": {
+        "the-agent-picks-the-wrong-tool": {
+          "title": "The Wrong Tool Gets Picked",
+          "intro": "The team is about to give the support agent tools into orders, billing and documents. Other teams saw their agents reach for the wrong tool or send the wrong input. The team reads those cases first, because every request starts with a choice.",
+          "outro": "Each tool now says what it is for, what it takes and what it returns, and where a sibling tool applies instead. Requests reach the right tool with the right input. Picking well is not yet the same as calling at the right moments."
+        },
+        "an-all-caps-rule-makes-the-agent-overdo-it": {
+          "title": "Calls Nobody Asked For",
+          "intro": "The agent can now choose among its tools. The team wants it to call them when a job needs one, and in the order the job needs. Other teams saw calls made on every turn, calls in the wrong shape, and a first step that never came.",
+          "outro": "Plain wording now says when a lookup is worth making. The first call can be fixed by name and kept to one. The agent calls what it needs and no more. Next, those calls must chain into a whole run."
+        },
+        "the-agent-loop-ends-at-the-wrong-time": {
+          "title": "Runs End Wrong, Requests Bounce",
+          "intro": "A job now runs through many calls and replies. The team must decide when a run is finished and how each result goes back into the next request. Other teams saw runs stop too soon, never stop, cut off mid-sentence, or be rejected outright.",
+          "outro": "The loop now follows the stop reason, not the model's wording. Results return in the right order, tied to their calls, with failures flagged. Runs end when the work ends. Not every result that comes back means the same thing."
+        },
+        "an-empty-result-and-a-failure-look-the-same": {
+          "title": "Nothing Found or Broken?",
+          "intro": "Some lookups will find nothing and others will break. The team needs the agent to react to each correctly. Other teams saw an agent treat one as the other, and customers and reports paid for it.",
+          "outro": "A completed search with no matches now returns an empty success, and a real breakdown returns an error. The agent records the first as a fact and retries only the second. Breakdowns still differ from one another."
+        },
+        "the-agent-can-t-tell-what-kind-of-failure-it-hit": {
+          "title": "Every Failure Looks the Same",
+          "intro": "Calls fail for different reasons. Some pass with a little time and some never will. The team wants the agent to answer each failure in a fitting way. Other teams watched agents retry what could not work and quit on what could.",
+          "outro": "Each error now carries a category, a retryable flag and a readable message. The agent retries transient faults, corrects bad input, and stops on denials. It picks the right action, and it recovers when one fails."
+        }
+      },
+      "bridges": {
+        "the-agent-picks-the-wrong-tool": "Tool choice is settled: requests reach the right tool. Now the agent calls tools on turns that need none, and a first call that must happen sometimes does not.",
+        "an-all-caps-rule-makes-the-agent-overdo-it": "Calls are now steered, and the first one is guaranteed. Now the runs themselves misbehave. Some stop half done, and some follow-up requests are rejected.",
+        "the-agent-loop-ends-at-the-wrong-time": "Runs end at the right time and replies are accepted. Now a lookup comes back with nothing, and the agent cannot tell whether that is an answer or a breakdown.",
+        "an-empty-result-and-a-failure-look-the-same": "Empty results and breakdowns are now told apart. Now the breakdowns differ among themselves, and the agent answers a timeout and a bad ID the same way."
+      },
+      "endings": {
+        "good": "The support agent now picks the right action, calls tools only when a job needs them, and finishes its runs cleanly. It reads empty results as answers and tells failures apart. Most requests are handled correctly, and the team is ready to launch.",
+        "mixed": "The agent handles many requests correctly, but some choices or failures still go wrong. The team knows which decisions need another look. It can launch on the simple cases and keep a person on the rest while it fixes them.",
+        "bad": "Too many requests are still mishandled, so the team holds the launch. It did learn where the decisions went wrong: tool choice, call timing, run endings and error handling. It can go through the cases again and rebuild from there."
+      },
+      "short": {
+        "status": "approved",
+        "opening": "Copperline's operations team is adding a support agent to its back office. It will use tools to look up orders, issue refunds and change accounts. This time the team studies one part of the work through cases from other teams.",
+        "endings": {
+          "good": "In the trial runs, nearly all of the agent's actions are the right ones, and a failed action is picked up again instead of left hanging. The part the team studied gives it firm ground for its goal.",
+          "mixed": "In the trial runs, the agent gets some actions right and others wrong. Some failures are picked up well, others are not. The part the team studied helps, but gaps remain.",
+          "bad": "In the trial runs, the agent rarely picks the right action, and failures often stall it. The team still takes real lessons from the cases and can go again with a clearer view."
+        },
+        "parts": {
+          "an-all-caps-rule-makes-the-agent-overdo-it": {
+            "title": "The Agent Overdoes Tool Use",
+            "intro": "Other teams gave their agents several tools. Now the agents reach for a tool on turns that need none, and choose poorly among tools that overlap. Searches run on follow-ups, and test runs start when someone only wants a file found.",
+            "outro": "The team can now spot prompt text that pushes the agent past its tool descriptions. It can word guidance so the agent looks things up when needed, answers from context otherwise, and routes by task."
+          },
+          "forced-tool-calls-that-repeat-or-multiply": {
+            "title": "The Wrong Calls Come Back",
+            "intro": "The team needs the first turn to open with the customer lookup. Other teams see prose, wrong tools, or several calls at once that the parser drops. Elsewhere a requested note never appears, and follow-ups repeat the same call.",
+            "outro": "The team can now set tool_choice to fit each request. It forces a named tool where the first call is fixed, disables parallel calls where one is needed, and leaves later turns on auto."
+          },
+          "the-agent-loop-ends-at-the-wrong-time": {
+            "title": "Runs Stop at the Wrong Time",
+            "intro": "Other teams' agent loops stop at odd moments. Some halt with a half-built report, some run until the turn limit, and some hand over replies cut off mid-sentence. The team wants runs that end when the work is done.",
+            "outro": "The team can now build a loop that reads stop_reason. It continues on tool_use, delivers on end_turn, treats max_tokens as a cut-off reply, and keeps a turn cap only as a safety net."
+          },
+          "tool-results-sent-back-in-the-wrong-shape": {
+            "title": "Requests Rejected After a Failure",
+            "intro": "A command fails, a lookup times out, or two tool outputs must go back together. Other teams see their next request rejected with a formatting error. The team must decide what to send so the agent can continue.",
+            "outro": "The team can now send results back in a shape the API accepts. Each tool_result follows its tool_use, leads the user message, matches its id, and flags a failure with a short reason."
+          }
+        },
+        "acts": {
+          "the-agent-picks-the-wrong-tool": {
+            "intro": "The team is about to give the support agent tools into orders, billing and documents. Other teams saw their agents reach for the wrong tool or send the wrong input. The team reads those cases first, because every request starts with a choice.",
+            "outro": "Each tool now says what it is for, what it takes and what it returns, and where a sibling tool applies instead. Requests reach the right tool with the right input."
+          },
+          "an-all-caps-rule-makes-the-agent-overdo-it": {
+            "intro": "The team wants the agent to call its tools when a job needs one, and in the order the job needs. Other teams saw calls made on every turn, calls in the wrong shape, and a first step that never came.",
+            "outro": "Plain wording now says when a lookup is worth making. The first call can be fixed by name and kept to one. The agent calls what it needs and no more."
+          },
+          "the-agent-loop-ends-at-the-wrong-time": {
+            "intro": "A job runs through many calls and replies. The team must decide when a run is finished and how each result goes back into the next request. Other teams saw runs stop too soon, never stop, cut off mid-sentence, or be rejected outright.",
+            "outro": "The loop now follows the stop reason, not the model's wording. Results return in the right order, tied to their calls, with failures flagged. Runs end when the work ends."
+          },
+          "an-empty-result-and-a-failure-look-the-same": {
+            "intro": "Some lookups will find nothing and others will break. The team needs the agent to react to each correctly. Other teams saw an agent treat one as the other, and customers and reports paid for it.",
+            "outro": "A completed search with no matches now returns an empty success, and a real breakdown returns an error. The agent records the first as a fact and retries only the second."
+          },
+          "the-agent-can-t-tell-what-kind-of-failure-it-hit": {
+            "intro": "Calls fail for different reasons. Some pass with a little time and some never will. The team wants the agent to answer each failure in a fitting way. Other teams watched agents repeat calls that could not work and quit on calls that could.",
+            "outro": "Each error now carries a category, a retryable flag and a readable message. The agent retries transient faults, corrects bad input, and stops on denials."
+          }
+        },
+        "ica": {
+          "model_id": "claude-sonnet-5-5",
+          "finish_reason": "stop",
+          "total_tokens": 19442,
+          "attempts": 3
+        },
+        "acts_ica": {
+          "model_id": "claude-sonnet-5-5",
+          "finish_reason": "stop",
+          "total_tokens": 17586,
+          "attempts": 2
+        }
+      },
+      "ica": {
+        "model_id": "claude-sonnet-5-5",
+        "finish_reason": "stop",
+        "total_tokens": 10486,
+        "attempts": 1
+      }
+    },
+    "mcp-architect": {
+      "status": "approved",
+      "title": "Agents at Copperline's Door",
+      "goal": "Let the agents use Copperline's own systems without custom wiring for each one.",
+      "opening": "Copperline's security and integrations team is building a shared layer between agents and the company's payments, orders and customer data. Many teams will reuse it. Auditors are already asking questions. Before the team commits, it works through cases from other teams that faced the same decisions.",
+      "meter": {
+        "name": "Agent Reach",
+        "levels": [
+          "Effortless",
+          "Easy",
+          "Workable",
+          "Awkward",
+          "Blocked"
+        ]
+      },
+      "acts": {
+        "writing-an-mcp-server-that-already-exists": {
+          "title": "Turns Lost Finding Things Out",
+          "intro": "In the first cases, agents spend their opening turns working out what exists before any real work starts. The team also has to decide how to connect each backend, and where its own effort should go.",
+          "outro": "Agents now see policies, status codes and schemas as soon as a session starts. Standard systems come from existing connectors. Only proprietary or policy-heavy systems get custom servers. Where that configuration lives, and who receives it, is still open."
+        },
+        "an-mcp-server-works-for-one-engineer-not-for-the-team-or-ci": {
+          "title": "The Server Only Some Can Reach",
+          "intro": "A connection works for one engineer and fails for teammates and CI runners. Security policy restricts what the repository may hold. Some servers are experimental and should not reach everyone. The team has to decide where each one is set up.",
+          "outro": "Shared servers now sit in a committed project file, and each engineer supplies credentials locally. Prototypes stay in private user settings. Every clone gets what it needs, and no secret goes into git."
+        }
+      },
+      "bridges": {
+        "writing-an-mcp-server-that-already-exists": "Agents now find what exists at session start, and every backend has a connection. But the connection works on one machine and not the next. Teammates and CI runners come up empty."
+      },
+      "endings": {
+        "good": "Agents reach Copperline's systems through shared connections that arrive with every clone. Nobody writes custom wiring for each team. The auditors find one layer to review, and no credentials in the repository.",
+        "mixed": "Most agents reach the systems they need, but some teams still wire their own connections or share setup by hand. The layer works, though not yet as a layer many teams can reuse without effort.",
+        "bad": "Agents still spend turns finding things out, and connections break from one clone to the next. The team now knows where the effort went wrong: what to reuse, what to build, and where configuration lives. It can go again."
+      },
+      "short": {
+        "status": "approved",
+        "opening": "Copperline's security and integrations team is building a shared layer between agents and the company's payments, orders and customer data. Many teams will reuse it. Auditors are already asking questions. Before committing, the team studies how other teams handled one part of this work.",
+        "endings": {
+          "good": "Back at the team's table, agents reach payments, orders and customer data with little fuss. New teams plug in without asking for special wiring. The part the team studied has made that reach easier, though the layer is still being built.",
+          "mixed": "Agents reach most systems now, but some teams still need help, and a few connections take extra effort. The part the team studied shows where the layer already helps. Auditors still have questions, and the work goes on.",
+          "bad": "Agents still struggle to reach the systems they need, and teams keep asking for custom help. The team sees what the studied cases got wrong or missed. It notes what it learned and goes through the work again."
+        },
+        "parts": {
+          "writing-an-mcp-server-that-already-exists": {
+            "title": "How to Connect Each Backend",
+            "intro": "The team must decide how to connect each backend. A standard ticketing system, a refund workflow with its own policy rules and a proprietary archive are all on the list.",
+            "outro": "The team can now match each connection to its source. Standard systems come from existing servers, added with one configuration entry. Custom servers are kept for proprietary data and company-specific rules, such as refund policy."
+          },
+          "the-agent-spends-turns-discovering-what-exists": {
+            "title": "Turns Spent Finding Out What Exists",
+            "intro": "Each session starts the same way. The agent makes several calls to find out which policies, schemas and collections exist before any real work begins. The traces show turns used up on exploring.",
+            "outro": "The team can now give the agent a map before work starts. Policies, status codes, schemas and indexes are published as read-only resources. The agent reads them at session start and begins the real task."
+          }
+        },
+        "acts": {
+          "writing-an-mcp-server-that-already-exists": {
+            "intro": "In these cases, agents spend their opening turns working out what exists before any real work starts. The team also has to decide how to connect each backend, and where its own effort should go.",
+            "outro": "Agents now see policies, status codes and schemas as soon as a session starts. Standard systems come from existing connectors. Only proprietary or policy-heavy systems get custom servers."
+          },
+          "an-mcp-server-works-for-one-engineer-not-for-the-team-or-ci": {
+            "intro": "A connection works for one engineer and fails for teammates and CI runners. Security policy restricts what the repository may hold. Some servers are experimental and should not reach everyone. The team has to decide where each one is set up.",
+            "outro": "Shared servers now sit in a committed project file, and each engineer supplies credentials locally. Prototypes stay in private user settings. Every clone gets what it needs, and no secret goes into git."
+          }
+        },
+        "ica": {
+          "model_id": "claude-sonnet-5-5",
+          "finish_reason": "stop",
+          "total_tokens": 8953,
+          "attempts": 2
+        },
+        "acts_ica": {
+          "model_id": "claude-sonnet-5-5",
+          "finish_reason": "stop",
+          "total_tokens": 3864,
+          "attempts": 1
+        }
+      },
+      "ica": {
+        "model_id": "claude-sonnet-5-5",
+        "finish_reason": "stop",
+        "total_tokens": 10553,
+        "attempts": 2
+      }
+    },
+    "hooks-architect": {
+      "status": "approved",
+      "title": "Rules That Hold Every Time",
+      "goal": "Make the refund and data rules hold on every request",
+      "opening": "Copperline's security and integrations team is building one shared layer between its agents and the payments, orders and customer data. Card numbers, refunds and records all pass through it. Auditors are asking questions. The team studies cases from other teams that faced the same problems first.",
+      "meter": {
+        "name": "Rule Reliability",
+        "levels": [
+          "Unbroken",
+          "Solid",
+          "Patchy",
+          "Leaky",
+          "Broken"
+        ]
+      },
+      "acts": {
+        "data-has-to-be-corrected-on-its-way-in-or-out-of-a-tool": {
+          "title": "Data Arrives in the Wrong Shape",
+          "intro": "Before any rule can be trusted, the data has to be right. Dates come back in mixed forms. Refund inputs arrive incomplete. Results are bulkier than the agent needs. The team looks at how other teams cleaned this up.",
+          "outro": "The team can now correct data in code on its way in or out of a tool. A hook rewrites results before the model sees them. What is still open is stopping actions that should never happen."
+        },
+        "a-rule-the-prompt-asks-for-is-skipped-in-a-few-percent-of-runs": {
+          "title": "Limits That Do Not Bite",
+          "intro": "Refunds above the cap still go through. Steps are skipped, migrations are blocked too widely or not enough, and subagents start out of order. Some checks run late, and some scripts crash. The team must decide how each rule should be enforced.",
+          "outro": "The team can now enforce strict rules in code. PreToolUse hooks deny a call before it runs, and a deny outranks any allow. Softer preferences stay in the prompt, logging runs async, and a failing hook blocks the call instead of letting it through."
+        }
+      },
+      "bridges": {
+        "data-has-to-be-corrected-on-its-way-in-or-out-of-a-tool": "Data now reaches the agents in one clean form on every call. Next, refunds above the cap still go through, and some steps run before the ones they depend on."
+      },
+      "endings": {
+        "good": "The rules hold on every call. Over-cap refunds stop before the money moves, steps run in order, and the logs show every decision. The shared layer is ready for other teams, and the auditors have records to check.",
+        "mixed": "Most rules hold, but a few gaps remain. Some calls still get through that should not, or are stopped when they should proceed. The team knows which rules need work and fixes them before more teams use the layer.",
+        "bad": "Too many rules still slip through, and the shared layer is not ready. The team now knows which rules need enforcement and which only need guidance. It can go through the cases again and close the gaps."
+      },
+      "short": {
+        "status": "approved",
+        "opening": "Copperline's security and integrations team is building one shared layer between its agents and the payments, orders and customer data. Auditors are asking questions. The team wants its refund and data rules to hold on every request. This time it studies one part of the work.",
+        "endings": {
+          "good": "The auditors read the logs and find the rules held on every request they checked. The team trusts this part of the layer now. It is solid ground for the work that still has to be done.",
+          "mixed": "The auditors find most requests followed the rules, but a few still got past. The team trusts this part of the layer in places and not in others. It knows which gaps to close first.",
+          "bad": "The auditors find rules broken on too many requests, and the team cannot yet vouch for the layer. The team still learned something from the cases. It sees where this part fell short and can go again."
+        },
+        "parts": {
+          "a-rule-the-prompt-asks-for-is-skipped-in-a-few-percent-of-runs": {
+            "title": "Rules Kept Only Sometimes",
+            "intro": "The team reads cases where a rule was written down but not always kept. Refunds, file writes, migrations and fetches sometimes go through when they should not. The logs and audits show it.",
+            "outro": "The team now puts strict rules in code that runs before the tool call and can deny it. Softer preferences stay in the system prompt, where the agent can weigh them."
+          },
+          "a-hook-or-permission-rule-that-does-not-apply-when-it-should": {
+            "title": "Commands Run After a Crash",
+            "intro": "Another team has a script meant to stop certain commands. An audit shows the script crashed on several runs. On those runs, the commands it should have stopped still ran.",
+            "outro": "The team now sets the hook with \"onFailure\": \"block\". If the script crashes or fails, the tool call is denied instead of allowed, so a broken check cannot let a command through."
+          }
+        },
+        "acts": {
+          "data-has-to-be-corrected-on-its-way-in-or-out-of-a-tool": {
+            "intro": "Dates come back in mixed forms. Refund inputs arrive incomplete. Results are bulkier than the agent needs. Reports carry wrong or inconsistent dates, and the model sees raw codes. The team looks at how other teams cleaned this up.",
+            "outro": "The team can now correct data in code on its way in or out of a tool. A hook rewrites results before the model sees them."
+          },
+          "a-rule-the-prompt-asks-for-is-skipped-in-a-few-percent-of-runs": {
+            "intro": "Refunds above the cap still go through. Steps are skipped, migrations are stopped too widely or not enough, and subagents start out of order. Some checks run late, and some scripts crash. The team must decide how each rule should be enforced.",
+            "outro": "The team can now enforce strict rules in code. PreToolUse hooks deny a call before it runs, and a deny outranks any allow. Softer preferences stay in the prompt."
+          }
+        },
+        "ica": {
+          "model_id": "claude-sonnet-5-5",
+          "finish_reason": "stop",
+          "total_tokens": 9674,
+          "attempts": 2
+        },
+        "acts_ica": {
+          "model_id": "claude-sonnet-5-5",
+          "finish_reason": "stop",
+          "total_tokens": 10063,
+          "attempts": 2
+        }
+      },
+      "ica": {
+        "model_id": "claude-sonnet-5-5",
+        "finish_reason": "stop",
+        "total_tokens": 13289,
+        "attempts": 2
+      }
+    },
+    "agents-architect": {
+      "status": "approved",
+      "title": "One Answer From Many Agents",
+      "goal": "Design a research team of agents whose work adds up to one answer",
+      "opening": "Copperline's operations team needs research that arrives as one answer, not a pile of separate reports. Several agents will share the work. Each question below is a case from another team that already faced a decision Copperline is about to make. The team works through them in order.",
+      "meter": {
+        "name": "Part Fit",
+        "levels": [
+          "Seamless",
+          "Snug",
+          "Uneven",
+          "Gappy",
+          "Disjointed"
+        ]
+      },
+      "acts": {
+        "steps-fixed-in-advance-or-left-to-the-model": {
+          "title": "Plans That Miss the Terrain",
+          "intro": "The team must decide how the research gets broken into steps. In the cases, some runs keep to their plan and still miss what matters. Others vary from one run to the next. Nobody agrees how much to settle beforehand.",
+          "outro": "The team can now set up the work. Delegation states the goal and the quality bar, and the agents choose their own path. Plans adapt to what turns up. Repeatable jobs with the same stages stay fixed. What each agent actually holds is still open."
+        },
+        "a-subagent-knows-only-what-it-is-given": {
+          "title": "Replies Without the Facts",
+          "intro": "The team starts handing work to other agents. In the cases, the replies come back generic or say that nothing was provided. Rules are ignored. Some agents are never called, and others are called for everything.",
+          "outro": "The team can now brief an agent properly. Findings and rules go into the delegation. Standing instructions sit in the agent's own definition. A fork can carry the whole conversation. What happens when a case needs a person is still open."
+        },
+        "escalating-too-often-or-too-rarely": {
+          "title": "Handoffs Nobody Can Use",
+          "intro": "Some cases cannot be finished by the agents. The team looks at cases where people were pulled in at the wrong moments. In others, the person who received the case could not act on it without starting over.",
+          "outro": "The team can now say when a case goes to a person. The conditions are explicit and checkable. A handoff carries everything the receiver needs and is validated before it is sent. How the work holds up as inputs grow is still open."
+        },
+        "quality-drops-on-large-inputs": {
+          "title": "Quality Fades on Big Inputs",
+          "intro": "The jobs grow larger. In the cases, the early parts get careful, specific work and the later parts get vague work. The same item is judged one way in one place and another way elsewhere. Nobody can see where it goes wrong.",
+          "outro": "The team can now keep depth steady on large inputs. Each part gets its own focused pass. A separate pass checks consistency across the parts. Stages are kept apart and logged. Whether the work gets split well in the first place is still open."
+        },
+        "a-coordinator-that-delegates-badly-or-not-at-all": {
+          "title": "The Work Gets Dropped",
+          "intro": "Everything now depends on the agent that splits up and hands out the work. In the cases, it does the work itself, or starts every subagent for every request. In others, whole areas of the subject are missing and every subagent still reports success.",
+          "outro": "The team can now shape the agent that hands out work. It maps the full scope, divides it into bounded parts, and runs independent parts together. All results pass through it. It reviews them for gaps. What each subagent can reach is still open."
+        },
+        "an-agent-can-reach-tools-its-job-does-not-need": {
+          "title": "Agents Reaching Too Far",
+          "intro": "The team looks at what each agent does once it is at work. In the cases, subagents edit files, issue refunds, or browse pages they were never meant to use. One agent with many tools picks the wrong ones.",
+          "outro": "The team can now limit each agent to its own job. Each subagent holds only the few tools its role needs. Inputs are checked. Extra servers connect only where they are used. The research team is ready to be built."
+        }
+      },
+      "bridges": {
+        "steps-fixed-in-advance-or-left-to-the-model": "How to break up the work is settled. Now the work goes out to several agents, and their answers come back thin or wrong.",
+        "a-subagent-knows-only-what-it-is-given": "Briefing the agents works. Now some cases are beyond the agents. Some reach a person for no good reason, and others leave that person starting over.",
+        "escalating-too-often-or-too-rarely": "Handoffs are settled. The next trouble shows when the inputs get big, and the quality of the work starts to differ from one part to the next.",
+        "quality-drops-on-large-inputs": "Depth on large inputs is under control. Now the agent that hands out the work is in question: it skips work, repeats work, or leaves areas uncovered.",
+        "a-coordinator-that-delegates-badly-or-not-at-all": "The role of the agent that hands out work is settled. The last trouble is what some agents do on the way: things that were never part of their jobs."
+      },
+      "endings": {
+        "good": "The research team works as one. Each agent knows its part, gets what it needs, and hands over cleanly. The pieces fit, and the combined answer holds together. Copperline's team can build it with confidence.",
+        "mixed": "Most parts of the research team fit, but some seams are still loose. A few handoffs lose detail, and some areas get less attention than others. The team knows where to look and can tighten those seams.",
+        "bad": "The parts do not fit yet. Agents work from partial context and overlap or leave gaps, and their answers do not add up. The team learned where each seam fails and can go again with that knowledge."
+      },
+      "short": {
+        "status": "approved",
+        "opening": "Copperline's operations team needs research that arrives as one answer, not a pile of separate reports. Several agents will share the work. This time the team looks at one part of it, through cases from other teams who faced these decisions first.",
+        "endings": {
+          "good": "The agents' work now fits together cleanly, and no seams show between one result and the next. The part the team studied is solid. It gives the research team a firm base to build on.",
+          "mixed": "Most of the agents' work fits, but some edges are uneven. A few results need patching before they join the rest. The part the team studied helps, yet rough spots remain to fix.",
+          "bad": "The agents' results still do not join into one answer. Gaps and mismatches show between them. The team learned what to look for in the cases, and it can go through this part again."
+        },
+        "parts": {
+          "escalating-too-often-or-too-rarely": {
+            "title": "Wrong Cases Sent to Humans",
+            "intro": "The team reads cases where an agent must choose between solving a problem and passing it to a person. Easy cases reach humans, and hard ones stay with the agent. Targets are missed.",
+            "outro": "The team can give an agent explicit, checkable conditions for passing work to a person. Routine cases stay with the agent. Policy gaps, requests for a human and stalled work go to a person."
+          },
+          "a-handoff-the-receiver-cannot-act-on": {
+            "title": "People Start Over After a Handoff",
+            "intro": "The team reads cases where an agent passes work to a person who has no view of what the agent did. Some handoffs arrive with only a label or one line, and people start over.",
+            "outro": "The team can make each handoff complete on its own. It carries identifiers, findings, evidence and a recommended next step, and is validated before it is sent. The person can decide without redoing the work."
+          }
+        },
+        "acts": {
+          "steps-fixed-in-advance-or-left-to-the-model": {
+            "intro": "The team must decide how the research gets broken into steps. In the cases, some runs keep to their plan and still miss what matters. Others vary from one run to the next. Nobody agrees how much to settle beforehand.",
+            "outro": "Delegation states the goal and the quality bar, and the agents choose their own path. Plans adapt to what turns up. Repeatable jobs with the same stages stay fixed."
+          },
+          "a-subagent-knows-only-what-it-is-given": {
+            "intro": "The team hands work to other agents. In the cases, the replies come back generic or say that nothing was provided. Rules are ignored. Some agents are never called, and others are called for everything.",
+            "outro": "The team can now brief an agent properly. Findings and rules go into the delegation. Standing instructions sit in the agent's own definition. A fork can carry the whole conversation."
+          },
+          "escalating-too-often-or-too-rarely": {
+            "intro": "Some cases cannot be finished by the agents. The team looks at cases where people were pulled in at the wrong moments. In others, the person who received the case could not act on it without starting over.",
+            "outro": "The team can now say when a case goes to a person. The conditions are explicit and checkable. A handoff carries everything the receiver needs and is validated before it is sent."
+          },
+          "quality-drops-on-large-inputs": {
+            "intro": "The jobs are large. In the cases, the early parts get careful, specific work and the later parts get vague work. The same item is judged one way in one place and another way elsewhere. Nobody can see where it goes wrong.",
+            "outro": "The team can now keep depth steady on large inputs. Each part gets its own focused pass. A separate pass checks consistency across the parts. Stages are kept apart and logged."
+          },
+          "a-coordinator-that-delegates-badly-or-not-at-all": {
+            "intro": "Everything depends on the agent that splits up and hands out the work. In the cases, it does the work itself, or starts every other agent for every request. In others, whole areas of the subject are missing and every agent still reports success.",
+            "outro": "The team can now shape the agent that hands out work. It maps the scope, divides it into bounded parts, and runs independent parts together. All results pass through it. It reviews them for gaps."
+          },
+          "an-agent-can-reach-tools-its-job-does-not-need": {
+            "intro": "The team looks at what each agent does once it is at work. In the cases, agents edit files, issue refunds, or browse pages they were never meant to use. One agent that can do many things picks the wrong ones.",
+            "outro": "The team can now limit each agent to its own job. Each subagent holds only the few tools its role needs. Inputs are checked. Extra servers connect only where they are used."
+          }
+        },
+        "ica": {
+          "model_id": "claude-sonnet-5-5",
+          "finish_reason": "stop",
+          "total_tokens": 9920,
+          "attempts": 2
+        },
+        "acts_ica": {
+          "model_id": "claude-sonnet-5-5",
+          "finish_reason": "stop",
+          "total_tokens": 34745,
+          "attempts": 3
+        }
+      },
+      "ica": {
+        "model_id": "claude-sonnet-5-5",
+        "finish_reason": "stop",
+        "total_tokens": 39701,
+        "attempts": 3
+      }
+    },
+    "context-architect": {
+      "status": "approved",
+      "title": "Still Right at Hour Two",
+      "goal": "Keep long cases accurate from the first message to the last",
+      "opening": "Copperline's operations team is building an agent for long back-office jobs. Some run for hours. Some are picked up days later. The questions are cases from other teams, and each one is a decision Copperline is about to make too. The team works through them in order.",
+      "meter": {
+        "name": "Case Accuracy",
+        "levels": [
+          "Fully Right",
+          "Mostly Right",
+          "Half Right",
+          "Mostly Wrong",
+          "Lost"
+        ]
+      },
+      "acts": {
+        "key-facts-get-lost-over-a-long-session": {
+          "title": "Key Facts Slip Away",
+          "intro": "The team starts with the plainest risk: a long job that gets things wrong late. In the cases, amounts, order numbers and customer promises change or vanish after hours of work. Copperline's jobs will run that long.",
+          "outro": "Exact facts now sit outside the summarized history. A case facts block rides in every prompt, findings go into a scratchpad file, and each fact stays tied to its order. Long inputs open with key findings. Still open: what the work pours in."
+        },
+        "verbose-work-floods-the-main-context": {
+          "title": "The Main Context Floods",
+          "intro": "Facts now have a safe place, but the work keeps adding to the context. In the cases, searches, file reads and reports crowd out the task, and quality slips as the session grows. Copperline's jobs read a lot.",
+          "outro": "Heavy reading now happens in a subagent's own context, and only short structured results come back. Tools return just the fields needed. The complaint and case facts stay in view. Still open: whether those results show where they came from."
+        },
+        "facts-lose-their-sources-in-a-handoff": {
+          "title": "Claims Lose Their Sources",
+          "intro": "Short results now come back from the helpers. Next the team looks at what the reports say and whether anyone can check them. In the cases, reviewers doubt claims, citations are wrong or missing, and documents disagree.",
+          "outro": "Every claim now travels with its source: document, section, excerpt or tool result. Conflicts are reported with both sources, and gaps from missing documents are marked. The coordinator passes these records on as data. Still open: how the job holds together over time."
+        },
+        "picking-up-work-after-time-has-passed": {
+          "title": "Yesterday's Work, Today's Code",
+          "intro": "Long jobs stop and start again. In the cases, work is picked up the next day, after a crash, on another host, or after files change. Some teams need two separate tries from one starting point. Copperline has to settle how each of these jobs goes on.",
+          "outro": "Sessions reopen by name or ID, from any container. Status manifests let a restart skip finished work. Forks keep branches apart, and changed files are re-read so old analysis is not trusted. Long jobs can now finish, resume and hand over."
+        }
+      },
+      "bridges": {
+        "key-facts-get-lost-over-a-long-session": "Exact facts now survive summarization. The trouble that shows next is the job's own reading and searching, which fills the context before the real work starts.",
+        "verbose-work-floods-the-main-context": "The main context stays small. But the summaries that come back state conclusions with nothing to show where they came from, and some sources disagree.",
+        "facts-lose-their-sources-in-a-handoff": "Claims now carry their sources through the handoff. Time is the next trouble: jobs crash, cases reopen days later, and the code or the record may have changed meanwhile."
+      },
+      "endings": {
+        "good": "The long jobs hold their thread. Facts stay exact, claims keep their sources, and a resumed session picks up where it stopped, with the current code in view. The team is ready to let the agent run the back-office jobs.",
+        "mixed": "Most of the case stays right, but some details drifted along the way. The team knows where facts, sources and resumed sessions can slip. It will tighten those points before the agent runs long jobs alone.",
+        "bad": "Much of the case went wrong by the end: facts changed, sources were lost, and old work was trusted too much. The team now sees where each failure starts. It can go through the cases again and build the jobs more carefully."
+      },
+      "short": {
+        "status": "approved",
+        "opening": "Copperline's operations team is building an agent for long back-office jobs. Some run for hours. Some are picked up days later. The team wants every case to stay accurate from first message to last. This time it studies one part of that work.",
+        "endings": {
+          "good": "The team's long cases now hold steady. What the agent reports at the end matches the facts as they were at the start. The part the team studied is solid ground, and the agent is easier to trust on a long job.",
+          "mixed": "Most of the team's long cases come out right, but some answers drift from the facts. The part the team studied helps, though a few jobs still need a second look before anyone relies on them.",
+          "bad": "Many of the team's long cases end with wrong answers. The agent cannot yet be trusted on a job that runs long. The team has learned where this part went wrong and can go through it again."
+        },
+        "parts": {
+          "picking-up-work-after-time-has-passed": {
+            "title": "Work Picked Up After a Gap",
+            "intro": "The team must pick up long jobs after time has passed. A crash stops a run. A follow-up lands on a different host. Files change overnight. It is unclear how each job should go on.",
+            "outro": "The team can reopen the right session by name or ID, even from another container. It can skip finished work using stored status. After code changes, it has the agent re-read only the changed files."
+          },
+          "failed-attempts-left-in-context-steer-the-next-try": {
+            "title": "The Same Wrong Flag Returns",
+            "intro": "In code reviews, the agent keeps flagging a pattern that is harmless. The team corrects it, plainly and more than once, in the same session. The flag still comes back.",
+            "outro": "The team can clear the session and restart with a more specific prompt. That prompt names the exact pattern not to flag and says why."
+          }
+        },
+        "acts": {
+          "key-facts-get-lost-over-a-long-session": {
+            "intro": "A long job can get things wrong late. In the cases, amounts, order numbers and customer promises change or vanish after hours of work. Copperline's jobs will run that long.",
+            "outro": "A case facts block rides in every prompt, findings go into a scratchpad file, and each fact stays tied to its order. Long inputs open with key findings. Exact facts now survive long work."
+          },
+          "verbose-work-floods-the-main-context": {
+            "intro": "In the cases, searches, file reads and reports crowd out the task, and quality slips as the session grows. Copperline's jobs read a lot.",
+            "outro": "Heavy reading now happens in a subagent's own context, and only short structured results come back. Tools return just the fields needed. The complaint and established facts stay in view."
+          },
+          "facts-lose-their-sources-in-a-handoff": {
+            "intro": "Reports make claims, and reviewers need to check them. In the cases, reviewers doubt claims, citations are wrong or missing, and documents disagree.",
+            "outro": "Every claim now travels with its source: document, section, excerpt or tool result. Conflicts are reported with both sources, and gaps from missing documents are marked. The coordinator passes these records on as data."
+          },
+          "picking-up-work-after-time-has-passed": {
+            "intro": "In the cases, work is picked up the next day, after a crash, on another host, or after files change. Some teams need two separate tries from one starting point. Copperline has to settle how each of these jobs goes on.",
+            "outro": "Sessions reopen by name or ID, from any container. Status manifests let a restart skip finished work. Forks keep branches apart, and changed files are re-read so old analysis is not trusted."
+          }
+        },
+        "ica": {
+          "model_id": "claude-sonnet-5-5",
+          "finish_reason": "stop",
+          "total_tokens": 10358,
+          "attempts": 2
+        },
+        "acts_ica": {
+          "model_id": "claude-sonnet-5-5",
+          "finish_reason": "stop",
+          "total_tokens": 8808,
+          "attempts": 1
+        }
+      },
+      "ica": {
+        "model_id": "claude-sonnet-5-5",
+        "finish_reason": "stop",
+        "total_tokens": 39074,
+        "attempts": 4
+      }
+    },
+    "cost-architect": {
+      "status": "approved",
+      "title": "Waiting in the Same Line",
+      "goal": "Move the work that can wait out of the way of the work that cannot",
+      "opening": "Copperline's web team is building one shared service that lets its applications call the assistant. A live shopping assistant and large overnight catalogue jobs will both use it. Other teams have already faced these decisions. The team studies their cases before it makes the same choices.",
+      "meter": {
+        "name": "Urgent Flow",
+        "levels": [
+          "Smooth",
+          "Steady",
+          "Slowing",
+          "Backed up",
+          "Stalled"
+        ]
+      },
+      "acts": {
+        "batch-api-when-to-use-it-and-how-to-match-the-results-back": {
+          "title": "Slow Replies, Crossed Results",
+          "intro": "The team must decide which Copperline requests are urgent and which can wait. The cases show people waiting too long, costs that are too high, and results that land on the wrong files. Each one is a choice Copperline is about to make.",
+          "outro": "The team can separate its traffic. Anything a person or a merge waits on stays immediate. Work nobody watches moves out of the way at the lower price. Every request carries its own id, and only failures are rerun. Tracing a failure is still open."
+        }
+      },
+      "bridges": {},
+      "endings": {
+        "good": "Urgent work moves without delay. Overnight jobs no longer sit in its path. Results match their files, and a failed batch costs only its failed items. The team can now send live traffic through the shared service.",
+        "mixed": "Most urgent work moves, but a few slow or tangled decisions still hold some of it up. The team knows which requests can wait and which cannot. It needs to recheck the doubtful ones before it sets up the shared service.",
+        "bad": "Urgent work is stuck behind work that could wait, and some results are matched to the wrong files. The team has still learned what to ask of each request: who is waiting, and what a delay costs. It can go again with that."
+      },
+      "ica": {
+        "model_id": "claude-sonnet-5-5",
+        "finish_reason": "stop",
+        "total_tokens": 9608,
+        "attempts": 2
+      }
+    },
+    "output-architect": {
+      "status": "approved",
+      "title": "Records Nobody Retypes",
+      "goal": "Turn incoming documents into records nobody has to retype",
+      "opening": "Copperline's intake team receives invoices, contracts, receipts and pull requests. Staff retype the details into the records system by hand. The team wants the assistant to fill those records directly. Before it ships, it studies cases from teams elsewhere that already faced the same decisions.",
+      "meter": {
+        "name": "Record Quality",
+        "levels": [
+          "Spotless",
+          "Clean",
+          "Patchy",
+          "Messy",
+          "Unusable"
+        ]
+      },
+      "acts": {
+        "output-the-code-cannot-parse": {
+          "title": "Output That Varies in Shape",
+          "intro": "The first job is getting output the code can read. Cases from teams elsewhere show the same kind of document coming back in different shapes, and the next step rejecting the records. Nothing else can be checked until every response lands the same way.",
+          "outro": "Examples show the pattern, and written rules state the formats. Schema-enforced output through a strict tool guarantees the shape. The code reads the tool's input, and a cut-off response is resent with more room. Whether a well-formed record is correct is still open."
+        },
+        "output-that-passes-the-schema-but-is-still-wrong": {
+          "title": "Valid but Still Wrong",
+          "intro": "Records now arrive in the expected shape, yet finance still finds mistakes. The team studies cases where output passed every format check and was wrong anyway. It asks which of its checks protect the records and which it can drop.",
+          "outro": "Strict output covers types, required fields and arrays. Code still checks business rules such as totals and dates. It retries with the original document and the exact error. Extractions can show conflicts and quote their sources. Missing information is still unresolved."
+        },
+        "the-model-makes-up-values-for-missing-fields": {
+          "title": "Values Nobody Wrote Down",
+          "intro": "Some records hold a purchase order number, a date or a name that nobody can trace. Cases from teams elsewhere show believable values, fields that come back empty, and retries that never settle. The team must decide what such a record should say.",
+          "outro": "Retries fix format errors, not values absent from the source. Fields that may be missing accept null. An other value with a detail field keeps unlisted types honest. Missing documents get supplied with the request. Records now say only what the source says."
+        }
+      },
+      "bridges": {
+        "output-the-code-cannot-parse": "Every response now parses the same way. Finance still finds totals that do not add up and vendor names sitting in the wrong fields.",
+        "output-that-passes-the-schema-but-is-still-wrong": "Wrong totals and unsupported values are now caught in code. The cases turn to values that look right and that nobody can trace."
+      },
+      "endings": {
+        "good": "Documents now become records that parse, add up and say only what the source says. Staff stop retyping. The team takes its evidence to the quality team and ships with a way back ready.",
+        "mixed": "Most documents now flow straight into records. A few shapes, totals or missing fields still need a person to fix them. The team knows which gaps remain and what evidence it needs before it can ship.",
+        "bad": "Too many records still need retyping, and the team holds off on shipping. It learned where failures come from: shape, wrong content and missing values. It can go through the cases again with that in hand."
+      },
+      "short": {
+        "status": "approved",
+        "opening": "Copperline's intake team receives invoices, contracts, receipts and pull requests. Staff retype the details into the records system by hand. The team wants the assistant to fill those records directly. This time it studies one part of that work through cases from teams elsewhere.",
+        "endings": {
+          "good": "The records coming in are clean and steady. Staff open them and find little to fix. The part the team studied holds up well, and it is a solid base for the goal.",
+          "mixed": "Most records are usable, but some still need a hand fix. Staff retype less than before, though not yet rarely. The part the team studied helps, and it needs more work.",
+          "bad": "Many records arrive broken or wrong, and staff go back to retyping. The team still learned something from the cases. It sees where this part went wrong and can go again."
+        },
+        "parts": {
+          "output-the-code-cannot-parse": {
+            "title": "Responses the Pipeline Cannot Read",
+            "intro": "Some teams send the assistant's answers straight into the next step. Now and then that step rejects them. Some answers have extra words around the data, some lack fields, and some stop partway.",
+            "outro": "The team can have the assistant return data that always matches a fixed schema. It reads the tool input and resends when a response is cut off by the token limit."
+          },
+          "output-that-varies-in-shape-or-doesn-t-parse": {
+            "title": "Same Task, Different Shapes",
+            "intro": "Some teams run the same kind of task again and again. The results mostly pass, yet layout, labels, values and wording change from run to run. Steps further down cannot rely on them.",
+            "outro": "The team can show the assistant a few varied, concrete examples of the exact output it wants. Explicit format rules cover the rest, so every run follows one pattern."
+          }
+        },
+        "acts": {
+          "output-the-code-cannot-parse": {
+            "intro": "Cases from teams elsewhere show the same kind of document coming back in different shapes, and the next step rejecting the records. Parsing fails on some responses and works on the rest. The team wants output the code can read on every run.",
+            "outro": "Examples show the pattern, and written rules state the formats. Schema-enforced output through a strict tool guarantees the shape. The code reads the tool's input, and a cut-off response is resent with more room."
+          },
+          "output-that-passes-the-schema-but-is-still-wrong": {
+            "intro": "Finance finds totals that differ from their line items and names in the wrong field. The team studies cases where output passed every check it had and was wrong anyway. It asks which of its checks protect the records and which it can drop.",
+            "outro": "Strict output covers types, required fields and arrays. Code checks business rules such as totals and dates. It retries with the original document and the exact error. Extractions can show conflicts and quote their sources."
+          },
+          "the-model-makes-up-values-for-missing-fields": {
+            "intro": "Some records hold a purchase order number, a date or a name that nobody can trace. Cases from teams elsewhere show believable values, fields that come back empty, and retries that never settle. The team must decide what such a record should say.",
+            "outro": "Retries fix format errors, not values absent from the source. Fields that may be missing accept null. An other value with a detail field keeps unlisted types honest. Missing documents get supplied with the request."
+          }
+        },
+        "ica": {
+          "model_id": "claude-sonnet-5-5",
+          "finish_reason": "stop",
+          "total_tokens": 15639,
+          "attempts": 3
+        },
+        "acts_ica": {
+          "model_id": "claude-sonnet-5-5",
+          "finish_reason": "stop",
+          "total_tokens": 21498,
+          "attempts": 3
+        }
+      },
+      "ica": {
+        "model_id": "claude-sonnet-5-5",
+        "finish_reason": "stop",
+        "total_tokens": 17236,
+        "attempts": 2
+      }
+    },
+    "prompts-architect": {
+      "status": "approved",
+      "title": "Two Reviewers, Two Verdicts",
+      "goal": "Have two reviewers reach the same verdict from the same instructions",
+      "opening": "Copperline's quality team is building a release process for everything the company builds on Claude. Teams keep asking if their work is ready to ship. Today two reviewers can read the same material and give opposite answers. The team wants one verdict that does not depend on who reads.",
+      "meter": {
+        "name": "Verdict Agreement",
+        "levels": [
+          "Identical",
+          "Close",
+          "Uneven",
+          "Divergent",
+          "Opposite"
+        ]
+      },
+      "acts": {
+        "code-written-to-pass-the-tests-instead-of-to-work": {
+          "title": "Green Suite, Broken Code",
+          "intro": "Two reviewers open the same diff and the same passing suite. One says ship it. The other says the code only looks done. The team must settle what generated code and generated tests actually show. Other teams have seen suites pass while the work stayed wrong.",
+          "outro": "The team can now write requests that ask for a general solution, treat samples as verification only, and show existing tests. Generated code and tests are worth reviewing. How the reviewer decides what to flag is still loose."
+        },
+        "judgement-calls-left-vague": {
+          "title": "Same Input, Different Verdicts",
+          "intro": "The team now turns to the automated reviewer and the verdicts it gives. Developers skip its comments. New variants of a familiar case get different answers. Repeated runs on the same documents disagree. Other teams hit these problems before the team sets its own rules.",
+          "outro": "The team can now give the reviewer checkable criteria: what to report, what to skip, a rationale for each example, and a stated boundary for each severity. Weak categories stay off until fixed. Two reviewers now get the same verdict from the same instructions."
+        }
+      },
+      "bridges": {
+        "code-written-to-pass-the-tests-instead-of-to-work": "Generated code and tests can now be read for what they do, not for whether they pass. Next, the reviewers who read them give different verdicts on the same findings."
+      },
+      "endings": {
+        "good": "Both reviewers reach the same verdict from the same instructions, run after run. Developers read the findings again. The quality team has a release check that depends on the criteria and not on who is reading.",
+        "mixed": "Reviewers agree on many cases but still split on some. The team knows which instructions are checkable and which are still loose. It can tighten the loose ones before it calls the release process ready.",
+        "bad": "Two reviewers still give different verdicts on the same material. The team now knows where its instructions were vague and which cases pulled the verdicts apart. It can rewrite them with checkable criteria and run the section again."
+      },
+      "short": {
+        "status": "approved",
+        "opening": "Copperline's quality team is building a release process for what the company builds on Claude. Teams keep asking if their work is ready to ship. Two reviewers can read the same material and disagree. This time the team studies one part of the work through other teams' cases.",
+        "endings": {
+          "good": "Two reviewers read the same material and write the same verdict. The team tries a few more pairs, and the answers still match. The part it studied gives the release process firmer ground, though the work goes on.",
+          "mixed": "Two reviewers agree on some material and split on the rest. Their verdicts sit close, but not the same. The part the team studied helps, and it can see where the answers still drift apart.",
+          "bad": "Two reviewers read the same material and still write different verdicts. Some even point opposite ways. The team learned something from the cases it studied, and it goes back to the work to try again."
+        },
+        "parts": {
+          "code-written-to-pass-the-tests-instead-of-to-work": {
+            "title": "Green Suite, Broken Code",
+            "intro": "The team reads cases where an agent returns code and the test suite turns green. The samples pass. Yet in the diffs and in real use, the code does not behave as the team wants.",
+            "outro": "The team now asks for a general solution for all valid inputs. It presents the tests as verification only, and it forbids editing them, so a failing test can only be fixed in the implementation."
+          },
+          "new-tests-repeat-what-the-suite-already-covers": {
+            "title": "New Tests Repeat the Suite",
+            "intro": "The team asks an agent to write more tests for a module. The new tests come back. Many repeat scenarios the spec file already holds, and their assertions are written in a different style.",
+            "outro": "The team now references the existing spec file and asks only for uncovered scenarios. The agent sees what exists, copies the team's style, and writes tests for the gaps."
+          }
+        },
+        "acts": {
+          "code-written-to-pass-the-tests-instead-of-to-work": {
+            "intro": "Two reviewers open the same diff and the same passing suite. One says ship it. The other says the code only looks done. The team must settle what generated code and tests actually show. Other teams have seen suites pass while the work stayed wrong.",
+            "outro": "The team can now write requests that ask for a general solution, treat samples as verification only, and show existing tests. Generated code and tests are worth reviewing."
+          },
+          "judgement-calls-left-vague": {
+            "intro": "The team studies an automated reviewer and the verdicts it gives. Developers skip its comments. New variants of a familiar case get different answers. Repeated runs on the same documents disagree. Other teams hit these problems before the team sets its own rules.",
+            "outro": "The team can now give the reviewer checkable criteria: what to report, what to skip, a rationale for each example, and a stated boundary for each severity. Weak categories stay off until fixed."
+          }
+        },
+        "ica": {
+          "model_id": "claude-sonnet-5-5",
+          "finish_reason": "stop",
+          "total_tokens": 4016,
+          "attempts": 1
+        },
+        "acts_ica": {
+          "model_id": "claude-sonnet-5-5",
+          "finish_reason": "stop",
+          "total_tokens": 8824,
+          "attempts": 2
+        }
+      },
+      "ica": {
+        "model_id": "claude-sonnet-5-5",
+        "finish_reason": "stop",
+        "total_tokens": 11603,
+        "attempts": 2
+      }
+    },
+    "eval-architect": {
+      "status": "approved",
+      "title": "Cutting Human Review",
+      "goal": "Know which documents still need a human look",
+      "opening": "Copperline's quality team is asked to reduce human review of what Claude produces. Each case comes from another team that already faced this choice. Copperline is about to make the same one. The team works through them in order, to learn where a person must still look.",
+      "meter": {
+        "name": "Doubt Placement",
+        "levels": [
+          "Well aimed",
+          "Mostly aimed",
+          "Scattered",
+          "Misplaced",
+          "Blind"
+        ]
+      },
+      "acts": {
+        "an-overall-accuracy-figure-hides-weak-segments": {
+          "title": "One Strong Number",
+          "intro": "Leadership points to one strong number and asks to stop checking so much by hand. The team can't say which entries are safe to leave unchecked. Before anyone cuts review, it must decide what to look at first.",
+          "outro": "The team now measures accuracy per document type and per field. It can see which parts are reliable and which still need review. High-confidence output is still checked against ground truth. What is still open is how the system's own confidence should be judged."
+        },
+        "a-model-grading-its-own-work": {
+          "title": "Approved, Then Wrong",
+          "intro": "Changes, refunds and extractions that rate themselves highly keep turning out wrong later. Reviews approve nearly everything. The review budget covers far fewer entries than the run produced. The team must decide who judges the work and which entries reach a person.",
+          "outro": "The team no longer treats self-rated confidence as proof of correctness. Reliability signals come from outside the generation. A separate reviewer with a clean context judges the work. Thresholds are set on labeled data, and low-confidence items go to people first."
+        }
+      },
+      "bridges": {
+        "an-overall-accuracy-figure-hides-weak-segments": "The team can say which types and fields are reliable enough to leave alone. The rest is sorted by the system's own confidence. Those ratings approve almost everything, wrong work too."
+      },
+      "endings": {
+        "good": "The team ends with a clear map of where a person must still look. Review stays on the weak areas and is lifted where the evidence is solid. Leadership gets a smaller review load. The team can show why each cut is safe.",
+        "mixed": "The team places some doubt well and some badly. A few cuts rest on evidence. Others still lean on a headline number or a self-rating. Reviewers are relieved in some places and miss errors in others. The team knows which cuts to recheck.",
+        "bad": "The team cuts review where the numbers only looked safe, and errors reach downstream. It sees where its doubt was misplaced. It now knows it must check each part and each signal before removing a person. It can go again."
+      },
+      "short": {
+        "status": "approved",
+        "opening": "Copperline's quality team is asked to reduce human review of what the assistant produces. It wants to know which documents still need a human look. This time it studies one part of that work, through cases from other teams.",
+        "endings": {
+          "good": "The team sits down with the document list and marks where a person must still look. The marks fall on the right documents, and the rest move on unchecked. What it studied gives the goal a solid base.",
+          "mixed": "The team marks some documents for a person's look, and several marks land well. Others sit where little can go wrong, while a few risky documents stay unmarked. What it studied helps the goal, but the list needs another pass.",
+          "bad": "The team's marks fall in the wrong places. Careful checks go to safe documents, and risky ones pass unseen. Still, the team now sees how its aim missed, and it can go through the list again."
+        },
+        "parts": {},
+        "acts": {
+          "an-overall-accuracy-figure-hides-weak-segments": {
+            "intro": "Leadership points to one strong number and asks to stop checking so much by hand. The team can't say which entries are safe to leave unchecked. Before anyone cuts review, it must decide what to look at first.",
+            "outro": "The team now measures accuracy per document type and per field. It can see which parts are reliable and which need review. High-confidence output is checked against ground truth."
+          },
+          "a-model-grading-its-own-work": {
+            "intro": "Changes, refunds and extractions that rate themselves highly keep turning out wrong later. Reviews approve nearly everything. The review budget covers far fewer entries than the run produced. The team must decide who judges the work and which entries reach a person.",
+            "outro": "The team does not treat self-rated confidence as proof of correctness. A separate reviewer with a clean context judges the work. Thresholds are set on labeled data, and low-confidence items go to people first."
+          }
+        },
+        "ica": {
+          "model_id": "claude-sonnet-5-5",
+          "finish_reason": "stop",
+          "total_tokens": 2807,
+          "attempts": 1
+        },
+        "acts_ica": {
+          "model_id": "claude-sonnet-5-5",
+          "finish_reason": "stop",
+          "total_tokens": 9055,
+          "attempts": 2
+        }
+      },
+      "ica": {
+        "model_id": "claude-sonnet-5-5",
+        "finish_reason": "stop",
+        "total_tokens": 12691,
+        "attempts": 2
+      }
     }
   }
 }

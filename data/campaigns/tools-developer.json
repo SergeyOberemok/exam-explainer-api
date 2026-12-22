@@ -712,5 +712,31 @@
     "6b1ec5f1c4d1418be15243c9": "00cbcf1579344aee",
     "6b1ee1b8c1f210081aba7dee": "ac699eeb30c20ecd",
     "6b1d6e6813af21933e292ea3": "bfb84dc8b1934062"
+  },
+  "joins": {
+    "6b1c29475ec63bc1a685f34e": [
+      {
+        "target": "6b1ec5f1c4d1418be15243a6",
+        "line": "In the regression suite, overtime-rate and pay-band questions now fail, the assistant omitting stated amounts or answering that it doesn't know."
+      }
+    ],
+    "6b1e9a291a78ac436febf556": [
+      {
+        "target": "6b1d7cf181addcdf3e580c17",
+        "line": "Deep into a long run, a coding agent moves to another directory for tests, and its later edits hit the wrong files."
+      }
+    ],
+    "6b1ec5f1c4d1418be15243a6": [
+      {
+        "target": "6b1e9a291a78ac436febf580",
+        "line": "Reviewers open pull requests for narrow bug tickets and find the fix buried among new tests, rewritten docstrings, and refactored neighbouring functions."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c49": [
+      {
+        "target": "6b1ec5f1c4d1418be15243c9",
+        "line": "At a store with a dropped connection, a manager asks about stock and hears the items are out, though the lookup never finished."
+      }
+    ]
   }
 }

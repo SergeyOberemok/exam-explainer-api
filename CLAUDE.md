@@ -37,7 +37,7 @@ Each area's reference lives in `.claude/rules/<topic>.md`, which loads when you 
 
 ## Tests
 
-- `uv run --with pytest pytest` runs the suite over in-memory fakes (`tests/fakes.py`). `TEST_MONGO_URL=mongodb://127.0.0.1:27017` opts in to `tests/test_game_mongo.py` against a real MongoDB. The `rag` tests need `--extra rag`.
+- `uv run --with pytest pytest` runs the suite over in-memory fakes (`tests/fakes.py`). `TEST_MONGO_URL=mongodb://127.0.0.1:27017` opts in to `tests/test_game_mongo.py` against a real MongoDB. The `rag` tests need `--extra rag`; the knowledge graph's property tests need Hypothesis (`uv run --with pytest --with hypothesis pytest tests/test_graph_properties.py`), else they are skipped.
 - After an intended game contract change: `UPDATE_CONTRACT=1 uv run --with pytest pytest tests/test_contract.py`. Add `UNITY_CONTRACT=1` to also check or write the Unity copy in `../exam-cards-game/Assets/Tests/EditMode/Contract/` (only when the client follows; then commit both repos).
 
 ## Logging

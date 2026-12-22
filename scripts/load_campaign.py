@@ -50,10 +50,13 @@ def faults(theme: themes.Theme, campaigns: dict[str, dict]) -> list[str]:
     """What keeps the theme from being loaded."""
     others = [themes.load_theme(k).company for k in themes.theme_keys() if k != theme.key]
     found = themes.theme_errors(
-        theme, BY_KEY, {k: [p["hub"] for p in c["path"]] for k, c in campaigns.items()}, others)
+        theme, BY_KEY, {k: [p["hub"] for p in c["path"]] for k, c in campaigns.items()}, others,
+        {k: cp.shared_hubs(c["path"]) for k, c in campaigns.items() if sum(len(cp.hubs_of(p)) for p in c["path"]) > 1})
     if theme.status != "approved":
         found.append('the theme is not approved: read it, then set its "status" to "approved"')
     found += [f"{k}: its texts are not approved" for k, t in theme.campaigns.items() if t.status != "approved"]
+    found += [f"{k}: its short texts are not approved" for k, t in theme.campaigns.items()
+              if t.short and t.short.status != "approved"]
     return found
 
 

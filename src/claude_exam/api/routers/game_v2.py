@@ -282,8 +282,9 @@ async def list_objectives(service: CardServiceDep, scope: ScopeDep) -> GameObjec
 @router.get("/problems")
 async def list_problems(service: CardServiceDep, scope: ScopeDep) -> GameProblemList:
     """The vault's problem groups in its order, with how many served questions each lists:
-    key, title, order and crate colour only (a problem's summary and synthesis name the
-    fix). Send a key as `problem` to start a round of them."""
+    key, title, order, crate colour and the map domain that places it (a problem's summary
+    and synthesis name the fix). Send a key as `problem` to start a round of them, with the
+    domain and `campaign` for its part of the domain's campaign."""
     return await service.problems(scope)
 
 

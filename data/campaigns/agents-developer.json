@@ -1023,5 +1023,61 @@
     "6b1d7cf181addcdf3e580c1a": "7fa4f3195512b7ca",
     "6b1ee1b8c1f210081aba7def": "dca016200fd4d562",
     "6b1e9a291a78ac436febf568": "e02019f27532f5b6"
+  },
+  "joins": {
+    "6b1d7cf181addcdf3e580c1a": [
+      {
+        "target": "6b1d7cf181addcdf3e580c16",
+        "line": "A research team stares at an agent that sometimes skips a key instruction, and nobody can say what text Claude receives."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5c0": [
+      {
+        "target": "6b1ec5f1c4d1418be15243ce",
+        "line": "At a grocery chain, managers ask questions that span systems, and answers about who is working when the dairy delivery arrives keep coming back wrong."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c16": [
+      {
+        "target": "6b1d7cf181addcdf3e580c18",
+        "line": "Before any build begins, a team weighs a planned multi-agent HR policy assistant against a prototype that meets accuracy, speed and cost targets."
+      }
+    ],
+    "6b1d6e6813af21933e292e71": [
+      {
+        "target": "6b1d7cf181addcdf3e580c1e",
+        "line": "Teachers on a learning platform want to read each question's category before any explanation exists, and the team sketches the call structure."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c18": [
+      {
+        "target": "6b1ee1b8c1f210081aba7def",
+        "line": "Customers receive claim explanations missing the reason for the decision, while cost per claim climbs although each claim is small."
+      }
+    ],
+    "6b1e9a291a78ac436febf568": [
+      {
+        "target": "6b1e884307f8c470f7a601aa",
+        "line": "Deep in a failing build, a debugging subagent starts work by hunting through the repository for failing tests and sometimes settles on the wrong one."
+      }
+    ],
+    "6b1e884307f8c470f7a60176": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef71",
+        "line": "Traces of a research assistant show a crowd of subagents launched for a simple founding-year question, and about as many for broad studies."
+      }
+    ],
+    "6b1d6e6813af21933e292ea2": [
+      {
+        "target": "6b1ee1b8c1f210081aba7de5",
+        "line": "In a financial research agent, the financials-reader subagent returns figures bare, and the final report ends up with no document names beside them."
+      }
+    ],
+    "6b1d6e6813af21933e292e6e": [
+      {
+        "target": "6b1d7cf181addcdf3e580c19",
+        "line": "Vendors await security scoring for procurement, but evidence from one leaks into another's score and the context window fills before a recommendation arrives."
+      }
+    ]
   }
 }

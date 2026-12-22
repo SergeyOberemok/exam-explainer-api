@@ -35,13 +35,22 @@ def names_in(entity, text: str) -> bool:
     return any(len(normalize(t)) >= 3 and normalize(t) in text for t in terms)
 
 
+def _starts_a_word(term: str, text: str) -> bool:
+    return any(
+        not (term[0].isalnum() and m.start() and text[m.start() - 1].isalnum())
+        for m in re.finditer(re.escape(term), text)
+    )
+
+
 def names_entity(text: str, entities) -> str:
     """The first name or alias of `entities` that `text` contains ("" when none); terms
-    under `MIN_TERM_CHARS` characters are ignored."""
+    under `MIN_TERM_CHARS` characters are ignored. A term counts from the start of a word
+    ("stop partway" does not name "Top P"), whatever its ending ("hooks" names "hook")."""
     normalized = normalize(text)
     for entity in entities:
         for term in (entity.name, *entity.aliases):
-            if len(normalize(term)) >= MIN_TERM_CHARS and normalize(term) in normalized:
+            wanted = normalize(term)
+            if len(wanted) >= MIN_TERM_CHARS and _starts_a_word(wanted, normalized):
                 return term
     return ""
 

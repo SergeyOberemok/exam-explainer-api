@@ -742,5 +742,13 @@
     "6b1e884307f8c470f7a601b8": "aec0859c36ad8b45",
     "6b1d6e6813af21933e292e9e": "c89a0a5b0d4009bd",
     "6b1ec5f1c4d1418be152439b": "7481bc8877251fb2"
+  },
+  "joins": {
+    "6b1c29475ec63bc1a685f35d": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dd2",
+        "line": "Reviewers at the inventory team compare the reserve logic in each application and find sales leaves unconfirmed holds sitting for days."
+      }
+    ]
   }
 }

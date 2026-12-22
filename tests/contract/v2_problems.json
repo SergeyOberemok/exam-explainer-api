@@ -5,14 +5,16 @@
       "title": "API keys leak into requests",
       "order": 0,
       "colour": 3,
-      "count": 1
+      "count": 1,
+      "domain": "security"
     },
     {
       "key": "empty-problem",
       "title": "A problem with no served question",
       "order": 1,
       "colour": 30,
-      "count": 0
+      "count": 0,
+      "domain": "api"
     }
   ]
 }

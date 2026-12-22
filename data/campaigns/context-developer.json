@@ -1265,5 +1265,31 @@
     "6b1ec5f1c4d1418be1524394": "321260c63e72be82",
     "6b1ee1b8c1f210081aba7e03": "c8e7cf0910a1a1a6",
     "6b1d6e6813af21933e292e81": "4eafa158245b7f26"
+  },
+  "joins": {
+    "6b1ea87d1a78ac436febf59b": [
+      {
+        "target": "6b1ea87d1a78ac436febf59a",
+        "line": "Late in long research sessions, an associate's assistant repeats searches it ran earlier and cites cases from a jurisdiction nobody asked about."
+      }
+    ],
+    "6b1ea87d1a78ac436febf598": [
+      {
+        "target": "6b1d6e6813af21933e292ea1",
+        "line": "Across a vast network of warehouses, an agent looks up stock for one product, and the transcript swells while each lookup adds a model round trip."
+      }
+    ],
+    "6b1ec5f1c4d1418be152438d": [
+      {
+        "target": "6b1ee1b8c1f210081aba7de9",
+        "line": "A consultancy's team runs a regression check on finished reports, and most fail because figures carry vague labels like management accounts or have no source."
+      }
+    ],
+    "6b1ee1b8c1f210081aba7de2": [
+      {
+        "target": "6b1e884307f8c470f7a60184",
+        "line": "Deep in a long customer-service session, the agent quotes a customer's superseded account status even though a newer search result sits in the same context."
+      }
+    ]
   }
 }

@@ -112,6 +112,13 @@ def test_the_vault_graph_is_the_mongo_graph(tmp_path):
     assert len(kg.nodes_of(mongo, "q")) == 3  # the held question is in neither
     assert sorted(mongo.nodes(data="kind")) == sorted(vault.nodes(data="kind"))
     assert edges(mongo) == edges(vault)
+    differences = report_script().differences
+    assert differences(mongo, vault) == ({}, {})
+    # `graph_report.py --vault` names what one side lacks.
+    vault.remove_node("ent:delegate")
+    only_mongo, only_vault = differences(mongo, vault)
+    assert {i[0] for i in only_mongo} == {"ent", "FEATURES"} and not only_vault
+    vault = kg.build_graph(kv.graph_inputs(tmp_path))
     assert {t for _, _, t in vault.edges(data="type")} >= {
         "POSES", "TEACHES", "CONFUSED_WITH", "FEATURES", "HAS_SHAPE", "SET_IN", "PART_OF",
         "CONTRASTS_WITH", "REQUIRES", "REPAIRS", "NEXT",

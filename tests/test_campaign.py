@@ -57,6 +57,22 @@ def test_many_acts_get_the_best_order_without_trying_every_one():
     assert cp.act_orders([], {}, acts)[0] == (0, tuple(acts))
 
 
+def test_an_act_comes_after_the_one_it_needs_whatever_the_links_say(monkeypatch):
+    act = {i: i for i in "abc"}
+    links = [edge("a", "b"), edge("a", "c"), edge("b", "c")]
+    needs = {("c", "a")}  # a needs c first
+    assert cp.act_orders(links, act, list("abc"))[0] == (3, ("a", "b", "c"))
+    value, order = cp.act_orders(links, act, list("abc"), needs)[0]
+    assert value == -1 and cp.broken_needs(order, needs) == []
+    # Needs that contradict each other: the fewest broken, then the links.
+    both = {("c", "a"), ("a", "c")}
+    assert cp.act_orders(links, act, list("abc"), both)[0] == (3, ("a", "b", "c"))
+    # More acts than are all tried: as good as the best of all.
+    monkeypatch.setattr(cp, "MAX_ACTS", 2)
+    found = cp.act_orders(links, act, list("abc"), needs)[0]
+    assert found[0] == -1 and cp.broken_needs(found[1], needs) == []
+
+
 def test_the_order_of_many_acts_is_as_good_as_the_best_of_all(monkeypatch):
     acts = list("uvwxyz")
     act = {i: i for i in acts}
@@ -186,3 +202,164 @@ def test_a_refresh_keeps_acts_and_lines_and_writes_no_theme(monkeypatch, tmp_pat
     assert written["path"] == [{"hub": "x", "question_ids": list("abcd")}] and written["ica"] == {"attempts": 1}
     assert [d["type"] for i in "abc" for d in written["doors"][i]] == ["LEADS_TO", "NEXT", "DEEPENS"]
     assert written["doors"]["b"][0]["line"] == "Old line on to c."
+
+
+# --- a part of a campaign ---------------------------------------------------------------
+
+
+def door(target, kind="LEADS_TO", answer=None):
+    return {"target": target, "type": kind, "answer": answer, "line": f"to {target}"}
+
+
+MEMBERS = {"a": ["1", "3"], "b": ["2", "4"], "c": ["5", "6", "4"], "d": ["7"]}
+
+
+def whole():
+    """Three acts: `a` and `b` share the first, mixed; question 4 is of `c` too."""
+    def text(name):
+        return {"title": f"T-{name}", "intro": f"I-{name}", "outro": f"O-{name}"}
+
+    return {
+        "domain": "x", "kind": "dev", "title": "T", "goal": "G", "opening": "OPEN", "meter": {},
+        "acts": [{"hub": "a", "hubs": ["a", "b"], "question_ids": ["1", "2", "3", "4"], **text("ab")},
+                 {"hub": "c", "question_ids": ["5", "6"], **text("c")}, {"hub": "d", "question_ids": ["7"], **text("d")}],
+        "bridges": ["AB-C", "C-D"], "endings": {"good": "WHOLE"},
+        "doors": {"1": [door("2", "NEXT"), door("3", "REPAIRS", 0), door("5")], "2": [door("3")], "3": [door("4")],
+                  "5": [door("6"), door("1")], "6": [], "7": []},
+        "joins": {"1": [{"target": "3", "line": "JOIN-13"}], "2": [{"target": "4", "line": "JOIN-24"}],
+                  "6": [{"target": "4", "line": "JOIN-64"}]},
+        "short": {"opening": "SHORT", "endings": {"good": "PART"}, "parts": {h: text(h) for h in "ab"},
+                  "acts": {h: {"intro": f"ALONE-I-{h}", "outro": f"ALONE-O-{h}"} for h in "acd"}},
+    }
+
+
+def acts_of(campaign):
+    return [(a["hub"], a["title"], a["question_ids"]) for a in campaign["acts"]]
+
+
+def test_a_shared_act_played_in_part_has_that_problems_texts_and_lines():
+    short = cp.short_campaign(whole(), ["a"], MEMBERS)
+    assert acts_of(short) == [("a", "T-a", ["1", "3"])]
+    assert (short["opening"], short["endings"], short["bridges"], short["goal"]) == ("SHORT", {"good": "PART"}, [], "G")
+    # The repair is only for its own mistake, so the step to 3 needs the join as well.
+    assert [(d["type"], d["target"], d["line"]) for d in short["doors"]["1"]] == [
+        ("REPAIRS", "3", "to 3"), ("NEXT", "3", "JOIN-13")]
+    assert short["doors"]["3"] == []
+
+
+def test_a_question_of_an_act_not_picked_closes_the_act_of_its_picked_problem():
+    short = cp.short_campaign(whole(), ["c", "d"], MEMBERS)
+    assert acts_of(short) == [("c", "T-c", ["5", "6", "4"]), ("d", "T-d", ["7"])]
+    assert short["doors"]["6"][0]["line"] == "JOIN-64" and [d["target"] for d in short["doors"]["5"]] == ["6"]
+    assert short["bridges"] == ["C-D"]
+
+
+def test_a_bridge_stays_only_between_whole_neighbours():
+    assert cp.short_campaign(whole(), ["b", "c"], MEMBERS)["bridges"] == [""]
+    assert cp.short_campaign(whole(), ["a", "b", "d"], MEMBERS)["bridges"] == [""]
+    both = cp.short_campaign(whole(), ["a", "b", "c"], MEMBERS)
+    assert both["bridges"] == ["AB-C"] and both["acts"][0]["title"] == "T-ab"
+
+
+@pytest.mark.parametrize(
+    ("picked", "told"),
+    [
+        # Cut acts have their problems' texts, whole ones without a neighbour their own.
+        ("c", ["ALONE-O-c"]), ("ab", ["ALONE-O-a"]), ("ac", ["O-a", "ALONE-O-c"]), ("abd", ["ALONE-O-a", "ALONE-O-d"]),
+        # The first act runs on into the second as in the campaign; the second ends the pick.
+        ("abc", ["O-ab", "ALONE-O-c"]),
+        # The campaign's last act ends the pick too: its outro is about the whole goal.
+        ("cd", ["ALONE-O-c", "ALONE-O-d"]),
+    ],
+)
+def test_a_whole_act_keeps_its_texts_only_between_its_neighbours(picked, told):
+    acts = cp.short_campaign(whole(), list(picked), MEMBERS)["acts"]
+    assert [a["outro"] for a in acts] == told
+    assert [a["intro"] for a in acts] == [t.replace("O-", "I-") for t in told]
+
+
+def test_a_campaign_loaded_without_texts_for_acts_alone_keeps_its_own():
+    campaign = whole()
+    del campaign["short"]["acts"]
+    assert cp.short_campaign(campaign, ["c"], MEMBERS)["acts"][0]["outro"] == "O-c"
+
+
+def test_an_act_alone_points_at_no_other_act():
+    asked = [question("q")]
+    fine = {"intro": "The team reads cases where the bill moves and nobody can say what moved it at all.",
+            "outro": "The team can now say what each part of the bill is for."}
+    assert cp.alone_errors({"acts": [fine]}, asked, [[]]) == []
+    assert "exactly 2" in cp.alone_errors({"acts": [fine]}, asked, [[], []])[0]
+    for change in ({"outro": fine["outro"] + " Still open: how the long inputs are paid for."},
+                   {"outro": fine["outro"] + " The overnight work has not been touched yet, not yet."},
+                   {"intro": "With results in hand, " + fine["intro"]}, {"intro": "Now the bill. " + fine["intro"]}):
+        assert "may not be played" in cp.alone_errors({"acts": [{**fine, **change}]}, asked, [[]])[0]
+    system, user = cp.alone_messages("Beanhouse", {**whole(), "acts": {"a": {"title": "T", "intro": "I", "outro": "O"}}},
+                                     [{"key": "a", "symptoms": ["s"], "learned": ["l"]}], "{}")
+    assert "{{" not in system and "Beanhouse" in system and "ACT 1: T\nINTRO: I\nOUTRO: O" in user
+
+
+def test_two_of_three_problems_of_an_act_keep_its_title():
+    campaign = whole()
+    campaign["acts"][0]["hubs"] = ["a", "b", "z"]
+    act = cp.short_campaign(campaign, ["b", "a"], MEMBERS)["acts"][0]
+    assert (act["hub"], act["title"], act["intro"], act["outro"]) == ("a", "T-ab", "I-a I-b", "O-a O-b")
+
+
+def test_all_problems_are_the_campaign_and_none_or_no_texts_is_no_campaign():
+    campaign = whole()
+    before = copy.deepcopy(campaign)
+    assert cp.short_campaign(campaign, ["d", "c", "b", "a", "new"], MEMBERS) is campaign
+    assert cp.short_campaign(campaign, ["new"], MEMBERS) is None
+    cp.short_campaign(campaign, ["c"], MEMBERS)
+    assert campaign == before
+    del campaign["short"]
+    assert cp.short_campaign(campaign, ["a"], MEMBERS) is None
+
+
+def test_the_joins_are_the_steps_any_pick_makes_without_a_door():
+    campaign = whole()
+    assert cp.missing_joins(campaign["acts"], campaign["doors"], MEMBERS) == [("1", "3"), ("2", "4"), ("6", "4")]
+
+
+def test_the_short_texts_gate():
+    asked = [question("q")]
+    part = {"title": "Bills Nobody Expected", "intro": "The team reads cases where the bill moves and nobody can say what moved it at all.",
+            "outro": "The team can now say what each part of the bill is for."}
+    parsed = {"opening": "The team wants one bill that finance can read. This time it looks at one part of the work only.",
+              "endings": {k: "The bill comes in close to what finance expected and the team keeps on working." for k in ("good", "mixed", "bad")},
+              "parts": [part]}
+    assert cp.short_errors(parsed, asked, [[]], "Monthly Bill") == []
+    assert "exactly 2" in cp.short_errors(parsed, asked, [[], []], "Monthly Bill")[0]
+    parsed["endings"]["good"] = "The Monthly Bill ends high and the team is glad about what it has learned here."
+    assert "names the meter" in cp.short_errors(parsed, asked, [[]], "Monthly Bill")[0]
+    system, user = cp.short_messages("Beanhouse", {**whole(), "acts": {"a": {"title": "T-a"}}, "meter": {"name": "M", "levels": ["x"]}},
+                                     [{"problem": "P", "symptoms": ["s"], "learned": ["l"]}], "{}")
+    assert "{{" not in system and "Beanhouse" in system and "TOPIC 1: P" in user
+
+
+def test_joins_are_kept_while_needed_and_only_new_ones_are_asked(monkeypatch, tmp_path, capsys):
+    spec = importlib.util.spec_from_file_location("draft_campaign", Path(__file__).parents[1] / "scripts" / "draft_campaign.py")
+    dc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(dc)
+    questions = [question(i) for i in "1234567"]
+    campaign = {"path": [{k: a[k] for k in ("hub", "hubs", "question_ids") if k in a} for a in whole()["acts"]],
+                "doors": whole()["doors"], "hashes": {q.id: dc.text_hash(q.doc) for q in questions},
+                "joins": {"1": [{"target": "3", "line": "KEPT"}], "5": [{"target": "7", "line": "NOT NEEDED"}]}}
+    asked = []
+
+    async def ask(args, pairs):
+        asked.extend((a.id, b.id) for a, b in pairs)
+        return {(a.id, b.id): "NEW" for a, b in pairs}, argparse.Namespace(attempts=1, total_tokens=1)
+
+    monkeypatch.setattr(dc, "ask_lines", ask)
+    args = argparse.Namespace(domain="x", kind="dev", out=tmp_path / "x.json")
+    assert asyncio.run(dc.add_joins(args, questions, MEMBERS, campaign)) == 0
+    written = json.loads(args.out.read_text(encoding="utf-8"))
+    assert asked == [("2", "4"), ("6", "4")]
+    assert {a: [j["line"] for j in js] for a, js in written["joins"].items()} == {"1": ["KEPT"], "2": ["NEW"], "6": ["NEW"]}
+    assert written["doors"] == campaign["doors"]
+    asked.clear()
+    args.out.unlink()
+    asyncio.run(dc.add_joins(args, questions, MEMBERS, written))
+    assert not asked and not args.out.exists()

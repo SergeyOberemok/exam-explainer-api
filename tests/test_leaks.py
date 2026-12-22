@@ -226,3 +226,13 @@ def test_the_seed_loader_refuses_a_beat_that_names_what_only_an_answer_proposes(
     updates, problems = loader.seed_updates([{**item, "beat": "Runs keep editing files."}], [q])
     assert problems == []
     assert updates[0][1]["beat_ica"] is None and updates[0][1]["beat_input_key"] is None
+
+
+def test_a_name_counts_from_the_start_of_a_word():
+    from types import SimpleNamespace
+
+    from claude_exam.api.pipeline.leaks import names_entity
+
+    named = [SimpleNamespace(name="Top P", aliases=["hook"])]
+    assert names_entity("Some replies stop partway.", named) == ""
+    assert names_entity("Set top P lower.", named) == "Top P" and names_entity("Two hooks run.", named) == "hook"

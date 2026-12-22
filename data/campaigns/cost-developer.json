@@ -1330,5 +1330,13 @@
     "6b1ea87d1a78ac436febf5a2": "d0b6838a6f6d9f39",
     "6b1ee1b8c1f210081aba7df5": "4456a7eab962c1e7",
     "6b1e9a291a78ac436febf56c": "0ee517a04d26a688"
+  },
+  "joins": {
+    "6b1ee1b8c1f210081aba7df2": [
+      {
+        "target": "6b1e884307f8c470f7a601a3",
+        "line": "Finance staff study the nightly supplier-document job's enormous input bill and ask for the deepest cut that leaves analysis quality untouched."
+      }
+    ]
   }
 }

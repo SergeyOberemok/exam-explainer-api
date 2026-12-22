@@ -713,8 +713,8 @@ def test_problem_and_tag_lists_count_served_questions(found):
     ids, client = found
     problems = _no_leak(client.get("/v2/game/problems").json())["items"]
     assert problems == [
-        {"key": "first-problem", "title": "First problem", "order": 0, "colour": 7, "count": 2},
-        {"key": "second-problem", "title": "Second problem", "order": 1, "colour": -1, "count": 1},
+        {"key": "first-problem", "title": "First problem", "order": 0, "colour": 7, "count": 2, "domain": ""},
+        {"key": "second-problem", "title": "Second problem", "order": 1, "colour": -1, "count": 1, "domain": ""},
     ]
     tags = client.get("/v2/game/tags").json()["items"]
     assert tags == [
@@ -785,9 +785,13 @@ def test_the_capability_map_carries_crate_colours_and_served_counts(bank):
     assert [[p["key"] for p in c["problems"]] for c in tools["capabilities"]] == [["second-problem"], ["third-problem"]]
     assert tools["problem_count"] == 2 and tools["question_count"] == 2
     # The colours are the crates': the same slot as /v2/game/problems gives each key.
-    crates = {p["key"]: p["colour"] for p in client.get("/v2/game/problems").json()["items"]}
+    listed = client.get("/v2/game/problems").json()["items"]
+    crates = {p["key"]: p["colour"] for p in listed}
     on_map = {p["key"]: p["colour"] for d in body["domains"] for c in d["capabilities"] for p in c["problems"]}
     assert on_map == {k: crates[k] for k in on_map}
+    # The list names each problem's domain, for a campaign round of it.
+    placed = {p["key"]: d["key"] for d in body["domains"] for c in d["capabilities"] for p in c["problems"]}
+    assert {p["key"]: p["domain"] for p in listed} == {k: placed.get(k, "") for k in crates}
     assert body["relations"] == [{"source": "api", "target": "tools", "label": "tools ride on the request"}]
     assert body["principles"] == [
         {"domain": "api", "principle": "Principle A", "count": 1},

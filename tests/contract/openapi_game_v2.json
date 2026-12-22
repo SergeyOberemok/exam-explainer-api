@@ -354,7 +354,7 @@
     },
     "/v2/game/problems": {
       "get": {
-        "description": "The vault's problem groups in its order, with how many served questions each lists:\nkey, title, order and crate colour only (a problem's summary and synthesis name the\nfix). Send a key as `problem` to start a round of them.",
+        "description": "The vault's problem groups in its order, with how many served questions each lists:\nkey, title, order, crate colour and the map domain that places it (a problem's summary\nand synthesis name the fix). Send a key as `problem` to start a round of them, with the\ndomain and `campaign` for its part of the domain's campaign.",
         "operationId": "list_problems_v2_game_problems_get",
         "parameters": [
           {
@@ -3028,6 +3028,44 @@
       "title": "GameLearnedResetRequest",
       "type": "object"
     },
+    "GameListedProblem": {
+      "properties": {
+        "colour": {
+          "default": -1,
+          "title": "Colour",
+          "type": "integer"
+        },
+        "count": {
+          "default": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "domain": {
+          "default": "",
+          "title": "Domain",
+          "type": "string"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "order": {
+          "default": 0,
+          "title": "Order",
+          "type": "integer"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "title"
+      ],
+      "title": "GameListedProblem",
+      "type": "object"
+    },
     "GameMapProblem": {
       "description": "A problem on the map: its crate colour (`colour`, the same slot as everywhere in\n`/v2/game`), its served questions (`count`) and the principles it rests on (the names\nof its `see` pages).",
       "properties": {
@@ -3280,44 +3318,11 @@
       "title": "GamePrincipleLink",
       "type": "object"
     },
-    "GameProblem": {
-      "properties": {
-        "colour": {
-          "default": -1,
-          "title": "Colour",
-          "type": "integer"
-        },
-        "count": {
-          "default": 0,
-          "title": "Count",
-          "type": "integer"
-        },
-        "key": {
-          "title": "Key",
-          "type": "string"
-        },
-        "order": {
-          "default": 0,
-          "title": "Order",
-          "type": "integer"
-        },
-        "title": {
-          "title": "Title",
-          "type": "string"
-        }
-      },
-      "required": [
-        "key",
-        "title"
-      ],
-      "title": "GameProblem",
-      "type": "object"
-    },
     "GameProblemList": {
       "properties": {
         "items": {
           "items": {
-            "$ref": "#/components/schemas/GameProblem"
+            "$ref": "#/components/schemas/GameListedProblem"
           },
           "title": "Items",
           "type": "array"

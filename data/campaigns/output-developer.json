@@ -1141,5 +1141,13 @@
     "6b1d7cf181addcdf3e580c40": "3003b051ca707e18",
     "6b1ec5f1c4d1418be15243a8": "52107f49817c62bc",
     "6b1e9a291a78ac436febf56e": "55c5448dd33eea6d"
+  },
+  "joins": {
+    "6b1d6e6813af21933e292eaf": [
+      {
+        "target": "6b1d7cf181addcdf3e580c3c",
+        "line": "At an operations team, an assistant returns a tidy JSON change setting a new rate limit for a named service, headed toward production."
+      }
+    ]
   }
 }

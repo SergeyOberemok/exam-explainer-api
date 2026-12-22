@@ -308,3 +308,87 @@ def test_a_campaign_of_one_act_ends_with_that_act(many):  # noqa: F811
     end = client.get(f"{base}/campaign").json()
     assert end["finished"] and end["endings"]["good"] == "ENDING-G"
     assert [(a["outro"], a["bridge"]) for a in end["acts"]] == [("OUTRO-1", "")]
+
+
+# --- a part of the campaign -------------------------------------------------------------
+
+SHORT = {
+    "opening": "SHORT-O", "endings": {"good": "SHORT-G", "mixed": "SHORT-M", "bad": "SHORT-B"}, "parts": {},
+}
+
+
+@pytest.fixture
+def short(story):
+    """`story`, whose campaign can be played in part."""
+    ids, client = story
+    stored = app.dependency_overrides[get_async_campaigns_collection]().docs[0]
+    app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection([{**stored, "short": SHORT}])
+    return ids, client
+
+
+@pytest.mark.parametrize("pick", [{"problem": "two"}, {"problems": ["two"]}, {"problems": ["two", "elsewhere"]}])
+def test_picked_problems_narrow_the_domain_to_a_short_campaign(short, pick):
+    ids, client = short
+    base, body = start(client, **pick)
+    assert [c["id"] for c in body["items"]] == [ids[2], ids[0], ids[1]] and body["total"] == 3
+    c = body["campaign"]
+    assert (c["key"], c["opening"], [a["station"] for a in c["acts"]]) == ("cost", "SHORT-O", ["two"])
+    # The only act is the first: its intro is there at once, nothing it teaches is.
+    assert c["acts"][0]["intro"] == "INTRO-2" and "OUTRO" not in json.dumps(body) and "SHORT-G" not in json.dumps(body)
+    for i in (2, 0):
+        answer(client, base, ids[i])
+    assert not client.get(f"{base}/campaign").json()["finished"]
+    answer(client, base, ids[1])
+    view = client.get(f"{base}/campaign").json()
+    assert view["finished"] and view["endings"]["good"] == "SHORT-G" and view["acts"][0]["outro"] == "OUTRO-2"
+
+
+def test_a_short_campaign_opens_no_door_out_of_it(short):
+    ids, client = short
+    base, _ = start(client, problems=["one"])
+    assert [d["question_id"] for d in answer(client, base, ids[4], 2)["doors"]] == [ids[3]]
+    assert answer(client, base, ids[3])["doors"] == []
+
+
+def test_a_short_campaign_keeps_its_order_over_batches_and_a_resume(short):
+    ids, client = short
+    base, body = start(client, problems=["two"], count=1, board_size=3)
+    rest = client.post(f"{base}/batches", json={"batch_index": 1, "count": 5}).json()
+    assert [c["id"] for c in body["items"] + rest["items"]] == [ids[2], ids[0], ids[1]]
+    state = client.get(base).json()
+    assert {w["station"] for w in state["walk"]} == {"two"} and state["campaign"]["opening"] == "SHORT-O"
+
+
+def test_every_problem_picked_is_the_whole_campaign(short):
+    ids, client = short
+    _, picked = start(client, problems=["two", "one"])
+    _, domain = start(client)
+    assert picked["campaign"] == domain["campaign"] and picked["campaign"]["opening"] == "O"
+    assert [c["id"] for c in picked["items"]] == [c["id"] for c in domain["items"]]
+
+
+def test_picks_the_domain_lacks_are_404(short):
+    _, client = short
+    response = client.post("/v2/game/rounds", json={**BODY, "problems": ["elsewhere"]})
+    assert (response.status_code, response.json()["code"]) == (404, "no_questions")
+
+
+@pytest.mark.parametrize("campaigns", [None, []])
+def test_a_pick_without_short_texts_or_a_campaign_is_the_plain_walk_of_the_pick(story, campaigns):
+    ids, client = story
+    if campaigns is not None:
+        app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection(campaigns)
+    _, body = start(client, problems=["one"])
+    assert body["campaign"]["key"] == "" and {c["id"] for c in body["items"]} == {ids[3], ids[4]}
+
+
+def test_without_a_campaign_problems_still_add_to_the_domain(short):
+    _, client = short
+    _, body = start(client, problems=["one"], campaign=False)
+    assert body["total"] == 5
+
+
+def test_an_edited_question_leaves_the_joins_too():
+    campaign = {"acts": [{"hub": "h", "question_ids": ["a", "b"]}], "hashes": {"a": "1", "b": "2"}, "doors": {},
+                "joins": {"a": [{"target": "b"}], "b": [{"target": "a"}]}}
+    assert current_campaign(campaign, {"a": "1", "b": "new"})["joins"] == {"a": []}

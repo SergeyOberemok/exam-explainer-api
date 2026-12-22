@@ -16,18 +16,26 @@ map, then prints:
   route and the hubs found in several chapters;
 - the curated relations and their consistency (`knowledge/checks.py`: faults and
   warnings for the review);
+- the paths a player walks and their consistency (`knowledge/path_checks.py`): the chapter
+  routes and the stored campaigns, always against the reviewed relations only;
 - the most frequent objective confusions and hub pairs linked by them (candidates for
   the `CONTRASTS_WITH` relation proposals).
 
 Usage: uv run python scripts/graph_report.py [DATABASE_URL] [--resolutions 1,2,4]
                                              [--seed 7] [--top 15] [--check]
+                                             [--reviewed] [--vault [PATH]]
   --check   exit 1 when something needs work: a question without a main objective,
             a cycle in the domain relations, or a fault of the curated relations
-            (`checks.consistency`; questions in no hub and warnings are only listed).
+            (`checks.consistency`) or of a path (`path_checks`); questions in no hub and
+            warnings are only listed.
+  --vault   also build the graph from the vault (PATH, else the scripts' default vault)
+            and list where it differs from the database's. Never a fault: the vault is
+            ahead until a push, the database until an export.
 Without DATABASE_URL the one from the environment or `.env` is used. Writes nothing.
 """
 
 import argparse
+import os
 import sys
 from collections import Counter
 
@@ -40,7 +48,12 @@ from claude_exam.api.scenario_catalog import SCENARIOS, STAGES, text_hash
 from claude_exam.knowledge import checks
 from claude_exam.knowledge import graph as kg
 from claude_exam.knowledge import link_records
-from claude_exam.knowledge.routes import chapter_routes
+from claude_exam.knowledge import path_checks
+from claude_exam.knowledge import vault as kv
+from claude_exam.knowledge.routes import Route, chapter_routes
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import qlib  # noqa: E402
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -51,6 +64,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--top", type=int, default=15)
     p.add_argument("--check", action="store_true")
     p.add_argument("--reviewed", action="store_true", help="only reviewed relations (what the game may use)")
+    p.add_argument("--vault", nargs="?", const="", help="compare with the vault's graph (default: qlib.default_vault())")
     return p.parse_args(argv)
 
 
@@ -148,9 +162,13 @@ def relations_section(g, relations: dict | None, reviewed_only: bool) -> int:
         tier = {o: i for i, objs in enumerate(check["tiers"]) for o in objs}
         mains = Counter(tier.get(v, 0) for _, v, d in g.edges(data=True) if d["type"] == "TEACHES" and d.get("main"))
         print("    questions by tier (main objective): " + ", ".join(f"{i}: {mains[i]}" for i in sorted(mains)))
-    findings = checks.consistency(g, relations, reviewed_only)
-    counts = Counter((f.level, f.code) for f in findings)
     print("\nconsistency of the curated relations (faults fail --check; warnings are for the review)")
+    return print_findings(checks.consistency(g, relations, reviewed_only))
+
+
+def print_findings(findings: list[checks.Finding]) -> int:
+    """The findings by level and code; returns the number of faults."""
+    counts = Counter((f.level, f.code) for f in findings)
     if not findings:
         print("  nothing to report")
     for (level, code), n in sorted(counts.items()):
@@ -160,10 +178,10 @@ def relations_section(g, relations: dict | None, reviewed_only: bool) -> int:
     return len(checks.faults(findings))
 
 
-def routes_section(g, inputs: kg.GraphInputs) -> None:
+def routes_section(g, inputs: kg.GraphInputs) -> dict[str, Route]:
     """The chapter routes the game serves (`knowledge/routes.py`, reviewed relations only),
     and what §3.6 of the report asks of them: hubs on no route, chapters with one station
-    or none (listed, never a fault)."""
+    or none (listed, never a fault). Returns the routes."""
     routes = chapter_routes(
         {q: (p.get("chapter") or "", p.get("stage") or "") for q, p in inputs.questions.items()},
         {q: kg.objective_keys(r) for q, r in inputs.objectives.items()},
@@ -189,6 +207,45 @@ def routes_section(g, inputs: kg.GraphInputs) -> None:
     print(f"  hubs on no route: {len(hubs)}  " + ", ".join(title(g, h) for h in hubs[:8]))
     shared = sum(1 for n in in_chapters.values() if n > 1)
     print(f"  hubs in 2+ chapters (passages): {shared} of {len(kg.nodes_of(g, 'hub'))}; in all {len(routes)}: {sum(1 for n in in_chapters.values() if n == len(routes))}")
+    return routes
+
+
+def paths_section(routes: dict[str, Route], campaigns: list[dict], texts: dict[str, str], relations: dict | None) -> int:
+    """The consistency of the paths a player walks (`path_checks`). Returns the faults."""
+    print(f"\npath consistency: {len(routes)} chapter routes, {len(campaigns)} campaigns (reviewed relations only)")
+    findings = path_checks.relation_findings(relations)
+    for route in routes.values():
+        findings += path_checks.route_findings(route, relations)
+    for campaign in campaigns:
+        findings += path_checks.campaign_findings(campaign, texts, relations)
+    return print_findings(findings)
+
+
+def differences(a, b) -> tuple[Counter, Counter]:
+    """What only graph `a` and only graph `b` holds: nodes as (kind, name), edges as
+    (type, source, target, the attributes that count)."""
+    keep = ("main", "answer", "curated", "status", "link", "line", "audit", "served")
+
+    def items(g) -> Counter:
+        found = Counter((kind, n) for n, kind in g.nodes(data="kind"))
+        found.update((d.get("type"), u, v, tuple(d.get(k) for k in keep)) for u, v, d in g.edges(data=True))
+        return found
+
+    return items(a) - items(b), items(b) - items(a)
+
+
+def vault_section(g, vault: str, reviewed_only: bool) -> None:
+    print(f"\nagainst the vault's graph ({vault})")
+    only_db, only_vault = differences(g, kg.build_graph(kv.graph_inputs(vault, reviewed_only)))
+    if not only_db and not only_vault:
+        print("  the same, node for node and edge for edge")
+    for where, found in (("database", only_db), ("vault", only_vault)):
+        kinds = Counter()
+        for item, n in found.items():
+            kinds[item[0]] += n
+        for kind, n in sorted(kinds.items()):
+            examples = [" -> ".join(i[1:3]) for i in found if i[0] == kind][:3]
+            print(f"  only in the {where}: {n} {kind}  ({'; '.join(examples)})")
 
 
 def main(argv: list[str]) -> int:
@@ -248,9 +305,13 @@ def main(argv: list[str]) -> int:
         )
     print(f"  for scale, NMI hubs vs domains: {kg.nmi(hub_labels, domain_labels):.3f}, hubs vs chapters: {kg.nmi(hub_labels, chapter_labels):.3f}")
 
-    routes_section(g, inputs)
+    routes = routes_section(g, inputs)
 
     faults += relations_section(g, inputs.relations, args.reviewed)
+    texts = {str(d["_id"]): text_hash(d) for d in db["examination"].find()}
+    faults += paths_section(routes, list(db["campaigns"].find()), texts, inputs.relations)
+    if args.vault is not None:
+        vault_section(g, args.vault or qlib.default_vault(), args.reviewed)
 
     print(f"\nmost frequent objective confusions (main objective <- a wrong answer right for)")
     for (main, other), n in kg.confusion_pairs(g).most_common(args.top):

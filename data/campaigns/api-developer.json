@@ -2450,5 +2450,79 @@
     "6b1d6e6813af21933e292e77": "9e8dd609c525e4d7",
     "6b1c38fe4d57ee71a269ef79": "7c3d28f8a6a2635b",
     "6b1e9a291a78ac436febf583": "2d4fc023e9e362e8"
+  },
+  "joins": {
+    "6b1d7cf181addcdf3e580c54": [
+      {
+        "target": "6b1ea87d1a78ac436febf5b7",
+        "line": "At a ticket-sorting team, production output from the hourly batch shows labels getting worse as each run goes on."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5ce": [
+      {
+        "target": "6b1e884307f8c470f7a60182",
+        "line": "An engineer on an order agent watches requests come back rejected with a complexity error right after another tool joins the set."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c2d": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef7f",
+        "line": "Analysts at a due-diligence group read answers that skip clauses from later contracts, credit clauses to the wrong contract, and wander from the question."
+      }
+    ],
+    "6b1d6e6813af21933e292e75": [
+      {
+        "target": "6b1d7cf181addcdf3e580c28",
+        "line": "On a compliance reporting endpoint, clients give up waiting for slow reports while the company proxy cuts any connection that sits idle too long."
+      }
+    ],
+    "6b1d6e6813af21933e292eb0": [
+      {
+        "target": "6b1e884307f8c470f7a60183",
+        "line": "Support staff sorting billing screenshots find labels unreliable when the answer hinges on which panel shows an error or which control is greyed out."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef4d": [
+      {
+        "target": "6b1e884307f8c470f7a6017b",
+        "line": "Users of a policy assistant receive a summary that stops mid-sentence, though the input barely touches the context window."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef48": [
+      {
+        "target": "6b1e884307f8c470f7a60186",
+        "line": "Page questions in a contract-analysis service get weak answers, and references land several pages off for documents that open with roman-numeral front matter."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef57": [
+      {
+        "target": "6b1ea87d1a78ac436febf5bb",
+        "line": "Accuracy on a labeled ticket set falls, with many high-priority tickets recorded as low while replies stop partway through the reason text."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5af": [
+      {
+        "target": "6b1ee1b8c1f210081aba7dfc",
+        "line": "In a clinical notes pipeline, doctors find medications missing because lines drawn from a later addendum arrive without a citation and get dropped."
+      }
+    ],
+    "6b1c29475ec63bc1a685f33d": [
+      {
+        "target": "6b1d6e6813af21933e292e87",
+        "line": "On-call engineers at a route-planning service get paged constantly and cannot tell harmless recovered rate-limit and overload errors from outages that stop dispatchers."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef45": [
+      {
+        "target": "6b1d6e6813af21933e292e7b",
+        "line": "Logs from a billing assistant show a payment that went through at the provider while its response vanished, and a retry billed the customer again."
+      }
+    ],
+    "6b1ea87d1a78ac436febf59f": [
+      {
+        "target": "6b1e884307f8c470f7a6017e",
+        "line": "Reviewers of a streaming chat app see only reply text, though they want the reasoning summary in a collapsible panel and working multi-turn tool use."
+      }
+    ]
   }
 }

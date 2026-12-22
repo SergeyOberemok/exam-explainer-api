@@ -40,13 +40,18 @@ def cafe(campaigns=()):
     })
 
 
-def texts(acts, tone="cafe"):
+def texts(acts, tone="cafe", parts=("a", "c")):
     return {
         "status": "approved", "title": f"{tone} title", "goal": f"{tone} goal", "opening": f"{tone} opening",
         "meter": {"name": tone, "levels": ["a", "b", "c", "d", "e"]},
         "acts": {a: {"title": f"{tone} {a}", "intro": f"{tone} intro {a}", "outro": f"{tone} outro {a}"} for a in acts},
         "bridges": {a: f"{tone} bridge {a}" for a in acts[:-1]},
         "endings": {k: f"{tone} {k}" for k in ("good", "mixed", "bad")},
+        "short": {
+            "status": "approved", "opening": f"{tone} short", "endings": {k: f"{tone} part {k}" for k in ("good", "mixed", "bad")},
+            "parts": {h: {"title": f"{tone} {h}", "intro": f"{tone} in {h}", "outro": f"{tone} out {h}"} for h in parts},
+            "acts": {a: {"intro": f"{tone} alone in {a}", "outro": f"{tone} alone out {a}"} for a in acts},
+        },
     }
 
 
@@ -70,13 +75,14 @@ def test_what_a_campaign_plays_names_no_company():
     assert files()
     for key, campaign in files().items():
         assert not themes.names_of(json.dumps(campaign, ensure_ascii=False), companies), key
-        assert set(campaign) == {"domain", "kind", "status", "goal_brief", "meter_brief", "path", "ica", "doors", "hashes"}
+        assert set(campaign) == {"domain", "kind", "status", "goal_brief", "meter_brief", "path", "ica", "doors", "joins", "hashes"}
         ids = [i for act in campaign["path"] for i in act["question_ids"]]
         assert len(ids) == len(set(ids)) and set(ids) == set(campaign["hashes"]) == set(campaign["doors"])
         # Every step inside an act has a line, whoever answers and however.
         for act in campaign["path"]:
             for a, b in zip(act["question_ids"], act["question_ids"][1:]):
                 assert campaign["doors"][a][0]["target"] == b and campaign["doors"][a][0]["line"], (key, a)
+        assert all(j["line"] and {a, j["target"]} <= set(ids) for a, js in campaign["joins"].items() for j in js)
 
 
 def test_a_key_is_no_path():
@@ -92,15 +98,19 @@ def test_a_key_is_no_path():
         (lambda t: t["campaigns"]["x-dev"]["acts"].pop("b"), "its acts are a, b"),
         (lambda t: t["campaigns"]["x-dev"]["bridges"].clear(), "one bridge after each act"),
         (lambda t: t["campaigns"]["x-dev"].update(goal="Copperline grows"), "campaigns.x-dev.goal names another theme's company"),
+        (lambda t: t["campaigns"]["x-dev"].update(short=None), "x-dev: no short texts"),
+        (lambda t: t["campaigns"]["x-dev"]["short"]["parts"].pop("c"), "short texts need parts for a, c"),
+        (lambda t: t["campaigns"]["x-dev"]["short"].update(opening="Copperline"), "short.opening names another"),
+        (lambda t: t["campaigns"]["x-dev"]["short"]["acts"].pop("b"), "short texts need every act alone: a, b"),
         (lambda t: t["chapters"]["support"].update(intro=" "), "chapters.support.intro is empty"),
     ],
 )
 def test_an_incomplete_theme_is_refused(change, expected):
     data = cafe({"x-dev": ["a", "b"]}).model_dump()
-    acts = {"x-dev": ["a", "b"]}
-    assert themes.theme_errors(themes.Theme.model_validate(data), BY_KEY, acts, ["Copperline"]) == []
+    acts, parts = {"x-dev": ["a", "b"]}, {"x-dev": ["a", "c"]}
+    assert themes.theme_errors(themes.Theme.model_validate(data), BY_KEY, acts, ["Copperline"], parts) == []
     change(data)
-    assert expected in "\n".join(themes.theme_errors(themes.Theme.model_validate(data), BY_KEY, acts, ["Copperline"]))
+    assert expected in "\n".join(themes.theme_errors(themes.Theme.model_validate(data), BY_KEY, acts, ["Copperline"], parts))
 
 
 # --- loading ----------------------------------------------------------------------------
@@ -152,6 +162,7 @@ def test_loading_another_theme_replaces_only_the_texts():
         assert "campaigns" not in db.writes[1][1][0] and db.writes[1][1][0]["company"] == "Beanhouse"
         stored[tone] = db.writes[0][1][0]
     one, two = stored["cafe"], stored["bar"]
+    assert one["short"]["opening"] == "cafe short" and set(two["short"]) == {"opening", "endings", "parts", "acts"}
     assert one["title"] == "cafe title" and two["bridges"] == ["bar bridge a"]
     assert [a["question_ids"] for a in one["acts"]] == [["new-1", "new-0"], ["new-2"]]
     assert one["acts"][0]["hubs"] == ["a", "c"] and one["doors"]["new-1"][0]["target"] == "new-0"
@@ -168,6 +179,9 @@ def test_a_faulty_or_unapproved_theme_writes_nothing():
     unread = cafe({"x-dev": ["a", "b"]})
     unread.status = "proposed"
     assert "not approved" in lc.load(db, unread, {"x-dev": small_campaign()})[0]
+    unread = cafe({"x-dev": ["a", "b"]})
+    unread.campaigns["x-dev"].short.status = "proposed"
+    assert lc.load(db, unread, {"x-dev": small_campaign()}) == ["x-dev: its short texts are not approved"]
     assert lc.load(db, cafe({"x-dev": ["a", "b"]}), {"x-dev": small_campaign()}, dry_run=True) == []
     assert db.writes == []
 

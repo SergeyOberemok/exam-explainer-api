@@ -43,6 +43,11 @@ class ActTexts(_Strict):
     outro: str
 
 
+class AloneTexts(_Strict):
+    intro: str
+    outro: str
+
+
 class MeterTexts(_Strict):
     name: str
     # From best to worst.
@@ -53,6 +58,22 @@ class Endings(_Strict):
     good: str
     mixed: str
     bad: str
+
+
+class ShortTexts(_Strict):
+    """The texts of a campaign played in part (`knowledge.campaign.short_campaign`), true
+    whichever of its problems the player picked."""
+
+    status: Literal["proposed", "approved"] = "proposed"
+    opening: str
+    endings: Endings
+    # By problem key: for each problem that shares an act, its own act texts.
+    parts: dict[str, ActTexts] = {}
+    # By act key: the texts of an act played whole but without its neighbours.
+    acts: dict[str, AloneTexts] = {}
+    ica: dict | None = None
+    # The model call that wrote `acts`.
+    acts_ica: dict | None = None
 
 
 class CampaignTexts(_Strict):
@@ -66,6 +87,8 @@ class CampaignTexts(_Strict):
     # The line read after an act, on the way to the next; by the key of the act it closes.
     bridges: dict[str, str]
     endings: Endings
+    # None only for a campaign of one problem, which can't be played in part.
+    short: ShortTexts | None = None
     # The model call that wrote it.
     ica: dict | None = None
 
@@ -150,10 +173,12 @@ def names_of(text: str, companies: Iterable[str]) -> list[str]:
 
 
 def theme_errors(
-    theme: Theme, chapters: Iterable[str], campaigns: Mapping[str, list[str]], other_companies: Iterable[str] = ()
+    theme: Theme, chapters: Iterable[str], campaigns: Mapping[str, list[str]], other_companies: Iterable[str] = (),
+    parts: Mapping[str, list[str]] | None = None,
 ) -> list[str]:
     """What keeps a theme from being played (empty when it is complete). `campaigns`: the
-    act keys, in play order, of every campaign the game has, by `campaign_key`."""
+    act keys, in play order, of every campaign the game has, by `campaign_key`. `parts`:
+    the problems that share an act, of every campaign that can be played in part."""
     errors = []
     wanted = set(chapters)
     if missing := wanted - set(theme.chapters):
@@ -170,10 +195,20 @@ def theme_errors(
         # Written on the way to one particular act, so a new order needs new lines.
         if list(texts.bridges) != list(acts[:-1]):
             errors.append(f"{key}: needs one bridge after each act but the last, in play order")
+    for key, hubs in (parts or {}).items():
+        texts = theme.campaigns.get(key)
+        if texts is None:
+            continue
+        if texts.short is None:
+            errors.append(f"{key}: no short texts, for a player who picks some of its problems")
+        elif set(texts.short.parts) != set(hubs):
+            errors.append(f"{key}: its short texts need parts for {', '.join(hubs) or 'no problem'}")
+        if texts.short is not None and set(texts.short.acts) != set(campaigns[key]):
+            errors.append(f"{key}: its short texts need every act alone: {', '.join(campaigns[key])}")
     if unknown := set(theme.campaigns) - set(campaigns):
         errors.append(f"texts for unknown campaigns {', '.join(sorted(unknown))}")
     skip = {"key", "status"}
-    data = theme.model_dump(exclude={"campaigns": {"__all__": {"ica", "status"}}})
+    data = theme.model_dump(exclude={"campaigns": {"__all__": {"ica": True, "status": True, "short": {"ica", "acts_ica", "status"}}}})
     for where, text in _texts({k: v for k, v in data.items() if k not in skip}):
         if not text.strip():
             errors.append(f"{where} is empty")

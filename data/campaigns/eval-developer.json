@@ -40,35 +40,6 @@
       ]
     },
     {
-      "hub": "a-change-ships-without-evidence-or-a-way-back",
-      "hubs": [
-        "a-change-ships-without-evidence-or-a-way-back",
-        "a-claude-service-in-production-left-without-upkeep"
-      ],
-      "question_ids": [
-        "6b1c29475ec63bc1a685f337",
-        "6b1c38fe4d57ee71a269ef63",
-        "6b1e9a291a78ac436febf55c",
-        "6b1ea87d1a78ac436febf5b1",
-        "6b1ea87d1a78ac436febf5d0",
-        "6b1d7cf181addcdf3e580c2b",
-        "6b1e9a291a78ac436febf557",
-        "6b1c29475ec63bc1a685f33e",
-        "6b1e884307f8c470f7a601a4",
-        "6b1d7cf181addcdf3e580c50",
-        "6b1e884307f8c470f7a601a5",
-        "6b1c29475ec63bc1a685f344",
-        "6b1e884307f8c470f7a6017a",
-        "6b1d7cf181addcdf3e580c1d",
-        "6b1c29475ec63bc1a685f32a",
-        "6b1c29475ec63bc1a685f34d",
-        "6b1e9a291a78ac436febf564",
-        "6b1c29475ec63bc1a685f326",
-        "6b1e884307f8c470f7a6019e",
-        "6b1e884307f8c470f7a6018f"
-      ]
-    },
-    {
       "hub": "an-evaluation-that-does-not-measure-the-stated-goal",
       "question_ids": [
         "6b1d7cf181addcdf3e580c3e",
@@ -97,13 +68,42 @@
         "6b1ec5f1c4d1418be15243a0",
         "6b1c38fe4d57ee71a269ef77"
       ]
+    },
+    {
+      "hub": "a-change-ships-without-evidence-or-a-way-back",
+      "hubs": [
+        "a-change-ships-without-evidence-or-a-way-back",
+        "a-claude-service-in-production-left-without-upkeep"
+      ],
+      "question_ids": [
+        "6b1c29475ec63bc1a685f337",
+        "6b1c38fe4d57ee71a269ef63",
+        "6b1e9a291a78ac436febf55c",
+        "6b1ea87d1a78ac436febf5b1",
+        "6b1ea87d1a78ac436febf5d0",
+        "6b1d7cf181addcdf3e580c2b",
+        "6b1e9a291a78ac436febf557",
+        "6b1e884307f8c470f7a6018f",
+        "6b1c29475ec63bc1a685f33e",
+        "6b1e884307f8c470f7a601a4",
+        "6b1d7cf181addcdf3e580c50",
+        "6b1c29475ec63bc1a685f34d",
+        "6b1e9a291a78ac436febf564",
+        "6b1c29475ec63bc1a685f326",
+        "6b1e884307f8c470f7a6019e",
+        "6b1e884307f8c470f7a6017a",
+        "6b1d7cf181addcdf3e580c1d",
+        "6b1c29475ec63bc1a685f32a",
+        "6b1e884307f8c470f7a601a5",
+        "6b1c29475ec63bc1a685f344"
+      ]
     }
   ],
   "ica": {
     "model_id": "claude-sonnet-5-5",
     "finish_reason": "stop",
-    "total_tokens": 2335,
-    "attempts": 1
+    "total_tokens": 22288,
+    "attempts": 2
   },
   "doors": {
     "6b1e884307f8c470f7a60174": [
@@ -111,7 +111,7 @@
         "target": "6b1d7cf181addcdf3e580c2a",
         "type": "NEXT",
         "answer": null,
-        "line": "In a product brief for a support assistant, an architect must split ownership between a prompt team and a platform team."
+        "line": "Splitting a support assistant's brief between prompt and platform teams, the architect can't say who owns each need or how it's verified."
       },
       {
         "target": "6b1e884307f8c470f7a601a5",
@@ -177,7 +177,7 @@
         "target": "6b1c38fe4d57ee71a269ef43",
         "type": "NEXT",
         "answer": null,
-        "line": "Auditors will demand proof of where a municipal permit assistant processes resident applications, yet the legal mandate has no matching setting so far."
+        "line": "At a city permit office, the legal team hands over a rule about where applicant data may be processed, and auditors want proof."
       },
       {
         "target": "6b1e9a291a78ac436febf551",
@@ -203,7 +203,7 @@
         "target": "6b1e9a291a78ac436febf551",
         "type": "NEXT",
         "answer": null,
-        "line": "Legal wants contract summaries that are accurate, concise and fast, and engineers stare at those adjectives as release review approaches."
+        "line": "On a contract-summary feature, the legal team's requirement asks for summaries that are accurate, concise and fast, while engineers stare at words they can't test."
       }
     ],
     "6b1e9a291a78ac436febf551": [
@@ -237,7 +237,7 @@
         "target": "6b1d7cf181addcdf3e580c32",
         "type": "NEXT",
         "answer": null,
-        "line": "Sports analytics staff want post-match summaries for their app, and the product lead's sole instruction is to pick the strongest model."
+        "line": "Picking a model for post-match summaries in a sports app, the consultant hears only that the product lead wants the strongest result."
       },
       {
         "target": "6b1e884307f8c470f7a6017a",
@@ -303,7 +303,7 @@
         "target": "6b1ea87d1a78ac436febf5cf",
         "type": "NEXT",
         "answer": null,
-        "line": "At an insurer, the release scores well above the pass mark, yet complaints arrive about confident replies on damage the policy never mentions."
+        "line": "Customers of an insurer ask about damage their policy never mentions and get confident answers, though the latest release cleared the pass mark."
       },
       {
         "target": "6b1d6e6813af21933e292e95",
@@ -323,7 +323,7 @@
         "target": "6b1d7cf181addcdf3e580c27",
         "type": "NEXT",
         "answer": null,
-        "line": "Over coffee, a tech lead faces a large overnight pull request whose only proof of correctness is the session's own report that it finished."
+        "line": "After an unattended overnight session, a rate-limiter pull request waits for the tech lead, who has only the session's own word it works."
       },
       {
         "target": "6b1c38fe4d57ee71a269ef75",
@@ -474,370 +474,6 @@
         "line": "The team now tracks wrong removals against a release limit. But the benchmark is fixed, and a guideline update could bring posts it never covered. What then?"
       }
     ],
-    "6b1c29475ec63bc1a685f337": [
-      {
-        "target": "6b1c38fe4d57ee71a269ef63",
-        "type": "NEXT",
-        "answer": null,
-        "line": "An event organizer's assistant runs on a prompt untouched for months, and accessibility questions now fill much more of the inbox."
-      },
-      {
-        "target": "6b1c29475ec63bc1a685f344",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "Prompt changes now pass a check before release. But real traffic includes questions that check barely touches, and the team wants to know within a day if quality slips."
-      },
-      {
-        "target": "6b1ea87d1a78ac436febf5b1",
-        "type": "REPAIRS",
-        "answer": 2,
-        "line": "Prompt copies kept in different places can quietly differ. Next, a team's confirmation test passes, yet live traces show behavior the test never showed."
-      },
-      {
-        "target": "6b1e884307f8c470f7a601a4",
-        "type": "DEEPENS",
-        "answer": null,
-        "line": "One prompt can now be traced and restored. Next, several services depend on a shared prompt, and a regression took two days to pin down."
-      }
-    ],
-    "6b1c38fe4d57ee71a269ef63": [
-      {
-        "target": "6b1e9a291a78ac436febf55c",
-        "type": "NEXT",
-        "answer": null,
-        "line": "Catalog, search and publishing systems all consume a media company's metadata service, which is about to ship a new prompt version."
-      },
-      {
-        "target": "6b1c29475ec63bc1a685f344",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "The revision passed its checks, but real requests are more varied than those test cases. Now the team wants to know within a day if quality slips."
-      },
-      {
-        "target": "6b1d7cf181addcdf3e580c50",
-        "type": "REPAIRS",
-        "answer": 1,
-        "line": "A prompt edit can quietly hurt answers that already worked. At another team, one wording change did that, and complaints came two weeks later."
-      },
-      {
-        "target": "6b1c38fe4d57ee71a269ef75",
-        "type": "DEEPENS",
-        "answer": null,
-        "line": "The team can now measure both the new category and the old ones. Next, one overall score goes up while users say things that used to work are broken."
-      }
-    ],
-    "6b1e9a291a78ac436febf55c": [
-      {
-        "target": "6b1ea87d1a78ac436febf5b1",
-        "type": "CONTRASTS_WITH",
-        "answer": null,
-        "line": "Staging passed, and the rollout plan is settled. Here is another team whose staging test passes while production does something the test never showed."
-      },
-      {
-        "target": "6b1d7cf181addcdf3e580c50",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "The consumers' assumptions are now checked once for this rollout. The next prompt edit could break them again, and the team might hear only from complaints."
-      }
-    ],
-    "6b1ea87d1a78ac436febf5b1": [
-      {
-        "target": "6b1ea87d1a78ac436febf5d0",
-        "type": "DEEPENS",
-        "answer": null,
-        "line": "Prompt text is sorted out; next, a settings change passes release testing, yet customers get answers cut off mid-way."
-      },
-      {
-        "target": "6b1e884307f8c470f7a601a4",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "The team now ships one tested prompt file, but a bad booking still can't be traced to the prompt text behind it."
-      },
-      {
-        "target": "6b1d7cf181addcdf3e580c50",
-        "type": "CONTRASTS_WITH",
-        "answer": null,
-        "line": "The team now knows its tests cover the wording patients get. Elsewhere, a prompt edit quietly made answers worse, and the team heard about it only from complaints."
-      }
-    ],
-    "6b1ea87d1a78ac436febf5d0": [
-      {
-        "target": "6b1d7cf181addcdf3e580c2b",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "The team now scores the settings customers get, but a cut-off answer could still reach the app. A reviewer must judge a parser change meant to cope."
-      },
-      {
-        "target": "6b1ee1b8c1f210081aba7de3",
-        "type": "CONTRASTS_WITH",
-        "answer": null,
-        "line": "The team's release test now matches production. Another team's checks all pass after an upgrade, yet their long sessions in production go wrong."
-      },
-      {
-        "target": "6b1ea87d1a78ac436febf5d2",
-        "type": "SAME_CASE",
-        "answer": null,
-        "line": "The same team has another decision to make."
-      }
-    ],
-    "6b1d7cf181addcdf3e580c2b": [
-      {
-        "target": "6b1e9a291a78ac436febf557",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "The team can now prove each response type works in one parser. Next, a handler many services share gets a new block type, and silent losses would spread everywhere."
-      },
-      {
-        "target": "6b1d7cf181addcdf3e580c50",
-        "type": "REPAIRS",
-        "answer": 1,
-        "line": "A quick hand check that looks fine can hide a later slip. Next, a team merges changes after a few spot checks, and accuracy quietly drops."
-      }
-    ],
-    "6b1e9a291a78ac436febf557": [
-      {
-        "target": "6b1c29475ec63bc1a685f33e",
-        "type": "CONTRASTS_WITH",
-        "answer": null,
-        "line": "The team knows what proof shared code needs. Next, a nightly job calling the model asks for approval after one good run."
-      },
-      {
-        "target": "6b1d7cf181addcdf3e580c27",
-        "type": "CONTRASTS_WITH",
-        "answer": null,
-        "line": "The team knows repeatable tests are what justify approving a risky change. Now a large change arrives with tests its author wrote, and the lead must decide what to trust."
-      },
-      {
-        "target": "6b1e884307f8c470f7a6018f",
-        "type": "DEEPENS",
-        "answer": null,
-        "line": "The handler now has its checks, but a long-running service has only tests added piecemeal over time. Nobody can say which parts of it are really covered."
-      }
-    ],
-    "6b1c29475ec63bc1a685f33e": [
-      {
-        "target": "6b1e884307f8c470f7a601a4",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "The prompt now lives outside the code and can change without a deploy. Then someone edits it, results shift, and nobody can say which text produced which output."
-      }
-    ],
-    "6b1e884307f8c470f7a601a4": [
-      {
-        "target": "6b1d7cf181addcdf3e580c50",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "The team can now trace and roll back prompts, but nothing yet checks a new wording before it ships. Here a quiet accuracy drop went unnoticed for two weeks."
-      },
-      {
-        "target": "6b1c29475ec63bc1a685f32a",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "Versions are now tracked and rollback takes minutes. Next the team must show a replacement is at least as good as what people trust today, with nothing written down."
-      },
-      {
-        "target": "6b1c29475ec63bc1a685f344",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "With versions and a quick path back, the team still has to know when a released prompt turns worse. The tests barely cover some real questions."
-      },
-      {
-        "target": "6b1c29475ec63bc1a685f337",
-        "type": "REPAIRS",
-        "answer": 1,
-        "line": "Picture a team that saves each fix straight into the running system. Weeks later it can't reproduce earlier behavior or say what changed."
-      }
-    ],
-    "6b1d7cf181addcdf3e580c50": [
-      {
-        "target": "6b1e884307f8c470f7a601a5",
-        "type": "NEXT",
-        "answer": null,
-        "line": "Two revisions of a contract-summary prompt sit before reviewers, each praised for fixing different cases, and the room cannot agree on which ships."
-      },
-      {
-        "target": "6b1e884307f8c470f7a601a5",
-        "type": "REPAIRS",
-        "answer": 1,
-        "line": "Two rewrites each fix the few examples their author tried, and reviewers split over which to ship. Nobody can show either one is better on typical inputs."
-      },
-      {
-        "target": "6b1c29475ec63bc1a685f344",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "Every prompt change now gets checked against the graded cases, but real users still send questions those cases barely touch. The team must catch a bad release within a day."
-      },
-      {
-        "target": "6b1e9a291a78ac436febf569",
-        "type": "REPAIRS",
-        "answer": 1,
-        "line": "A few hand-picked questions can look fine while real cases go wrong. Another team tuned a prompt that way, and now real inputs fail."
-      },
-      {
-        "target": "6b1c38fe4d57ee71a269ef75",
-        "type": "CONTRASTS_WITH",
-        "answer": null,
-        "line": "Each prompt change now gets a score, and a drop blocks the merge. But what if the score rises and users still report broken workflows?"
-      }
-    ],
-    "6b1e884307f8c470f7a601a5": [
-      {
-        "target": "6b1c29475ec63bc1a685f344",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "The winning prompt beat the others on the held-out set and is ready to ship. Live traffic includes question types that set barely touched."
-      },
-      {
-        "target": "6b1c38fe4d57ee71a269ef76",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "The team now trusts a representative set to settle the choice. Another team had a perfect score on its set, yet production mistakes piled up on odd messages."
-      },
-      {
-        "target": "6b1d7cf181addcdf3e580c38",
-        "type": "CONTRASTS_WITH",
-        "answer": null,
-        "line": "Scoring everything on one shared set settled the choice here. Elsewhere two revisions each look better, and the same input gives a different top answer from run to run."
-      }
-    ],
-    "6b1c29475ec63bc1a685f344": [
-      {
-        "target": "6b1e884307f8c470f7a6017a",
-        "type": "DEEPENS",
-        "answer": null,
-        "line": "Another team must ship a new classifier where its tests barely cover real traffic, and a regression should reach few customers."
-      },
-      {
-        "target": "6b1d7cf181addcdf3e580c52",
-        "type": "REPAIRS",
-        "answer": 1,
-        "line": "Re-running fixed checks says little about new kinds of questions. Another team's checks keep passing while escalations climb on a newly launched product."
-      }
-    ],
-    "6b1e884307f8c470f7a6017a": [
-      {
-        "target": "6b1d7cf181addcdf3e580c1d",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "The staged rollout held and everyone is now on the new version. People depend on it daily, so the team must decide what work follows launch."
-      },
-      {
-        "target": "6b1e9a291a78ac436febf55c",
-        "type": "CONTRASTS_WITH",
-        "answer": null,
-        "line": "The team can limit damage from a well-tested release. Next, a release must reach three linked systems together, and the first step is unclear."
-      }
-    ],
-    "6b1d7cf181addcdf3e580c1d": [
-      {
-        "target": "6b1c29475ec63bc1a685f32a",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "The service is live and owned for the long run. Now a replacement is coming, and nobody can say how to judge it against the old one."
-      },
-      {
-        "target": "6b1ee1b8c1f210081aba7de3",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "The team now plans to move to a newer model with its checks as a safety net. Every check passes, yet users soon report wrong results."
-      },
-      {
-        "target": "6b1d7cf181addcdf3e580c51",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "The team now has automated checks to compare an old model and a newer one. After the switch the score drops sharply, and nobody knows whether the model is worse."
-      },
-      {
-        "target": "6b1c29475ec63bc1a685f344",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "The team owns the service long term, but a new change passed its checks while real traffic includes cases those checks barely touch."
-      }
-    ],
-    "6b1c29475ec63bc1a685f32a": [
-      {
-        "target": "6b1c29475ec63bc1a685f34d",
-        "type": "NEXT",
-        "answer": null,
-        "line": "A marine-survey team inherits an agent full of custom overrides, and a newcomer wants them gone while the original author defends every one."
-      },
-      {
-        "target": "6b1d7cf181addcdf3e580c52",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "The team now has a baseline that defines the old behavior. Later, customers start asking new things, complaints climb, and the checks still pass."
-      },
-      {
-        "target": "6b1e884307f8c470f7a6017a",
-        "type": "REPAIRS",
-        "answer": 1,
-        "line": "A passing score doesn't show how live traffic will behave. Next, a team must decide how to put a new classifier in front of customers."
-      },
-      {
-        "target": "6b1c29475ec63bc1a685f337",
-        "type": "REPAIRS",
-        "answer": 2,
-        "line": "When behavior shifts after release and nobody can say what caused it, going back is guesswork. Another team is stuck in just that spot."
-      }
-    ],
-    "6b1c29475ec63bc1a685f34d": [
-      {
-        "target": "6b1e9a291a78ac436febf564",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "The team now knows which overrides to keep, but new SDK releases keep arriving. After one minor release the build fails, though the app behaves the same."
-      }
-    ],
-    "6b1e9a291a78ac436febf564": [
-      {
-        "target": "6b1c29475ec63bc1a685f326",
-        "type": "CONTRASTS_WITH",
-        "answer": null,
-        "line": "The team now controls when the SDK changes. Elsewhere a shared plugin broke in every repository after a dependency released something new, and nobody had chosen that update."
-      }
-    ],
-    "6b1c29475ec63bc1a685f326": [
-      {
-        "target": "6b1e884307f8c470f7a6019e",
-        "type": "NEXT",
-        "answer": null,
-        "line": "Security staff at a platform team want to know exactly what a community plugin will execute before any developer receives it."
-      },
-      {
-        "target": "6b1e9a291a78ac436febf564",
-        "type": "DEEPENS",
-        "answer": null,
-        "line": "The team now holds back major releases, but smaller updates still arrive on their own. Elsewhere, one such update makes the build checks fail."
-      }
-    ],
-    "6b1e884307f8c470f7a6019e": [
-      {
-        "target": "6b1e884307f8c470f7a6018f",
-        "type": "NEXT",
-        "answer": null,
-        "line": "Engineers at a logistics firm keep adding isolated tests to a scheduling service, and coverage across its parts and journeys stays uneven."
-      },
-      {
-        "target": "6b1e9a291a78ac436febf564",
-        "type": "REPAIRS",
-        "answer": 3,
-        "line": "Letting new releases flow in on their own means changes arrive that nobody looked at. Another team's build just started failing after an upgrade nobody chose."
-      },
-      {
-        "target": "6b1e884307f8c470f7a6017a",
-        "type": "CONTRASTS_WITH",
-        "answer": null,
-        "line": "A quiet pilot proved nothing about this plugin. Elsewhere, a team must decide how to release something new to customers safely."
-      }
-    ],
-    "6b1e884307f8c470f7a6018f": [
-      {
-        "target": "6b1d7cf181addcdf3e580c3e",
-        "type": "LEADS_TO",
-        "answer": null,
-        "line": "The team now has tests for its functions, Claude calls and booking journeys, but none show whether Claude's answers are good, and a few hand-made cases can't show it either."
-      }
-    ],
     "6b1d7cf181addcdf3e580c3e": [
       {
         "target": "6b1d6e6813af21933e292eaa",
@@ -869,7 +505,7 @@
         "target": "6b1d7cf181addcdf3e580c38",
         "type": "NEXT",
         "answer": null,
-        "line": "Identical incident evidence yields a different top cause from one run to the next, and rival prompt revisions both look promising."
+        "line": "Identical incident evidence sometimes brings a different top-ranked cause from a troubleshooting assistant, and both candidate prompt revisions looked good in demos."
       },
       {
         "target": "6b1ea87d1a78ac436febf5d2",
@@ -915,7 +551,7 @@
         "target": "6b1d6e6813af21933e292e8f",
         "type": "NEXT",
         "answer": null,
-        "line": "After a model upgrade chosen for its benchmark standing, an operations agent starts sending some valid requests to unexpected tools, and refunds go astray."
+        "line": "Since the upgrade, an operations agent sends a small share of valid requests to different tools, and refunds reach the wrong workflow."
       },
       {
         "target": "6b1d7cf181addcdf3e580c38",
@@ -935,7 +571,7 @@
         "target": "6b1e9a291a78ac436febf569",
         "type": "NEXT",
         "answer": null,
-        "line": "Real claims with many dates and clashing notes trip up a triage prompt that worked on its development examples, and wording proposals multiply."
+        "line": "Wording fixes for a claims-triage prompt pile up from teammates, while real claims with several dates and conflicting adjuster notes keep producing wrong decisions."
       },
       {
         "target": "6b1e884307f8c470f7a6017a",
@@ -1039,7 +675,7 @@
         "target": "6b1e9a291a78ac436febf57e",
         "type": "NEXT",
         "answer": null,
-        "line": "Reruns of one judge prompt shift scores on many transcripts, and factual errors drag empathy ratings down even when reviewers find the tone warm."
+        "line": "A support team's judge prompt rates transcripts, but regrading shifts empathy and conciseness scores, and warm replies containing factual errors get low empathy marks."
       },
       {
         "target": "6b1d7cf181addcdf3e580c52",
@@ -1067,7 +703,7 @@
         "target": "6b1ee1b8c1f210081aba7df9",
         "type": "NEXT",
         "answer": null,
-        "line": "Doctors reviewing the latest run find summaries that list a medication missing from the consultation notes, though the overlap scores for them stay high."
+        "line": "Doctors reviewing the latest evaluation run find summaries naming a medication that is absent from the consultation notes, yet those summaries score high."
       },
       {
         "target": "6b1ea87d1a78ac436febf5d2",
@@ -1093,7 +729,7 @@
         "target": "6b1ee1b8c1f210081aba7deb",
         "type": "NEXT",
         "answer": null,
-        "line": "Customers write in about declines that give no reason or contradict the warranty lookup, though the score never moved after messages got shorter."
+        "line": "Declines with no reason, or one clashing with the warranty lookup, reach claimants after a prompt change shortened replies, though the score held steady."
       },
       {
         "target": "6b1e884307f8c470f7a601af",
@@ -1113,7 +749,7 @@
         "target": "6b1c29475ec63bc1a685f355",
         "type": "NEXT",
         "answer": null,
-        "line": "Many failing runs from a travel-booking agent's grader actually rebooked the customer correctly and sent a single confirmation."
+        "line": "Reading failed travel-booking transcripts, the team sees customers rebooked correctly with a single confirmation, yet the grader's pass rate stays low."
       },
       {
         "target": "6b1ea87d1a78ac436febf5d2",
@@ -1159,7 +795,7 @@
         "target": "6b1c29475ec63bc1a685f354",
         "type": "NEXT",
         "answer": null,
-        "line": "Supervisors at a support team find that a large share of escalated tickets are routine password resets, despite the classifier's stellar golden-set score."
+        "line": "Supervisors at a support team find many escalated tickets are routine password resets, though the classifier scored high on its golden set."
       },
       {
         "target": "6b1ec5f1c4d1418be15243a0",
@@ -1225,7 +861,7 @@
         "target": "6b1ee1b8c1f210081aba7de3",
         "type": "NEXT",
         "answer": null,
-        "line": "Long sessions now produce reports that credit figures to the wrong document, even though every regression case passed on the newer release."
+        "line": "Long sessions of a document-reporting agent now attribute some figures to the wrong document after a model release update, though regression cases all passed."
       },
       {
         "target": "6b1c38fe4d57ee71a269ef75",
@@ -1259,7 +895,7 @@
         "target": "6b1e9a291a78ac436febf57f",
         "type": "NEXT",
         "answer": null,
-        "line": "Senior analysts disagree on many of the same transcripts, and several tasks in a data-analysis agent's set never pass in any trial."
+        "line": "Senior analysts split on many transcripts of a data-analysis agent's pre-launch task set, and several tasks never pass in any trial."
       },
       {
         "target": "6b1ee1b8c1f210081aba7de3",
@@ -1337,6 +973,370 @@
         "answer": null,
         "line": "With each trial now isolated, the scores are clean. Elsewhere, a score drops sharply after a model switch, though the work people spot-check seems sound."
       }
+    ],
+    "6b1c29475ec63bc1a685f337": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef63",
+        "type": "NEXT",
+        "answer": null,
+        "line": "An event organizer's assistant runs on a prompt untouched for months while accessibility requests grow and handling of them is weak."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f344",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Prompt changes now pass a check before release. But real traffic includes questions that check barely touches, and the team wants to know within a day if quality slips."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5b1",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "Prompt copies kept in different places can quietly differ. Next, a team's confirmation test passes, yet live traces show behavior the test never showed."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601a4",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "One prompt can now be traced and restored. Next, several services depend on a shared prompt, and a regression took two days to pin down."
+      }
+    ],
+    "6b1c38fe4d57ee71a269ef63": [
+      {
+        "target": "6b1e9a291a78ac436febf55c",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Before rollout, a media company's metadata service carries a new prompt version that its catalog, search index and publishing pipeline all consume."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f344",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The revision passed its checks, but real requests are more varied than those test cases. Now the team wants to know within a day if quality slips."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c50",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "A prompt edit can quietly hurt answers that already worked. At another team, one wording change did that, and complaints came two weeks later."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef75",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team can now measure both the new category and the old ones. Next, one overall score goes up while users say things that used to work are broken."
+      }
+    ],
+    "6b1e9a291a78ac436febf55c": [
+      {
+        "target": "6b1ea87d1a78ac436febf5b1",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Staging passed, and the rollout plan is settled. Here is another team whose staging test passes while production does something the test never showed."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c50",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The consumers' assumptions are now checked once for this rollout. The next prompt edit could break them again, and the team might hear only from complaints."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5b1": [
+      {
+        "target": "6b1ea87d1a78ac436febf5d0",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Prompt text is sorted out; next, a settings change passes release testing, yet customers get answers cut off mid-way."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601a4",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now ships one tested prompt file, but a bad booking still can't be traced to the prompt text behind it."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c50",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now knows its tests cover the wording patients get. Elsewhere, a prompt edit quietly made answers worse, and the team heard about it only from complaints."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5d0": [
+      {
+        "target": "6b1d7cf181addcdf3e580c2b",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now scores the settings customers get, but a cut-off answer could still reach the app. A reviewer must judge a parser change meant to cope."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7de3",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team's release test now matches production. Another team's checks all pass after an upgrade, yet their long sessions in production go wrong."
+      },
+      {
+        "target": "6b1ea87d1a78ac436febf5d2",
+        "type": "SAME_CASE",
+        "answer": null,
+        "line": "The same team has another decision to make."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c2b": [
+      {
+        "target": "6b1e9a291a78ac436febf557",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team can now prove each response type works in one parser. Next, a handler many services share gets a new block type, and silent losses would spread everywhere."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c50",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "A quick hand check that looks fine can hide a later slip. Next, a team merges changes after a few spot checks, and accuracy quietly drops."
+      }
+    ],
+    "6b1e9a291a78ac436febf557": [
+      {
+        "target": "6b1e884307f8c470f7a6018f",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The handler now has its checks, but a long-running service has only tests added piecemeal over time. Nobody can say which parts of it are really covered."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f33e",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team knows what proof shared code needs. Next, a nightly job calling the model asks for approval after one good run."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c27",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team knows repeatable tests are what justify approving a risky change. Now a large change arrives with tests its author wrote, and the lead must decide what to trust."
+      }
+    ],
+    "6b1e884307f8c470f7a6018f": [
+      {
+        "target": "6b1c29475ec63bc1a685f33e",
+        "type": "NEXT",
+        "answer": null,
+        "line": "In a Python retail service, a reviewer opens a product-tagging pull request whose happy path works, but prompt and model ID sit inline."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c3e",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has tests for its functions, Claude calls and booking journeys, but none show whether Claude's answers are good, and a few hand-made cases can't show it either."
+      }
+    ],
+    "6b1c29475ec63bc1a685f33e": [
+      {
+        "target": "6b1e884307f8c470f7a601a4",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The prompt now lives outside the code and can change without a deploy. Then someone edits it, results shift, and nobody can say which text produced which output."
+      }
+    ],
+    "6b1e884307f8c470f7a601a4": [
+      {
+        "target": "6b1d7cf181addcdf3e580c50",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team can now trace and roll back prompts, but nothing yet checks a new wording before it ships. Here a quiet accuracy drop went unnoticed for two weeks."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f32a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Versions are now tracked and rollback takes minutes. Next the team must show a replacement is at least as good as what people trust today, with nothing written down."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f344",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "With versions and a quick path back, the team still has to know when a released prompt turns worse. The tests barely cover some real questions."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f337",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Picture a team that saves each fix straight into the running system. Weeks later it can't reproduce earlier behavior or say what changed."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c50": [
+      {
+        "target": "6b1c29475ec63bc1a685f34d",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Overrides to history, retry and error handling pile up in a marine-survey agent, and a newcomer wants them gone while the original author objects."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f344",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "Every prompt change now gets checked against the graded cases, but real users still send questions those cases barely touch. The team must catch a bad release within a day."
+      },
+      {
+        "target": "6b1e884307f8c470f7a601a5",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Two rewrites each fix the few examples their author tried, and reviewers split over which to ship. Nobody can show either one is better on typical inputs."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf569",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "A few hand-picked questions can look fine while real cases go wrong. Another team tuned a prompt that way, and now real inputs fail."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef75",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Each prompt change now gets a score, and a drop blocks the merge. But what if the score rises and users still report broken workflows?"
+      }
+    ],
+    "6b1c29475ec63bc1a685f34d": [
+      {
+        "target": "6b1e9a291a78ac436febf564",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now knows which overrides to keep, but new SDK releases keep arriving. After one minor release the build fails, though the app behaves the same."
+      }
+    ],
+    "6b1e9a291a78ac436febf564": [
+      {
+        "target": "6b1c29475ec63bc1a685f326",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team now controls when the SDK changes. Elsewhere a shared plugin broke in every repository after a dependency released something new, and nobody had chosen that update."
+      }
+    ],
+    "6b1c29475ec63bc1a685f326": [
+      {
+        "target": "6b1e884307f8c470f7a6019e",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Security at a platform team asks what a community plugin with hooks, an MCP server and broad filesystem access will run on developer machines."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf564",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "The team now holds back major releases, but smaller updates still arrive on their own. Elsewhere, one such update makes the build checks fail."
+      }
+    ],
+    "6b1e884307f8c470f7a6019e": [
+      {
+        "target": "6b1e884307f8c470f7a6017a",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "A quiet pilot proved nothing about this plugin. Elsewhere, a team must decide how to release something new to customers safely."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf564",
+        "type": "REPAIRS",
+        "answer": 3,
+        "line": "Letting new releases flow in on their own means changes arrive that nobody looked at. Another team's build just started failing after an upgrade nobody chose."
+      }
+    ],
+    "6b1e884307f8c470f7a6017a": [
+      {
+        "target": "6b1d7cf181addcdf3e580c1d",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The staged rollout held and everyone is now on the new version. People depend on it daily, so the team must decide what work follows launch."
+      },
+      {
+        "target": "6b1e9a291a78ac436febf55c",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "The team can limit damage from a well-tested release. Next, a release must reach three linked systems together, and the first step is unclear."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c1d": [
+      {
+        "target": "6b1c29475ec63bc1a685f32a",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The service is live and owned for the long run. Now a replacement is coming, and nobody can say how to judge it against the old one."
+      },
+      {
+        "target": "6b1ee1b8c1f210081aba7de3",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now plans to move to a newer model with its checks as a safety net. Every check passes, yet users soon report wrong results."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c51",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has automated checks to compare an old model and a newer one. After the switch the score drops sharply, and nobody knows whether the model is worse."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f344",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team owns the service long term, but a new change passed its checks while real traffic includes cases those checks barely touch."
+      }
+    ],
+    "6b1c29475ec63bc1a685f32a": [
+      {
+        "target": "6b1e884307f8c470f7a601a5",
+        "type": "NEXT",
+        "answer": null,
+        "line": "Reviewers of a contract-summary prompt split between a longer, prescriptive revision and one with worked examples, each fixing different failures in a few samples."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c52",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now has a baseline that defines the old behavior. Later, customers start asking new things, complaints climb, and the checks still pass."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6017a",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "A passing score doesn't show how live traffic will behave. Next, a team must decide how to put a new classifier in front of customers."
+      },
+      {
+        "target": "6b1c29475ec63bc1a685f337",
+        "type": "REPAIRS",
+        "answer": 2,
+        "line": "When behavior shifts after release and nobody can say what caused it, going back is guesswork. Another team is stuck in just that spot."
+      }
+    ],
+    "6b1e884307f8c470f7a601a5": [
+      {
+        "target": "6b1c29475ec63bc1a685f344",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The winning prompt beat the others on the held-out set and is ready to ship. Live traffic includes question types that set barely touched."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef76",
+        "type": "LEADS_TO",
+        "answer": null,
+        "line": "The team now trusts a representative set to settle the choice. Another team had a perfect score on its set, yet production mistakes piled up on odd messages."
+      },
+      {
+        "target": "6b1d7cf181addcdf3e580c38",
+        "type": "CONTRASTS_WITH",
+        "answer": null,
+        "line": "Scoring everything on one shared set settled the choice here. Elsewhere two revisions each look better, and the same input gives a different top answer from run to run."
+      }
+    ],
+    "6b1c29475ec63bc1a685f344": [
+      {
+        "target": "6b1d7cf181addcdf3e580c52",
+        "type": "REPAIRS",
+        "answer": 1,
+        "line": "Re-running fixed checks says little about new kinds of questions. Another team's checks keep passing while escalations climb on a newly launched product."
+      },
+      {
+        "target": "6b1e884307f8c470f7a6017a",
+        "type": "DEEPENS",
+        "answer": null,
+        "line": "Another team must ship a new classifier where its tests barely cover real traffic, and a regression should reach few customers."
+      }
     ]
   },
   "hashes": {
@@ -1404,5 +1404,53 @@
     "6b1ea87d1a78ac436febf5c9": "8aa29fe01b72b0fa",
     "6b1c29475ec63bc1a685f350": "aa8185c55055d887",
     "6b1d6e6813af21933e292e72": "24822306dd654090"
+  },
+  "joins": {
+    "6b1d6e6813af21933e292e72": [
+      {
+        "target": "6b1d7cf181addcdf3e580c27",
+        "line": "At the tech lead's desk waits an overnight pull request, backed only by the session's own report that the work is finished."
+      }
+    ],
+    "6b1ea87d1a78ac436febf5cf": [
+      {
+        "target": "6b1c29475ec63bc1a685f350",
+        "line": "A fintech's pipeline reviews each diff for security flaws in a single pass, and labeled results show some known flaws slipping through."
+      },
+      {
+        "target": "6b1c38fe4d57ee71a269ef78",
+        "line": "Leadership at a payments company admires a fraud-flagging prompt's accuracy score and wants to ship, while analysts can review only so many flags daily."
+      }
+    ],
+    "6b1d6e6813af21933e292e95": [
+      {
+        "target": "6b1c38fe4d57ee71a269ef78",
+        "line": "Executives in a payments meeting press to launch a fraud-flagging prompt with a glowing accuracy score, while analyst time is limited."
+      }
+    ],
+    "6b1e884307f8c470f7a6018f": [
+      {
+        "target": "6b1c29475ec63bc1a685f34d",
+        "line": "A newcomer on a marine-survey team proposes stripping out the agent's custom overrides, while the original author defends each one as a past fix."
+      }
+    ],
+    "6b1d7cf181addcdf3e580c50": [
+      {
+        "target": "6b1e9a291a78ac436febf564",
+        "line": "A Python team's build goes red after a minor SDK release, with the type checker complaining even though runtime behavior is unchanged."
+      }
+    ],
+    "6b1c29475ec63bc1a685f34d": [
+      {
+        "target": "6b1d7cf181addcdf3e580c1d",
+        "line": "With the archive search service live and curators using it daily, the team looks ahead to long-term ownership and a model retirement date."
+      }
+    ],
+    "6b1e884307f8c470f7a6017a": [
+      {
+        "target": "6b1c29475ec63bc1a685f32a",
+        "line": "Operations staff trust an analyst's undocumented notebook classifier, and its production replacement must prove parity and allow a way back."
+      }
+    ]
   }
 }

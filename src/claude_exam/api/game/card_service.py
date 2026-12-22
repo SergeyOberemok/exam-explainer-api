@@ -47,6 +47,7 @@ from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.scenario_catalog import BY_KEY, SCENARIOS, STAGES
 from claude_exam.api.schemas.findings import MAP_ROOT
 from claude_exam.api.themes import ShownTheme, shown
+from claude_exam.knowledge.campaign import short_campaign
 from claude_exam.knowledge.routes import Route, Station, chapter_routes
 from claude_exam.api.schemas.game import (
     SCOPE_CONTEXT,
@@ -77,7 +78,7 @@ from claude_exam.api.schemas.game import (
     GameObjectiveList,
     GameOutcome,
     GamePrincipleLink,
-    GameProblem,
+    GameListedProblem,
     GameProblemList,
     GameRevealResult,
     GameRouteLink,
@@ -223,9 +224,12 @@ def current_campaign(campaign: dict, texts: dict[str, str]) -> dict:
     return {
         **campaign,
         "acts": [{**a, "question_ids": [i for i in a["question_ids"] if i not in gone]} for a in campaign["acts"]],
-        "doors": {
-            i: [d for d in doors if d["target"] not in gone]
-            for i, doors in (campaign.get("doors") or {}).items() if i not in gone
+        **{
+            steps: {
+                i: [d for d in doors if d["target"] not in gone]
+                for i, doors in (campaign.get(steps) or {}).items() if i not in gone
+            }
+            for steps in ("doors", "joins")
         },
     }
 
@@ -517,7 +521,7 @@ class CardService(RoundRules):
         round), then its place in that problem's question list (the vault's teaching
         order), then story order. A question with no station there (no chapter, or in no
         hub) comes after its chapter's stations, by its first problem in vault order."""
-        campaign = await self._campaign(filters)
+        campaign = await self._campaign(filters, index)
         if campaign:
             return self._campaign_places(campaign, index)
         scope = Scope(filters.get("assessment_type") or "", filters.get("kind") or "", GAME_MAX_ANSWERS_LIMIT)
@@ -546,15 +550,20 @@ class CardService(RoundRules):
 
         return locate
 
-    async def _campaign(self, filters: dict) -> dict | None:
+    async def _campaign(self, filters: dict, index: FindingsIndex | None = None) -> dict | None:
         """The campaign a round plays, as far as it still fits the bank
-        (`current_campaign`); None for any other round."""
+        (`current_campaign`), cut to the problems the player picked (`short_campaign`);
+        None for any other round."""
         if not filters.get("campaign") or self.findings is None:
             return None
         stored = await self.findings.load_campaign(filters.get("domain") or "", filters.get("kind") or "")
         if not stored:
             return None
-        return current_campaign(stored, await self.cards.texts(list(stored.get("hashes") or {})))
+        campaign = current_campaign(stored, await self.cards.texts(list(stored.get("hashes") or {})))
+        if not filters.get("picked"):
+            return campaign
+        index = index or await self._findings()
+        return short_campaign(campaign, filters["picked"], index.question_ids)
 
     @staticmethod
     def _campaign_places(
@@ -714,11 +723,6 @@ class CardService(RoundRules):
             "player": player_id or "",
             "new_only": bool(new_only and player_id),
         }
-        if campaign and ordered and walk == "route" and domain and kind:
-            # Kept with the round only when the domain has one.
-            filters.update(campaign=True, board_size=board_size)
-            if await self._campaign(filters) is None:
-                del filters["campaign"], filters["board_size"]
         index = await self._findings()
         keys = [k for k in dict.fromkeys([problem, *(problems or [])]) if k]
         if domain:
@@ -726,7 +730,20 @@ class CardService(RoundRules):
             placed = next((caps for d, caps in map_placement(stored, index) if d["key"] == domain), None)
             if not placed:
                 raise errors.NoQuestions()
-            keys += [k for _, ks in placed for k in ks if k not in keys]
+            here = [k for _, ks in placed for k in ks]
+            if campaign and keys:
+                # A part of the domain: the problems picked are all there is to play.
+                keys = [k for k in here if k in keys]
+                if not keys:
+                    raise errors.NoQuestions()
+                filters["picked"] = keys
+            else:
+                keys += [k for k in here if k not in keys]
+        if campaign and ordered and walk == "route" and domain and kind:
+            # Kept with the round only when the domain has one.
+            filters.update(campaign=True, board_size=board_size)
+            if await self._campaign(filters, index) is None:
+                del filters["campaign"], filters["board_size"]
         if keys or tag:
             # Resolved once and kept with the round, so its batches draw from the same set.
             allowed: set[str] | None = None
@@ -762,7 +779,7 @@ class CardService(RoundRules):
             secrets = spread_secrets(walked, min(board_size, len(walked)) or len(docs))
         else:
             secrets = pick_secrets(docs, min(board_size, max(total, len(docs))))
-        story = await self._campaign(filters)
+        story = await self._campaign(filters, index)
         entries = self._entries(docs, stations, index, story)
         round_id = await self.rounds.create(filters, entries, secrets)
         ids = [d["question_id"] for d in docs]
@@ -829,7 +846,7 @@ class CardService(RoundRules):
         docs, stations = await self._pick(filters, left_out, min(count, room), index)
         if not docs:
             return GameCardBatch(batch_index=batch_index, items=[], remaining=0)
-        entries = self._entries(docs, stations, index, await self._campaign(filters))
+        entries = self._entries(docs, stations, index, await self._campaign(filters, index))
         if not await self.rounds.add_batch(round_id, batch_index, entries):
             raise errors.RoundChanged()
         return GameCardBatch(
@@ -857,7 +874,7 @@ class CardService(RoundRules):
             raise errors.QuestionNotFound()
         index = await self._findings()
         # In a campaign it gets its act and doors, as in a batch.
-        campaign = await self._campaign(layout.get("filters") or {})
+        campaign = await self._campaign(layout.get("filters") or {}, index)
         stations = {question_id: self._campaign_places(campaign, index)(doc)[1]} if campaign else {}
         entry = self._entries([doc], stations, index, campaign)[question_id]
         if not await self.rounds.add_question(round_id, question_id, entry):
@@ -1053,14 +1070,17 @@ class CardService(RoundRules):
         """The vault's problems in its order, with how many served questions each lists."""
         index = await self._findings()
         served = set(await self.cards.served_ids(scope))
+        stored = await self.findings.load_map() if self.findings is not None else None
+        domains = {k: d["key"] for d, placed in map_placement(stored, index) for _, keys in placed for k in keys}
         return GameProblemList(
             items=[
-                GameProblem(
+                GameListedProblem(
                     key=p.key,
                     title=p.title,
                     order=p.order,
                     colour=p.colour,
                     count=sum(1 for q in set(index.question_ids.get(p.key, [])) if q in served),
+                    domain=domains.get(p.key, ""),
                 )
                 for p in index.problems
             ]

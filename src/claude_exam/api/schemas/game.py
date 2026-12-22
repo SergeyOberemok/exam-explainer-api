@@ -60,13 +60,16 @@ class GameRoundRequest(BaseModel):
     # With a route walk of a `domain` in one exam (`kind`): play that domain's campaign,
     # when it has one: its own order, act by act, the frame texts (`campaign` on the round
     # and its state) and `doors` with each scored answer. Without one it changes nothing.
+    # With `problem` or `problems` too, only those of the domain are played, as a short
+    # campaign: they narrow the domain here, whether it has a campaign or not.
     campaign: bool = False
     # A problem key (`GET /v2/game/problems`) or a vault tag (`GET /v2/game/tags`): only
     # the questions the vault's last pushed pass lists under it.
     problem: str = Field(default="", max_length=100)
     tag: str = Field(default="", max_length=100)
     # Several problem keys, or a capability-map domain key (`GET /v2/game/capability-map`):
-    # the questions under any of them (with `problem` too), intersected with `tag`. A
+    # the questions under any of them (with `problem` too; but see `campaign`), intersected
+    # with `tag`. A
     # domain holds the problems the map places under it. Empty means no filter (the game
     # always sends the list). Keys nothing knows are skipped; 404 `no_questions` only when
     # none is left.
@@ -225,8 +228,14 @@ class GameProblem(GameProblemRef):
     count: int = 0
 
 
+class GameListedProblem(GameProblem):
+    # The capability-map domain that places it, for a `campaign` round of the problem
+    # (`GameRoundRequest.domain`); "" when the map has no place for it.
+    domain: str = ""
+
+
 class GameProblemList(BaseModel):
-    items: list[GameProblem]
+    items: list[GameListedProblem]
 
 
 # --- The capability map (`GET /v2/game/capability-map`) --------------------------------

@@ -12,6 +12,7 @@ from claude_exam.api.dependencies import (
 )
 from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
 from claude_exam.api.schemas.case import QuestionCase
+from claude_exam.api.schemas.explainer import QuestionExplainer
 from claude_exam.api.schemas.decomposition import DecompositionRecord
 from claude_exam.api.schemas.game import OBJECT_ID_PATTERN
 from claude_exam.api.schemas.jobs import BackfillStarted, SimplificationJob
@@ -360,6 +361,47 @@ async def backfill_case(
         "case",
         model_id,
         label="case-backfill",
+        only_missing=only_missing,
+        include_manual=include_manual,
+        query={"source": source} if source else None,
+        limit=limit,
+    )
+
+
+@router.post("/{question_id}/explainer")
+async def write_explainer(
+    doc: ExaminationDocDep,
+    pipeline: PipelineServiceDep,
+    _exclusive: ExclusiveRunDep,
+    model_id: ModelIdQuery = DEFAULT_MODEL,
+    max_tokens: MaxTokensQuery = None,
+) -> QuestionExplainer:
+    """(Re)write the explainer of a question: the question in simple words, from its case
+    (with the key, `explainer.py`; never shown before answering). 404 without a current
+    case, 409 while a job runs."""
+    return await pipeline.run_step("explainer", doc, model_id, max_tokens)
+
+
+@router.post("/explainer/backfill", status_code=202)
+async def backfill_explainer(
+    pipeline: PipelineServiceDep,
+    model_id: ModelIdQuery = DEFAULT_MODEL,
+    only_missing: Annotated[
+        bool, Query(description="Skip questions whose explainer is current")
+    ] = True,
+    source: SourceQuery = None,
+    limit: LimitQuery = None,
+    include_manual: IncludeManualQuery = False,
+) -> BackfillStarted:
+    """
+    Start a background job (mode "explainer") that explains questions in simple words.
+    Track it via `GET /examination/jobs/{job_id}`. For named questions use
+    `scripts/write_explainers.py`.
+    """
+    return await pipeline.backfill(
+        "explainer",
+        model_id,
+        label="explainer-backfill",
         only_missing=only_missing,
         include_manual=include_manual,
         query={"source": source} if source else None,

@@ -34,6 +34,7 @@ OPTIONAL_STAGES: frozenset[str] = frozenset(
         "entities",
         "highlights",
         "case",
+        "explainer",
     }
 )
 

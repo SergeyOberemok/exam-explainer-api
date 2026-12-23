@@ -11,6 +11,8 @@ A question note gives one chunk per thing a study question is about:
   questions: in an `option` chunk the question's own title, scenario and play-out
   outweigh the belief, so its clusters are near-duplicate questions, not shared beliefs;
 - `playthrough`: the briefing and the ask (flow diagrams dropped: the briefing says it);
+- `explainer`: the "In simple words" callout, which gives the answer away. It stands in the
+  Question section of the note, so it is taken out of `case`;
 - `resolution`: the rule, the requirements and the win / fail lines;
 - `notes`: the learner's own notes, when there are any.
 
@@ -34,7 +36,7 @@ from dataclasses import dataclass, field
 
 from claude_exam.rag.notes import _WIKILINK, Note
 
-CHUNKER_VERSION = 6
+CHUNKER_VERSION = 7
 
 MAX_CHARS = 2400
 
@@ -59,6 +61,8 @@ _OPTION_LINE = re.compile(r"^-\s+\*\*([a-z])\.\*\*\s+(.*)$", re.MULTILINE)
 _STRATEGY_HEAD = re.compile(
     r"^([a-z])\.\s+(.*?)(?:\s+\((?:success|partial|failure)\))?$"
 )
+# The callout `scripts/qlib.py` `_explainer_block` fills, up to its last quoted line.
+_EXPLAINER = re.compile(r"^> \[!\w+\][-+]? In simple words.*\n?(?:^>.*\n?)*", re.MULTILINE)
 _WHY_HEAD = re.compile(r"^([a-z])\s+[—-]\s+why")
 _MISCONCEPTION_ITEM = re.compile(r"^-\s+\*\*([a-z])\*\*:\s+(.*)$", re.MULTILINE)
 _STRATEGY_BELIEF = re.compile(r"\*\*Misconception:\*\*\s*(.+)")
@@ -75,7 +79,7 @@ _SLUG = re.compile(r"[^a-z0-9]+")
 class Chunk:
     id: str
     section: str  # the heading path, for people
-    section_kind: str  # case, answer, option, misconception, playthrough, resolution, notes, overview, section, synthesis
+    section_kind: str  # case, answer, option, misconception, explainer, playthrough, resolution, notes, overview, section, synthesis
     text: str  # what is embedded and searched, breadcrumb included
     option: str = ""  # an answer letter, for `option` chunks
     is_correct: bool = False
@@ -292,6 +296,8 @@ def _question_chunks(note: Note) -> list[Chunk]:
             by_heading.setdefault(section.heading.lower(), section.text)
 
     question = by_heading.get("question", "")
+    explainer = "".join(_EXPLAINER.findall(question))
+    question = _EXPLAINER.sub("", question)
     build.add("Case", "case", _join(preamble, question))
     build.add(
         "Answer",
@@ -356,6 +362,7 @@ def _question_chunks(note: Note) -> list[Chunk]:
         "playthrough",
         _join(by_heading.get("play-through", ""), by_heading.get("briefing", "")),
     )
+    build.add("In simple words", "explainer", explainer)
     build.add("Resolution", "resolution", by_heading.get("resolution", ""))
     build.add("Notes", "notes", by_heading.get("notes", ""))
     return build.chunks

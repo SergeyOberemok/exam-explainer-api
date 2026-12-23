@@ -2288,6 +2288,9 @@
           "title": "Difficulty",
           "type": "integer"
         },
+        "guide": {
+          "$ref": "#/components/schemas/GameGuide"
+        },
         "icon": {
           "default": "",
           "title": "Icon",
@@ -2435,6 +2438,9 @@
           },
           "title": "Doors",
           "type": "array"
+        },
+        "explainer": {
+          "$ref": "#/components/schemas/GameExplainer"
         },
         "fifty_fifty_remaining": {
           "title": "Fifty Fifty Remaining",
@@ -2874,6 +2880,90 @@
       "title": "GameDoor",
       "type": "object"
     },
+    "GameExplainedAnswer": {
+      "description": "One answer in the explainer: a result per test, in the order of `tests`, and what\nis seen after a wrong one is tried (\"\" for a correct one).",
+      "properties": {
+        "index": {
+          "title": "Index",
+          "type": "integer"
+        },
+        "results": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GameTestResult"
+          },
+          "title": "Results",
+          "type": "array"
+        },
+        "then": {
+          "default": "",
+          "title": "Then",
+          "type": "string"
+        }
+      },
+      "required": [
+        "index"
+      ],
+      "title": "GameExplainedAnswer",
+      "type": "object"
+    },
+    "GameExplainer": {
+      "description": "The question in simple words, for after the answer (`pipeline/explainer.py`, with\nthe cause and the results of the wrong answers from `pipeline/case.py`). Part of the\nanswer key. Every correct answer passes every test and every wrong one fails at least\none. Without an explainer `tests` is [] and the rest is empty.",
+      "properties": {
+        "cause": {
+          "default": "",
+          "title": "Cause",
+          "type": "string"
+        },
+        "fact": {
+          "default": "",
+          "title": "Fact",
+          "type": "string"
+        },
+        "ignore": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Ignore",
+          "type": "array"
+        },
+        "options": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GameExplainedAnswer"
+          },
+          "title": "Options",
+          "type": "array"
+        },
+        "rule": {
+          "default": "",
+          "title": "Rule",
+          "type": "string"
+        },
+        "terms": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GameTerm"
+          },
+          "title": "Terms",
+          "type": "array"
+        },
+        "tests": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tests",
+          "type": "array"
+        },
+        "trap": {
+          "$ref": "#/components/schemas/GameTrap"
+        }
+      },
+      "title": "GameExplainer",
+      "type": "object"
+    },
     "GameFiftyFiftyRequest": {
       "properties": {
         "question_id": {
@@ -2958,6 +3048,47 @@
         }
       },
       "title": "GameFlow",
+      "type": "object"
+    },
+    "GameGuide": {
+      "description": "The part of the explainer (`GameExplainer`) that helps to think before answering,\nsent only on the cards of a round that asks for it (`GameRoundRequest.guide`). It was\nwritten with the key in view and hints at the answer (`fact` often names the\nmechanism), which is what an exploration round is for, by the user's decision. What\njudges the answers stays in the key: the results, the trap and the rule. Without one\n`tests` is [] and the rest is empty.",
+      "properties": {
+        "cause": {
+          "default": "",
+          "title": "Cause",
+          "type": "string"
+        },
+        "fact": {
+          "default": "",
+          "title": "Fact",
+          "type": "string"
+        },
+        "ignore": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Ignore",
+          "type": "array"
+        },
+        "terms": {
+          "default": [],
+          "items": {
+            "$ref": "#/components/schemas/GameTerm"
+          },
+          "title": "Terms",
+          "type": "array"
+        },
+        "tests": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Tests",
+          "type": "array"
+        }
+      },
+      "title": "GameGuide",
       "type": "object"
     },
     "GameHighlights": {
@@ -3515,6 +3646,11 @@
         "empty": {
           "default": false,
           "title": "Empty",
+          "type": "boolean"
+        },
+        "guide": {
+          "default": false,
+          "title": "Guide",
           "type": "boolean"
         },
         "kind": {
@@ -4112,6 +4248,43 @@
       "title": "GameTagList",
       "type": "object"
     },
+    "GameTerm": {
+      "properties": {
+        "meaning": {
+          "title": "Meaning",
+          "type": "string"
+        },
+        "term": {
+          "title": "Term",
+          "type": "string"
+        }
+      },
+      "required": [
+        "term",
+        "meaning"
+      ],
+      "title": "GameTerm",
+      "type": "object"
+    },
+    "GameTestResult": {
+      "description": "How one answer does on one of the explainer's tests.",
+      "properties": {
+        "passes": {
+          "title": "Passes",
+          "type": "boolean"
+        },
+        "result": {
+          "title": "Result",
+          "type": "string"
+        }
+      },
+      "required": [
+        "passes",
+        "result"
+      ],
+      "title": "GameTestResult",
+      "type": "object"
+    },
     "GameTool": {
       "description": "One answer as a tool the player can use: its text, what it proposes in a few\nwords (`label`, unjudged), the cast members it is made of and the steps it performs\n(`steps`, drawn key-free and unjudged by `option_flows.py`; empty lists without).",
       "properties": {
@@ -4158,6 +4331,28 @@
         "text"
       ],
       "title": "GameTool",
+      "type": "object"
+    },
+    "GameTrap": {
+      "description": "The wrong answer nearest to a correct one (-1: none): what both share, and what\nseparates them.",
+      "properties": {
+        "difference": {
+          "default": "",
+          "title": "Difference",
+          "type": "string"
+        },
+        "index": {
+          "default": -1,
+          "title": "Index",
+          "type": "integer"
+        },
+        "shared": {
+          "default": "",
+          "title": "Shared",
+          "type": "string"
+        }
+      },
+      "title": "GameTrap",
       "type": "object"
     },
     "GameWalkStep": {

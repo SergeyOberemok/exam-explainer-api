@@ -21,6 +21,23 @@ def case_of(record: dict) -> dict:
     }
 
 
+def explainer_of(record: dict) -> dict:
+    """A `question_explainer` record as a question's export holds it."""
+    trap = record["trap"]
+    return {
+        "fact": record.get("fact") or "",
+        "tests": list(record["tests"]),
+        "options": [
+            {"answer": letter(o["index"]), "results": [{"passes": r["passes"], "result": r["result"]} for r in o["results"]]}
+            for o in record["options"]
+        ],
+        "trap": {"answer": letter(trap["index"]), "shared": trap["shared"], "difference": trap["difference"]},
+        "terms": [{"term": t["term"], "meaning": t["meaning"]} for t in record.get("terms") or []],
+        "ignore": list(record.get("ignore") or []),
+        "rule": record["rule"],
+    }
+
+
 def _link(e: dict, served: bool) -> dict:
     audit = e.get("audit") or {}
     return {

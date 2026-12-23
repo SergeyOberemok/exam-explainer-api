@@ -44,6 +44,7 @@ from claude_exam.api.pipeline.records import (
     GameQuestionRepository,
     ObjectivesRepository,
     CaseRepository,
+    ExplainerRepository,
     StoryRepository,
 )
 from claude_exam.api.pipeline.records_service import QuestionRecords
@@ -318,6 +319,14 @@ def get_async_case_collection(request: Request) -> AsyncCollection:
 AsyncCaseCollectionDep = Annotated[AsyncCollection, Depends(get_async_case_collection)]
 
 
+def get_async_explainer_collection(request: Request) -> AsyncCollection:
+    """`question_explainer`: each question in simple words (`pipeline/explainer.py`)."""
+    return database(request)[collections.EXPLAINER]
+
+
+AsyncExplainerCollectionDep = Annotated[AsyncCollection, Depends(get_async_explainer_collection)]
+
+
 def get_stores(
     questions: QuestionRepositoryDep,
     objectives: ObjectivesRepoDep,
@@ -329,6 +338,7 @@ def get_stores(
     problems: AsyncProblemsCollectionDep,
     capability_map: AsyncCapabilityMapCollectionDep,
     case: AsyncCaseCollectionDep,
+    explainer: AsyncExplainerCollectionDep,
 ) -> Stores:
     """Every repository a pipeline job reads and writes (and the vault's entity catalog
     and links, which compose reads; the hubs and the capability map, which place a
@@ -344,6 +354,7 @@ def get_stores(
         ProblemRepository(problems),
         CapabilityMapRepository(capability_map),
         CaseRepository(case),
+        ExplainerRepository(explainer),
     )
 
 

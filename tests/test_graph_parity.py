@@ -65,6 +65,11 @@ def database() -> FakeDb:
             {"question_id": str(q["_id"]), "text_hash": text_hash(q), "starts_from": "S", "symptom": "Y", "cause": "C",
              "fixed": "F", "leaves_open": "", "if_wrong": [{"index": 0, "then": "T"}]} for q in (q1, q2, q3)
         ] + [{"question_id": str(q4["_id"]), "text_hash": "old", "fixed": "OLD"}],
+        "question_explainer": [
+            {"question_id": ids[0], "text_hash": text_hash(q1), "tests": ["Is it?"],
+             "options": [{"index": 0, "results": [{"passes": False, "result": "no"}]}],
+             "trap": {"index": 0, "shared": "s", "difference": "d"}, "rule": "R"},
+        ],
         "question_links": [
             {"question_id": ids[0], "direction": "out", "round": 1, "asked": [], "links": [
                 link(ids[0], ids[2], "REPAIRS", 0, audit={"verdict": "AGREE", "reason": "r"}),
@@ -153,6 +158,8 @@ def test_a_question_is_seen_from_its_links(tmp_path):
     assert [(x.direction, x.type, x.other, x.answer) for x in view.links] == [
         ("out", "NEXT", third, None), ("out", "REPAIRS", third, "a"), ("in", "NEXT", third, None)]
     assert [x.audit for x in view.dropped] == ["MODEL_SAYS_NONE"] and view.case["fixed"] == "F"
+    assert view.explainer["rule"] == "R" and view.explainer["trap"]["answer"] == "a"
+    assert graph_view.question_view(tmp_path, third).explainer == {}  # not written yet
     place = view.campaigns[0]
     assert (place.campaign, place.act, place.position, place.of, place.previous, place.next) == ("The Loop", "One", 2, 2, third, "")
     assert graph_view.question_view(tmp_path, "no such thing") is None

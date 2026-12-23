@@ -86,7 +86,7 @@ async def create_round(body: GameRoundRequest, service: CardServiceDep) -> GameC
     `no_questions` when nothing matches. With `empty` the round starts with no questions
     and serves no batches: the client adds each one with `/questions`."""
     if body.empty:
-        return await service.create_empty_round(body.max_answers, body.player_id)
+        return await service.create_empty_round(body.max_answers, body.player_id, body.guide)
     return await service.create_round(
         body.count,
         body.section,
@@ -106,6 +106,7 @@ async def create_round(body: GameRoundRequest, service: CardServiceDep) -> GameC
         body.board_size,
         body.walk,
         body.campaign,
+        body.guide,
     )
 
 

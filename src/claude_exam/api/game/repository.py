@@ -17,7 +17,8 @@ A `game_rounds` document:
                                               # older rounds lack the later fields;
                                               # "player" (the anonymous player id, "" for
                                               # none) and "new_only" (leave out what the
-                                              # player learned) too
+                                              # player learned) too, and "guide" (send
+                                              # the cards' guides)
       "questions": {question_id: {correct, correct_indices, count, key, text_hash}},
                                               # never sent before answering; `text_hash`:
                                               # the text the key belongs to (rounds made

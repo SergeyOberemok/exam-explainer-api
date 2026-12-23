@@ -83,7 +83,8 @@ Kind = Annotated[
 SectionKind = Annotated[
     str | None,
     Field(
-        description="Chunk kind: case, answer, option, misconception, playthrough, "
+        description="Chunk kind: case, answer, option, misconception, explainer (the question in "
+        "simple words), playthrough, "
         "resolution, notes, overview, section or synthesis; entity or action for the "
         "cards' cast members and actions (left out unless asked for)"
     ),
@@ -470,7 +471,8 @@ def build_server(
         questions per chapter; its learning tier; its place on each chapter route. A question
         instead gives its links to other questions (the doors the game offers after an answer:
         type, line, why, the audit's verdict, whether the game serves it), the ones the audit
-        dropped, its case (inputs and outputs) and its place on a campaign: start here when a
+        dropped, its case (inputs and outputs), its explainer (the question in simple
+        words, where written) and its place on a campaign: start here when a
         door in the game looks wrong. Without `ref`: counts by type and status,
         the objective tiers, any cycle, the hubs no relation touches, and the consistency
         findings (faults to fix before a push, warnings for the review), and the question links by type. The whys name fixes:

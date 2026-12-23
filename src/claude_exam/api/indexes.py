@@ -124,6 +124,8 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
         (collections.DECOMPOSITION, "question_id", {"unique": True}),
         # One case record per question; makes its upsert race-safe.
         (collections.CASE, "question_id", {"unique": True}),
+        # One explainer record per question; makes its upsert race-safe.
+        (collections.EXPLAINER, "question_id", {"unique": True}),
         # One campaign per map domain and exam (`scripts/load_campaign.py`).
         (collections.CAMPAIGNS, [("domain", 1), ("kind", 1)], {"unique": True}),
         # One reply per question, direction and round (`scripts/link_questions.py`).

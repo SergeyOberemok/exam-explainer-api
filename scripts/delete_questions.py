@@ -36,6 +36,7 @@ BY_QUESTION = (
     collections.STORY,
     collections.DECOMPOSITION,
     collections.CASE,
+    collections.EXPLAINER,
     collections.QUESTION_LINKS,
     collections.GAME_QUESTION,
     collections.QUESTION_FINDINGS,

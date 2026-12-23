@@ -71,6 +71,7 @@ from claude_exam.api.schemas.game import (
     GameDomainRelation,
     GameDoor,
     GameFiftyFiftyResult,
+    GameGuide,
     GameHighlights,
     GameLearned,
     GameMapProblem,
@@ -157,6 +158,17 @@ def card_entry(doc: dict, patterns: list[str] | None = None) -> dict:
         "key": key.model_dump(),
         "text_hash": doc.get("text_hash") or "",
     }
+
+
+def guided(card: GameCard, filters: dict, entry: dict) -> GameCard:
+    """`card` with its guide when the round asked for guides (`filters.guide`), from the
+    key the round holds, so it fits the explainer that comes with the scored answer. Only
+    the fields `GameGuide` has are taken: no result, trap or rule can come along."""
+    if not filters.get("guide"):
+        return card
+    explainer = GameCardKey.model_validate(entry["key"]).explainer
+    guide = GameGuide(**{name: getattr(explainer, name) for name in GameGuide.model_fields})
+    return card.model_copy(update={"guide": guide})
 
 
 def is_route_walk(filters: dict) -> bool:
@@ -353,6 +365,7 @@ def card_answer_result(
         answer_requirements=key.answer_requirements,
         resolution_flow=key.resolution_flow,
         analogy=key.analogy,
+        explainer=key.explainer,
         patterns=list(key.patterns),
         doors=open_doors(entry, picks[:needed]),
     )
@@ -384,6 +397,13 @@ class CardService(RoundRules):
         """The public cards of `docs`, with the problems and tags the vault gives them."""
         index = await self._findings()
         return [index.enrich(card_of(d)) for d in docs]
+
+    async def _round_cards(
+        self, ids: list[str], stored: dict, entries: dict, filters: dict
+    ) -> list[GameCard]:
+        """The cards of a round's questions, read back, with their guides if it has them."""
+        cards = await self._cards([stored[i] for i in ids])
+        return [guided(card, filters, entries[i]) for i, card in zip(ids, cards)]
 
     def _result(
         self, question_id: str, answer_index: int, entry: dict, round_doc: dict
@@ -702,6 +722,7 @@ class CardService(RoundRules):
         board_size: int = 0,
         walk: str = "",
         campaign: bool = False,
+        guide: bool = False,
     ) -> GameCardRound:
         filters = {
             "section": section or "",
@@ -722,6 +743,7 @@ class CardService(RoundRules):
             # leaves out what they learned before.
             "player": player_id or "",
             "new_only": bool(new_only and player_id),
+            "guide": bool(guide),
         }
         index = await self._findings()
         keys = [k for k in dict.fromkeys([problem, *(problems or [])]) if k]
@@ -785,7 +807,7 @@ class CardService(RoundRules):
         ids = [d["question_id"] for d in docs]
         return GameCardRound(
             round_id=round_id,
-            items=[index.enrich(card_of(d)) for d in docs],
+            items=[guided(index.enrich(card_of(d)), filters, entries[d["question_id"]]) for d in docs],
             total=total,
             fifty_fifty_charges=FIFTY_FIFTY_CHARGES,
             secret_ids=secrets,
@@ -796,7 +818,7 @@ class CardService(RoundRules):
         )
 
     async def create_empty_round(
-        self, max_answers: int = GAME_MAX_ANSWERS, player_id: str = ""
+        self, max_answers: int = GAME_MAX_ANSWERS, player_id: str = "", guide: bool = False
     ) -> GameCardRound:
         """A round with no questions (the game's freeflow): the client adds each one it
         plays with `add_question`, from either exam. It serves no batches. A player's
@@ -806,6 +828,7 @@ class CardService(RoundRules):
             "kind": "",
             "max_answers": game_max_answers(max_answers),
             "player": player_id or "",
+            "guide": bool(guide),
         }
         round_id = await self.rounds.create(filters, {})
         return GameCardRound(
@@ -827,7 +850,7 @@ class CardService(RoundRules):
             kept = showable(batches[batch_index], entries, stored)
             return GameCardBatch(
                 batch_index=batch_index,
-                items=await self._cards([stored[i] for i in kept]),
+                items=await self._round_cards(kept, stored, entries, filters),
                 remaining=await self.cards.count(
                     card_query(filters, await self._left_out(filters, in_round))
                 ),
@@ -851,7 +874,7 @@ class CardService(RoundRules):
             raise errors.RoundChanged()
         return GameCardBatch(
             batch_index=batch_index,
-            items=[index.enrich(card_of(d)) for d in docs],
+            items=[guided(index.enrich(card_of(d)), filters, entries[d["question_id"]]) for d in docs],
             remaining=await self.cards.count(card_query(filters, left_out + list(entries))),
             walk=walk_steps(list(entries), entries, {d["question_id"]: d for d in docs}, index)
             if is_route_walk(filters)
@@ -886,7 +909,9 @@ class CardService(RoundRules):
                 raise errors.RoundFull()
             if not same_text(entry, doc):
                 raise errors.QuestionChanged()
-        return GameCardRoundQuestion(item=index.enrich(card_of(doc)))
+        return GameCardRoundQuestion(
+            item=guided(index.enrich(card_of(doc)), layout.get("filters") or {}, entry)
+        )
 
     async def round_state(self, round_id: ObjectId) -> GameRoundState:
         """The round as it stands, for a client that comes back to it: its cards in the
@@ -907,7 +932,7 @@ class CardService(RoundRules):
         remaining = await self.cards.count(card_query(filters, await self._left_out(filters, ids)))
         return GameRoundState(
             round_id=str(round_id),
-            items=await self._cards([stored[i] for i in kept]),
+            items=await self._round_cards(kept, stored, entries, filters),
             answers=[self._result(i, last[i], entries[i], doc) for i in kept if i in answers],
             picks=[
                 self._result(i, last[i], entries[i], doc)

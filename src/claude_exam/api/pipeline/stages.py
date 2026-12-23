@@ -102,8 +102,13 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
     "story": ("story", "beat"),
     "beat": ("beat",),
     # The inputs and outputs of a question (`case.py`). A mode of its own, not in "full"
-    # while the question links are a pilot (2026-12-22): nothing the game serves reads it.
+    # while the question links are a pilot (2026-12-22). The game shows its cause and
+    # results only through the explainer, which a changed case outdates, so the explainer
+    # mode composes and this one does not (it also runs on questions not decomposed yet).
     "case": ("case",),
+    # The question in simple words (`explainer.py`), from its case, then the game document,
+    # whose key holds it. Not in "full": only the developer questions have one.
+    "explainer": ("explainer", "compose"),
     # The frame (key-free: the beat and the place in the story, `frame.py`), then the
     # game document. It replaces the story and beat steps, switched off since 2026-12-20.
     "frame": ("frame", "compose"),

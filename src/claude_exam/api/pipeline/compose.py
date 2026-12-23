@@ -30,6 +30,8 @@ The document is shaped for how a player meets the question (`schemas.game.GameCa
    key, and the misconceptions, win / fail lines, rule, requirements, resolution flow
    and keywords are left empty; the review (the question's explanation) and the
    analogy's payoff stay.
+   `key.explainer` is the question in simple words (`explainer.py`, with the cause and
+   the wrong answers' results from `case.py`; only stored when there is one that fits).
 
 `public` is everything sent before answering; `key` stays in the round entry. Nothing
 in `public` comes from the answer key: the parts, cast, tools and map are built from
@@ -99,6 +101,8 @@ from claude_exam.api.schemas.game import (
     GameCard,
     GameCardKey,
     GameCastMember,
+    GameExplainedAnswer,
+    GameExplainer,
     GameFlow,
     GameOutcome,
     GameTool,
@@ -169,6 +173,44 @@ def _playouts(record: dict, count: int) -> dict[int, OptionPlayout]:
     return options if sorted(options) == list(range(count)) else {}
 
 
+def _explainer(doc: dict, case: dict | None, record: dict | None) -> GameExplainer:
+    """The question in simple words: its explainer with the cause and the wrong answers'
+    results of its case. Empty unless both were written for the question's text as it is
+    and the table fits the key (a result per answer and test; exactly the correct answers
+    pass every test), so a corrected key never shows an explainer that argues for the old
+    one. It never keeps a question from being composed."""
+    now = text_hash(doc)
+    if not case or not record or case.get("text_hash") != now or record.get("text_hash") != now:
+        return GameExplainer()
+    try:
+        found = GameExplainer.model_validate(
+            {k: record[k] for k in ("fact", "tests", "options", "trap", "terms", "ignore", "rule") if k in record}
+        )
+        then = {int(w["index"]): str(w["then"]) for w in case.get("if_wrong") or []}
+    except (ValidationError, KeyError, TypeError, ValueError):
+        return GameExplainer()
+    correct = set(correct_indices(doc))
+    options = sorted(found.options, key=lambda o: o.index)
+    fits = (
+        bool(found.tests)
+        and [o.index for o in options] == list(range(len(answers_of(doc))))
+        and all(len(o.results) == len(found.tests) for o in options)
+        and all(all(r.passes for r in o.results) == (o.index in correct) for o in options)
+        and 0 <= found.trap.index < len(options)
+        and found.trap.index not in correct
+    )
+    if not fits:
+        return GameExplainer()
+    found.cause = case.get("cause") or ""
+    found.options = [
+        GameExplainedAnswer(
+            index=o.index, results=o.results, then="" if o.index in correct else then.get(o.index, "")
+        )
+        for o in options
+    ]
+    return found
+
+
 def missing(
     doc: dict, objectives: dict | None, story: dict | None, decomposition: dict | None
 ) -> list[str]:
@@ -207,11 +249,14 @@ def compose(
     decomposition: dict | None,
     catalog: dict | None = None,
     links: list | None = None,
+    case: dict | None = None,
+    explainer: dict | None = None,
 ) -> tuple[dict | None, list[str]]:
     """The game document of a question (`public`, `key` and the fields a round filters
     and orders by), or None and what is missing. `catalog` is the stored
     `entity_catalog` document and `links` the question's stored entity links
-    (`question_findings.entities`); None for either is the same as empty. Pure."""
+    (`question_findings.entities`); None for either is the same as empty. `case` and
+    `explainer` are the question's stored records of those steps (optional). Pure."""
     lacks = missing(doc, objectives, story, decomposition)
     if lacks:
         return None, lacks
@@ -379,10 +424,13 @@ def compose(
         # Left out while the keywords step is switched off (`hold.DISABLED`); the stored
         # phrases stay on the decomposition record.
         highlights=[] if hold.is_disabled("highlights") else read_highlights(decomposition),
+        explainer=_explainer(doc, case, explainer),
     )
-    # Without a payoff or keywords the key is dumped as before they existed, so the
-    # documents of questions without them keep their input key (`key_of`).
+    # Without a payoff, keywords or an explainer the key is dumped as before they existed,
+    # so the documents of questions without them keep their input key (`key_of`).
     empty = {name for name in ("analogy", "highlights") if not getattr(key, name)}
+    if not key.explainer.tests:
+        empty.add("explainer")
     key_dump = key.model_dump(exclude=empty or None)
     return {
         "section": card.section,
@@ -394,7 +442,8 @@ def compose(
         "objectives": card.objectives,
         "difficulty": card.difficulty,
         "count": count,
-        "public": card.model_dump(),
+        # The guide is made from the key for the rounds that ask for it (`card_service.guided`).
+        "public": card.model_dump(exclude={"guide"}),
         "key": key_dump,
     }, []
 
@@ -411,10 +460,14 @@ def input_key(
     decomposition: dict | None,
     catalog: dict | None = None,
     links: list | None = None,
+    case: dict | None = None,
+    explainer: dict | None = None,
 ) -> str | None:
     """The key the question's game document would have if it were composed today (None
     when it cannot be composed)."""
-    composed, _ = compose(doc, objectives, story, decomposition, catalog, links)
+    composed, _ = compose(
+        doc, objectives, story, decomposition, catalog, links, case, explainer
+    )
     return None if composed is None else key_of(composed)
 
 
@@ -426,12 +479,16 @@ async def compose_and_store(
     decomposition: dict | None,
     catalog: dict | None = None,
     links: list | None = None,
+    case: dict | None = None,
+    explainer: dict | None = None,
 ) -> dict:
     """Write the question's game document (upsert by `question_id`). When the question
     cannot be composed, its old document is deleted and the step answers 422 with what
     is missing (a job does not retry a 422)."""
     question_id = str(doc["_id"])
-    composed, lacks = compose(doc, objectives, story, decomposition, catalog, links)
+    composed, lacks = compose(
+        doc, objectives, story, decomposition, catalog, links, case, explainer
+    )
     if composed is None:
         await store.delete(question_id)
         raise NotProcessable(f"not ready for the game, missing: {', '.join(lacks)}")

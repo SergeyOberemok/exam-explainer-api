@@ -79,6 +79,20 @@ def test_question_chunks():
     assert SUBAGENT["rule"] in by_kind["resolution"].text
 
 
+def test_the_explainer_is_a_chunk_of_its_own_and_not_in_the_case():
+    plain = question_note(SUBAGENT)
+    callout = (
+        "> [!tip]- In simple words (shows the answer)\n> **What is going on:** the cause.\n>\n"
+        "> | Option | Does it hold? |\n> | --- | --- |\n> | a | no |\n\n"
+    )
+    assert plain.count("### Answer\n") == 1
+    told = chunk_note(parse_note(QPATH, plain.replace("### Answer\n", callout + "### Answer\n")))
+    (explainer,) = [c for c in told if c.section_kind == "explainer"]
+    assert "the cause." in explainer.text and "| a | no |" in explainer.text
+    # Every other chunk is what it was without it.
+    assert [c for c in told if c is not explainer] == chunk_note(parse_note(QPATH, plain))
+
+
 def test_title_skips_code_fences_and_bare_hashes():
     body = "Intro\n\n```bash\n# run the export\n```\n#\nnot a title\n\n# Real title  \n"
     assert parse_note("Wiki/Synthesis/x.md", body).title == "Real title"

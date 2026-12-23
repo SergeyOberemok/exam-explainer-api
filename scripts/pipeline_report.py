@@ -68,10 +68,13 @@ def stage_states(
     problems: list | None = None,
     title: str | None = None,
     capability_map: dict | None = None,
+    case: dict | None = None,
+    explainer: dict | None = None,
 ) -> dict:
     """For each step of the full pipeline: "current", "outdated" or "missing", by the
     same rule as the job (`pipeline_keys.state`), on records already read (the entity
-    catalog and the question's links too, which compose draws the icons from)."""
+    catalog and the question's links too, which compose draws the icons from, and its
+    case and explainer, which compose puts in the key)."""
     records = Records(
         objectives=tags,
         story=story,
@@ -82,6 +85,8 @@ def stage_states(
         problems=problems,
         title=title,
         capability_map=capability_map,
+        case=case,
+        explainer=explainer,
     )
     return {stage: pipeline_keys.state(stage, doc, records) for stage in REPORTED}
 
@@ -112,6 +117,8 @@ def main() -> int:
     stories = {r["question_id"]: r for r in db["question_story"].find()}
     decompositions = {r["question_id"]: r for r in db["question_decomposition"].find()}
     games = {r["question_id"]: r for r in db["game_question"].find()}
+    cases = {r["question_id"]: r for r in db[collections.CASE].find()}
+    explainers = {r["question_id"]: r for r in db[collections.EXPLAINER].find()}
     catalog, links = load_entity_inputs(db)
     # What the highlights step reads of the vault's passes: the hubs and the titles.
     hubs: dict[str, list] = {}
@@ -160,6 +167,8 @@ def main() -> int:
             hubs.get(question_id),
             titles.get(question_id),
             capability_map,
+            cases.get(question_id),
+            explainers.get(question_id),
         )
         for stage, state in question_states.items():
             states[stage][state] += 1

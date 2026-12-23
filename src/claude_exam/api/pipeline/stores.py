@@ -11,6 +11,7 @@ from claude_exam.api.findings.repository import (
 )
 from claude_exam.api.pipeline.records import (
     CaseRepository,
+    ExplainerRepository,
     DecompositionRepository,
     GameQuestionRepository,
     ObjectivesRepository,
@@ -39,6 +40,8 @@ class Stores(NamedTuple):
     capability_map: CapabilityMapRepository | None = None
     # `question_case`, each question's inputs and outputs (`case.py`).
     case: CaseRepository | None = None
+    # `question_explainer`, each question in simple words (`explainer.py`).
+    explainer: ExplainerRepository | None = None
 
     @classmethod
     def from_db(cls, db) -> "Stores":
@@ -54,6 +57,7 @@ class Stores(NamedTuple):
             ProblemRepository(db[collections.PROBLEMS]),
             CapabilityMapRepository(db[collections.CAPABILITY_MAP]),
             CaseRepository(db[collections.CASE]),
+            ExplainerRepository(db[collections.EXPLAINER]),
         )
 
     @property
@@ -68,4 +72,5 @@ class Stores(NamedTuple):
             self.problems,
             self.capability_map,
             self.case,
+            self.explainer,
         )

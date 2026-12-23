@@ -120,6 +120,8 @@ class EvaluationService:
             entity_catalog=stored.entity_catalog,
             entity_links=stored.entity_links,
             contrast=contrast_of(stored.problems, stored.title),
+            case=stored.case,
+            explainer=stored.explainer,
         )
         async for step in run_dry(
             self.llm,

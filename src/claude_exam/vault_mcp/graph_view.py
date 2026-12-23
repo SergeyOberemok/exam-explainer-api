@@ -57,7 +57,7 @@ def _resolve(g: nx.MultiDiGraph, ref: str) -> str:
 
 
 def question_view(vault: Path, ref: str) -> GraphQuestionOut | None:
-    """A question seen from its links: its case, every link in and out (the dropped ones
+    """A question seen from its links: its case and explainer, every link in and out (the dropped ones
     apart) and its place on each campaign. None when `ref` names no question."""
     try:
         qid, _, data = notes_io.read_raw(vault, ref)
@@ -95,7 +95,8 @@ def question_view(vault: Path, ref: str) -> GraphQuestionOut | None:
     stored = kv.question_links(vault)
     return GraphQuestionOut(
         id=qid, title=title(data), problems=[p["key"] for p in data.get("problems") or []],
-        case=data.get("case") or {}, links=views(stored["links"]), dropped=views(stored["dropped"]), campaigns=places,
+        case=data.get("case") or {}, explainer=data.get("explainer") or {},
+        links=views(stored["links"]), dropped=views(stored["dropped"]), campaigns=places,
     )
 
 

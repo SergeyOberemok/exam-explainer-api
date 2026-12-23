@@ -20,6 +20,7 @@ Each area's reference lives in `.claude/rules/<topic>.md`, which loads when you 
 | Question bank, question kinds, `/v1/search` | `questions.md` |
 | Prompt evaluation page (`/evaluate`, `frontend/`) | `evaluate.md` |
 | Decomposition, briefing, entities, flow, resolution, leaks | `decomposition-briefing-flow.md` |
+| The question in simple words, after answering (`explainer`) | `explainer.md` |
 | Play-out, answer steps, background facts, analogy, keyword highlights | `playout.md`, `option-flows.md`, `background.md`, `analogy.md`, `highlights.md` |
 | Entity catalog and icons, learning objectives, the story and its themes (swapping the company) | `entity-catalog.md`, `objectives.md`, `story.md` |
 | Knowledge graph, memory-palace layer, curated relations, `graph_report.py`, `propose_relations.py` | `knowledge-graph.md` |

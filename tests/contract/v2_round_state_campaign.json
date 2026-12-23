@@ -385,7 +385,14 @@
           "icon": "pattern-partial",
           "summary": "A tempting answer makes the symptom go away but loses a guarantee."
         }
-      ]
+      ],
+      "guide": {
+        "cause": "",
+        "fact": "",
+        "tests": [],
+        "terms": [],
+        "ignore": []
+      }
     }
   ],
   "answers": [
@@ -598,6 +605,20 @@
         ]
       },
       "analogy": "The guard reads the pass only in its own slot.",
+      "explainer": {
+        "cause": "",
+        "fact": "",
+        "tests": [],
+        "options": [],
+        "trap": {
+          "index": -1,
+          "shared": "",
+          "difference": ""
+        },
+        "terms": [],
+        "ignore": [],
+        "rule": ""
+      },
       "patterns": [
         "pattern/near-twin",
         "pattern/partial"

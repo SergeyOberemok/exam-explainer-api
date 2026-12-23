@@ -11,7 +11,7 @@
 
 Filters: --kind (question, objective, chapter, problem, story, synthesis, overview, index),
 --chapter, --objective, --section-kind (case, answer, option, misconception,
-playthrough, resolution, notes, overview, section, synthesis), --wrong-only (wrong answer
+explainer, playthrough, resolution, notes, overview, section, synthesis), --wrong-only (wrong answer
 options). Every command takes --json. `search`, `similar` and `groups` bring the index up
 to date first unless --no-sync, which refuses an index built with another model or
 dimensions.
@@ -34,7 +34,7 @@ def _filters(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--kind")
     parser.add_argument(
         "--section-kind",
-        help="case, answer, option, misconception, playthrough, resolution, notes, "
+        help="case, answer, option, misconception, explainer, playthrough, resolution, notes, "
         "overview, section, synthesis",
     )
     parser.add_argument("--wrong-only", action="store_true")

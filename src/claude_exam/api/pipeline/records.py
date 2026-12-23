@@ -4,7 +4,7 @@ the pipeline or the routers talks to these collections.
 
 - `ObjectivesRepository` (`question_objectives`), `StoryRepository` (`question_story`),
   `DecompositionRepository` (`question_decomposition`: also the icons, flow and
-  resolution built on the decomposition), `CaseRepository` (`question_case`) and `GameQuestionRepository` (`game_question`,
+  resolution built on the decomposition), `CaseRepository` (`question_case`), `ExplainerRepository` (`question_explainer`) and `GameQuestionRepository` (`game_question`,
   the composed documents; the game reads them through its own `CardRepository`).
 
 Two kinds of write (`RecordRepository`):
@@ -52,6 +52,8 @@ class Records(NamedTuple):
     capability_map: dict | None = None
     # The question as a step of a story, its inputs and outputs (`case.py`).
     case: dict | None = None
+    # The question explained in simple words, after the answer (`explainer.py`).
+    explainer: dict | None = None
 
 
 def upsert_fields(fields: dict, now: datetime) -> dict:
@@ -139,6 +141,11 @@ class DecompositionRepository(RecordRepository):
 class CaseRepository(RecordRepository):
     """`question_case`: the question as a step of a story, its inputs and outputs
     (`case.py`). Part of the answer key."""
+
+
+class ExplainerRepository(RecordRepository):
+    """`question_explainer`: the question explained in simple words (`explainer.py`).
+    Part of the answer key."""
 
 
 class GameQuestionRepository(RecordRepository):

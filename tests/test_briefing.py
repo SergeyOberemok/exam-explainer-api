@@ -101,7 +101,8 @@ def test_parts_name_no_answer_only_entity_and_keep_the_ask_when_cut():
         *(_fact(f"Symptom {i} as it is.") for i in range(12)),
     ]
     got = parts(d, q)
-    assert len(got) == FILL_PARTS + 1 and got[-1].role == "ask"
+    # The second problem is one fact more than the usual fill.
+    assert len(got) == FILL_PARTS + 2 and got[-1].role == "ask"
     # "plan mode" is what an answer proposes: a part naming it gives that answer away,
     # so it is dropped (not only its entity id).
     assert all("plan mode" not in p.text for p in got)
@@ -128,8 +129,10 @@ def test_parts_drop_a_repeated_fact_and_keep_the_goal_the_ask_refers_to():
     got = parts(d, q)
     texts = [p.text for p in got]
     assert "Developers contest findings as false positives." not in texts
-    assert len(got) == FILL_PARTS + 1
-    # Context, six current states, a symptom and a goal are nine for five places: the
+    # The first symptom stands as the current state it copies, so there are two problems:
+    # one fact more than the usual fill.
+    assert len(got) == FILL_PARTS + 2
+    # Context, six current states, a symptom and a goal are nine for six places: the
     # symptom (what the question turns on) and the goal (what the ask refers to) keep
     # theirs, and the last current states give way.
     assert [p.role for p in got][-3:] == ["problem", "goal", "ask"]
@@ -260,6 +263,90 @@ def test_a_fact_that_adds_a_stated_value_is_no_repeat():
     texts = [p.text for p in parts(d, q)]
     assert "The weekly job extracts catalog fields from 18,000 book descriptions" in texts
     assert briefing_warnings(QuestionDecomposition.model_validate(d), key_free(q)) == []
+
+
+PARAGRAPH = (
+    "A shop runs an assistant on its website. The first words must appear within two seconds. "
+    "Replies must be plain text under 150 words. The catalog changes once a day. The budget is fixed."
+)
+STEM = (
+    "The bill rose sharply. A redesign put the exact timestamp above the catalog summary. "
+    "The breakpoint is at the end of the system prompt. Usage data shows almost no cache reads. "
+    "Which change cuts the cost?"
+)
+
+
+def _quoted(text, evidence):
+    return {**_fact(text), "source_status": "explicit", "evidence": evidence}
+
+
+def scenario_question():
+    """The shape of `...ebf59c`: the paragraph's side conditions outnumber the places, and
+    the fact that decides the question is a current state of the stem."""
+    q = question(
+        kind="developer",
+        prompt={
+            "question": f"SCENARIO: {PARAGRAPH} QUESTION: {STEM}",
+            "answers": ["Move it down.", "Keep entries longer."],
+            "feedbacks": ["yes", "no"],
+            "explanation": "x",
+        },
+    )
+    d = decomposition_reply()
+    d["context"]["description"] = "A web shop assistant."
+    d["context"]["current_state"] = [
+        _quoted("Shop assistant answers on the website", "runs an assistant on its website"),
+        _quoted("Redesign put the exact timestamp above the catalog summary", "A redesign put the exact timestamp above the catalog summary"),
+        _quoted("Breakpoint sits after the whole system prompt", "The breakpoint is at the end of the system prompt"),
+    ]
+    d["problem"]["symptoms"] = [
+        _quoted("Almost no cache reads", "almost no cache reads"),
+        _quoted("Monthly bill rose sharply", "The bill rose sharply"),
+    ]
+    d["context"]["desired_state"] = [_fact("Lower spending")]
+    d["conditions"] = [
+        _condition("c1", "First words appear within two seconds", evidence="The first words must appear within two seconds"),
+        _condition("c2", "Replies stay plain text under 150 words", evidence="Replies must be plain text under 150 words"),
+        _condition("c3", "Catalog changes once a day", evidence="The catalog changes once a day"),
+        _condition("c4", "Budget is fixed", evidence="The budget is fixed"),
+    ]
+    return d, q
+
+
+def test_what_the_question_says_comes_before_the_conditions_of_its_paragraph():
+    d, q = scenario_question()
+    texts = [p.text for p in parts(d, q)]
+    assert len(texts) == MAX_PARTS
+    assert "Redesign put the exact timestamp above the catalog summary" in texts
+    assert "Breakpoint sits after the whole system prompt" in texts
+    assert "Monthly bill rose sharply" in texts
+    # The paragraph's conditions fill what is left, in their order.
+    assert "First words appear within two seconds" in texts
+    assert "Budget is fixed" not in texts
+    # A paragraph condition that found no place is no warning: most do not matter here.
+    assert briefing_warnings(QuestionDecomposition.model_validate(d), key_free(q)) == []
+
+
+def test_a_condition_of_the_question_itself_comes_before_its_current_states():
+    d, q = scenario_question()
+    d["context"]["current_state"] += [
+        _quoted(f"Stem fact {w} holds", "Usage data shows") for w in ("alpha", "beta", "gamma", "delta")
+    ]
+    d["conditions"].append(_condition("c5", "Usage data covers the redesign", evidence="Usage data shows"))
+    texts = [p.text for p in parts(d, q)]
+    assert "Usage data covers the redesign" in texts
+    assert "First words appear within two seconds" not in texts
+
+
+def test_a_problem_that_copies_a_current_state_keeps_that_state():
+    d = truncated_decomposition()
+    d["conditions"] = []
+    logs = _fact("Logs show a newer model than the day before.")
+    d["context"]["current_state"] += [_fact("Nightly builds take hours."), _fact("Teams merge on Fridays."), logs]
+    d["problem"]["symptoms"].append(_fact("Logs show a newer model than the day before"))
+    texts = [p.text for p in parts(d, TRUNCATED)]
+    assert logs["text"] in texts
+    assert texts.count("Logs show a newer model than the day before") == 0
 
 
 def test_a_condition_that_gives_an_answer_away_is_still_dropped():

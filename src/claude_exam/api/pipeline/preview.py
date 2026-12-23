@@ -97,6 +97,9 @@ class Result:
         # The vault's entity catalog and the question's links (`entity_catalog.py`).
         self.entity_catalog: dict | None = None
         self.entity_links: list | None = None
+        # The stored case and explainer, which the key's explainer is put together from.
+        self.case: dict | None = None
+        self.explainer: dict | None = None
         self.flow: DecisionFlow | None = None
         self.resolution: Resolution | None = None
         self.playout: Playout | None = None
@@ -169,8 +172,11 @@ class Result:
         entity_catalog: dict | None = None,
         entity_links: list | None = None,
         contrast: list[str] | None = None,
+        case: dict | None = None,
+        explainer: dict | None = None,
     ) -> "Result":
         result = cls()
+        result.case, result.explainer = case, explainer
         result.entity_catalog = entity_catalog
         result.entity_links = entity_links
         result.contrast = list(contrast or [])
@@ -425,6 +431,8 @@ async def _compose(c: DryCall):
         r.decomposition_record(c.doc),
         r.entity_catalog,
         r.entity_links,
+        r.case,
+        r.explainer,
     )
     r.game = {k: game[k] for k in ("public", "key")} if game else None
     if game is None:

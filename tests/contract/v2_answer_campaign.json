@@ -207,6 +207,20 @@
     ]
   },
   "analogy": "The guard reads the pass only in its own slot.",
+  "explainer": {
+    "cause": "",
+    "fact": "",
+    "tests": [],
+    "options": [],
+    "trap": {
+      "index": -1,
+      "shared": "",
+      "difference": ""
+    },
+    "terms": [],
+    "ignore": [],
+    "rule": ""
+  },
   "patterns": [
     "pattern/near-twin",
     "pattern/partial"

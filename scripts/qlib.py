@@ -838,6 +838,53 @@ def _outcome_body(o, misconception):
     return "\n".join(lines).strip("\n")
 
 
+def _explainer_block(d):
+    """The "In simple words" callout (`pipeline/explainer.py`), with the cause and the
+    result of each wrong answer from the question's case; [] without an explainer."""
+    e = d.get("explainer")
+    if not e:
+        return []
+    case = d.get("case") or {}
+    correct = {a["letter"] for a in d["answers"] if a.get("correct")}
+
+    def cell(text):
+        return md(text).replace("|", "\\|").replace("\n", " ")
+
+    def items(lines):
+        return "\n".join(f"- {line}" for line in lines)
+
+    table = [
+        "| Option | " + " | ".join(cell(t) for t in e["tests"]) + " |",
+        "| --- |" + " --- |" * len(e["tests"]),
+    ]
+    for o in e["options"]:
+        name = f"**{o['answer']}** (correct)" if o["answer"] in correct else o["answer"]
+        cells = [("✅ " if r["passes"] else "❌ ") + cell(r["result"]) for r in o["results"]]
+        table.append(f"| {name} | " + " | ".join(cells) + " |")
+    wrong = [f"**{w['answer']}**: {md(w['then'])}" for w in case.get("if_wrong") or []]
+    terms = [f"**{md(t['term'])}**: {md(t['meaning'])}" for t in e.get("terms") or []]
+    ignore = [md(i) for i in e.get("ignore") or []]
+    return [{
+        "cause": md(case.get("cause")),
+        "fact": md(e.get("fact")),
+        "explainer_table": "\n".join(table),
+        "if_wrong": items(wrong),
+        "trap_letter": e["trap"]["answer"],
+        "trap_shared": md(e["trap"]["shared"]),
+        "trap_difference": md(e["trap"]["difference"]),
+        "terms": items(terms),
+        "ignore": items(ignore),
+        "explainer_rule": md(e["rule"]),
+        "_blocks": {
+            "explainer_cause": [{}] if _t(case.get("cause")) else [],
+            "explainer_fact": [{}] if _t(e.get("fact")) else [],
+            "explainer_wrong": [{}] if wrong else [],
+            "explainer_terms": [{}] if terms else [],
+            "explainer_ignore": [{}] if ignore else [],
+        },
+    }]
+
+
 def build_context(d, title, tags, rating):
     story = d.get("story") or {}
     scen = d.get("scenario") or {}
@@ -885,6 +932,7 @@ def build_context(d, title, tags, rating):
             {"letter": a["letter"], "text": md(a["text"]), "mark": "✅" if a.get("correct") else "❌"}
             for a in answers
         ],
+        "explainer": _explainer_block(d),
         "feedback": [
             {
                 "letter": a["letter"],
@@ -918,6 +966,7 @@ def build_context(d, title, tags, rating):
             for o in game.get("outcomes") or []
         ],
         "playthrough": [{}] if game else [],
+        "rule": [{}] if _t(game.get("rule")) else [],
         "briefing": [{"role": p["role"].replace("_", " "), "text": md(p["text"])} for p in game.get("briefing") or []],
         "map": [{"map_mermaid": game["map_mermaid"]}] if game.get("map_mermaid") else [],
         "resolution": [{"resolution_mermaid": game["resolution_mermaid"]}] if game.get("resolution_mermaid") else [],

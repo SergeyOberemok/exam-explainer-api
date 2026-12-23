@@ -91,6 +91,10 @@ class GameRoundRequest(BaseModel):
     # round's secret crates are counted for the whole board; 0 counts the start's
     # questions. The secrets are always drawn from the start's questions.
     board_size: int = Field(default=0, ge=0, le=500)
+    # Send each card's `guide` (`GameGuide`): the game's exploration mode, where the
+    # player tries answers until the question is solved. Kept with the round (an `empty`
+    # one too) for its batches, added questions and state.
+    guide: bool = False
 
 
 class GameSearchRequest(SearchRequest):
@@ -491,6 +495,27 @@ class GameTool(BaseModel):
     steps: GameFlow = GameFlow()
 
 
+class GameTerm(BaseModel):
+    term: str
+    meaning: str
+
+
+class GameGuide(BaseModel):
+    """The part of the explainer (`GameExplainer`) that helps to think before answering,
+    sent only on the cards of a round that asks for it (`GameRoundRequest.guide`). It was
+    written with the key in view and hints at the answer (`fact` often names the
+    mechanism), which is what an exploration round is for, by the user's decision. What
+    judges the answers stays in the key: the results, the trap and the rule. Without one
+    `tests` is [] and the rest is empty."""
+
+    cause: str = ""
+    fact: str = ""
+    # The yes/no questions to ask of every answer, without how any answer does on them.
+    tests: list[str] = []
+    terms: list[GameTerm] = []
+    ignore: list[str] = []
+
+
 class GameCard(BaseModel):
     """What the game shows before the question is answered, in the order a player meets
     it: the beat, the briefing item by item, the ask, the tools, and the map."""
@@ -531,6 +556,8 @@ class GameCard(BaseModel):
     problems: list[GameProblemRef] = []
     tags: list[str] = []
     patterns: list[GamePattern] = []
+    # Empty unless the round asked for guides. Never stored on the card document.
+    guide: GameGuide = Field(default_factory=lambda: GameGuide())
 
 
 class GameOutcome(BaseModel):
@@ -552,6 +579,48 @@ class GameOutcome(BaseModel):
     beats: list[PlayoutBeat] = []
     finding: str = ""
     next_move: str = ""
+
+
+class GameTestResult(BaseModel):
+    """How one answer does on one of the explainer's tests."""
+
+    passes: bool
+    result: str
+
+
+class GameExplainedAnswer(BaseModel):
+    """One answer in the explainer: a result per test, in the order of `tests`, and what
+    is seen after a wrong one is tried ("" for a correct one)."""
+
+    index: int
+    results: list[GameTestResult] = []
+    then: str = ""
+
+
+class GameTrap(BaseModel):
+    """The wrong answer nearest to a correct one (-1: none): what both share, and what
+    separates them."""
+
+    index: int = -1
+    shared: str = ""
+    difference: str = ""
+
+
+class GameExplainer(BaseModel):
+    """The question in simple words, for after the answer (`pipeline/explainer.py`, with
+    the cause and the results of the wrong answers from `pipeline/case.py`). Part of the
+    answer key. Every correct answer passes every test and every wrong one fails at least
+    one. Without an explainer `tests` is [] and the rest is empty."""
+
+    cause: str = ""
+    fact: str = ""
+    tests: list[str] = []
+    # One per answer, by index.
+    options: list[GameExplainedAnswer] = []
+    trap: GameTrap = Field(default_factory=lambda: GameTrap())
+    terms: list[GameTerm] = []
+    ignore: list[str] = []
+    rule: str = ""
 
 
 class GameCardKey(BaseModel):
@@ -578,6 +647,8 @@ class GameCardKey(BaseModel):
     # scored, before only the ones `domain.context_phrases` keeps).
     # Stored only when there are some.
     highlights: list[str] = []
+    # The question in simple words. Stored only when it has one.
+    explainer: GameExplainer = Field(default_factory=lambda: GameExplainer())
     # The question's `pattern/*` vault tags (`scripts/classify_patterns.py`, labelled with
     # the key in view), as the findings stood when the question entered the round. Not
     # stored on the card document: the round entry adds them (`card_service.card_entry`).
@@ -726,6 +797,8 @@ class GameCardAnswerResult(BaseModel):
     # The line that finishes the briefing's `analogy` part with the correct mechanism
     # ("" without an analogy, and before a multi-select question is scored).
     analogy: str = ""
+    # The question in simple words; empty (`tests` []) without one and before scoring.
+    explainer: GameExplainer = Field(default_factory=lambda: GameExplainer())
     # The question's `pattern/*` tags (its shape: "pattern/near-twin", ...), as the round
     # entry holds them; [] before scoring. The card carries them already, as `patterns`.
     patterns: list[str] = []

@@ -30,7 +30,22 @@ HELD_BACK = ("consequence", "misconception", "reason", "gaps", "supported_requir
 
 
 def multi_card() -> dict:
-    composed, lacks = compose.compose(MULTI, MULTI_TAGS, MULTI_STORY, MULTI_DECOMPOSITION)
+    now = compose.text_hash(MULTI)
+    correct = compose.correct_indices(MULTI)
+    explainer = {
+        "text_hash": now,
+        "tests": ["EXPLAINED?"],
+        "options": [
+            {"index": i, "results": [{"passes": i in correct, "result": "EXPLAINED"}]}
+            for i in range(len(MULTI["prompt"]["answers"]))
+        ],
+        "trap": {"index": next(i for i in range(4) if i not in correct), "shared": "s", "difference": "d"},
+        "rule": "EXPLAINED",
+    }
+    case = {"text_hash": now, "cause": "EXPLAINED", "if_wrong": []}
+    composed, lacks = compose.compose(
+        MULTI, MULTI_TAGS, MULTI_STORY, MULTI_DECOMPOSITION, case=case, explainer=explainer
+    )
     assert lacks == []
     return {**composed, "_id": ObjectId(), "question_id": QID, "held": False}
 
@@ -73,6 +88,54 @@ def test_multi_select_is_playable_and_composed():
     misconceptions = [o["misconception"] for o in card["key"]["outcomes"]]
     assert misconceptions[0] == misconceptions[2] == ""
     assert misconceptions[1] and misconceptions[3]
+
+
+def test_the_explainer_comes_with_the_scoring_pick_only(client):
+    assert "EXPLAINED" not in client.get("/v2/game/questions", params={"assessment_type": "any"}).text
+    found = client.post("/v2/search/game-questions", json={"q": "settings key logs", "assessment_type": "any"})
+    assert found.json()["items"] and "EXPLAINED" not in found.text
+    created = client.post("/v2/game/rounds", json={"count": 1, "assessment_type": "any"})
+    assert "EXPLAINED" not in created.text
+    base = f"/v2/game/rounds/{created.json()['round_id']}"
+    first = pick(client, base, 0)
+    assert first.json()["scored"] is False and first.json()["explainer"]["tests"] == []
+    assert "EXPLAINED" not in first.text and "EXPLAINED" not in client.get(base).text
+    told = pick(client, base, 1).json()["explainer"]
+    assert told["tests"] == ["EXPLAINED?"] and told["cause"] == "EXPLAINED" and len(told["options"]) == 4
+    # A round read back explains what it scored.
+    assert client.get(base).json()["answers"][0]["explainer"] == told
+
+
+def test_a_guide_comes_only_on_the_cards_of_a_round_that_asks_for_it(client):
+    """The cause, fact, tests, terms and ignore help to think before answering; how the
+    answers do on the tests, the trap and the rule stay in the key until it is scored."""
+    empty = {"cause": "", "fact": "", "tests": [], "terms": [], "ignore": []}
+    guide = {**empty, "cause": "EXPLAINED", "tests": ["EXPLAINED?"]}
+    asks = {"count": 1, "assessment_type": "any"}
+    plain = client.post("/v2/game/rounds", json=asks).json()
+    assert plain["items"][0]["guide"] == empty
+    created = client.post("/v2/game/rounds", json={**asks, "guide": True})
+    assert created.json()["items"][0]["guide"] == guide
+    base = f"/v2/game/rounds/{created.json()['round_id']}"
+    # A second question comes in a later batch, which a retry reads back.
+    other = {**multi_card(), "question_id": str(ObjectId())}
+    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection([multi_card(), other])
+    for _ in range(2):
+        batch = client.post(f"{base}/batches", json={"batch_index": 1, "count": 1})
+        assert [c["guide"] for c in batch.json()["items"]] == [guide]
+    added = client.post(f"{base}/questions", json={"question_id": QID})
+    assert added.json()["item"]["guide"] == guide
+    first = pick(client, base, 0)
+    state = client.get(base)
+    assert [c["guide"] for c in state.json()["items"]] == [guide, guide]
+    for response in (created, batch, added, first, state):
+        assert '"passes"' not in response.text and '"EXPLAINED"}' not in response.text
+        assert "shared" not in response.text.replace('"shared":""', "")
+    # A freeflow round asks once and gets a guide with each question added.
+    free = client.post("/v2/game/rounds", json={"count": 1, "empty": True, "guide": True, "max_answers": 6}).json()
+    added = client.post(f"/v2/game/rounds/{free['round_id']}/questions", json={"question_id": QID})
+    assert added.json()["item"]["guide"] == guide
+    assert "guide" not in multi_card()["public"]
 
 
 def test_multi_select_is_served_only_when_asked_for(client):

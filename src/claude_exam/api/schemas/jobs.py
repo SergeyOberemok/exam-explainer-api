@@ -34,6 +34,8 @@ class BackfillStarted(BaseModel):
 # "analogy": the analogy (key-free) and its payoff, the briefing, the game document.
 # "highlights": the keywords (`highlights.py`), then the game document.
 # "case": each question's inputs and outputs (`case.py`), for the question links.
+# "explainer": each question in simple words, after the answer (`explainer.py`), then
+# the game document.
 # "compose": only the game document, from the stored records.
 # "objectives", "story": tag questions with learning objectives, or place them in their
 # chapter's stages; each writes its own collection and needs its catalog first.
@@ -55,6 +57,7 @@ JobMode = Literal[
     "entities",
     "highlights",
     "case",
+    "explainer",
     "compose",
 ]
 # Which step a per-question job error comes from.
@@ -76,6 +79,7 @@ JobStage = Literal[
     "option_flows",
     "highlights",
     "case",
+    "explainer",
     "compose",
 ]
 

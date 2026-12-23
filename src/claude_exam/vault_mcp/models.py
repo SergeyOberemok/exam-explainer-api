@@ -281,6 +281,7 @@ class GraphQuestionOut(BaseModel):
     title: str
     problems: list[str] = Field(default=[], description="Its problem hubs (keys).")
     case: dict = Field(default={}, description="Its inputs and outputs: starts_from, symptom, cause, fixed, leaves_open, if_wrong.")
+    explainer: dict = Field(default={}, description="The question in simple words, {} when not written: fact, tests, options, trap, terms, ignore, rule.")
     links: list[QuestionLinkOut] = Field(default=[], description="Links kept, out first, the path's next question at the top.")
     dropped: list[QuestionLinkOut] = Field(default=[], description="Links ICA proposed and the audit rejected.")
     campaigns: list[CampaignPlaceOut] = []

@@ -6,7 +6,7 @@ import numpy as np
 from rag_fixtures import SUBAGENT, TOKEN, FakeEmbedder, make_vault
 
 from claude_exam.rag import indexer
-from claude_exam.rag.search import average_linkage, groups, resolve, search, similar
+from claude_exam.rag.search import _items, average_linkage, groups, resolve, search, similar
 from claude_exam.rag.store import VaultIndex, where_of
 
 
@@ -115,6 +115,15 @@ def test_similar_compares_the_same_chunks_on_both_sides(env):
         similar(
             index, "Wiki/Synthesis/Subagents start with nothing.md", wrong_only=True
         )
+
+
+def test_a_note_mean_leaves_the_explainer_out():
+    rows = [
+        {"id": "n#case", "note_id": "n", "section_kind": "case", "vector": [1.0, 0.0]},
+        {"id": "n#explainer", "note_id": "n", "section_kind": "explainer", "vector": [0.0, 1.0]},
+    ]
+    assert _items(rows, "note")[0].vector.tolist() == [1.0, 0.0]
+    assert _items(rows[1:], "note")[0].vector.tolist() == [0.0, 1.0]  # asked for alone
 
 
 def test_groups_never_scores_a_single_item(env):

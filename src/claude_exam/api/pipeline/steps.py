@@ -30,6 +30,7 @@ from claude_exam.api.pipeline import (
     compose,
     decompose,
     entities,
+    explainer,
     flow,
     frame,
     highlights,
@@ -43,6 +44,7 @@ from claude_exam.api.pipeline.records import Records
 from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.scenario_catalog import domain_chapter
 from claude_exam.api.schemas.decomposition import DecisionFlow, QuestionDecomposition
+from claude_exam.api.schemas.explainer import QuestionExplainer
 from claude_exam.api.schemas.jobs import JobStage
 
 
@@ -245,6 +247,18 @@ async def _run_highlights(call: StepCall):
     )
 
 
+async def _run_explainer(call: StepCall) -> QuestionExplainer:
+    return await explainer.explainer_and_store(
+        call.llm,
+        call.stores.explainer,
+        call.doc,
+        await call.stores.objectives.get(call.question_id),
+        await call.stores.case.get(call.question_id),
+        call.model_id,
+        call.max_tokens,
+    )
+
+
 async def _run_compose(call: StepCall):
     records = await call.stores.records.load(call.question_id)
     return await compose.compose_and_store(
@@ -255,6 +269,8 @@ async def _run_compose(call: StepCall):
         records.decomposition,
         records.entity_catalog,
         records.entity_links,
+        records.case,
+        records.explainer,
     )
 
 
@@ -457,12 +473,23 @@ _STEPS = (
         ),
     ),
     Step(
+        # The question in simple words (with the key), from its case and misconceptions.
+        # No `needs`: neither step is part of the "full" job, and it refuses to run
+        # without a current case itself.
+        "explainer",
+        "explainer",
+        "input_key",
+        result=lambda r: r.explainer,
+        expected=lambda doc, r: explainer.input_key(doc, r.objectives, r.case),
+        run=_run_explainer,
+    ),
+    Step(
         "compose",
         "game_question",
         "input_key",
         result=lambda r: r.game_question,
         expected=lambda doc, r: compose.input_key(
-            doc, r.objectives, r.story, r.decomposition, r.entity_catalog, r.entity_links
+            doc, r.objectives, r.story, r.decomposition, r.entity_catalog, r.entity_links, r.case, r.explainer
         ),
         run=_run_compose,
     ),

@@ -169,6 +169,9 @@ class Item:
 
 
 def _items(rows: list[dict], level: str) -> list[Item]:
+    """The rows as items to compare. A note's mean leaves its `explainer` chunks out (unless
+    they are all it has here): only some questions have one, and a mean with it would set
+    those apart from the rest."""
     if not rows:
         return []
     matrix = _matrix(rows)
@@ -179,6 +182,7 @@ def _items(rows: list[dict], level: str) -> list[Item]:
         by_note.setdefault(r["note_id"], []).append(i)
     items = []
     for note_id, idx in by_note.items():
+        idx = [i for i in idx if rows[i].get("section_kind") != "explainer"] or idx
         mean = matrix[idx].mean(axis=0)
         mean /= np.linalg.norm(mean) or 1.0
         items.append(Item(note_id, rows[idx[0]], mean))

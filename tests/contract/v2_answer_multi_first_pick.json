@@ -79,6 +79,20 @@
     "edges": []
   },
   "analogy": "",
+  "explainer": {
+    "cause": "",
+    "fact": "",
+    "tests": [],
+    "options": [],
+    "trap": {
+      "index": -1,
+      "shared": "",
+      "difference": ""
+    },
+    "terms": [],
+    "ignore": [],
+    "rule": ""
+  },
   "patterns": [],
   "doors": []
 }

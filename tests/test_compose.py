@@ -115,6 +115,77 @@ async def test_nothing_of_the_key_is_in_what_is_sent_before_answering():
         assert f"SENTINEL-{sentinel}" in key
 
 
+def _explained(q, **changes):
+    """The stored case and explainer of `q` (two answers, B correct)."""
+    now = compose.text_hash(q)
+    case = {"text_hash": now, "cause": "MARKER-CAUSE", "if_wrong": [{"index": 0, "then": "MARKER-THEN"}]}
+    record = {
+        "text_hash": now,
+        "fact": "MARKER-FACT",
+        "tests": ["MARKER-TEST?"],
+        "options": [
+            {"index": 0, "results": [{"passes": False, "result": "MARKER-NO"}]},
+            {"index": 1, "results": [{"passes": True, "result": "MARKER-YES"}]},
+        ],
+        "trap": {"index": 0, "shared": "MARKER-SHARED", "difference": "MARKER-DIFFERENCE"},
+        "terms": [{"term": "MARKER-TERM", "meaning": "MARKER-MEANING"}],
+        "ignore": ["MARKER-IGNORE"],
+        "rule": "MARKER-RULE",
+        "input_key": "k",
+        **changes,
+    }
+    return case, record
+
+
+async def _with_explainer(case_changes=None, **changes):
+    q = in_chapter(section=TAGGABLE)
+    mongo = FakeMongo([q])
+    case, record = _explained(q, **changes)
+    db = mongo.get_default_database()
+    db["question_case"].docs.append({"question_id": str(q["_id"]), **case, **(case_changes or {})})
+    db["question_explainer"].docs.append({"question_id": str(q["_id"]), **record})
+    job = await run_job(mongo, ScriptedIca(decompose=[reply(decomposition_with_plan_mode())]), [q["_id"]], "full")
+    assert (job.failed, job.errors) == (0, [])
+    assert await is_current("compose", stores_of(mongo), q)
+    return db["game_question"].docs[0]
+
+
+async def test_the_explainer_is_in_the_key_and_never_in_what_is_sent_before_answering():
+    doc = await _with_explainer()
+    assert "MARKER" not in json.dumps(doc["public"])
+    told = GameCardKey.model_validate(doc["key"]).explainer
+    assert (told.cause, told.fact, told.rule) == ("MARKER-CAUSE", "MARKER-FACT", "MARKER-RULE")
+    # What a wrong answer leads to comes from the case; a correct one has none.
+    assert [(o.index, o.results[0].passes, o.then) for o in told.options] == [
+        (0, False, "MARKER-THEN"), (1, True, "")
+    ]
+    assert told.trap.index == 0 and told.terms[0].term == "MARKER-TERM" and told.ignore == ["MARKER-IGNORE"]
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"text_hash": "old"},
+        {"case_changes": {"text_hash": "old"}},
+        # The key was corrected since: the table argues for the old answer.
+        {"options": [
+            {"index": 0, "results": [{"passes": True, "result": "Yes"}]},
+            {"index": 1, "results": [{"passes": False, "result": "No"}]},
+        ]},
+        {"options": [{"index": 1, "results": [{"passes": True, "result": "Yes"}]}]},
+        {"tests": ["One?", "Two?"]},
+        {"tests": []},
+        {"trap": {"index": 1, "shared": "s", "difference": "d"}},
+        {"trap": None},
+    ],
+)
+async def test_an_explainer_that_does_not_fit_the_question_is_left_out(changes):
+    doc = await _with_explainer(**changes)
+    # The key is what it was before explainers existed, so its input key is too.
+    assert "explainer" not in doc["key"]
+    assert GameCardKey.model_validate(doc["key"]).explainer.tests == []
+
+
 async def test_a_question_is_composed_only_when_everything_is_there():
     q = in_chapter(section=TAGGABLE)
     assert compose.missing(q, None, None, None) == ["decomposition", "story", "objectives"]
@@ -350,8 +421,9 @@ def _report():
 
 
 async def test_the_job_the_dry_run_and_the_report_draw_the_same_card():
-    # Compose reads the catalog and the question's links; every caller has to pass them,
-    # or a card is called outdated (or composed) with other icons than the job's.
+    # Compose reads the catalog, the question's links, its case and its explainer; every
+    # caller has to pass them, or a card is called outdated (or current) when the job
+    # would say otherwise, or is composed with other icons than the job's.
     from fakes import matches
 
     from claude_exam.api.pipeline.preview import Result, run_dry
@@ -362,14 +434,21 @@ async def test_the_job_the_dry_run_and_the_report_draw_the_same_card():
     await db["entity_catalog"].insert_one({"key": "claude", **CATALOG})
     links = [{"ref": "e2", "name": "Ambiguity", "key": "plan-mode"}]
     await db["question_findings"].insert_one({"question_id": str(q["_id"]), "entities": links})
+    case, explainer = _explained(q)
+    await db["question_case"].insert_one({"question_id": str(q["_id"]), **case})
+    await db["question_explainer"].insert_one({"question_id": str(q["_id"]), **explainer})
     job = await run_job(mongo, ScriptedIca(decompose=[reply(decomposition_with_plan_mode())]), [q["_id"]], "full")
     assert (job.failed, job.errors) == (0, [])
     stored = db["game_question"].docs[0]
+    assert stored["key"]["explainer"]["rule"] == "MARKER-RULE"
     cast = {c["ref"]: c for c in stored["public"]["cast"]}
     assert (cast["e2"]["entity"], cast["e2"]["icon"]) == ("plan-mode", "plan")  # the job read both
 
     records = await Stores.from_db(db).records.load(str(q["_id"]))
-    result = Result.from_records(q, records.decomposition, None, records.entity_catalog, records.entity_links)
+    result = Result.from_records(
+        q, records.decomposition, None, records.entity_catalog, records.entity_links,
+        case=records.case, explainer=records.explainer,
+    )
     steps = [s async for s in run_dry(ScriptedIca(), q, result, records.story, ["compose"], "claude-sonnet-5-5", records.objectives)]
     assert steps[0]["status"] == "ok"
     assert result.game == {k: stored[k] for k in ("public", "key")}
@@ -386,8 +465,8 @@ async def test_the_job_the_dry_run_and_the_report_draw_the_same_card():
 
     report = _report()
     catalog, by_question = report.load_entity_inputs({n: Sync(db[n]) for n in ("entity_catalog", "question_findings")})
-    states = report.stage_states(
-        q, records.objectives, records.story, records.decomposition, stored, catalog, by_question[str(q["_id"])]
-    )
-    assert states["compose"] == "current"
+    given = (q, records.objectives, records.story, records.decomposition, stored, catalog, by_question[str(q["_id"])])
+    told = {"case": records.case, "explainer": records.explainer}
+    assert report.stage_states(*given, **told)["compose"] == "current"
+    assert report.stage_states(*given)["compose"] == "outdated"
     assert report.stage_states(q, records.objectives, records.story, records.decomposition, stored)["compose"] == "outdated"

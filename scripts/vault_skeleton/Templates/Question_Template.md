@@ -37,6 +37,40 @@ tags:
 - **{{letter}}.** {{text}}
 <!-- /options -->
 
+<!-- explainer -->
+> [!tip]- In simple words (shows the answer)
+<!-- explainer_cause -->
+> **What is going on:** {{cause}}
+>
+<!-- /explainer_cause -->
+<!-- explainer_fact -->
+> **What you need to know:** {{fact}}
+>
+<!-- /explainer_fact -->
+> **What to ask of every option:**
+>
+> {{explainer_table}}
+>
+<!-- explainer_wrong -->
+> **If you pick a wrong one:**
+> {{if_wrong}}
+>
+<!-- /explainer_wrong -->
+> **Nearest wrong answer: {{trap_letter}}.** {{trap_shared}} {{trap_difference}}
+>
+<!-- explainer_terms -->
+> **Words to know:**
+> {{terms}}
+>
+<!-- /explainer_terms -->
+<!-- explainer_ignore -->
+> **Does not matter here:**
+> {{ignore}}
+>
+<!-- /explainer_ignore -->
+> **Remember:** {{explainer_rule}}
+
+<!-- /explainer -->
 ### Answer
 > [!success]- Show the answer
 > {{answer}}
@@ -80,6 +114,7 @@ Chapter {{chapter_link}} · stage {{stage}} · objectives {{objectives_inline}}
 <!-- outcomes -->
 > [!{{outcome_kind}}]- {{letter}}. {{label}} ({{impact}})
 <!-- steps -->
+> **What this option claims to do:**
 > ```mermaid
 > {{steps_mermaid}}
 > ```
@@ -91,8 +126,10 @@ Chapter {{chapter_link}} · stage {{stage}} · objectives {{objectives_inline}}
 <!-- /outcomes_section -->
 <!-- playthrough -->
 ### Resolution
+<!-- rule -->
 **Rule:** {{rule}}
 
+<!-- /rule -->
 <!-- analogy -->
 **Analogy:** {{analogy_payoff}}
 

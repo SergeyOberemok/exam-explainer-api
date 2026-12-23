@@ -383,6 +383,13 @@
         "icon": "pattern-partial",
         "summary": "A tempting answer makes the symptom go away but loses a guarantee."
       }
-    ]
+    ],
+    "guide": {
+      "cause": "",
+      "fact": "",
+      "tests": [],
+      "terms": [],
+      "ignore": []
+    }
   }
 }

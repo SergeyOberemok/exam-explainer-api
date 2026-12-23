@@ -98,6 +98,8 @@ async def dry_run(args, llm: InterrogationService, db, doc: dict) -> Result:
         entity_catalog=records.entity_catalog,
         entity_links=records.entity_links,
         contrast=contrast_of(records.problems, records.title),
+        case=records.case,
+        explainer=records.explainer,
     )
     async for step in run_dry(
         llm, doc, result, story, args.stage_list, args.model, objectives_record=records.objectives

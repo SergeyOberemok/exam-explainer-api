@@ -510,9 +510,48 @@ DEVELOPER_DECOMPOSITION = {
 }
 
 
+DEVELOPER_CASE = {
+    "question_id": str(Q5),
+    "text_hash": text_hash(DEVELOPER),
+    "cause": "Accurate and fast name no number, so nobody can say whether a build meets them.",
+    "if_wrong": [
+        {"index": 2, "then": "The model changes and the requirement still cannot fail."},
+        {"index": 3, "then": "Each reviewer approves by their own idea of good."},
+        {"index": 4, "then": "The other layouts break in production, unmeasured."},
+    ],
+}
+DEVELOPER_EXPLAINER = {
+    "question_id": str(Q5),
+    "text_hash": text_hash(DEVELOPER),
+    "fact": "A testable requirement states a measure, a limit and the conditions it is measured under.",
+    "tests": ["Does it set a number the system can miss?", "Does it cover the real workload?"],
+    "options": [
+        {"index": i, "results": [{"passes": a, "result": x}, {"passes": b, "result": y}]}
+        for i, (a, x, b, y) in enumerate([
+            (True, "A minimum score", True, "Labeled examples of it"),
+            (True, "A time at a percentile", True, "Measured at a stated load"),
+            (False, "A model is no limit", False, "Nothing is measured"),
+            (False, "An opinion each time", True, "Reviewers see real output"),
+            (True, "A score on one layout", False, "The rest is left out"),
+        ])
+    ],
+    "trap": {
+        "index": 4,
+        "shared": "Both measure against labeled documents.",
+        "difference": "One layout says nothing about the documents that were left out.",
+    },
+    "terms": [{"term": "percentile", "meaning": "The share of requests that finish within a time."}],
+    "ignore": [],
+    "rule": "Turn each vague word into a measure, a limit and the conditions it holds under.",
+}
+
+
 @pytest.fixture
 def client_developer():
-    composed, lacks = compose.compose(DEVELOPER, DEVELOPER_TAGS, DEVELOPER_STORY, DEVELOPER_DECOMPOSITION)
+    composed, lacks = compose.compose(
+        DEVELOPER, DEVELOPER_TAGS, DEVELOPER_STORY, DEVELOPER_DECOMPOSITION,
+        case=DEVELOPER_CASE, explainer=DEVELOPER_EXPLAINER,
+    )
     assert lacks == []
     cards = [
         {**composed, "_id": ObjectId("65f0000000000000000000f5"), "question_id": str(Q5), "held": False},
@@ -535,6 +574,8 @@ def test_game_v2_developer_responses(client_developer):
     game_round = client.post("/v2/game/rounds", json={"count": 5, **asks, "max_answers": 6}).json()
     assert [c["kind"] for c in game_round["items"]] == ["developer"]
     check("v2_round_developer.json", {**game_round, "round_id": ROUND_ID})
+    guided = client.post("/v2/game/rounds", json={"count": 5, **asks, "max_answers": 6, "guide": True}).json()
+    check("v2_round_guide.json", {**guided, "round_id": ROUND_ID})
     base = f"/v2/game/rounds/{game_round['round_id']}"
     pick = {"question_id": str(Q5)}
     client.post(f"{base}/answers", json={**pick, "answer_index": 0})

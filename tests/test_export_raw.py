@@ -294,3 +294,17 @@ def test_angle_brackets_in_stored_text_survive():
     item = mod.build_export(doc)
     assert item["question"] == "Is a < b > c, given Promise<Response>?"
     assert item["answers"][0]["text"] == "Wrap them in <example> tags"
+
+
+def test_the_explainer_is_exported_by_letter_only_for_the_text_it_was_written_for():
+    mod, doc = script(), question()
+    results = [{"passes": False, "result": "No"}]
+    record = {
+        "text_hash": mod.text_hash(doc), "fact": "", "tests": ["Does it?"], "rule": "When x, do y.",
+        "options": [{"index": 0, "results": results}],
+        "trap": {"index": 2, "shared": "Both.", "difference": "One."}, "terms": [], "ignore": [],
+    }
+    item = mod.build_export(doc, explainer=record)["explainer"]
+    assert item["options"] == [{"answer": "a", "results": results}] and item["trap"]["answer"] == "c"
+    assert "explainer" not in mod.build_export(doc, explainer={**record, "text_hash": "old"})
+    assert "explainer" not in mod.build_export(doc)

@@ -147,7 +147,7 @@ def test_template_renders_without_leftover_placeholders(minimal):
         assert "confused with [[Human review]]" in out
         # Each answer's steps open its strategy callout; an answer without steps has none.
         a = out.index("> [!failure]- a. Confidence gate (failure)\n")
-        assert out[a:].split("\n", 1)[1].startswith('> ```mermaid\n> flowchart TD\n>   n1(["Score"])\n>   n1 --> n2(["Gate"])\n> ```\n>\n> - *action*: Add a score.')
+        assert out[a:].split("\n", 1)[1].startswith('> **What this option claims to do:**\n> ```mermaid\n> flowchart TD\n>   n1(["Score"])\n>   n1 --> n2(["Gate"])\n> ```\n>\n> - *action*: Add a score.')
         assert out.count("```mermaid") == 2  # the map and a's steps; b has none
     assert "oadmap" not in out
 
@@ -428,3 +428,43 @@ def test_entity_pages_list_the_questions_whose_card_draws_them_and_restore_from_
     catalog["entities"].pop()
     (vault / "Wiki" / "entities.json").write_text(json.dumps(catalog), encoding="utf-8")
     assert "STALE  Wiki/Entities/mcp-json.md" in run("build_wiki.py", vault).stdout
+
+
+EXPLAINER = {
+    "fact": "A new session has no memory.",
+    "tests": ["Is the check made without the old context?"],
+    "options": [
+        {"answer": "a", "results": [{"passes": False, "result": "Same session a|b"}]},
+        {"answer": "b", "results": [{"passes": True, "result": "New session"}]},
+    ],
+    "trap": {"answer": "a", "shared": "Both add a check.", "difference": "Only one starts fresh."},
+    "terms": [{"term": "session", "meaning": "One conversation."}],
+    "ignore": [],
+    "rule": "When an agent checks itself, use a fresh one.",
+}
+
+
+def test_a_note_explains_the_question_in_a_folded_callout_when_it_has_an_explainer(vault):
+    q = qlib()
+    tpl = TEMPLATE.read_text(encoding="utf-8")
+    case = {"cause": "The agent reads its own reasons.", "if_wrong": [{"answer": "a", "then": "Refunds still pass."}]}
+    note = q.render_template(tpl, {**record(), "explainer": EXPLAINER, "case": case}, "T", [], None)
+    start = note.index("> [!tip]- In simple words")
+    block = note[start:note.index("### Answer")].rstrip()
+    assert note.index("### Question") < start
+    assert all(line.startswith(">") for line in block.split("\n"))  # one callout, nothing outside the fold
+    assert "**What is going on:** The agent reads its own reasons." in block
+    assert "\n> | a | ❌ Same session a\\|b |\n> | **b** (correct) | ✅ New session |\n" in block
+    assert "> - **a**: Refunds still pass." in block and "> - **session**: One conversation." in block
+    assert "Does not matter here" not in block and "{{" not in note
+
+    assert "In simple words" not in q.render_template(tpl, record(), "T", [], None)
+
+
+def test_an_empty_rule_leaves_no_line():
+    q, tpl = qlib(), TEMPLATE.read_text(encoding="utf-8")
+    assert "**Rule:** Review needs independence." in q.render_template(tpl, record(), "T", [], None)
+    d = record()
+    d["game"]["rule"] = ""
+    note = q.render_template(tpl, d, "T", [], None)
+    assert "**Rule:**" not in note and "### Resolution" in note

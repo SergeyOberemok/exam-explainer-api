@@ -13,6 +13,7 @@ OBJECTIVES = "question_objectives"
 STORY = "question_story"
 DECOMPOSITION = "question_decomposition"
 CASE = "question_case"
+EXPLAINER = "question_explainer"
 QUESTION_LINKS = "question_links"
 CAMPAIGNS = "campaigns"
 # The theme the game shows (one document: company and chapter texts; `themes/`), written

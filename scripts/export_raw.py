@@ -17,7 +17,8 @@ question's links as Wiki/entities.json and Wiki/entity_links.json hold them (whe
 `_relations.json` the curated relations as Wiki/relations.json holds them (when pushed),
 `_question_links.json` the links between questions with their reason, line and audit (and
 those the audit dropped) and `_campaigns.json` the campaigns the game plays (when there are
-any). A question with a case (`pipeline/case.py`, its inputs and outputs) carries it as `case`.
+any). A question with a case (`pipeline/case.py`, its inputs and outputs) carries it as `case`,
+one explained in simple words (`pipeline/explainer.py`) carries that as `explainer`.
 `game.cast` and `game.actions` are the card's cast and actions with the catalog entity each
 was drawn as (`entity_catalog.py`): what `link_entities.py` and the search index's
 `entity` rows read. Read-only on the database; a file is rewritten only when its content changed,
@@ -378,11 +379,13 @@ def build_export(
     problems: list[dict] = (),
     decomposition: dict | None = None,
     case: dict | None = None,
+    explainer: dict | None = None,
 ) -> dict:
     """One question as the plain dict written to its file: strings and lists only.
     `findings` is its `question_findings` record, `problems` the problems listing it,
     `decomposition` its decomposition record (the cast's descriptions), `case` its case
-    record (left out, key and all, without one written for this text)."""
+    record and `explainer` its explainer record (each left out, key and all, without one
+    written for this text)."""
     prompt = doc.get("prompt") or {}
     answers = prompt.get("answers") or []
     feedbacks = prompt.get("feedbacks") or []
@@ -418,6 +421,10 @@ def build_export(
         "tags": list((findings or {}).get("tags") or []),
         "problems": [{"key": p["key"], "title": p.get("title", "")} for p in problems],
         **({"case": link_records.case_of(case)} if case and case.get("text_hash") == text_hash(doc) else {}),
+        **(
+            {"explainer": link_records.explainer_of(explainer)}
+            if explainer and explainer.get("text_hash") == text_hash(doc) else {}
+        ),
     }
 
 
@@ -452,6 +459,7 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
         for r in db[collections.DECOMPOSITION].find({}, {"question_id": 1, "text_hash": 1, "semantic.entities": 1})
     }
     cases = {r["question_id"]: r for r in db[collections.CASE].find()}
+    explainers = {r["question_id"]: r for r in db[collections.EXPLAINER].find()}
     current: set[str] = set()  # the questions exported with their case
     colours = {
         d["key"]: d["colour"] for d in db[collections.PROBLEM_COLOURS].find()
@@ -474,7 +482,7 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
         item = build_export(
             doc, objectives.get(qid), stories.get(qid), games.get(qid),
             findings.get(qid), by_question.get(qid, []), decompositions.get(qid),
-            cases.get(qid),
+            cases.get(qid), explainers.get(qid),
         )
         if "case" in item:
             current.add(qid)

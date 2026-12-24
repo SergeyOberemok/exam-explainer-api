@@ -43,7 +43,7 @@ def version_fault(text: str) -> str:
     version-sensitive setting works or fails without naming the models it holds for."""
     if _QUALIFIED.search(text):
         return ""
-    if _RETIRED.search(text) or _SENSITIVE.search(text) and _CLAIM.search(text):
+    if _RETIRED.search(text) or (_SENSITIVE.search(text) and _CLAIM.search(text)):
         return (
             "code: says how a setting that differs between model generations behaves "
             "without naming the models it holds for"

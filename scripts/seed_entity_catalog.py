@@ -16,7 +16,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import qlib  # noqa: E402
+import qlib
 
 
 def main(argv: list[str] | None = None) -> int:

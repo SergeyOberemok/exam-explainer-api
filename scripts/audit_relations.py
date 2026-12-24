@@ -45,8 +45,8 @@ from claude_exam.knowledge import relations as kr
 from claude_exam.knowledge import vault as kv
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import propose_relations as pr  # noqa: E402
-import qlib  # noqa: E402
+import propose_relations as pr
+import qlib
 
 GROUNDING_SYSTEM = (
     "You check a study wiki for a Claude certification exam (Claude Code, the Claude API, "

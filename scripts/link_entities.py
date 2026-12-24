@@ -46,7 +46,7 @@ from claude_exam.api.entity_catalog import catalog_of
 from claude_exam.api.text import normalize
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import qlib  # noqa: E402
+import qlib
 
 KINDS = (("entity", "cast"), ("action", "actions"))
 

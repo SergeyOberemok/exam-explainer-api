@@ -1,5 +1,4 @@
 from bson import ObjectId
-from fakes import FakeCollection as BaseFake
 from fastapi.testclient import TestClient
 
 from claude_exam.api.dependencies import (
@@ -8,6 +7,7 @@ from claude_exam.api.dependencies import (
 )
 from claude_exam.api.main import app
 from claude_exam.api.questions.search import build_filter, plain_terms, to_hit
+from fakes import FakeCollection as BaseFake
 
 
 def doc(**kw):

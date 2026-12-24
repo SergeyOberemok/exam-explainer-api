@@ -2,6 +2,18 @@
 decomposition, the flow and the beat, and the semantic parts."""
 
 import pytest
+
+from claude_exam.api.errors import ApiError
+from claude_exam.api.pipeline import batch
+from claude_exam.api.pipeline.beat import beat_and_store, beat_errors, beat_item
+from claude_exam.api.pipeline.decompose import decomposition_errors
+from claude_exam.api.pipeline.flow import flow_errors
+from claude_exam.api.pipeline.keys import is_current
+from claude_exam.api.pipeline.leaks import AnswerOnly, answer_only, leak, leak_errors
+from claude_exam.api.pipeline.question_view import key_free
+from claude_exam.api.pipeline.records import Records, StoryRepository
+from claude_exam.api.scenario_catalog import text_hash
+from claude_exam.api.schemas.decomposition import QuestionDecomposition
 from test_jobs import (
     FakeMongo,
     ScriptedIca,
@@ -12,19 +24,6 @@ from test_jobs import (
     reply,
     run_job,
 )
-
-from claude_exam.api.errors import ApiError
-from claude_exam.api.pipeline import batch
-from claude_exam.api.pipeline.beat import beat_and_store, beat_errors, beat_item
-from claude_exam.api.pipeline.decompose import decomposition_errors
-from claude_exam.api.pipeline.flow import flow_errors
-from claude_exam.api.pipeline.keys import is_current
-from claude_exam.api.pipeline.records import Records
-from claude_exam.api.pipeline.leaks import AnswerOnly, answer_only, leak, leak_errors
-from claude_exam.api.pipeline.question_view import key_free
-from claude_exam.api.pipeline.records import StoryRepository
-from claude_exam.api.scenario_catalog import text_hash
-from claude_exam.api.schemas.decomposition import QuestionDecomposition
 
 pytestmark = pytest.mark.anyio
 MODEL = "claude-sonnet-5-5"

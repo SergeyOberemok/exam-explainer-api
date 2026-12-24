@@ -4,10 +4,7 @@ a proposal or a cycle never reorders anything, and hand-placed (seed) questions 
 their place."""
 
 from bson import ObjectId
-from fakes import FakeCollection, FakeRounds
 from fastapi.testclient import TestClient
-from test_contract import MULTI
-from test_game_multi import multi_card
 
 from claude_exam.api.dependencies import (
     get_async_collection,
@@ -19,6 +16,9 @@ from claude_exam.api.game.card_repository import story_order
 from claude_exam.api.main import app
 from claude_exam.api.pipeline.story import ICA_ORDER
 from claude_exam.knowledge.tiers import objective_tiers, tier_of
+from fakes import FakeCollection, FakeRounds
+from test_contract import MULTI
+from test_game_multi import multi_card
 
 
 def edge(source: str, target: str, status: str = "reviewed") -> dict:

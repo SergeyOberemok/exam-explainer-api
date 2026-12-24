@@ -39,12 +39,13 @@ from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
 from claude_exam.api.scenario_catalog import text_hash
-from claude_exam.knowledge import campaign as cp, theme_draft as td
+from claude_exam.knowledge import campaign as cp
+from claude_exam.knowledge import theme_draft as td
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from draft_campaign import write_texts  # noqa: E402
-from link_questions import load_questions  # noqa: E402
-from load_campaign import campaign_files  # noqa: E402
+from draft_campaign import write_texts
+from link_questions import load_questions
+from load_campaign import campaign_files
 
 
 async def section_of(db, campaign: dict) -> tuple[list[dict], list, dict[str, str]]:

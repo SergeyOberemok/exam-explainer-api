@@ -6,16 +6,6 @@ were."""
 
 import copy
 
-from test_contract import MULTI
-from test_jobs import (
-    TAGGABLE,
-    decomposition_reply,
-    flow_reply,
-    in_chapter,
-    playout_reply,
-    resolution_reply,
-)
-
 from claude_exam.api.pipeline import playout, resolve
 from claude_exam.api.pipeline.leaks import points_at_correct
 from claude_exam.api.schemas.decomposition import (
@@ -24,6 +14,15 @@ from claude_exam.api.schemas.decomposition import (
     Playout,
     QuestionDecomposition,
     Resolution,
+)
+from test_contract import MULTI
+from test_jobs import (
+    TAGGABLE,
+    decomposition_reply,
+    flow_reply,
+    in_chapter,
+    playout_reply,
+    resolution_reply,
 )
 
 PLACE = {"scenario": "support", "stage": "build"}

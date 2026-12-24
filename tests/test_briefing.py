@@ -3,17 +3,6 @@ built in code from the decomposition, as its own step (stored, cleared, composed
 run and backfilled without a model call)."""
 
 import pytest
-from test_jobs import (
-    TAGGABLE,
-    FakeMongo,
-    ScriptedIca,
-    _fact,
-    client_for,
-    decomposition_reply,
-    in_chapter,
-    question,
-    run_job,
-)
 
 from claude_exam.api.pipeline import batch, briefing
 from claude_exam.api.pipeline.briefing import (
@@ -32,6 +21,17 @@ from claude_exam.api.pipeline.stages import STAGES, is_current
 from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.schemas.decomposition import QuestionDecomposition
 from claude_exam.api.schemas.game import GameCard
+from test_jobs import (
+    TAGGABLE,
+    FakeMongo,
+    ScriptedIca,
+    _fact,
+    client_for,
+    decomposition_reply,
+    in_chapter,
+    question,
+    run_job,
+)
 
 pytestmark = pytest.mark.anyio
 MODEL = "claude-sonnet-5-5"
@@ -502,7 +502,10 @@ async def test_a_full_job_stores_the_briefing_and_composes_it():
 async def test_a_new_decomposition_clears_the_briefing_and_compose_needs_it():
     q, mongo, _ = await done()
     client = client_for(mongo, ScriptedIca())
-    record = lambda: mongo.get_default_database()["question_decomposition"].docs[0]
+
+    def record():
+        return mongo.get_default_database()["question_decomposition"].docs[0]
+
     assert client.post(f"/examination/{q['_id']}/decompose").status_code == 200
     assert record()["parts"] == [] and record()["briefing_input_key"] is None
     assert "briefing" in missing(q, None, None, record())

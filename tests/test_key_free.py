@@ -8,8 +8,6 @@ resolution, the analogy's payoff) do get them."""
 
 from dataclasses import fields
 
-from test_jobs import decomposition_reply, flow_reply
-
 from claude_exam.api.pipeline import (
     analogy,
     analogy_payoff,
@@ -28,6 +26,7 @@ from claude_exam.api.schemas.decomposition import (
     DecisionFlow,
     QuestionDecomposition,
 )
+from test_jobs import decomposition_reply, flow_reply
 
 FEEDBACK = "SENTINEL-FEEDBACK"
 EXPLANATION = "SENTINEL-EXPLANATION"

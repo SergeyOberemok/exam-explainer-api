@@ -7,16 +7,16 @@ from pathlib import Path
 
 import pytest
 
-from fakes import FakeCollection
-from test_campaign_rounds import answer, start, story  # noqa: F401  (fixture)
-from test_game_v2 import many, no_backoff  # noqa: F401  (fixtures)
-from test_question_links import edge, question
-
 from claude_exam.api import collections, themes
 from claude_exam.api.dependencies import get_async_campaigns_collection, get_async_game_theme_collection
 from claude_exam.api.main import app
 from claude_exam.api.scenario_catalog import BY_KEY, COMPANY, COMPANY_INTRO, SKIN, text_hash
-from claude_exam.knowledge import campaign as cp, theme_draft as td
+from claude_exam.knowledge import campaign as cp
+from claude_exam.knowledge import theme_draft as td
+from fakes import FakeCollection
+from test_campaign_rounds import answer, start, story  # noqa: F401  (fixture)
+from test_game_v2 import many, no_backoff  # noqa: F401  (fixtures)
+from test_question_links import edge, question
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -85,7 +85,7 @@ def test_every_theme_file_reads_and_the_built_in_one_is_complete():
     for key in themes.theme_keys():
         assert themes.load_theme(key).key == key
     assert lc.faults(themes.load_theme(), files()) == []
-    assert (COMPANY, COMPANY_INTRO) == (themes.load_theme().company, themes.load_theme().intro)
+    assert (themes.load_theme().company, themes.load_theme().intro) == (COMPANY, COMPANY_INTRO)
     assert list(SKIN) == list(BY_KEY)
 
 

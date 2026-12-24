@@ -4,6 +4,13 @@ strategy must not hand over the right one), how it is stored, cleared and compos
 import json
 
 import pytest
+
+from claude_exam.api.errors import ApiError
+from claude_exam.api.pipeline import batch, playout
+from claude_exam.api.pipeline.stages import is_current
+from claude_exam.api.pipeline.stores import Stores
+from claude_exam.api.schemas.decomposition import QuestionDecomposition
+from claude_exam.api.schemas.game import GameCardKey
 from test_jobs import (
     TAGGABLE,
     FakeMongo,
@@ -16,13 +23,6 @@ from test_jobs import (
     reply,
     run_job,
 )
-
-from claude_exam.api.errors import ApiError
-from claude_exam.api.pipeline import batch, playout
-from claude_exam.api.pipeline.stages import is_current
-from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas.decomposition import QuestionDecomposition
-from claude_exam.api.schemas.game import GameCardKey
 
 pytestmark = pytest.mark.anyio
 

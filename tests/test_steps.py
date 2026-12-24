@@ -48,7 +48,7 @@ def test_the_job_and_the_keys_read_the_table():
 
 
 def test_optional_and_dry_steps_are_known_and_in_job_order():
-    assert OPTIONAL_STAGES <= set(STEPS) and "compose" not in OPTIONAL_STAGES
+    assert set(STEPS) >= OPTIONAL_STAGES and "compose" not in OPTIONAL_STAGES
     full = STAGES["full"]
     assert [full.index(s) for s in DRY_STAGES] == sorted(full.index(s) for s in DRY_STAGES)
 

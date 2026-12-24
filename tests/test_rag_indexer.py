@@ -2,10 +2,9 @@ import pytest
 
 pytest.importorskip("lancedb")
 
-from rag_fixtures import SUBAGENT, TOKEN, FakeEmbedder, make_vault, question_note
-
 from claude_exam.rag import chunking, indexer
 from claude_exam.rag.store import VaultIndex
+from rag_fixtures import SUBAGENT, TOKEN, FakeEmbedder, make_vault, question_note
 
 QDIR = "Questions/Agents and Workflows/"
 QPATH = QDIR + SUBAGENT["title"] + ".md"

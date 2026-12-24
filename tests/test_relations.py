@@ -4,12 +4,12 @@ push, the vault file (`qlib.load_relations`), the wiki lines and the graph's edg
 import json
 
 import pytest
-from test_findings import A, B, C, Db, iteration, qlib
 
 from claude_exam.api.findings import rules
 from claude_exam.api.findings.errors import FindingInvalid
 from claude_exam.api.schemas.findings import KnowledgeRelations
 from claude_exam.knowledge import graph as kg
+from test_findings import A, B, C, Db, iteration, qlib
 
 pytestmark = pytest.mark.anyio
 

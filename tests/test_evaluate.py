@@ -6,13 +6,12 @@ from pathlib import Path
 
 import pytest
 from bson import ObjectId
-from test_decompose import review_question
-from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, client_for, in_chapter, question
 
 from claude_exam.api.llm.errors import LlmBadReply
 from claude_exam.api.pipeline import batch
 from claude_exam.api.scenario_catalog import text_hash
-
+from test_decompose import review_question
+from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, client_for, in_chapter, question
 
 STATIC = Path(__file__).parent.parent / "src" / "claude_exam" / "api" / "static" / "evaluate"
 

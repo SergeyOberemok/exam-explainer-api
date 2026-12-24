@@ -14,8 +14,8 @@ import httpx
 from claude_exam.api.llm.errors import (
     LlmNotFound,
     LlmRateLimited,
-    LlmTimeout,
     LlmRejected,
+    LlmTimeout,
     LlmUnavailable,
 )
 from claude_exam.api.llm.types import ChatReply

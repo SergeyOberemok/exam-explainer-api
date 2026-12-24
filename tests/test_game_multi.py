@@ -7,9 +7,7 @@ import asyncio
 
 import pytest
 from bson import ObjectId
-from fakes import FakeCollection, FakeRounds
 from fastapi.testclient import TestClient
-from test_contract import EXAM, MULTI, MULTI_DECOMPOSITION, MULTI_STORY, MULTI_TAGS, Q4, v2_cards
 
 from claude_exam.api.dependencies import (
     get_async_collection,
@@ -23,6 +21,8 @@ from claude_exam.api.game.domain import STREAK_FOR_CHARGE, context_phrases, is_p
 from claude_exam.api.game.repository import RoundRepository
 from claude_exam.api.main import app
 from claude_exam.api.pipeline import compose
+from fakes import FakeCollection, FakeRounds
+from test_contract import EXAM, MULTI, MULTI_DECOMPOSITION, MULTI_STORY, MULTI_TAGS, Q4, v2_cards
 
 QID = str(Q4)
 # What only the key may tell before the scoring pick.

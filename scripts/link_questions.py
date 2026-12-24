@@ -55,7 +55,7 @@ from claude_exam.rag.embed import OllamaEmbedder
 from claude_exam.rag.settings import get_rag_settings
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from write_cases import section_ids  # noqa: E402
+from write_cases import section_ids
 
 AUDIT_VERSION = "1"
 

@@ -53,12 +53,12 @@ from claude_exam.api.findings.repository import (
 )
 from claude_exam.api.game.domain import chapter_of, correct_indices, usable_story
 from claude_exam.api.kinds import kind_of
-from claude_exam.api.objective_catalog import BY_KEY as OBJECTIVE_BY_KEY, OBJECTIVES
+from claude_exam.api.objective_catalog import BY_KEY as OBJECTIVE_BY_KEY
+from claude_exam.api.objective_catalog import OBJECTIVES
 from claude_exam.api.pipeline.flow import mermaid
 from claude_exam.api.problem_palette import hex_of
-from claude_exam.api.schemas.findings import MAP_ROOT
+from claude_exam.api.scenario_catalog import BY_KEY as SCENARIO_BY_KEY
 from claude_exam.api.scenario_catalog import (
-    BY_KEY as SCENARIO_BY_KEY,
     COMPANY,
     COMPANY_INTRO,
     SCENARIOS,
@@ -66,13 +66,14 @@ from claude_exam.api.scenario_catalog import (
     split_scenario,
     text_hash,
 )
+from claude_exam.api.schemas.findings import MAP_ROOT
 from claude_exam.api.schemas.game import GameFlow
 from claude_exam.knowledge import link_records
 from claude_exam.knowledge.campaign import with_texts
 from claude_exam.section_map import folder_for_section
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import qlib  # noqa: E402
+import qlib
 
 # The catalogs, next to the questions; names starting with "_" are not questions.
 CATALOG_FILE = "_catalog.json"

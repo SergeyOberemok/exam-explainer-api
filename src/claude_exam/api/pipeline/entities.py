@@ -29,7 +29,6 @@ from claude_exam.api.pipeline.errors import MissingInput
 from claude_exam.api.pipeline.question_view import KeyFreeQuestion, key_free
 from claude_exam.api.pipeline.records import DecompositionRepository
 from claude_exam.api.pipeline.step_key import step_key
-from claude_exam.api.text import normalize
 from claude_exam.api.schemas.decomposition import (
     AnswerEntities,
     DecompositionRecord,
@@ -38,6 +37,7 @@ from claude_exam.api.schemas.decomposition import (
     QuestionIcons,
     VisualEntity,
 )
+from claude_exam.api.text import normalize
 
 logger = logging.getLogger(__name__)
 

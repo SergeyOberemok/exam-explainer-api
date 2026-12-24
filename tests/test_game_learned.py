@@ -5,12 +5,7 @@ player's reset brings them back. Four served copies of the composed four-answer 
 
 import pytest
 from bson import ObjectId
-from fakes import FakeCollection, FakeRounds, FakeStore
 from fastapi.testclient import TestClient
-from test_game_v2 import _bank, clones
-from test_game_multi import QID as MULTI_QID
-from test_game_multi import multi_card
-from test_contract import MULTI
 
 from claude_exam.api.dependencies import (
     get_async_collection,
@@ -20,6 +15,11 @@ from claude_exam.api.dependencies import (
     get_async_rounds_collection,
 )
 from claude_exam.api.main import app
+from fakes import FakeCollection, FakeRounds, FakeStore
+from test_contract import MULTI
+from test_game_multi import QID as MULTI_QID
+from test_game_multi import multi_card
+from test_game_v2 import _bank, clones
 
 PLAYER = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
 OTHER = "ffffffffffffffffffffffffffffffff"

@@ -9,6 +9,11 @@ import sys
 from pathlib import Path
 
 import pytest
+
+from claude_exam.api.pipeline import batch, highlights
+from claude_exam.api.pipeline.stages import is_current
+from claude_exam.api.pipeline.stores import Stores
+from claude_exam.api.schemas.game import GameCard, GameCardKey
 from test_jobs import (
     TAGGABLE,
     FakeMongo,
@@ -18,11 +23,6 @@ from test_jobs import (
     reply,
     run_job,
 )
-
-from claude_exam.api.pipeline import batch, highlights
-from claude_exam.api.pipeline.stages import is_current
-from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas.game import GameCard, GameCardKey
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 

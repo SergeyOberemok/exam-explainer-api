@@ -42,16 +42,15 @@ from claude_exam.api.pipeline.background import background_warnings
 from claude_exam.api.pipeline.background_check import check_warnings
 from claude_exam.api.pipeline.briefing import briefing_warnings, read_analogy, read_background
 from claude_exam.api.pipeline.flow import leak_warning
-from claude_exam.api.pipeline.records import Records
-from claude_exam.api.pipeline.option_flows import option_flows_warnings
 from claude_exam.api.pipeline.highlights import (
-    contrast_of,
     highlights_warnings,
     read_highlights,
     texts_of,
 )
+from claude_exam.api.pipeline.option_flows import option_flows_warnings
 from claude_exam.api.pipeline.playout import playout_warnings
 from claude_exam.api.pipeline.question_view import key_free
+from claude_exam.api.pipeline.records import Records
 from claude_exam.api.pipeline.stages import STAGES, stages_of
 from claude_exam.api.scenario_catalog import unknown_paragraph
 from claude_exam.api.schemas.decomposition import BackgroundCheck, DecisionFlow, OptionFlows, Playout

@@ -9,14 +9,6 @@ import json
 
 import pytest
 from bson import ObjectId
-from test_jobs import (
-    MODEL,
-    TAGGABLE,
-    FakeMongo,
-    ScriptedIca,
-    in_chapter,
-    question,
-)
 
 from claude_exam.api.clock import utc_now
 from claude_exam.api.game.domain import difficulty_of
@@ -36,6 +28,14 @@ from claude_exam.api.questions.errors import InvalidImport
 from claude_exam.api.questions.ingest_service import IngestService
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.questions.service import QuestionService
+from test_jobs import (
+    MODEL,
+    TAGGABLE,
+    FakeMongo,
+    ScriptedIca,
+    in_chapter,
+    question,
+)
 
 pytestmark = pytest.mark.anyio
 

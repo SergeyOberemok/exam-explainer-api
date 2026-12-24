@@ -36,7 +36,7 @@ from claude_exam.knowledge import relations as kr
 from claude_exam.knowledge import vault as kv
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import qlib  # noqa: E402
+import qlib
 
 SYSTEM = (
     "You order the learning objectives of a Claude certification exam (Claude Code, the "

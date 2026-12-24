@@ -6,21 +6,13 @@ over the job fakes, then served from the in-memory collections of `fakes.py`."""
 import asyncio
 import copy
 import json
+from datetime import UTC
 
 import pytest
 from bson import ObjectId
-from fakes import FakeCollection, FakeRounds, run_job
 from fastapi.testclient import TestClient
-from test_jobs import (
-    MODEL,
-    TAGGABLE,
-    FakeMongo,
-    ScriptedIca,
-    in_chapter,
-    objectives_reply,
-    reply,
-)
 
+from claude_exam.api import pattern_catalog as pc
 from claude_exam.api.dependencies import (
     get_async_capability_map_collection,
     get_async_collection,
@@ -31,8 +23,17 @@ from claude_exam.api.dependencies import (
     get_async_rounds_collection,
 )
 from claude_exam.api.main import app
-from claude_exam.api import pattern_catalog as pc
 from claude_exam.api.pipeline import batch
+from fakes import FakeCollection, FakeRounds, run_job
+from test_jobs import (
+    MODEL,
+    TAGGABLE,
+    FakeMongo,
+    ScriptedIca,
+    in_chapter,
+    objectives_reply,
+    reply,
+)
 
 FOUR = ["acceptEdits mode", "plan mode", "auto mode", "bypass mode"]
 
@@ -435,12 +436,12 @@ def test_a_replayed_batch_leaves_out_a_held_question(many):
 
 
 def test_playing_and_reading_back_restart_the_expiry(many, monkeypatch):
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
     from claude_exam.api.game import repository
 
     ids, client, rounds = many
-    clock = [datetime(2026, 1, 1, tzinfo=timezone.utc)]
+    clock = [datetime(2026, 1, 1, tzinfo=UTC)]
     monkeypatch.setattr(repository, "utc_now", lambda: clock[0])
     base, in_round = _play(client, 2)
     stored = next(iter(rounds.docs.values()))
@@ -457,7 +458,7 @@ def test_playing_and_reading_back_restart_the_expiry(many, monkeypatch):
     last = next(i for i in ids if i not in next(iter(rounds.docs.values()))["question_ids"])
     step(lambda: client.post(f"{base}/questions", json={"question_id": last}))
     step(lambda: client.get(base))
-    assert next(iter(rounds.docs.values()))["created_at"] == datetime(2026, 1, 1, tzinfo=timezone.utc)
+    assert next(iter(rounds.docs.values()))["created_at"] == datetime(2026, 1, 1, tzinfo=UTC)
 
 
 @pytest.mark.parametrize("code", [None, "IndexNotFound", "NamespaceNotFound"])

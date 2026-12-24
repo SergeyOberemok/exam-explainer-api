@@ -67,7 +67,7 @@ from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.schemas.findings import PushReport, VaultIteration
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import qlib  # noqa: E402
+import qlib
 
 
 def hub_rel(name: str) -> str:

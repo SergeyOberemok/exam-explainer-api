@@ -14,11 +14,11 @@ from claude_exam.api.findings.repository import (
 from claude_exam.api.pipeline.errors import MissingInput
 from claude_exam.api.pipeline.records import (
     CaseRepository,
-    ExplainerRepository,
-    Records,
     DecompositionRepository,
+    ExplainerRepository,
     GameQuestionRepository,
     ObjectivesRepository,
+    Records,
     StoryRepository,
 )
 from claude_exam.api.schemas.decomposition import DecompositionRecord

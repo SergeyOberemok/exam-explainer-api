@@ -16,7 +16,6 @@ from claude_exam.api.pipeline.records import Records
 from claude_exam.api.pipeline.steps import STEPS, step
 from claude_exam.api.schemas.jobs import JobStage
 
-
 State = Literal["current", "outdated", "missing"]
 
 # Where each step's key is stored: the record (a `Records` field) and the field path.
@@ -54,7 +53,7 @@ def is_current(stage: JobStage, doc: dict, records: Records) -> bool:
     the frame of a seed record with a beat."""
     seed = (records.story or {}).get("origin") == "seed"
     seed_beat = seed and bool((records.story or {}).get("beat"))
-    if stage == "story" and seed or stage in ("beat", "frame") and seed_beat:
+    if (stage == "story" and seed) or (stage in ("beat", "frame") and seed_beat):
         return True
     stored = stored_key(stage, records)
     return stored is not None and stored == expected_key(stage, doc, records)

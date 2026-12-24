@@ -4,6 +4,12 @@ backfill without a model call. They carry no icons: shown, they take the icons c
 draws (`entity_catalog.py`)."""
 
 import pytest
+
+from claude_exam.api.pipeline import batch, entities
+from claude_exam.api.pipeline.hold import OPTIONAL_STAGES
+from claude_exam.api.pipeline.preview import DRY_STAGES, Result, run_dry
+from claude_exam.api.pipeline.stages import STAGES, is_current
+from claude_exam.api.pipeline.stores import Stores
 from test_jobs import (
     TAGGABLE,
     FakeMongo,
@@ -13,12 +19,6 @@ from test_jobs import (
     question,
     run_job,
 )
-
-from claude_exam.api.pipeline import batch, entities
-from claude_exam.api.pipeline.hold import OPTIONAL_STAGES
-from claude_exam.api.pipeline.preview import DRY_STAGES, Result, run_dry
-from claude_exam.api.pipeline.stages import STAGES, is_current
-from claude_exam.api.pipeline.stores import Stores
 
 pytestmark = pytest.mark.anyio
 MODEL = "claude-sonnet-5-5"

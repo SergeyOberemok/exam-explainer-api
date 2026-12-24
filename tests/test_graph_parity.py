@@ -9,12 +9,12 @@ from collections import Counter
 
 import pytest
 from bson import ObjectId
-from test_export_raw import ROOT, FakeDb, question
-from test_export_raw import script as export_script
 
 from claude_exam.api.scenario_catalog import STAGE_KEYS, text_hash
 from claude_exam.knowledge import graph as kg
 from claude_exam.knowledge import vault as kv
+from test_export_raw import ROOT, FakeDb, question
+from test_export_raw import script as export_script
 
 
 def report_script():

@@ -59,7 +59,7 @@ import sys
 from urllib.parse import quote
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I removes it
-import qlib  # noqa: E402
+import qlib
 
 DIFFICULTY = {1: "Easy", 2: "Medium", 3: "Hard"}
 # How a relation reads from each end: (from the source, from the target).
@@ -407,12 +407,11 @@ class Wiki:
         for c in self.campaigns:
             order = [(a, i) for a in c["acts"] for i in a["question_ids"] if i in self.by_id]
             at = {i: n for n, (_, i) in enumerate(order, 1)}
-            name = lambda i: (
-                f"{at[i]}. {self.q(self.by_id[i])}"
-                if i in at
-                # noqa: E731
-                else (self.q(self.by_id[i]) if i in self.by_id else f"`{i}`")
-            )
+
+            def name(i, at=at):
+                link = self.q(self.by_id[i]) if i in self.by_id else f"`{i}`"
+                return f"{at[i]}. {link}" if i in at else link
+
             lines = [
                 f"**Goal:** {qlib.md(c['goal'])}",
                 "",

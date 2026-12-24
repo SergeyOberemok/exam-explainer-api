@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 from bson import ObjectId
-from test_entities import FakeIca, reply
 
 from claude_exam.api.errors import ApiError
 from claude_exam.api.pipeline.story import (
@@ -27,6 +26,7 @@ from claude_exam.api.scenario_catalog import (
     stem_of,
     text_hash,
 )
+from test_entities import FakeIca, reply
 
 pytestmark = pytest.mark.anyio
 ROOT = Path(__file__).resolve().parents[1]
@@ -256,10 +256,9 @@ def test_seed_updates_order_items_inside_a_stage_and_report_problems():
 
 
 def _stores(docs, stories=()):
-    from fakes import FakeStore
-
     from claude_exam.api import collections
     from claude_exam.api.pipeline.stores import Stores
+    from fakes import FakeStore
 
     db = {
         collections.EXAMINATION: FakeStore(docs),

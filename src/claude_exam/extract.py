@@ -78,7 +78,7 @@ def build_record(result: dict) -> dict:
 
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
-        print(f"usage: python -m claude_exam.extract <path-to-practice-json>", file=sys.stderr)
+        print("usage: python -m claude_exam.extract <path-to-practice-json>", file=sys.stderr)
         return 2
 
     input_path = Path(argv[1])

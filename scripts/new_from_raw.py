@@ -18,7 +18,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I removes it
-import qlib  # noqa: E402
+import qlib
 
 # Wiki pages (chapters, objectives) are linked by basename too, so a question may not
 # take one of their names; build_wiki.py checks the other direction.

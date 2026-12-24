@@ -9,7 +9,6 @@ import pytest
 pytest.importorskip("lancedb")
 
 import numpy as np
-from rag_fixtures import SUBAGENT, TOKEN, FakeEmbedder, make_vault
 
 from claude_exam.rag import indexer
 from claude_exam.rag.distances import (
@@ -21,6 +20,7 @@ from claude_exam.rag.distances import (
     resolve_ref,
 )
 from claude_exam.rag.store import VaultIndex
+from rag_fixtures import SUBAGENT, TOKEN, FakeEmbedder, make_vault
 
 ROOT = Path(__file__).resolve().parents[1]
 

@@ -3,20 +3,6 @@ game text, the entities derived from a decomposition, structured outputs with th
 fallback, and the jobs and routes over them."""
 
 import pytest
-from fakes import OverIca
-from test_jobs import (
-    FakeMongo,
-    ScriptedIca,
-    _edge,
-    _node,
-    client_for,
-    decomposition_reply,
-    flow_reply,
-    question,
-    reply,
-    resolution_reply,
-    run_job,
-)
 
 from claude_exam.api.errors import ApiError
 from claude_exam.api.llm import ask
@@ -48,6 +34,20 @@ from claude_exam.api.schemas.decomposition import (
     QuestionDecomposition,
 )
 from claude_exam.api.text import normalize
+from fakes import OverIca
+from test_jobs import (
+    FakeMongo,
+    ScriptedIca,
+    _edge,
+    _node,
+    client_for,
+    decomposition_reply,
+    flow_reply,
+    question,
+    reply,
+    resolution_reply,
+    run_job,
+)
 
 pytestmark = pytest.mark.anyio
 MODEL = "claude-sonnet-5-5"

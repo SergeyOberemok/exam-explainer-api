@@ -37,7 +37,7 @@ from claude_exam.api.scenario_catalog import COMPANY, COMPANY_INTRO, SCENARIOS
 from claude_exam.knowledge import graph as kg
 
 sys.path.insert(0, __file__.rsplit("scripts", 1)[0] + "scripts")
-import graph_report  # noqa: E402  (the loader of the graph's records)
+import graph_report
 
 # Domains merged into chapters (graph_report 2026-12-20: Leiden at resolution 1.5 on the
 # domain graph, with Tool use (36 questions) joined to agents and context, and the

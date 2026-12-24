@@ -4,14 +4,13 @@ import copy
 
 import pytest
 
-from test_jobs import FakeMongo, Coll  # noqa: F401  (the shared in-memory database)
-
 from claude_exam.api.llm.types import ChatReply
 from claude_exam.api.pipeline import case
 from claude_exam.api.pipeline.errors import NotProcessable
 from claude_exam.api.pipeline.stages import STAGES, is_current
 from claude_exam.api.pipeline.steps import STEPS, StepCall
 from claude_exam.api.pipeline.stores import Stores
+from test_jobs import Coll, FakeMongo  # noqa: F401  (the shared in-memory database)
 
 DOC = {
     "_id": "6b1e884307f8c470f7a60001",

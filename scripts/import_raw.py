@@ -26,7 +26,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I removes it
-from qlib import (  # noqa: E402
+from qlib import (
     load_template,
     norm,
     parse_flags,

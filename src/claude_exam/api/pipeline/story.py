@@ -36,8 +36,8 @@ from claude_exam.api.pipeline.leaks import MIN_ANSWER_CHARS
 from claude_exam.api.pipeline.records import StoryRepository
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
 from claude_exam.api.scenario_catalog import (
-    COMPANY,
     BY_KEY,
+    COMPANY,
     COMPANY_INTRO,
     PARAGRAPH_SCENARIOS,
     STAGES,

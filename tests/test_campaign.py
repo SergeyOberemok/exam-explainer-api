@@ -11,10 +11,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from test_question_links import edge, question
-
 from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.knowledge import campaign as cp
+from test_question_links import edge, question
 
 
 def path_of(links, acts=("x", "y"), **difficulty):
@@ -99,7 +98,7 @@ DRAFT = {
         },
     ],
     "bridges": ["The team can read its invoice now, and one part of it is far too large."],
-    "endings": {k: f"{WORDS}." for k in ("good", "mixed", "bad")},
+    "endings": dict.fromkeys(("good", "mixed", "bad"), f"{WORDS}."),
 }
 ACTS = [[question("a")], [question("b")]]
 
@@ -435,10 +434,10 @@ def test_the_short_texts_gate():
     }
     parsed = {
         "opening": "The team wants one bill that finance can read. This time it looks at one part of the work only.",
-        "endings": {
-            k: "The bill comes in close to what finance expected and the team keeps on working."
-            for k in ("good", "mixed", "bad")
-        },
+        "endings": dict.fromkeys(
+            ("good", "mixed", "bad"),
+            "The bill comes in close to what finance expected and the team keeps on working.",
+        ),
         "parts": [part],
     }
     assert cp.short_errors(parsed, asked, [[]], "Monthly Bill") == []

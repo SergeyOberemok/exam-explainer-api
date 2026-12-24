@@ -25,23 +25,15 @@ from pathlib import Path
 
 import pytest
 from bson import ObjectId
-from fakes import FakeCollection, FakeRounds, FakeStore
 from fastapi.testclient import TestClient
-from test_jobs import (
-    decomposition_reply,
-    flow_reply,
-    option_flows_reply,
-    playout_reply,
-    resolution_reply,
-)
 
 from claude_exam.api.dependencies import (
-    get_async_collection,
-    get_async_game_question_collection,
-    get_async_learned_collection,
     get_async_campaigns_collection,
     get_async_capability_map_collection,
+    get_async_collection,
+    get_async_game_question_collection,
     get_async_knowledge_relations_collection,
+    get_async_learned_collection,
     get_async_problem_colours_collection,
     get_async_problems_collection,
     get_async_question_findings_collection,
@@ -51,6 +43,14 @@ from claude_exam.api.icon_catalog import ICONS
 from claude_exam.api.main import app
 from claude_exam.api.pipeline import compose
 from claude_exam.api.scenario_catalog import text_hash
+from fakes import FakeCollection, FakeRounds, FakeStore
+from test_jobs import (
+    decomposition_reply,
+    flow_reply,
+    option_flows_reply,
+    playout_reply,
+    resolution_reply,
+)
 
 CONTRACT_DIR = Path(__file__).parent / "contract"
 UNITY_CONTRACT_DIR = (
@@ -854,7 +854,7 @@ def test_game_v2_device_save_responses(client_v2):
     after a reinstall (the round id and the time are fixed for the snapshot)."""
     client = client_v2
     rid = client.post("/v2/game/rounds", json={"count": 2, "player_id": PLAYER}).json()["round_id"]
-    progress = '{"roundId":"%s","request":"board","questionIds":["%s"],"done":false}' % (ROUND_ID, Q1)
+    progress = f'{{"roundId":"{ROUND_ID}","request":"board","questionIds":["{Q1}"],"done":false}}'
     saved = client.put(f"/v2/game/rounds/{rid}/device", json={"progress": progress}).json()
     assert saved["round_id"] == rid and saved["saved_at"].endswith("Z")
     check("v2_round_device_saved.json", {"round_id": ROUND_ID, "saved_at": "2026-12-18T10:00:00.000Z"})

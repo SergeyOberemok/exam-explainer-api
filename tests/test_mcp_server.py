@@ -7,13 +7,13 @@ import pytest
 pytest.importorskip("lancedb")
 
 from mcp import Client
-from rag_fixtures import SUBAGENT, TOKEN, FakeEmbedder, make_vault
 
 from claude_exam.rag import indexer
 from claude_exam.rag.embed import EmbedError
 from claude_exam.rag.store import VaultIndex
 from claude_exam.vault_mcp import notes_io
 from claude_exam.vault_mcp.server import build_server
+from rag_fixtures import SUBAGENT, TOKEN, FakeEmbedder, make_vault
 
 TOKEN_PATH = f"Questions/Claude/{TOKEN['title']}.md"
 SUBAGENT_PATH = f"Questions/Agents and Workflows/{SUBAGENT['title']}.md"
@@ -91,7 +91,7 @@ async def test_write_tools_only_with_the_flag(vault, index, writes):
         "index_status",
     }
     assert reads <= names
-    assert (WRITE_TOOLS <= names) is writes
+    assert (names >= WRITE_TOOLS) is writes
     assert not (WRITE_TOOLS & names) or writes
 
 

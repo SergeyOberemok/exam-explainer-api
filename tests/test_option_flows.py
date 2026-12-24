@@ -6,6 +6,15 @@ import copy
 import json
 
 import pytest
+
+from claude_exam.api.errors import ApiError
+from claude_exam.api.pipeline import batch, option_flows
+from claude_exam.api.pipeline.hold import OPTIONAL_STAGES
+from claude_exam.api.pipeline.question_view import key_free
+from claude_exam.api.pipeline.stages import STAGES, is_current
+from claude_exam.api.pipeline.stores import Stores
+from claude_exam.api.schemas.decomposition import OptionFlows, QuestionDecomposition
+from claude_exam.api.schemas.game import GameCard
 from test_jobs import (
     TAGGABLE,
     FakeMongo,
@@ -20,15 +29,6 @@ from test_jobs import (
     reply,
     run_job,
 )
-
-from claude_exam.api.errors import ApiError
-from claude_exam.api.pipeline import batch, option_flows
-from claude_exam.api.pipeline.hold import OPTIONAL_STAGES
-from claude_exam.api.pipeline.question_view import key_free
-from claude_exam.api.pipeline.stages import STAGES, is_current
-from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas.decomposition import OptionFlows, QuestionDecomposition
-from claude_exam.api.schemas.game import GameCard
 
 pytestmark = pytest.mark.anyio
 
@@ -306,7 +306,10 @@ async def test_a_rejected_reply_is_sent_back_and_repaired():
 async def test_only_a_new_decomposition_clears_the_steps():
     q, mongo, _ = await done()
     client = client_for(mongo, ScriptedIca())
-    record = lambda: mongo.get_default_database()["question_decomposition"].docs[0]
+
+    def record():
+        return mongo.get_default_database()["question_decomposition"].docs[0]
+
     for step in ("flow", "resolve", "playout"):
         assert client.post(f"/examination/{q['_id']}/{step}").status_code == 200
         assert record()["option_flows"] is not None

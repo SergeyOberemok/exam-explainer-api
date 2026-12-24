@@ -260,7 +260,7 @@ def reply_schema(doc: dict) -> type[BaseModel]:
         secondary=(list[keys], ...),
         level=(Literal[LEVELS], ...),
         tempting=(list[Literal[tuple(wrong)]], ...),
-        distractors=(create_model("Distractors", **{w: (distractor, ...) for w in wrong}), ...),
+        distractors=(create_model("Distractors", **dict.fromkeys(wrong, (distractor, ...))), ...),
     )
 
 

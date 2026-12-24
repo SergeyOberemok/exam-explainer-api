@@ -61,8 +61,8 @@ from claude_exam.knowledge import campaign as cp
 from claude_exam.knowledge.path_checks import act_needs
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from link_questions import Linker, load_questions  # noqa: E402
-from load_campaign import FILES  # noqa: E402
+from link_questions import Linker, load_questions
+from load_campaign import FILES
 
 # Act orders --compare builds a path for: one path of a large section takes seconds.
 COMPARED = 12

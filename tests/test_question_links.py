@@ -7,9 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from fakes import FakeCollection
-
 from claude_exam.knowledge import question_links as ql
+from fakes import FakeCollection
 
 
 def question(i, *, hubs=("h",), difficulty=2, paragraph="", objectives=(), confused=None, **case):

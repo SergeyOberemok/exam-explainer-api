@@ -26,7 +26,6 @@ from pathlib import Path
 from typing import get_args
 
 from pymongo import AsyncMongoClient
-from write_cases import section_ids, spread
 
 from claude_exam.api import collections
 from claude_exam.api.config import database_url, get_settings
@@ -40,6 +39,7 @@ from claude_exam.api.pipeline.batch import run_simplification_job
 from claude_exam.api.pipeline.jobs import JobRepository
 from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.scenario_catalog import split_scenario
+from write_cases import section_ids, spread
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:

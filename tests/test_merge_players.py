@@ -6,9 +6,9 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-from fakes import MISSING, get_path, matches, set_path
 
 from claude_exam.api import collections
+from fakes import MISSING, get_path, matches, set_path
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("merge_players", ROOT / "scripts" / "merge_players.py")

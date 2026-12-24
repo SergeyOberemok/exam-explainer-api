@@ -8,12 +8,12 @@ from types import SimpleNamespace
 
 import pytest
 from bson import ObjectId
-from fakes import FakeStore
 
 from claude_exam.api.kinds import ARCHITECT
 from claude_exam.api.questions.mappers import to_documents
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.scenario_catalog import text_hash
+from fakes import FakeStore
 
 pytestmark = pytest.mark.anyio
 
@@ -162,7 +162,9 @@ def test_seed_and_source_follow_the_new_hash(bank):
         change["source"] = SOURCE
     old, new = changes[0]["old_hash"], changes[0]["new_hash"]
 
-    seed = '{\n  "items": [\n    {"hash": "%s", "stage": "design"},\n    {"hash": "other"}\n  ]\n}\n' % old
+    seed = (
+        f'{{\n  "items": [\n    {{"hash": "{old}", "stage": "design"}},\n    {{"hash": "other"}}\n  ]\n}}\n'
+    )
     text, n = m.rewrite_seed(seed, {old: new})
     assert n == 1 and f'"hash": "{new}"' in text and '"hash": "other"' in text
 

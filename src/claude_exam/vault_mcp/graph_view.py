@@ -11,9 +11,8 @@ from pathlib import Path
 
 import networkx as nx
 
-from claude_exam.knowledge import checks
+from claude_exam.knowledge import checks, link_records
 from claude_exam.knowledge import graph as kg
-from claude_exam.knowledge import link_records
 from claude_exam.knowledge import relations as kr
 from claude_exam.knowledge import vault as kv
 from claude_exam.knowledge.routes import Route, chapter_routes
@@ -21,19 +20,19 @@ from claude_exam.knowledge.tiers import objective_tiers
 from claude_exam.vault_mcp import notes_io
 from claude_exam.vault_mcp.models import (
     CampaignPlaceOut,
+    GraphFindingOut,
     GraphNeighbourOut,
     GraphNodeOut,
     GraphQuestionOut,
-    GraphRoutePlaceOut,
-    GraphFindingOut,
     GraphRelationOut,
+    GraphRoutePlaceOut,
     GraphSummaryOut,
     QuestionLinkOut,
     RouteBriefOut,
     RouteLinkOut,
     RouteOut,
-    RouteStationOut,
     RoutesSummaryOut,
+    RouteStationOut,
 )
 
 

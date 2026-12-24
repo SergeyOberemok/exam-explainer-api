@@ -4,6 +4,10 @@ prompt, frame or upstream result makes exactly the steps that read it outdated, 
 nothing bumped by hand; retries do not change a key."""
 
 import pytest
+
+from claude_exam.api.pipeline import batch, decompose, objectives, story
+from claude_exam.api.pipeline.stages import STAGES, is_current
+from claude_exam.api.pipeline.stores import Stores
 from test_jobs import (
     TAGGABLE,
     FakeMongo,
@@ -14,10 +18,6 @@ from test_jobs import (
     reply,
     run_job,
 )
-
-from claude_exam.api.pipeline import batch, decompose, objectives, story
-from claude_exam.api.pipeline.stages import STAGES, is_current
-from claude_exam.api.pipeline.stores import Stores
 
 pytestmark = pytest.mark.anyio
 ALL = list(STAGES["full"])

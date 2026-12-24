@@ -3,13 +3,13 @@
 
 import pytest
 from bson import ObjectId
-from fakes import FakeCollection
 from fastapi.testclient import TestClient
 
 from claude_exam.api.dependencies import get_async_collection
 from claude_exam.api.main import app
 from claude_exam.api.pipeline import hold
 from claude_exam.api.scenario_catalog import text_hash
+from fakes import FakeCollection
 
 
 def stored(question="Which model?", section="Tools", source="exam.json", **kw):

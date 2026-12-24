@@ -3,7 +3,6 @@ game document while the steps whose results were barely read are switched off
 (2026-12-20: story, beat, resolve, play-out, keywords)."""
 
 import pytest
-from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, in_chapter, question, reply, run_job
 
 from claude_exam.api.game.domain import difficulty_of
 from claude_exam.api.pipeline import frame, hold
@@ -12,6 +11,7 @@ from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.pipeline.records import Records
 from claude_exam.api.pipeline.story import ICA_ORDER
 from claude_exam.api.scenario_catalog import COMPANY, COMPANY_INTRO, text_hash
+from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, in_chapter, question, reply, run_job
 
 OFF = frozenset({"highlights", "story", "beat", "resolve", "playout"})
 

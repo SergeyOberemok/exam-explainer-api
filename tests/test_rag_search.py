@@ -3,11 +3,11 @@ import pytest
 pytest.importorskip("lancedb")
 
 import numpy as np
-from rag_fixtures import SUBAGENT, TOKEN, FakeEmbedder, make_vault
 
 from claude_exam.rag import indexer
 from claude_exam.rag.search import _items, average_linkage, groups, resolve, search, similar
 from claude_exam.rag.store import VaultIndex, where_of
+from rag_fixtures import SUBAGENT, TOKEN, FakeEmbedder, make_vault
 
 
 @pytest.fixture

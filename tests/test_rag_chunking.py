@@ -2,10 +2,9 @@ import pytest
 
 pytest.importorskip("lancedb")
 
-from rag_fixtures import OBJECTIVE, SUBAGENT, SYNTHESIS, question_note
-
 from claude_exam.rag.chunking import chunk_note, clean, split_text
 from claude_exam.rag.notes import in_scope, link_target, parse_note
+from rag_fixtures import OBJECTIVE, SUBAGENT, SYNTHESIS, question_note
 
 QPATH = "Questions/Agents and Workflows/Subagent gets PR specifics through the delegation prompt.md"
 

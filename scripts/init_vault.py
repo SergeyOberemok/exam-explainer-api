@@ -16,7 +16,7 @@ import shutil
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I removes it
-import qlib  # noqa: E402
+import qlib
 
 SKELETON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vault_skeleton")
 FOLDERS = ("Questions", "raw", os.path.join("Wiki", "Synthesis"))

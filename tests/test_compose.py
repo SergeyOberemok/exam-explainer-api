@@ -7,12 +7,19 @@ import copy
 import json
 
 import pytest
+
+from claude_exam.api.errors import ApiError
+from claude_exam.api.pipeline import batch, compose, flow, resolve
+from claude_exam.api.pipeline.stages import is_current
+from claude_exam.api.pipeline.stores import Stores
+from claude_exam.api.schemas.decomposition import QuestionDecomposition
+from claude_exam.api.schemas.game import GameCard, GameCardKey
 from test_jobs import (
     TAGGABLE,
     FakeMongo,
+    ScriptedIca,
     _edge,
     _node,
-    ScriptedIca,
     decomposition_reply,
     decomposition_with_plan_mode,
     flow_reply,
@@ -22,13 +29,6 @@ from test_jobs import (
     resolution_reply,
     run_job,
 )
-
-from claude_exam.api.errors import ApiError
-from claude_exam.api.pipeline import batch, compose, flow, resolve
-from claude_exam.api.pipeline.stages import is_current
-from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas.decomposition import QuestionDecomposition
-from claude_exam.api.schemas.game import GameCard, GameCardKey
 
 pytestmark = pytest.mark.anyio
 
@@ -480,9 +480,8 @@ async def test_the_job_the_dry_run_and_the_report_draw_the_same_card():
     # Compose reads the catalog, the question's links, its case and its explainer; every
     # caller has to pass them, or a card is called outdated (or current) when the job
     # would say otherwise, or is composed with other icons than the job's.
-    from fakes import matches
-
     from claude_exam.api.pipeline.preview import Result, run_dry
+    from fakes import matches
 
     q = in_chapter(section=TAGGABLE)
     mongo = FakeMongo([q])

@@ -37,23 +37,22 @@ from pathlib import Path
 from pymongo import AsyncMongoClient
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import qlib  # noqa: E402
-
-from claude_exam.api.config import database_url  # noqa: E402
-from claude_exam.api.game.card_findings import CardFindings  # noqa: E402
-from claude_exam.api.game.card_repository import CardRepository, Scope  # noqa: E402
-from claude_exam.api.game.card_service import CardService  # noqa: E402
-from claude_exam.api.game.domain import ASSESSMENT_ANY  # noqa: E402
-from claude_exam.api.game.repository import RoundRepository  # noqa: E402
-from claude_exam.api import collections as names  # noqa: E402
-from claude_exam.api.findings.repository import (  # noqa: E402
+import qlib
+from claude_exam.api import collections as names
+from claude_exam.api.config import database_url
+from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
     KnowledgeRelationRepository,
     ProblemColourRepository,
     ProblemRepository,
     QuestionFindingsRepository,
 )
-from claude_exam.api.scenario_catalog import BY_KEY, STAGES  # noqa: E402
+from claude_exam.api.game.card_findings import CardFindings
+from claude_exam.api.game.card_repository import CardRepository, Scope
+from claude_exam.api.game.card_service import CardService
+from claude_exam.api.game.domain import ASSESSMENT_ANY
+from claude_exam.api.game.repository import RoundRepository
+from claude_exam.api.scenario_catalog import BY_KEY, STAGES
 
 ROOT = Path(__file__).resolve().parents[1]
 SIMILAR_MIN = 0.75

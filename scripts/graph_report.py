@@ -45,15 +45,13 @@ from claude_exam.api.config import database_url
 from claude_exam.api.game.domain import chapter_of, correct_indices, is_playable, objectives_of, usable_story
 from claude_exam.api.objective_catalog import BY_KEY, known
 from claude_exam.api.scenario_catalog import SCENARIOS, STAGES, text_hash
-from claude_exam.knowledge import checks
+from claude_exam.knowledge import checks, link_records, path_checks
 from claude_exam.knowledge import graph as kg
-from claude_exam.knowledge import link_records
-from claude_exam.knowledge import path_checks
 from claude_exam.knowledge import vault as kv
 from claude_exam.knowledge.routes import Route, chapter_routes
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import qlib  # noqa: E402
+import qlib
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -350,10 +348,10 @@ def main(argv: list[str]) -> int:
     if args.vault is not None:
         vault_section(g, args.vault or qlib.default_vault(), args.reviewed)
 
-    print(f"\nmost frequent objective confusions (main objective <- a wrong answer right for)")
+    print("\nmost frequent objective confusions (main objective <- a wrong answer right for)")
     for (main, other), n in kg.confusion_pairs(g).most_common(args.top):
         print(f"  {n:>3}  {title(g, main)} <- {title(g, other)}")
-    print(f"\nhub pairs linked by confusions (CONTRASTS_WITH candidates)")
+    print("\nhub pairs linked by confusions (CONTRASTS_WITH candidates)")
     for (a, b), n in kg.hub_confusions(g).most_common(args.top):
         print(f"  {n:>3}  {title(g, a)}  <->  {title(g, b)}")
 

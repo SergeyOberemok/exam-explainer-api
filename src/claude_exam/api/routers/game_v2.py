@@ -23,19 +23,19 @@ from claude_exam.api.dependencies import (
 )
 from claude_exam.api.game.card_repository import Scope
 from claude_exam.api.schemas.game import (
-    GameCampaign,
     OBJECT_ID_PATTERN,
     PLAYER_ID_PATTERN,
     SAVED_ROUNDS_LIMIT,
     GameAnswerRequest,
+    GameCampaign,
     GameCapabilityMap,
-    GameChapterRoute,
     GameCard,
     GameCardAnswerResult,
     GameCardBatch,
     GameCardList,
     GameCardRound,
     GameCardRoundQuestion,
+    GameChapterRoute,
     GameFiftyFiftyRequest,
     GameFiftyFiftyResult,
     GameHighlights,

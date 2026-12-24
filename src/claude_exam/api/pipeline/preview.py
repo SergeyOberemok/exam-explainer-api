@@ -43,16 +43,16 @@ from claude_exam.api.pipeline.entities import derive_entities, stored_entities, 
 from claude_exam.api.pipeline.errors import NeedsStep, NotProcessable
 from claude_exam.api.pipeline.flow import flow_item, leak_warning, mermaid
 from claude_exam.api.pipeline.frame import frame_item, placement
-from claude_exam.api.pipeline.option_flows import (
-    as_flow,
-    option_flows_item,
-    option_flows_warnings,
-)
 from claude_exam.api.pipeline.highlights import (
     highlights_item,
     highlights_warnings,
     read_highlights,
     texts_of,
+)
+from claude_exam.api.pipeline.option_flows import (
+    as_flow,
+    option_flows_item,
+    option_flows_warnings,
 )
 from claude_exam.api.pipeline.playout import playout_item, playout_warnings
 from claude_exam.api.pipeline.question_view import key_free
@@ -290,7 +290,7 @@ async def _decompose(c: DryCall):
 async def _entities(c: DryCall):
     need(c.result.decomposition, "a decomposition")
     c.result.entities = derive_entities(c.result.decomposition, c.q)
-    return None
+    return
 
 
 async def _background(c: DryCall):
@@ -334,7 +334,7 @@ async def _briefing(c: DryCall):
     need(c.result.decomposition, "a decomposition")
     c.result.parts = parts_from(c.result.decomposition, c.q, c.result.background, c.result.analogy)
     c.warnings.extend(briefing_warnings(c.result.decomposition, c.q))
-    return None
+    return
 
 
 async def _beat(c: DryCall):
@@ -430,7 +430,7 @@ async def _compose(c: DryCall):
     r.game = {k: game[k] for k in ("public", "key")} if game else None
     if game is None:
         raise NotProcessable(f"not ready for the game, missing: {', '.join(r.game_missing)}")
-    return None
+    return
 
 
 # The steps with a dry form, in the order of the full job. The objectives and story have

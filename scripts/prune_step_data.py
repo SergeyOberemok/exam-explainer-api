@@ -22,7 +22,6 @@ Usage: uv run python scripts/prune_step_data.py [DATABASE_URL] [--yes --backup F
 """
 
 import argparse
-import json
 import sys
 from pathlib import Path
 
@@ -80,7 +79,7 @@ def backup(db) -> dict[str, list[dict]]:
     """Every value the prune removes, with the record's `question_id`."""
     out = {}
     for name, fields in FIELDS.items():
-        projection = {"_id": 0, "question_id": 1, **{f: 1 for f in fields}}
+        projection = {"_id": 0, "question_id": 1, **dict.fromkeys(fields, 1)}
         query = {"$or": [_present(f) for f in fields]}
         out[name] = list(db[name].find(query, projection))
     return out
@@ -91,7 +90,7 @@ def prune(db) -> dict[str, int]:
     changed = {}
     for name, fields in FIELDS.items():
         query = {"$or": [_present(f) for f in fields]}
-        result = db[name].update_many(query, {"$unset": {f: "" for f in fields}})
+        result = db[name].update_many(query, {"$unset": dict.fromkeys(fields, "")})
         changed[name] = result.modified_count
     return changed
 

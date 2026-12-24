@@ -8,8 +8,8 @@ round entry and comes back, for the answer given, in the answer result.
 """
 
 import logging
-from dataclasses import replace
 from collections.abc import Callable
+from dataclasses import replace
 
 from bson import ObjectId
 
@@ -46,9 +46,6 @@ from claude_exam.api.pattern_catalog import is_pattern
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.scenario_catalog import BY_KEY, SCENARIOS, STAGES
 from claude_exam.api.schemas.findings import MAP_ROOT
-from claude_exam.api.themes import ShownTheme, shown
-from claude_exam.knowledge.campaign import short_campaign
-from claude_exam.knowledge.routes import Route, Station, chapter_routes
 from claude_exam.api.schemas.game import (
     SCOPE_CONTEXT,
     SCOPE_FULL,
@@ -74,22 +71,22 @@ from claude_exam.api.schemas.game import (
     GameGuide,
     GameHighlights,
     GameLearned,
+    GameListedProblem,
     GameMapProblem,
     GameObjective,
     GameObjectiveList,
     GameOutcome,
     GamePrincipleLink,
-    GameListedProblem,
     GameProblemList,
     GameRevealResult,
-    GameRouteLink,
-    GameRoutePassage,
-    GameRouteStation,
     GameReview,
     GameRoundEliminated,
     GameRoundRevealed,
     GameRoundSaveResult,
     GameRoundState,
+    GameRouteLink,
+    GameRoutePassage,
+    GameRouteStation,
     GameSavedRound,
     GameSavedRoundList,
     GameSharedProblems,
@@ -99,6 +96,9 @@ from claude_exam.api.schemas.game import (
     GameTagList,
     GameWalkStep,
 )
+from claude_exam.api.themes import ShownTheme, shown
+from claude_exam.knowledge.campaign import short_campaign
+from claude_exam.knowledge.routes import Route, Station, chapter_routes
 
 logger = logging.getLogger(__name__)
 

@@ -1,16 +1,16 @@
+"""The visual entities: parsing a catalog reply (grounding, stable actors, limits) and
+deriving them from a decomposition, with no model call."""
+
 import json
 
 import pytest
 from bson import ObjectId
-from fakes import OverIca
-
-"""The visual entities: parsing a catalog reply (grounding, stable actors, limits) and
-deriving them from a decomposition, with no model call."""
 
 from claude_exam.api.errors import ApiError
 from claude_exam.api.pipeline.entities import derive_entities, parse_entities
 from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.schemas.decomposition import PromptEntities, QuestionDecomposition
+from fakes import OverIca
 
 pytestmark = pytest.mark.anyio
 

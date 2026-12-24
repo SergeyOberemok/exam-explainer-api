@@ -44,7 +44,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I removes it
-from qlib import existing_ids, parse_flags, raw_paths, resolve_vault  # noqa: E402
+from qlib import existing_ids, parse_flags, raw_paths, resolve_vault
 
 LEDGER_REL = os.path.join("Wiki", "pattern_labels.json")
 DEFAULT_MODEL = "claude-sonnet-5-5"
@@ -330,7 +330,7 @@ async def classify(llm, model, docs, ids, concurrency, on_done):
                     )
                     labels = parse_labels(parsed, d)
                     break
-                except Exception as exc:  # noqa: BLE001 - reported, retried next run
+                except Exception as exc:
                     if attempt == MAX_TRIES - 1:
                         failed.append(qid)
                         print(f"FAIL  {qid}: {str(exc)[:200]}", flush=True)

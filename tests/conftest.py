@@ -1,13 +1,12 @@
 import pytest
-from fakes import FakeCollection, FakeStore
 
 from claude_exam.api.dependencies import (
     get_async_campaigns_collection,
     get_async_capability_map_collection,
     get_async_case_collection,
-    get_async_explainer_collection,
     get_async_decomposition_collection,
     get_async_entity_catalog_collection,
+    get_async_explainer_collection,
     get_async_game_question_collection,
     get_async_game_theme_collection,
     get_async_knowledge_relations_collection,
@@ -22,6 +21,7 @@ from claude_exam.api.dependencies import (
 from claude_exam.api.main import app
 from claude_exam.api.pipeline import hold
 from claude_exam.api.security import ALL_RATE_LIMITS
+from fakes import FakeCollection, FakeStore
 
 
 @pytest.fixture(autouse=True)

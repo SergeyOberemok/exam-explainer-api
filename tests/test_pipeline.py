@@ -1,8 +1,18 @@
 """The whole ingest: a repeatable import, the "full" job with resume, the chapter the
 model picks for a question without a scenario paragraph."""
 
-import fakes
 import pytest
+
+import fakes
+from claude_exam.api.errors import ApiError
+from claude_exam.api.game.domain import story_of
+from claude_exam.api.pipeline import batch
+from claude_exam.api.pipeline.objectives import difficulty_of
+from claude_exam.api.pipeline.story import ICA_ORDER
+from claude_exam.api.pipeline.story import _build_system_message as story_system
+from claude_exam.api.questions.import_plan import plan_import
+from claude_exam.api.questions.normalization import normalize_result
+from claude_exam.api.scenario_catalog import BY_KEY, PARAGRAPH_SCENARIOS
 from test_jobs import (
     TAGGABLE,
     FakeMongo,
@@ -19,16 +29,6 @@ from test_jobs import (
     tags,
     upload,
 )
-
-from claude_exam.api.errors import ApiError
-from claude_exam.api.game.domain import story_of
-from claude_exam.api.pipeline import batch
-from claude_exam.api.pipeline.objectives import difficulty_of
-from claude_exam.api.pipeline.story import ICA_ORDER
-from claude_exam.api.pipeline.story import _build_system_message as story_system
-from claude_exam.api.questions.import_plan import plan_import
-from claude_exam.api.questions.normalization import normalize_result
-from claude_exam.api.scenario_catalog import BY_KEY, PARAGRAPH_SCENARIOS
 
 pytestmark = pytest.mark.anyio
 # The ICA calls of a "full" job (the parts and entities are built from the

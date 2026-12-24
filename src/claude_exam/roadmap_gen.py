@@ -5,7 +5,6 @@ Re-run this whenever roadmap.yaml changes:
 """
 
 import shutil
-import sys
 from pathlib import Path
 
 import yaml

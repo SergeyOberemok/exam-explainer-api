@@ -9,8 +9,8 @@ them: only objectives, the story and the resolution read the examination record 
 import re
 from dataclasses import dataclass
 
-from claude_exam.api.questions.normalization import clean_plain, clean_question
 from claude_exam.api.kinds import has_chapters
+from claude_exam.api.questions.normalization import clean_plain, clean_question
 from claude_exam.api.scenario_catalog import scenario_of, split_scenario
 from claude_exam.api.text import normalize, squash
 

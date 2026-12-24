@@ -5,6 +5,15 @@ judge an option; shown in the briefing (`briefing.py`) before the goal."""
 import json
 
 import pytest
+
+from claude_exam.api.pipeline import background, background_check, batch, briefing, compose, decompose
+from claude_exam.api.pipeline.hold import OPTIONAL_STAGES
+from claude_exam.api.pipeline.preview import DRY_STAGES
+from claude_exam.api.pipeline.question_view import key_free
+from claude_exam.api.pipeline.stages import STAGES, is_current
+from claude_exam.api.pipeline.stores import Stores
+from claude_exam.api.schemas.decomposition import Background, QuestionDecomposition
+from claude_exam.api.schemas.game import GameCard
 from test_jobs import (
     TAGGABLE,
     FakeMongo,
@@ -16,15 +25,6 @@ from test_jobs import (
     reply,
     run_job,
 )
-
-from claude_exam.api.pipeline import background, background_check, batch, briefing, compose, decompose
-from claude_exam.api.pipeline.hold import OPTIONAL_STAGES
-from claude_exam.api.pipeline.preview import DRY_STAGES
-from claude_exam.api.pipeline.question_view import key_free
-from claude_exam.api.pipeline.stages import STAGES, is_current
-from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas.decomposition import Background, QuestionDecomposition
-from claude_exam.api.schemas.game import GameCard
 
 pytestmark = pytest.mark.anyio
 

@@ -12,7 +12,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I removes it
-from qlib import MAP, parse_flags, resolve_vault  # noqa: E402
+from qlib import MAP, parse_flags, resolve_vault
 
 _args, _flags = parse_flags(sys.argv[1:], {"--dry-run"})
 if len(_args) > 1:

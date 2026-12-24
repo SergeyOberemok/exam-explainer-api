@@ -4,14 +4,14 @@ from claude_exam.knowledge import graph as kg
 
 
 def _inputs(**over) -> kg.GraphInputs:
-    base = dict(
-        questions={
+    base = {
+        "questions": {
             "q1": {"chapter": "support", "stage": "build"},
             "q2": {"chapter": "support", "stage": "incident"},
             "q3": {"chapter": "pipeline", "stage": "build"},
             "q4": {"chapter": "", "stage": ""},
         },
-        objectives={
+        "objectives": {
             "q1": {
                 "objectives": ["tools-errors", "agents-hooks"],
                 "distractors": [None, {"confused_with": "agents-hooks"}],
@@ -26,11 +26,11 @@ def _inputs(**over) -> kg.GraphInputs:
             },
             "q4": {"objectives": ["prompts-criteria"], "distractors": []},
         },
-        problems=[
+        "problems": [
             {"key": "h-errors", "title": "Errors", "order": 0, "question_ids": ["q1", "q2", "gone"]},
             {"key": "h-criteria", "title": "Criteria", "order": 1, "question_ids": ["q3", "q4", "q1"]},
         ],
-        capability_map={
+        "capability_map": {
             "key": "claude",
             "domains": [
                 {
@@ -46,9 +46,9 @@ def _inputs(**over) -> kg.GraphInputs:
             ],
             "relations": [{"source": "prompts", "target": "tools", "label": "builds on"}],
         },
-        tags={"q1": ["pattern/near-twin", "domain-1"], "q2": ["pattern/near-twin"]},
-        entities={"q1": ["main-agent", "main-agent"], "q3": ["main-agent"]},
-    )
+        "tags": {"q1": ["pattern/near-twin", "domain-1"], "q2": ["pattern/near-twin"]},
+        "entities": {"q1": ["main-agent", "main-agent"], "q3": ["main-agent"]},
+    }
     base.update(over)
     return kg.GraphInputs(**base)
 

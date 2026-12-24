@@ -4,7 +4,6 @@ import copy
 
 import pytest
 from bson import ObjectId
-from test_entities import FakeIca, reply
 
 from claude_exam.api.errors import ApiError
 from claude_exam.api.objective_catalog import (
@@ -22,6 +21,7 @@ from claude_exam.api.pipeline.objectives import (
     parse_objectives,
     tag_question,
 )
+from test_entities import FakeIca, reply
 
 pytestmark = pytest.mark.anyio
 

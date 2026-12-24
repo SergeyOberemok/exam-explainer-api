@@ -9,14 +9,13 @@ import pytest
 
 pytest.importorskip("lancedb")
 
-from rag_fixtures import SUBAGENT, TOKEN, FakeEmbedder, make_vault
-
 from claude_exam.rag import indexer
 from claude_exam.rag.chunking import chunk_note
 from claude_exam.rag.distances import distances
 from claude_exam.rag.notes import in_scope, parse_raw
 from claude_exam.rag.search import search, similar
 from claude_exam.rag.store import VaultIndex
+from rag_fixtures import SUBAGENT, TOKEN, FakeEmbedder, make_vault
 
 
 def member(ref, name, type="actor", entity="", description=""):

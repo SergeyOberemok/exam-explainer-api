@@ -19,13 +19,13 @@ from types import SimpleNamespace
 from pymongo import MongoClient
 
 from claude_exam.api.config import database_url
-from claude_exam.api.kinds import has_chapters
 from claude_exam.api.game.domain import (
     chapter_of,
     is_playable,
     objectives_of,
     usable_story,
 )
+from claude_exam.api.kinds import has_chapters
 from claude_exam.api.pipeline import hold
 from claude_exam.api.pipeline import keys as pipeline_keys
 from claude_exam.api.pipeline.records import Records

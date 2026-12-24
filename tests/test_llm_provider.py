@@ -2,12 +2,12 @@
 only `complete` and its own stop reasons drives a whole job."""
 
 import pytest
-from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, in_chapter, run_job
 
-from claude_exam.api.llm.errors import LlmBadReply
+from claude_exam.api.llm.errors import LlmBadReply, LlmRejected
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import ChatReply, ChatRequest
 from claude_exam.api.pipeline import batch
+from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, in_chapter, run_job
 
 pytestmark = pytest.mark.anyio
 
@@ -178,7 +178,7 @@ async def test_the_ica_client_logs_each_call_without_its_key(caplog):
     assert "model=claude-sonnet-5-5" in call and "format=json_object" in call
     assert "finish_reason=length" in call and "tokens(prompt/completion/total)=11/22/33" in call
 
-    with pytest.raises(Exception):
+    with pytest.raises(LlmRejected):
         await client.chat_model("claude-sonnet-5-5", "boom")
     (refused,) = [r.getMessage() for r in caplog.records if "-> 400" in r.getMessage()]
     assert len(refused) < 700  # the body is cut to 500 characters

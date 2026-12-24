@@ -36,6 +36,7 @@ import hashlib
 import json
 from collections.abc import Iterable
 from typing import NamedTuple
+
 from pydantic import ValidationError
 
 from claude_exam.api.icon_catalog import (

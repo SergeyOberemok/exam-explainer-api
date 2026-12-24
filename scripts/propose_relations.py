@@ -25,7 +25,6 @@ Usage: uv run python scripts/propose_relations.py [--vault DIR] [--per-hub 4]
 import argparse
 import asyncio
 import datetime
-import json
 import os
 import re
 import sys
@@ -40,7 +39,7 @@ from claude_exam.knowledge import relations as kr
 from claude_exam.knowledge import vault as kv
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import qlib  # noqa: E402
+import qlib
 
 SYSTEM = (
     "You curate a study wiki for a Claude certification exam (Claude Code, the Claude API, "

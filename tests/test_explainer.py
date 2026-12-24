@@ -5,7 +5,6 @@ import copy
 import json
 
 import pytest
-from test_jobs import FakeMongo
 
 from claude_exam.api.llm.types import ChatReply
 from claude_exam.api.pipeline import explainer
@@ -14,6 +13,7 @@ from claude_exam.api.pipeline.stages import STAGES, is_current
 from claude_exam.api.pipeline.steps import STEPS, StepCall
 from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.scenario_catalog import text_hash
+from test_jobs import FakeMongo
 
 DOC = {
     "_id": "6b1e884307f8c470f7a60001",

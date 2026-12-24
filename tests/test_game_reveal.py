@@ -6,12 +6,7 @@ copies of the composed four-answer question (answer 1 is correct), as in `test_g
 
 import pytest
 from bson import ObjectId
-from fakes import FakeCollection, FakeRounds, FakeStore
 from fastapi.testclient import TestClient
-from test_contract import MULTI
-from test_game_multi import QID as MULTI_QID
-from test_game_multi import multi_card
-from test_game_v2 import _bank, clones
 
 from claude_exam.api.dependencies import (
     get_async_collection,
@@ -24,6 +19,11 @@ from claude_exam.api.dependencies import (
 )
 from claude_exam.api.game.domain import pick_secrets, secret_count, spread_secrets
 from claude_exam.api.main import app
+from fakes import FakeCollection, FakeRounds, FakeStore
+from test_contract import MULTI
+from test_game_multi import QID as MULTI_QID
+from test_game_multi import multi_card
+from test_game_v2 import _bank, clones
 
 PLAYER = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
 RIGHT, WRONG = 1, 2

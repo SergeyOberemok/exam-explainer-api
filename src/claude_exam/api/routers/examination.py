@@ -10,13 +10,13 @@ from claude_exam.api.dependencies import (
     QuestionObjectIdDep,
     QuestionRecordsDep,
 )
+from claude_exam.api.kinds import QuestionKind
 from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
 from claude_exam.api.schemas.case import QuestionCase
-from claude_exam.api.schemas.explainer import QuestionExplainer
 from claude_exam.api.schemas.decomposition import DecompositionRecord
+from claude_exam.api.schemas.explainer import QuestionExplainer
 from claude_exam.api.schemas.game import OBJECT_ID_PATTERN
 from claude_exam.api.schemas.jobs import BackfillStarted, SimplificationJob
-from claude_exam.api.kinds import QuestionKind
 from claude_exam.api.schemas.questions import ImportResult
 from claude_exam.api.schemas.records import QuestionObjectives, QuestionStory
 from claude_exam.api.security import require_api_key

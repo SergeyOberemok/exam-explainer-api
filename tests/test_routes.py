@@ -3,10 +3,7 @@
 reviewed relations between them and the passages to other chapters."""
 
 from bson import ObjectId
-from fakes import FakeCollection, FakeRounds
 from fastapi.testclient import TestClient
-from test_contract import MULTI
-from test_game_multi import multi_card
 
 from claude_exam.api.dependencies import (
     get_async_collection,
@@ -17,6 +14,9 @@ from claude_exam.api.dependencies import (
 )
 from claude_exam.api.main import app
 from claude_exam.knowledge.routes import chapter_routes, walk_order
+from fakes import FakeCollection, FakeRounds
+from test_contract import MULTI
+from test_game_multi import multi_card
 
 STAGES = ["design", "build", "team", "incident", "scale"]
 

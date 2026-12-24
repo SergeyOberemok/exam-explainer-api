@@ -27,7 +27,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I removes it
-from qlib import (  # noqa: E402
+from qlib import (
     existing_ids,
     highlights_of,
     mark_note,

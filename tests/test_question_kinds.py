@@ -6,13 +6,13 @@ lays out, up to six)."""
 
 import copy
 import json
+from datetime import UTC
 from pathlib import Path
 
 import pytest
-from fakes import matches
 from pydantic import ValidationError
-from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, in_chapter, question, run_job
 
+from claude_exam.api.errors import ApiError
 from claude_exam.api.game import domain
 from claude_exam.api.game.card_repository import SERVED, served_query
 from claude_exam.api.kinds import ARCHITECT, DEVELOPER, has_chapters, kind_of
@@ -34,6 +34,8 @@ from claude_exam.api.schemas.questions import (
     DeveloperQuestion,
     QuestionCreate,
 )
+from fakes import matches
+from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, in_chapter, question, run_job
 
 PUBLIC = Path(__file__).resolve().parent.parent / "public"
 
@@ -474,11 +476,11 @@ def test_a_developer_story_is_written_in_its_domain_chapter():
     record = story.record_fields(q, fields, "ica", 1001, chapter.key)
     assert (record["scenario"], record["scenario_origin"]) == (chapter.key, "map")
     # The stored record reads back (the job validates it after writing).
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     from claude_exam.api.schemas.records import QuestionStory
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     QuestionStory(**record, question_id="q", created_at=now, updated_at=now)
     assert domain.chapter_of(q, record) == chapter.key
     assert domain.story_of(q, record)["scenario"] == chapter.key
@@ -491,7 +493,7 @@ def test_an_architect_question_ignores_a_domain_chapter():
 
 
 def test_the_model_never_picks_a_domain_chapter():
-    with pytest.raises(Exception):
+    with pytest.raises(ApiError):
         story.parse_story(
             {"stage": "build", "win": "w", "fail": "f", "scenario": DOMAIN_SCENARIOS[0].key},
             ["a", "b"],

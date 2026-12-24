@@ -5,9 +5,6 @@ import json
 
 import pytest
 
-from fakes import FakeCollection
-from test_game_v2 import many, no_backoff  # noqa: F401  (fixtures)
-
 from claude_exam.api.dependencies import (
     get_async_campaigns_collection,
     get_async_capability_map_collection,
@@ -17,6 +14,8 @@ from claude_exam.api.dependencies import (
 from claude_exam.api.game.card_service import current_campaign, open_doors
 from claude_exam.api.main import app
 from claude_exam.knowledge import campaign as cp
+from fakes import FakeCollection
+from test_game_v2 import many, no_backoff  # noqa: F401  (fixtures)
 
 SPOILERS = ("OUTRO", "BRIDGE", "ENDING", "INTRO-2", "REPAIR-LINE", "NEXT-LINE", "LEAD-LINE")
 

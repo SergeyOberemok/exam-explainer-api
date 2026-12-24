@@ -11,16 +11,16 @@ import pytest
 
 pytest.importorskip("hypothesis")
 
-from hypothesis import given, settings  # noqa: E402
-from hypothesis import strategies as st  # noqa: E402
-from test_question_links import edge as link  # noqa: E402
-from test_question_links import question  # noqa: E402
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
-from claude_exam.knowledge import campaign as cp  # noqa: E402
-from claude_exam.knowledge import graph as kg  # noqa: E402
-from claude_exam.knowledge import path_checks as pc  # noqa: E402
-from claude_exam.knowledge.routes import SOURCE_FIRST, TARGET_FIRST, chapter_routes, walk_order  # noqa: E402
-from claude_exam.knowledge.tiers import objective_tiers  # noqa: E402
+from claude_exam.knowledge import campaign as cp
+from claude_exam.knowledge import graph as kg
+from claude_exam.knowledge import path_checks as pc
+from claude_exam.knowledge.routes import SOURCE_FIRST, TARGET_FIRST, chapter_routes, walk_order
+from claude_exam.knowledge.tiers import objective_tiers
+from test_question_links import edge as link
+from test_question_links import question
 
 # Repeatable, no example database in the repository, no failure for a slow first example.
 repeatable = settings(derandomize=True, deadline=None, database=None, max_examples=200)
@@ -241,9 +241,9 @@ def test_any_pick_of_a_campaign_is_a_whole_path_of_its_own(section, data):
         "bridges": ["B"] * (len(acts) - 1),
         "doors": doors,
         "joins": joins,
-        "short": {"opening": "S", "endings": {}, "parts": {h: text for h in members}, "acts": {}},
+        "short": {"opening": "S", "endings": {}, "parts": dict.fromkeys(members, text), "acts": {}},
     }
-    texts = {i: "" for i in held}
+    texts = dict.fromkeys(held, "")
     codes = lambda c: {f.code for f in pc.campaign_findings(c, texts, None) if f.level == "fault"}  # noqa: E731
     structural = {"QUESTION_TWICE", "DOOR_OUTSIDE", "STEP_WITHOUT_DOOR"}
     assert not codes(campaign) & structural

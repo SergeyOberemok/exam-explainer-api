@@ -7,18 +7,18 @@ from pathlib import Path
 
 import pytest
 from bson import ObjectId
-from fakes import FakeCollection, FakeStore
-from test_vault_scripts import CATALOG, record, run, write_raw
 
 from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
     EntityCatalogRepository,
+    KnowledgeRelationRepository,
     ProblemRepository,
     QuestionFindingsRepository,
-    KnowledgeRelationRepository,
 )
 from claude_exam.api.findings.service import FindingsService
 from claude_exam.api.questions.repository import QuestionRepository
+from fakes import FakeCollection, FakeStore
+from test_vault_scripts import CATALOG, record, run, write_raw
 
 pytestmark = pytest.mark.anyio
 

@@ -6,9 +6,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from fakes import matches
 
 from claude_exam.api import collections
+from fakes import matches
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("prune_step_data", ROOT / "scripts" / "prune_step_data.py")

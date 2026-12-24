@@ -155,7 +155,7 @@ def load_problems(vault, rel=PROBLEMS_REL):
     "key": stable key or None (given by the first push), "synthesis": str ("" unless the
     file has one: the raw export does)}. No file means no problems and no error; a file
     that does not have this shape gives errors (strings) and no problems."""
-    PROBLEMS_REL = rel  # noqa: N806 (the messages name the file read)
+    PROBLEMS_REL = rel
     path = os.path.join(vault, rel)
     if not os.path.exists(path):
         return [], []
@@ -838,8 +838,7 @@ def safe_filename(name):
     """Remove characters illegal on Windows or awkward in wikilinks."""
     name = re.sub(r'[\\/:*?"<>|\[\]#^]', "", name)
     name = re.sub(r"[\x00-\x1f]", "", name)
-    name = re.sub(r"\s+", " ", name).strip().rstrip(". ")
-    return name
+    return re.sub(r"\s+", " ", name).strip().rstrip(". ")
 
 
 def default_tags(d):

@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 from bson import ObjectId
-from fakes import FakeCollection, FakeStore
 from fastapi.testclient import TestClient
 
 from claude_exam.api.dependencies import (
@@ -29,6 +28,7 @@ from claude_exam.api.objective_catalog import OBJECTIVES
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.scenario_catalog import SCENARIOS
 from claude_exam.api.schemas.findings import VaultIteration
+from fakes import FakeCollection, FakeStore
 
 pytestmark = pytest.mark.anyio
 

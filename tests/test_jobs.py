@@ -14,13 +14,12 @@ import re
 import secrets
 from types import SimpleNamespace
 
-import fakes
 import pytest
 from bson import ObjectId
-from fakes import MISSING, OverIca, get_path, matches, set_path
 from fastapi.testclient import TestClient
 from pymongo import AsyncMongoClient
 
+import fakes
 from claude_exam.api.dependencies import (
     get_async_collection,
     get_async_decomposition_collection,
@@ -41,6 +40,7 @@ from claude_exam.api.pipeline.question_view import KeyFreeQuestion, stated_value
 from claude_exam.api.pipeline.story import ICA_ORDER as STORY_ORDER
 from claude_exam.api.scenario_catalog import text_hash
 from claude_exam.api.schemas.decomposition import DecompositionRecord, PromptEntities
+from fakes import MISSING, OverIca, get_path, matches, set_path
 
 pytestmark = pytest.mark.anyio
 MONGO_URL = os.environ.get("TEST_MONGO_URL")
@@ -205,7 +205,7 @@ def answer_letters(prompt):
     block = prompt.split("ANSWER", 1)[-1]
     lines = _LETTER_LINE.findall(block)
     letters = list(dict.fromkeys(letter for letter, _ in lines))
-    correct = [ord(l) - 65 for l, text in lines if "[CORRECT]" in text]
+    correct = [ord(letter) - 65 for letter, text in lines if "[CORRECT]" in text]
     return letters, correct
 
 

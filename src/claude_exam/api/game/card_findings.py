@@ -30,12 +30,12 @@ from dataclasses import dataclass, field
 
 from claude_exam.api.findings.repository import (
     CampaignRepository,
-    ThemeRepository,
     CapabilityMapRepository,
     KnowledgeRelationRepository,
     ProblemColourRepository,
     ProblemRepository,
     QuestionFindingsRepository,
+    ThemeRepository,
 )
 from claude_exam.api.pattern_catalog import (
     BY_KEY,

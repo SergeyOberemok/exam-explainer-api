@@ -5,11 +5,10 @@ import pytest
 
 pytest.importorskip("lancedb")
 
-from rag_fixtures import FakeEmbedder, make_vault
-
 from claude_exam.rag import __main__ as cli
 from claude_exam.rag import indexer
 from claude_exam.rag.store import VaultIndex
+from rag_fixtures import FakeEmbedder, make_vault
 
 
 @pytest.fixture

@@ -22,7 +22,7 @@ from claude_exam.api.config import database_url, get_settings
 from claude_exam.api.game.domain import answers_of, correct_indices
 from claude_exam.api.llm.errors import LlmError
 from claude_exam.api.llm.json_reply import extract_json
-from claude_exam.api.llm.providers.ica.client import IcaClient
+from claude_exam.api.llm.providers import ica_client
 from claude_exam.api.llm.providers.ica.service import _format_refused, response_format
 from claude_exam.api.pipeline.objectives import messages, parse_objectives, reply_schema
 
@@ -77,7 +77,7 @@ async def main() -> None:
             if rows and len(docs) < args.n:
                 docs.append(rows.pop(0))
     settings = get_settings()
-    ica = IcaClient(settings.ica_url, settings.ica_api_key)
+    ica = ica_client(settings)
     try:
         for model in args.models.split(","):
             for doc in docs:

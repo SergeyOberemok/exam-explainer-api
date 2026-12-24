@@ -113,7 +113,17 @@ class IcaClient:
             error.upstream_status = response.status_code
             raise error
         logger.debug("ICA %s %s -> %d in %.1fs", method, path, response.status_code, elapsed)
-        return response.json()
+        try:
+            data = response.json()
+        except ValueError:
+            data = None
+        # A gateway in between may answer 200 with a page of its own.
+        if not isinstance(data, dict):
+            logger.warning("ICA %s %s answered no JSON object: %s", method, path, response.text[:500])
+            error = LlmUnavailable("ICA answered without a JSON object")
+            error.upstream_status = response.status_code
+            raise error
+        return data
 
     async def list_assistants(self) -> list[dict[str, Any]]:
         return (await self._request("GET", "/assistants")).get("data", [])

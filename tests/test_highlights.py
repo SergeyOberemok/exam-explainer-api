@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from claude_exam.api.config import PipelineSettings
 from claude_exam.api.pipeline import batch, highlights
 from claude_exam.api.pipeline.stages import is_current
 from claude_exam.api.pipeline.stores import Stores
@@ -343,7 +344,13 @@ def test_only_optional_steps_can_be_switched_off():
     assert hold.parse_disabled("") == frozenset()
     # The steps whose results were barely read can go too (2026-12-20); the frame, the
     # objectives (the knowledge graph reads them) and what compose builds on cannot.
-    assert hold.parse_disabled(hold.DEFAULT_DISABLED) == {"highlights", "story", "beat", "resolve", "playout"}
+    assert hold.parse_disabled(PipelineSettings.model_fields["pipeline_disabled_steps"].default) == {
+        "highlights",
+        "story",
+        "beat",
+        "resolve",
+        "playout",
+    }
     for required in ("frame", "objectives", "decompose", "flow", "briefing", "compose"):
         with pytest.raises(ValueError, match=required):
             hold.parse_disabled(f"highlights,{required}")

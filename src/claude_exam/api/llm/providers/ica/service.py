@@ -17,7 +17,7 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel
 
-from claude_exam.api.llm.providers.ica.client import IcaClient, reply_of
+from claude_exam.api.llm.providers.ica.client import reply_of
 from claude_exam.api.llm.types import ChatReply, ChatRequest
 
 logger = logging.getLogger(__name__)
@@ -162,7 +162,3 @@ class IcaInterrogationService:
                 json_object=request.json_reply,
             )
         return reply_of(data, request.model)
-
-
-def ica_service(base_url: str, api_key: str) -> IcaInterrogationService:
-    return IcaInterrogationService(IcaClient(base_url, api_key))

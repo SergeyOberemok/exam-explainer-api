@@ -373,10 +373,9 @@ def main():
     failed = []
     if ids and not dry:
         from claude_exam.api.config import get_settings
-        from claude_exam.api.llm.providers.ica.service import ica_service
+        from claude_exam.api.llm.providers import build_llm
 
-        settings = get_settings()
-        llm = ica_service(settings.ica_url, settings.ica_api_key)
+        llm = build_llm(get_settings())
         done = 0
 
         def on_done(qid, labels):

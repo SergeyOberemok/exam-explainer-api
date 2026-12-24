@@ -1,8 +1,11 @@
 import asyncio
 import logging
 import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from bson import ObjectId
+from pymongo.errors import PyMongoError
 
 from claude_exam.api.clock import utc_now
 from claude_exam.api.errors import ApiError
@@ -27,9 +30,9 @@ RETRIES_BY_STATUS = {429: 3, 502: 2, 504: 2}
 BACKOFF_SECONDS = 5.0
 # How much of a failed reply is kept on the job's error (a job document holds many).
 MAX_REPLY_CHARS = 8000
-# A running job refreshes `heartbeat_at` before every model attempt. Must exceed
-# the model call timeout plus the longest backoff sleep.
-STALE_JOB_SECONDS = 15 * 60
+# How often a job says it is alive, from the moment it is queued to its end, whatever its
+# steps are waiting for (well below `jobs.STALE_JOB_SECONDS`).
+HEARTBEAT_SECONDS = 30.0
 # Questions a job works on at the same time, unless the caller says otherwise
 # (`PIPELINE_CONCURRENCY` in the settings). The steps of one question stay in order.
 DEFAULT_CONCURRENCY = 3
@@ -43,11 +46,29 @@ _NEEDS: dict[JobStage, JobStage] = {name: s.needs for name, s in STEPS.items() i
 _LEGACY_COUNTER: dict[str, str] = {}
 
 
-async def _with_retry(operation, jobs: JobRepository, job_id: ObjectId) -> None:
+@asynccontextmanager
+async def _heartbeat(jobs: JobRepository, job_id: ObjectId) -> AsyncIterator[None]:
+    """Refreshes the job's heartbeat every `HEARTBEAT_SECONDS` while the body runs."""
+
+    async def beat() -> None:
+        while True:
+            await asyncio.sleep(HEARTBEAT_SECONDS)
+            try:
+                await jobs.heartbeat(job_id)
+            except PyMongoError:  # the next one may get through
+                logger.warning("could not refresh the heartbeat of job %s", job_id, exc_info=True)
+
+    task = asyncio.create_task(beat())
+    try:
+        yield
+    finally:
+        task.cancel()
+
+
+async def _with_retry(operation) -> None:
     """Run `operation()`, retrying transient model failures with backoff."""
     attempt = 0
     while True:
-        await jobs.heartbeat(job_id)
         try:
             with bind(attempt=attempt + 1):
                 await operation()
@@ -156,11 +177,7 @@ async def _process(
                         skipped += 1
                         continue
                     started = time.monotonic()
-                    await _with_retry(
-                        lambda stage=stage: run_step(stage, llm, stores, doc, model_id),
-                        jobs,
-                        job_id,
-                    )
+                    await _with_retry(lambda stage=stage: run_step(stage, llm, stores, doc, model_id))
                     logger.info("step %s stored in %.1fs", stage, time.monotonic() - started)
                 stored += 1
             except ApiError as exc:
@@ -246,7 +263,7 @@ async def run_simplification_job(
                 concurrency,
                 ",".join(hold.enabled(stages or STAGES[mode])),
             )
-        async with lock:
+        async with _heartbeat(jobs, job_id), lock:
             with bind(job_id=job_id):
                 logger.info("job running")
             await jobs.mark_running(job_id)
@@ -272,6 +289,10 @@ async def run_simplification_job(
         # Every question failing (bad key, provider down) is a failed job, not a completed one.
         if question_ids and not any(results):
             status = "failed"
+    except asyncio.CancelledError:  # the server is shutting down
+        logger.warning("job %s cancelled", job_id)
+        await _finish(jobs, job_id, "failed")
+        raise
     except Exception:
         logger.exception("simplification job %s crashed", job_id)
         status = "failed"
@@ -283,6 +304,10 @@ async def run_simplification_job(
         len(question_ids),
         time.monotonic() - job_started,
     )
+    await _finish(jobs, job_id, status)
+
+
+async def _finish(jobs: JobRepository, job_id: ObjectId, status: str) -> None:
     try:
         await jobs.finish(job_id, status)
     except Exception:

@@ -24,7 +24,7 @@ from typing import get_args
 
 from claude_exam.api.config import get_settings
 from claude_exam.api.llm.errors import LlmError, LlmRateLimited, LlmTimeout
-from claude_exam.api.llm.providers.ica.client import IcaClient
+from claude_exam.api.llm.providers import ica_client
 from claude_exam.api.llm.types import ModelId
 
 
@@ -59,7 +59,7 @@ async def check(label: str, call) -> bool:
 async def main() -> int:
     settings = get_settings()
     models = sys.argv[1:] or list(get_args(ModelId))
-    ica = IcaClient(settings.ica_url, settings.ica_api_key)
+    ica = ica_client(settings)
     try:
         results = [await check("key (GET /assistants)", ica.list_assistants)]
         for model in models:

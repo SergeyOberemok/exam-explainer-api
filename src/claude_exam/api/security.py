@@ -22,7 +22,9 @@ class RateLimited(ApiError):
     detail = "too many requests, slow down"
 
 
-def require_api_key(request: Request, x_api_key: Annotated[str | None, Header()] = None) -> None:
+# Guards are `async` though they await nothing: a sync dependency runs in the thread pool,
+# where two requests could change the limiter's table at the same time.
+async def require_api_key(request: Request, x_api_key: Annotated[str | None, Header()] = None) -> None:
     """Checks `X-API-Key` when the app has a key (`app.state.api_key`, from the `API_KEY`
     setting); without one every request passes, which is also the case in tests."""
     expected = getattr(request.app.state, "api_key", None)
@@ -43,7 +45,7 @@ class RateLimiter:
         self.seconds = seconds
         self._hits: dict[str, deque[float]] = defaultdict(deque)
 
-    def __call__(self, request: Request) -> None:
+    async def __call__(self, request: Request) -> None:
         key = request.client.host if request.client else "unknown"
         now = time.monotonic()
         hits = self._hits[key]

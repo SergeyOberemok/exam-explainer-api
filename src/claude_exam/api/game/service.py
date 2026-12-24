@@ -66,6 +66,8 @@ def scored_correct(round_doc: dict, question_id: str, entry: dict) -> bool:
     return answer is not None and answer in correct_set(entry)
 
 
+# The round's 50/50 fields an answer result reports, merged after a charge is granted.
+CHARGE_FIELDS = ("fifty_fifty_remaining", "correct_streak")
 # The round's Reveal fields an answer result reports, merged after a skill is granted.
 REVEAL_FIELDS = ("reveal_remaining", "secrets_earned")
 
@@ -152,13 +154,25 @@ class RoundRules:
             # The same answer again is a retry after a lost response: repeat the result.
             if (doc or {}).get("answers", {}).get(question_id) != answer_index:
                 self._raise_round_error(doc, question_id, answer_index)
-        elif counts and doc.get("correct_streak", 0) >= STREAK_FOR_CHARGE:
-            granted = await self.rounds.grant_charge(round_id)
-            if granted is None:  # A concurrent request changed the round: report it as it is.
-                granted = await self.rounds.get_for_question(round_id, question_id)
-            doc = {**doc, **(granted or {})}
-        doc = await self._grant_skill(round_id, question_id, doc)
+        doc = await self._grant_earned(round_id, question_id, doc)
         return self._result(question_id, answer_index, doc["questions"][question_id], doc)
+
+    async def _grant_earned(self, round_id: ObjectId, question_id: str, doc: dict) -> dict:
+        """`doc` after granting what its answers earned: the 50/50 charge of a full streak
+        and the Reveal of a secret crate. Both are idempotent and decided on the round, not
+        on this call, so a retry or a read-back makes up for a grant that was lost between
+        the answer's write and this one."""
+        doc = await self._grant_charge(round_id, question_id, doc)
+        return await self._grant_skill(round_id, question_id, doc)
+
+    async def _grant_charge(self, round_id: ObjectId, question_id: str, doc: dict) -> dict:
+        """`doc` after granting the 50/50 charge a full streak is due."""
+        if doc.get("correct_streak", 0) < STREAK_FOR_CHARGE:
+            return doc
+        granted = await self.rounds.grant_charge(round_id)
+        if granted is None:  # A concurrent request changed the round: report it as it is.
+            granted = await self.rounds.get_for_question(round_id, question_id)
+        return {**doc, **{k: v for k, v in (granted or {}).items() if k in CHARGE_FIELDS}}
 
     async def _grant_skill(self, round_id: ObjectId, question_id: str, doc: dict) -> dict:
         """`doc` after granting the Reveal charge a secret crate earns once it is scored
@@ -190,7 +204,7 @@ class RoundRules:
         the write is conditional on the picks it was decided on."""
         before = picks_of(doc, question_id)
         if answer_index in before:
-            doc = await self._grant_skill(round_id, question_id, doc)
+            doc = await self._grant_earned(round_id, question_id, doc)
             return self._result(question_id, answer_index, question, doc)
         if is_solved(question, before):
             raise errors.AlreadyAnswered()
@@ -212,16 +226,10 @@ class RoundRules:
             current = await self.rounds.get_for_question(round_id, question_id)
             # A concurrent retry of the same pick: repeat its result.
             if answer_index in picks_of(current, question_id):
-                current = await self._grant_skill(round_id, question_id, current)
+                current = await self._grant_earned(round_id, question_id, current)
                 return self._result(question_id, answer_index, current["questions"][question_id], current)
             self._raise_pick_error(current, question_id, answer_index)
-        if completes and counts and updated.get("correct_streak", 0) >= STREAK_FOR_CHARGE:
-            granted = await self.rounds.grant_charge(round_id)
-            if granted is None:
-                granted = await self.rounds.get_for_question(round_id, question_id)
-            charges = ("fifty_fifty_remaining", "correct_streak")
-            updated = {**updated, **{k: v for k, v in (granted or {}).items() if k in charges}}
-        updated = await self._grant_skill(round_id, question_id, updated)
+        updated = await self._grant_earned(round_id, question_id, updated)
         return self._result(question_id, answer_index, updated["questions"][question_id], updated)
 
     async def recorded_answer(self, round_id: ObjectId, question_id: str):
@@ -236,7 +244,7 @@ class RoundRules:
         answered = last_answer(doc, question_id, entry)
         if answered is None:
             raise errors.QuestionNotAnswered()
-        doc = await self._grant_skill(round_id, question_id, doc)
+        doc = await self._grant_earned(round_id, question_id, doc)
         return self._result(question_id, answered, entry, doc)
 
     @staticmethod

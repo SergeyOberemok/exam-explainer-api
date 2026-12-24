@@ -8,6 +8,8 @@ as a real run leaves none of its steps missing (`HoldService.release_if_ready`, 
 hand (`POST /evaluate/questions/{id}/release`).
 """
 
+from claude_exam.api.config import PipelineSettings
+
 FIELD = "pipeline_mode"
 MANUAL = "manual"
 # Matches every question that is not held (also those without the field).
@@ -52,18 +54,8 @@ def parse_disabled(value: str) -> frozenset[str]:
     return names
 
 
-# The user's choice (2026-12-20): the steps whose results were barely read are off.
-DEFAULT_DISABLED = "highlights,story,beat,resolve,playout"
-
-
 def _from_settings() -> frozenset[str]:
-    from claude_exam.api.config import get_settings
-
-    try:
-        value = get_settings().pipeline_disabled_steps
-    except Exception:  # no settings (a script or test without .env): the default
-        value = DEFAULT_DISABLED
-    return parse_disabled(value)
+    return parse_disabled(PipelineSettings().pipeline_disabled_steps)
 
 
 # Optional steps switched off (`Settings.pipeline_disabled_steps`, read once). Read it as

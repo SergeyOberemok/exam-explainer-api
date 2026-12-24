@@ -32,7 +32,8 @@ from claude_exam.api.game.errors import (
 from claude_exam.api.game.learned_repository import LearnedRepository
 from claude_exam.api.game.repository import RoundRepository
 from claude_exam.api.ids import object_id
-from claude_exam.api.llm.errors import ProviderNotIca
+from claude_exam.api.llm.errors import LlmNotConfigured, ProviderNotIca
+from claude_exam.api.llm.providers import NotConfigured
 from claude_exam.api.llm.providers.ica.client import IcaClient
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.pipeline.errors import JobRunning
@@ -54,10 +55,12 @@ from claude_exam.api.questions.ingest_service import IngestService
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.questions.service import QuestionFilters, QuestionService
 
+# The providers below are `async` though most await nothing: FastAPI sends a sync one
+# through the thread pool, and a game request has more than twenty of them.
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
-def get_llm(request: Request) -> InterrogationService:
+async def get_llm(request: Request) -> InterrogationService:
     """The model provider the pipeline asks (`llm.providers.build_llm`)."""
     return request.app.state.llm
 
@@ -65,11 +68,13 @@ def get_llm(request: Request) -> InterrogationService:
 LlmDep = Annotated[InterrogationService, Depends(get_llm)]
 
 
-def get_ica_client(request: Request) -> IcaClient:
+async def get_ica_client(request: Request) -> IcaClient:
     """The raw ICA client, for the `/ica` routes (assistants and agents are ICA-only).
-    503 when the configured provider is not ICA."""
+    503 when the configured provider is not ICA, or has no settings."""
     client = getattr(request.app.state, "ica_client", None)
     if client is None:
+        if isinstance(getattr(request.app.state, "llm", None), NotConfigured):
+            raise LlmNotConfigured()
         raise ProviderNotIca()
     return client
 
@@ -77,7 +82,7 @@ def get_ica_client(request: Request) -> IcaClient:
 IcaClientDep = Annotated[IcaClient, Depends(get_ica_client)]
 
 
-def get_async_collection(request: Request) -> AsyncCollection:
+async def get_async_collection(request: Request) -> AsyncCollection:
     """The `examination` collection (the question bank)."""
     return database(request)[collections.EXAMINATION]
 
@@ -85,7 +90,7 @@ def get_async_collection(request: Request) -> AsyncCollection:
 AsyncCollectionDep = Annotated[AsyncCollection, Depends(get_async_collection)]
 
 
-def get_async_objectives_collection(request: Request) -> AsyncCollection:
+async def get_async_objectives_collection(request: Request) -> AsyncCollection:
     """Learning-objective tags, one record per examination question."""
     return database(request)[collections.OBJECTIVES]
 
@@ -93,7 +98,7 @@ def get_async_objectives_collection(request: Request) -> AsyncCollection:
 AsyncObjectivesCollectionDep = Annotated[AsyncCollection, Depends(get_async_objectives_collection)]
 
 
-def get_async_story_collection(request: Request) -> AsyncCollection:
+async def get_async_story_collection(request: Request) -> AsyncCollection:
     """Story records (chapter stage and story lines), one per examination question."""
     return database(request)[collections.STORY]
 
@@ -101,7 +106,7 @@ def get_async_story_collection(request: Request) -> AsyncCollection:
 AsyncStoryCollectionDep = Annotated[AsyncCollection, Depends(get_async_story_collection)]
 
 
-def get_async_decomposition_collection(request: Request) -> AsyncCollection:
+async def get_async_decomposition_collection(request: Request) -> AsyncCollection:
     """Question decompositions, flows and resolutions, one record per question."""
     return database(request)[collections.DECOMPOSITION]
 
@@ -109,7 +114,7 @@ def get_async_decomposition_collection(request: Request) -> AsyncCollection:
 AsyncDecompositionCollectionDep = Annotated[AsyncCollection, Depends(get_async_decomposition_collection)]
 
 
-def get_async_game_question_collection(request: Request) -> AsyncCollection:
+async def get_async_game_question_collection(request: Request) -> AsyncCollection:
     """The composed game documents (`compose.py`), one per question the game serves."""
     return database(request)[collections.GAME_QUESTION]
 
@@ -117,7 +122,7 @@ def get_async_game_question_collection(request: Request) -> AsyncCollection:
 AsyncGameQuestionCollectionDep = Annotated[AsyncCollection, Depends(get_async_game_question_collection)]
 
 
-def get_async_rounds_collection(request: Request) -> AsyncCollection:
+async def get_async_rounds_collection(request: Request) -> AsyncCollection:
     """Game rounds: which questions a round holds and what has been answered."""
     return database(request)[collections.ROUNDS]
 
@@ -125,7 +130,7 @@ def get_async_rounds_collection(request: Request) -> AsyncCollection:
 AsyncRoundsCollectionDep = Annotated[AsyncCollection, Depends(get_async_rounds_collection)]
 
 
-def get_async_learned_collection(request: Request) -> AsyncCollection:
+async def get_async_learned_collection(request: Request) -> AsyncCollection:
     """The questions each player has learned."""
     return database(request)[collections.LEARNED]
 
@@ -133,7 +138,7 @@ def get_async_learned_collection(request: Request) -> AsyncCollection:
 AsyncLearnedCollectionDep = Annotated[AsyncCollection, Depends(get_async_learned_collection)]
 
 
-def get_async_learned_resets_collection(request: Request) -> AsyncCollection:
+async def get_async_learned_resets_collection(request: Request) -> AsyncCollection:
     """When each player last reset what they learned."""
     return database(request)[collections.LEARNED_RESETS]
 
@@ -141,7 +146,7 @@ def get_async_learned_resets_collection(request: Request) -> AsyncCollection:
 AsyncLearnedResetsCollectionDep = Annotated[AsyncCollection, Depends(get_async_learned_resets_collection)]
 
 
-def get_simplification_lock(request: Request) -> asyncio.Semaphore:
+async def get_simplification_lock(request: Request) -> asyncio.Semaphore:
     return request.app.state.simplification_lock
 
 
@@ -167,7 +172,7 @@ async def hold_job_lock(lock: SimplificationLockDep) -> AsyncIterator[None]:
 ExclusiveRunDep = Annotated[None, Depends(hold_job_lock, scope="function")]
 
 
-def get_pipeline_concurrency(request: Request) -> int:
+async def get_pipeline_concurrency(request: Request) -> int:
     """Questions a pipeline job works on at the same time (`PIPELINE_CONCURRENCY`)."""
     return getattr(request.app.state, "pipeline_concurrency", 1)
 
@@ -175,14 +180,14 @@ def get_pipeline_concurrency(request: Request) -> int:
 PipelineConcurrencyDep = Annotated[int, Depends(get_pipeline_concurrency)]
 
 
-def get_async_jobs_collection(request: Request) -> AsyncCollection:
+async def get_async_jobs_collection(request: Request) -> AsyncCollection:
     return database(request)[collections.JOBS]
 
 
 AsyncJobsCollectionDep = Annotated[AsyncCollection, Depends(get_async_jobs_collection)]
 
 
-def get_question_object_id(question_id: str) -> ObjectId:
+async def get_question_object_id(question_id: str) -> ObjectId:
     """Path `question_id` as an ObjectId; a malformed id is a 404, not a 422."""
     return object_id(question_id, QuestionNotFound)
 
@@ -190,14 +195,14 @@ def get_question_object_id(question_id: str) -> ObjectId:
 QuestionObjectIdDep = Annotated[ObjectId, Depends(get_question_object_id)]
 
 
-def get_question_repository(collection: AsyncCollectionDep) -> QuestionRepository:
+async def get_question_repository(collection: AsyncCollectionDep) -> QuestionRepository:
     return QuestionRepository(collection)
 
 
 QuestionRepositoryDep = Annotated[QuestionRepository, Depends(get_question_repository)]
 
 
-def get_question_service(questions: QuestionRepositoryDep) -> QuestionService:
+async def get_question_service(questions: QuestionRepositoryDep) -> QuestionService:
     """The question bank: read, search, create (`questions/service.py`)."""
     return QuestionService(questions)
 
@@ -217,21 +222,21 @@ ExaminationDocDep = Annotated[dict, Depends(get_examination_doc)]
 # The repositories of the records the pipeline derives from a question
 # (`pipeline/records.py`), each over its collection dependency so tests can override
 # the collections.
-def get_objectives_repository(collection: AsyncObjectivesCollectionDep) -> ObjectivesRepository:
+async def get_objectives_repository(collection: AsyncObjectivesCollectionDep) -> ObjectivesRepository:
     return ObjectivesRepository(collection)
 
 
 ObjectivesRepoDep = Annotated[ObjectivesRepository, Depends(get_objectives_repository)]
 
 
-def get_story_repository(collection: AsyncStoryCollectionDep) -> StoryRepository:
+async def get_story_repository(collection: AsyncStoryCollectionDep) -> StoryRepository:
     return StoryRepository(collection)
 
 
 StoryRepoDep = Annotated[StoryRepository, Depends(get_story_repository)]
 
 
-def get_decomposition_repository(
+async def get_decomposition_repository(
     collection: AsyncDecompositionCollectionDep,
 ) -> DecompositionRepository:
     return DecompositionRepository(collection)
@@ -240,7 +245,7 @@ def get_decomposition_repository(
 DecompositionRepoDep = Annotated[DecompositionRepository, Depends(get_decomposition_repository)]
 
 
-def get_game_question_repository(
+async def get_game_question_repository(
     collection: AsyncGameQuestionCollectionDep,
 ) -> GameQuestionRepository:
     return GameQuestionRepository(collection)
@@ -249,7 +254,7 @@ def get_game_question_repository(
 GameQuestionRepoDep = Annotated[GameQuestionRepository, Depends(get_game_question_repository)]
 
 
-def get_async_question_findings_collection(request: Request) -> AsyncCollection:
+async def get_async_question_findings_collection(request: Request) -> AsyncCollection:
     """The vault's titles, tags and entity links of questions, one record per question (`findings/`)."""
     return database(request)[collections.QUESTION_FINDINGS]
 
@@ -259,7 +264,7 @@ AsyncQuestionFindingsCollectionDep = Annotated[
 ]
 
 
-def get_async_entity_catalog_collection(request: Request) -> AsyncCollection:
+async def get_async_entity_catalog_collection(request: Request) -> AsyncCollection:
     """The vault's entity catalog, one document (`findings/`)."""
     return database(request)[collections.ENTITY_CATALOG]
 
@@ -267,7 +272,7 @@ def get_async_entity_catalog_collection(request: Request) -> AsyncCollection:
 AsyncEntityCatalogCollectionDep = Annotated[AsyncCollection, Depends(get_async_entity_catalog_collection)]
 
 
-def get_async_problems_collection(request: Request) -> AsyncCollection:
+async def get_async_problems_collection(request: Request) -> AsyncCollection:
     """The vault's problem groups (`findings/`)."""
     return database(request)[collections.PROBLEMS]
 
@@ -275,7 +280,7 @@ def get_async_problems_collection(request: Request) -> AsyncCollection:
 AsyncProblemsCollectionDep = Annotated[AsyncCollection, Depends(get_async_problems_collection)]
 
 
-def get_async_capability_map_collection(request: Request) -> AsyncCollection:
+async def get_async_capability_map_collection(request: Request) -> AsyncCollection:
     """The vault's capability map (`findings/`)."""
     return database(request)[collections.CAPABILITY_MAP]
 
@@ -283,7 +288,7 @@ def get_async_capability_map_collection(request: Request) -> AsyncCollection:
 AsyncCapabilityMapCollectionDep = Annotated[AsyncCollection, Depends(get_async_capability_map_collection)]
 
 
-def get_async_knowledge_relations_collection(request: Request) -> AsyncCollection:
+async def get_async_knowledge_relations_collection(request: Request) -> AsyncCollection:
     """The vault's curated relations between hubs and between objectives (`findings/`)."""
     return database(request)[collections.KNOWLEDGE_RELATIONS]
 
@@ -293,7 +298,7 @@ AsyncKnowledgeRelationsCollectionDep = Annotated[
 ]
 
 
-def get_async_case_collection(request: Request) -> AsyncCollection:
+async def get_async_case_collection(request: Request) -> AsyncCollection:
     """`question_case`: each question's inputs and outputs (`pipeline/case.py`)."""
     return database(request)[collections.CASE]
 
@@ -301,7 +306,7 @@ def get_async_case_collection(request: Request) -> AsyncCollection:
 AsyncCaseCollectionDep = Annotated[AsyncCollection, Depends(get_async_case_collection)]
 
 
-def get_async_explainer_collection(request: Request) -> AsyncCollection:
+async def get_async_explainer_collection(request: Request) -> AsyncCollection:
     """`question_explainer`: each question in simple words (`pipeline/explainer.py`)."""
     return database(request)[collections.EXPLAINER]
 
@@ -309,7 +314,7 @@ def get_async_explainer_collection(request: Request) -> AsyncCollection:
 AsyncExplainerCollectionDep = Annotated[AsyncCollection, Depends(get_async_explainer_collection)]
 
 
-def get_stores(
+async def get_stores(
     questions: QuestionRepositoryDep,
     objectives: ObjectivesRepoDep,
     story: StoryRepoDep,
@@ -343,7 +348,7 @@ def get_stores(
 StoresDep = Annotated[Stores, Depends(get_stores)]
 
 
-def get_question_records(stores: StoresDep) -> QuestionRecords:
+async def get_question_records(stores: StoresDep) -> QuestionRecords:
     """Reads what the pipeline stored for a question (`pipeline/records_service.py`)."""
     return stores.records
 
@@ -351,14 +356,14 @@ def get_question_records(stores: StoresDep) -> QuestionRecords:
 QuestionRecordsDep = Annotated[QuestionRecords, Depends(get_question_records)]
 
 
-def get_job_repository(collection: AsyncJobsCollectionDep) -> JobRepository:
+async def get_job_repository(collection: AsyncJobsCollectionDep) -> JobRepository:
     return JobRepository(collection)
 
 
 JobRepoDep = Annotated[JobRepository, Depends(get_job_repository)]
 
 
-def get_pipeline_service(
+async def get_pipeline_service(
     stores: StoresDep,
     jobs: JobRepoDep,
     llm: LlmDep,
@@ -373,7 +378,7 @@ def get_pipeline_service(
 PipelineServiceDep = Annotated[PipelineService, Depends(get_pipeline_service)]
 
 
-def get_ingest_service(questions: QuestionServiceDep, pipeline: PipelineServiceDep) -> IngestService:
+async def get_ingest_service(questions: QuestionServiceDep, pipeline: PipelineServiceDep) -> IngestService:
     """An upload: store the questions, then start their job (`questions/ingest_service.py`)."""
     return IngestService(questions, pipeline)
 
@@ -381,7 +386,7 @@ def get_ingest_service(questions: QuestionServiceDep, pipeline: PipelineServiceD
 IngestServiceDep = Annotated[IngestService, Depends(get_ingest_service)]
 
 
-def get_hold_service(stores: StoresDep) -> HoldService:
+async def get_hold_service(stores: StoresDep) -> HoldService:
     """Holding and releasing questions (`pipeline/hold_service.py`)."""
     return HoldService(stores)
 
@@ -389,7 +394,7 @@ def get_hold_service(stores: StoresDep) -> HoldService:
 HoldServiceDep = Annotated[HoldService, Depends(get_hold_service)]
 
 
-def get_evaluation_service(
+async def get_evaluation_service(
     records: QuestionRecordsDep,
     pipeline: PipelineServiceDep,
     holds: HoldServiceDep,
@@ -402,14 +407,14 @@ def get_evaluation_service(
 EvaluationServiceDep = Annotated[EvaluationService, Depends(get_evaluation_service)]
 
 
-def get_problem_repository(collection: AsyncProblemsCollectionDep) -> ProblemRepository:
+async def get_problem_repository(collection: AsyncProblemsCollectionDep) -> ProblemRepository:
     return ProblemRepository(collection)
 
 
 ProblemRepoDep = Annotated[ProblemRepository, Depends(get_problem_repository)]
 
 
-def get_async_problem_colours_collection(request: Request) -> AsyncCollection:
+async def get_async_problem_colours_collection(request: Request) -> AsyncCollection:
     """Each problem's permanent crate colour (`findings/`)."""
     return database(request)[collections.PROBLEM_COLOURS]
 
@@ -417,7 +422,7 @@ def get_async_problem_colours_collection(request: Request) -> AsyncCollection:
 AsyncProblemColoursCollectionDep = Annotated[AsyncCollection, Depends(get_async_problem_colours_collection)]
 
 
-def get_problem_colour_repository(
+async def get_problem_colour_repository(
     collection: AsyncProblemColoursCollectionDep,
 ) -> ProblemColourRepository:
     return ProblemColourRepository(collection)
@@ -426,7 +431,7 @@ def get_problem_colour_repository(
 ProblemColourRepoDep = Annotated[ProblemColourRepository, Depends(get_problem_colour_repository)]
 
 
-def get_capability_map_repository(
+async def get_capability_map_repository(
     collection: AsyncCapabilityMapCollectionDep,
 ) -> CapabilityMapRepository:
     return CapabilityMapRepository(collection)
@@ -435,7 +440,7 @@ def get_capability_map_repository(
 CapabilityMapRepoDep = Annotated[CapabilityMapRepository, Depends(get_capability_map_repository)]
 
 
-def get_question_findings_repository(
+async def get_question_findings_repository(
     collection: AsyncQuestionFindingsCollectionDep,
 ) -> QuestionFindingsRepository:
     return QuestionFindingsRepository(collection)
@@ -444,7 +449,7 @@ def get_question_findings_repository(
 QuestionFindingsRepoDep = Annotated[QuestionFindingsRepository, Depends(get_question_findings_repository)]
 
 
-def get_findings_service(
+async def get_findings_service(
     questions: QuestionRepositoryDep,
     problems: ProblemRepoDep,
     findings: QuestionFindingsRepoDep,
@@ -458,7 +463,7 @@ def get_findings_service(
 FindingsServiceDep = Annotated[FindingsService, Depends(get_findings_service)]
 
 
-def get_round_object_id(round_id: str) -> ObjectId:
+async def get_round_object_id(round_id: str) -> ObjectId:
     """Path `round_id` as an ObjectId; a malformed id is a 404, like an expired round."""
     return object_id(round_id, RoundNotFound)
 
@@ -466,7 +471,7 @@ def get_round_object_id(round_id: str) -> ObjectId:
 RoundObjectIdDep = Annotated[ObjectId, Depends(get_round_object_id)]
 
 
-def get_card_repository(cards: AsyncGameQuestionCollectionDep) -> CardRepository:
+async def get_card_repository(cards: AsyncGameQuestionCollectionDep) -> CardRepository:
     """`game_question` as the game reads it: served documents, never the key."""
     return CardRepository(cards)
 
@@ -474,14 +479,14 @@ def get_card_repository(cards: AsyncGameQuestionCollectionDep) -> CardRepository
 CardRepositoryDep = Annotated[CardRepository, Depends(get_card_repository)]
 
 
-def get_round_repository(rounds: AsyncRoundsCollectionDep) -> RoundRepository:
+async def get_round_repository(rounds: AsyncRoundsCollectionDep) -> RoundRepository:
     return RoundRepository(rounds)
 
 
 RoundRepositoryDep = Annotated[RoundRepository, Depends(get_round_repository)]
 
 
-def get_learned_repository(
+async def get_learned_repository(
     learned: AsyncLearnedCollectionDep, resets: AsyncLearnedResetsCollectionDep
 ) -> LearnedRepository:
     return LearnedRepository(learned, resets)
@@ -490,7 +495,7 @@ def get_learned_repository(
 LearnedRepositoryDep = Annotated[LearnedRepository, Depends(get_learned_repository)]
 
 
-def get_async_campaigns_collection(request: Request) -> AsyncCollection:
+async def get_async_campaigns_collection(request: Request) -> AsyncCollection:
     """`campaigns`: the approved campaign of a map domain (`scripts/load_campaign.py`)."""
     return database(request)[collections.CAMPAIGNS]
 
@@ -498,7 +503,7 @@ def get_async_campaigns_collection(request: Request) -> AsyncCollection:
 AsyncCampaignsCollectionDep = Annotated[AsyncCollection, Depends(get_async_campaigns_collection)]
 
 
-def get_async_game_theme_collection(request: Request) -> AsyncCollection:
+async def get_async_game_theme_collection(request: Request) -> AsyncCollection:
     """`game_theme`: the theme the game shows (`scripts/load_campaign.py --theme`)."""
     return database(request)[collections.GAME_THEME]
 
@@ -506,7 +511,7 @@ def get_async_game_theme_collection(request: Request) -> AsyncCollection:
 AsyncGameThemeCollectionDep = Annotated[AsyncCollection, Depends(get_async_game_theme_collection)]
 
 
-def get_card_findings(
+async def get_card_findings(
     problems: ProblemRepoDep,
     findings: QuestionFindingsRepoDep,
     colours: ProblemColourRepoDep,
@@ -531,7 +536,7 @@ def get_card_findings(
 CardFindingsDep = Annotated[CardFindings, Depends(get_card_findings)]
 
 
-def get_card_service(
+async def get_card_service(
     cards: CardRepositoryDep,
     rounds: RoundRepositoryDep,
     questions: QuestionRepositoryDep,
@@ -545,7 +550,7 @@ def get_card_service(
 CardServiceDep = Annotated[CardService, Depends(get_card_service)]
 
 
-def get_card_search(
+async def get_card_search(
     cards: CardRepositoryDep,
     questions: QuestionRepositoryDep,
     findings: CardFindingsDep,
@@ -564,7 +569,7 @@ class Pagination:
     limit: int
 
 
-def get_pagination(
+async def get_pagination(
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> Pagination:
@@ -574,7 +579,7 @@ def get_pagination(
 PaginationDep = Annotated[Pagination, Depends(get_pagination)]
 
 
-def get_question_filters(
+async def get_question_filters(
     source: str | None = None,
     section: str | None = None,
     assessment_type: str | None = None,

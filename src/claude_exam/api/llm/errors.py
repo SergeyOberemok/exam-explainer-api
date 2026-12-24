@@ -40,6 +40,15 @@ class LlmRejected(LlmUnavailable):
     retryable = False
 
 
+class LlmNotConfigured(LlmUnavailable):
+    """The provider's address or key is not set: nothing can be asked until it is."""
+
+    status_code = 503
+    code = "llm_not_configured"
+    detail = "the model provider is not configured (set ICA_URL and ICA_API_KEY)"
+    retryable = False
+
+
 class LlmRateLimited(LlmError):
     status_code = 429
     code = "llm_rate_limited"

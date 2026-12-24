@@ -126,6 +126,10 @@ class Coll:
         if doc is not None:
             self._apply(doc, update)
 
+    async def update_many(self, query, update):
+        for doc in [d for d in self.docs if matches(d, query)]:
+            self._apply(doc, update)
+
     async def delete_one(self, query):
         doc = self._first(query)
         if doc is not None:

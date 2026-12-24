@@ -1,5 +1,5 @@
-"""A collection of per-question records: the base of the repositories that hold one record
-per question, keyed by `question_id` (the examination `_id` as a string)."""
+"""The bases of the repositories: one record per question, keyed by `question_id` (the
+examination `_id` as a string), and a collection of one document."""
 
 from collections.abc import AsyncIterator
 from datetime import datetime
@@ -62,3 +62,26 @@ class RecordRepository:
 
     async def delete(self, question_id: str) -> None:
         await self.collection.delete_one({"question_id": question_id})
+
+
+class SingleDocumentRepository:
+    """A collection that holds one document, under a fixed `key`."""
+
+    KEY = "claude"
+    # What `replace` stores and a push compares.
+    FIELDS: tuple[str, ...] = ()
+
+    def __init__(self, collection: AsyncCollection) -> None:
+        self.collection = collection
+
+    async def get(self) -> dict | None:
+        return await self.collection.find_one({"key": self.KEY})
+
+    async def replace(self, fields: dict) -> dict:
+        """Store the document's `FIELDS`, keeping `created_at`."""
+        return await self.collection.find_one_and_update(
+            {"key": self.KEY},
+            upsert_fields(fields, utc_now()),
+            upsert=True,
+            return_document=ReturnDocument.AFTER,
+        )

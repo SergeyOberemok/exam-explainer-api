@@ -7,6 +7,7 @@ from typing import get_args
 
 from claude_exam.api.catalogs.objectives import OBJECTIVES
 from claude_exam.api.catalogs.scenarios import COMPANY, SCENARIOS
+from claude_exam.api.core.cycles import find_cycle
 from claude_exam.api.findings.schemas import (
     ORDERED_RELATIONS,
     SYMMETRIC_RELATIONS,
@@ -206,36 +207,6 @@ def entity_link_faults(links, catalog, known_ids: set[str]) -> list[str]:
     return faults
 
 
-def _cycle(edges: list[tuple[str, str]]) -> list[str] | None:
-    """One cycle of the directed graph `edges` (its nodes, first repeated last), or None."""
-    succ: dict[str, list[str]] = {}
-    for s, t in edges:
-        succ.setdefault(s, []).append(t)
-    state: dict[str, int] = {}  # 1 on the path, 2 done
-    path: list[str] = []
-
-    def visit(n: str) -> list[str] | None:
-        state[n] = 1
-        path.append(n)
-        for m in succ.get(n, []):
-            if state.get(m) == 1:
-                return path[path.index(m) :] + [m]
-            if m not in state:
-                found = visit(m)
-                if found:
-                    return found
-        state[n] = 2
-        path.pop()
-        return None
-
-    for n in sorted(succ):
-        if n not in state:
-            found = visit(n)
-            if found:
-                return found
-    return None
-
-
 def relation_faults(relations, hub_questions: dict[str, set[str]], objective_keys: set[str]) -> list[str]:
     """Why pushed relations (`KnowledgeRelations`) cannot be stored (empty when they can).
     `hub_questions`: each problem key of the pass with its question ids; `objective_keys`:
@@ -274,7 +245,9 @@ def relation_faults(relations, hub_questions: dict[str, set[str]], objective_key
             elif side == "objective" and e.evidence:
                 faults.append(f"{where}: an objective relation carries no evidence")
         for kind in ORDERED_RELATIONS:
-            cycle = _cycle([(e.source, e.target) for e in edges if e.type == kind and e.source != e.target])
+            cycle = find_cycle(
+                [(e.source, e.target) for e in edges if e.type == kind and e.source != e.target]
+            )
             if cycle:
                 faults.append(f"{side} relations {kind} form a cycle: {' -> '.join(cycle)}")
     return faults

@@ -34,6 +34,7 @@ from dataclasses import dataclass
 
 import networkx as nx
 
+from claude_exam.api.core.cycles import find_cycle
 from claude_exam.knowledge import graph as kg
 from claude_exam.knowledge.tiers import objective_tiers
 
@@ -54,13 +55,6 @@ def _edges(relations: dict | None, side: str, reviewed_only: bool) -> list[dict]
         for e in (relations or {}).get(side) or []
         if isinstance(e, dict) and (not reviewed_only or e.get("status") == "reviewed")
     ]
-
-
-def _cycle(edges: list[tuple[str, str]]) -> list[str]:
-    try:
-        return [u for u, *_ in nx.find_cycle(nx.DiGraph(edges), orientation="original")]
-    except nx.NetworkXNoCycle:
-        return []
 
 
 def _hub_tier(g: nx.MultiDiGraph, hub: str, tiers: dict[str, int]) -> float | None:
@@ -92,16 +86,16 @@ def consistency(g: nx.MultiDiGraph, relations: dict | None, reviewed_only: bool 
                 )
         alone_ok = True
         for t in ORDERED:
-            cycle = _cycle([(e["source"], e["target"]) for e in sides[side] if e.get("type") == t])
+            cycle = find_cycle([(e["source"], e["target"]) for e in sides[side] if e.get("type") == t])
             if cycle:
                 alone_ok = False
-                fault("CYCLE", f"{side} {t}: {' -> '.join(cycle + cycle[:1])}")
+                fault("CYCLE", f"{side} {t}: {' -> '.join(cycle)}")
         if alone_ok:
-            both = _cycle([(e["source"], e["target"]) for e in sides[side] if e.get("type") in ORDERED])
+            both = find_cycle([(e["source"], e["target"]) for e in sides[side] if e.get("type") in ORDERED])
             if both:
                 warn(
                     "ADVANCED_REQUIRES_CLASH",
-                    f"{side}: REQUIRES and ADVANCED_OF together loop {' -> '.join(both + both[:1])}",
+                    f"{side}: REQUIRES and ADVANCED_OF together loop {' -> '.join(both)}",
                 )
         dag = nx.DiGraph((e["source"], e["target"]) for e in sides[side] if e.get("type") == "REQUIRES")
         if nx.is_directed_acyclic_graph(dag):

@@ -1,7 +1,7 @@
 [project]
 name = "claude-exam"
 version = "0.1.0"
-description = "Add your description here"
+description = "API, ingest pipeline and game backend for a certification question bank"
 readme = "README.md"
 authors = [
     { name = "Serhii Oberemok", email = "Serhii.Oberemok@ibm.com" }
@@ -26,9 +26,49 @@ rag = [
     "numpy>=2.5.5",
 ]
 
+[dependency-groups]
+dev = [
+    "hypothesis>=6",
+    "pytest>=9",
+    "pytest-xdist>=3",
+    "ruff>=0.14",
+]
+
 [tool.fastapi]
 entrypoint = "claude_exam.api.main:app"
 
 [build-system]
 requires = ["uv_build>=0.12.3,<0.13.0"]
 build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+src = ["src", "scripts", "tests"]
+extend-exclude = [".agents", ".claude"]
+
+[tool.ruff.lint]
+select = ["F", "E", "W", "I", "B", "UP", "SIM", "C4", "PIE", "PERF", "RET", "RUF", "ASYNC", "BLE", "FAST"]
+ignore = [
+    # Prompts and texts for the player are long strings; the formatter wraps the code.
+    "E501",
+    # A path parameter read by a dependency (`QuestionObjectIdDep`) counts as unused.
+    "FAST003",
+    # Typographic characters are meant.
+    "RUF001", "RUF002", "RUF003",
+    # Taste, not faults: a loop, a concatenation or an if/else that reads well may stay.
+    "PERF401", "RUF005", "RUF007", "RUF059", "SIM108", "SIM905",
+    # `Scope()` as a default is a frozen value; the class-level containers are constants.
+    "B008", "RUF012",
+    # `zip` over lists of the same length by construction.
+    "B905",
+    # The scripts are one-shot programs: a blocking file write holds nothing up.
+    "ASYNC230", "ASYNC240",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# A script puts its own folder on the path before it imports `qlib` (`python -I` removes it).
+# One item's failure is printed and must not lose the others.
+"scripts/*" = ["E402", "BLE001"]

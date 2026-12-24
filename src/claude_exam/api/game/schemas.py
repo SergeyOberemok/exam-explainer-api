@@ -644,7 +644,7 @@ class GameCardKey(BaseModel):
     explainer: GameExplainer = Field(default_factory=lambda: GameExplainer())
     # The question's `pattern/*` vault tags (`scripts/classify_patterns.py`, labelled with
     # the key in view), as the findings stood when the question entered the round. Not
-    # stored on the card document: the round entry adds them (`card_service.card_entry`).
+    # stored on the card document: the round entry adds them (`cards.card_entry`).
     patterns: list[str] = []
 
 

@@ -2,7 +2,7 @@
 
 A player is anonymous: the game makes up a random id on its first launch and sends it
 with each round (`GameRoundRequest.player_id`). A question is learned when a round of
-that player records a correct scored answer for it (`CardService.answer`); a "new only"
+that player records a correct scored answer for it (`AnswerService.answer`); a "new only"
 round then leaves it out, until the player resets what they learned.
 
 A `learned_questions` document:
@@ -17,13 +17,13 @@ A `learned_questions` document:
     }
 
 A mark counts only while its question has the text it was learned on
-(`card_service.current_learned`): a corrected question is new again, and answering it
+(`learned_repository.current_learned`): a corrected question is new again, and answering it
 correctly marks it for the new text.
 
 It never expires: only the player's reset removes it. A reset also records when it
 happened (`learned_resets`: `{player_id, kind, reset_at}`, `kind` "" for every exam), so
 a repeat of an answer given before it (a retry, a read-back) doesn't mark the question
-again (`CardService._mark_learned`).
+again (`PlayerService.mark_learned`).
 """
 
 from datetime import datetime
@@ -52,7 +52,7 @@ class LearnedRepository:
 
     async def marks(self, player_id: str) -> list[dict]:
         """Every mark of the player, of any exam: `question_id`, `kind`, `text_hash`.
-        Whether each still counts is the caller's (`card_service.current_learned`)."""
+        Whether each still counts is the caller's (`learned_repository.current_learned`)."""
         cursor = self.learned.find(
             {"player_id": player_id}, {"_id": 0, "question_id": 1, "kind": 1, "text_hash": 1}
         )

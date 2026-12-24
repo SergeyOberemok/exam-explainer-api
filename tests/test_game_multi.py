@@ -10,7 +10,8 @@ from bson import ObjectId
 from fastapi.testclient import TestClient
 
 from claude_exam.api.core import collections
-from claude_exam.api.game.card_service import CardService, card_entry
+from claude_exam.api.game.answers import AnswerService
+from claude_exam.api.game.cards import GameData, card_entry
 from claude_exam.api.game.domain import STREAK_FOR_CHARGE, context_phrases
 from claude_exam.api.game.repository import RoundRepository
 from claude_exam.api.main import app
@@ -304,7 +305,7 @@ def test_fifty_fifty_is_refused_after_a_pick(client):
 
 def test_concurrent_pick_is_round_changed(rounds):
     """A pick decided on picks that changed meanwhile does not apply."""
-    service = CardService(cards=None, rounds=RoundRepository(rounds))  # type: ignore[arg-type]
+    service = AnswerService(GameData(cards=None, rounds=RoundRepository(rounds)))  # type: ignore[arg-type]
 
     async def run():
         round_id = await service.rounds.create({}, {QID: card_entry(multi_card())})

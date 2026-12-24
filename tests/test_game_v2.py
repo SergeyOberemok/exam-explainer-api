@@ -165,7 +165,7 @@ def test_browse_counts_and_search_serve_only_what_the_game_serves(bank):
     assert "outcomes" not in json.dumps(found)
 
 
-# --- the round rules (`game.service.RoundRules`): errors, retries and limits ------------
+# --- the round rules (`game.round_rules.RoundRules`): errors, retries and limits ------------
 
 NO_ID = "0" * 24
 
@@ -482,10 +482,11 @@ def test_batch_errors(many):
 
 
 def test_round_is_capped(many, monkeypatch):
-    from claude_exam.api.game import card_service, repository
+    from claude_exam.api.game import repository
+    from claude_exam.api.game import rounds as rounds_module
 
     monkeypatch.setattr(repository, "MAX_ROUND_QUESTIONS", 2)
-    monkeypatch.setattr(card_service, "MAX_ROUND_QUESTIONS", 2)
+    monkeypatch.setattr(rounds_module, "MAX_ROUND_QUESTIONS", 2)
     ids, client, rounds = many
     body = client.post("/v2/game/rounds", json={"count": 1}).json()
     base = f"/v2/game/rounds/{body['round_id']}"
@@ -536,10 +537,11 @@ def test_an_empty_round_takes_no_question_with_more_answers_than_the_client_lays
 
 
 def test_an_empty_round_is_capped_too(many, monkeypatch):
-    from claude_exam.api.game import card_service, repository
+    from claude_exam.api.game import repository
+    from claude_exam.api.game import rounds as rounds_module
 
     monkeypatch.setattr(repository, "MAX_ROUND_QUESTIONS", 2)
-    monkeypatch.setattr(card_service, "MAX_ROUND_QUESTIONS", 2)
+    monkeypatch.setattr(rounds_module, "MAX_ROUND_QUESTIONS", 2)
     ids, client, _ = many
     base = _empty_round(client)
     for question_id in ids[:2]:

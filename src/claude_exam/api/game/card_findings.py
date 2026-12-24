@@ -118,7 +118,7 @@ class CardFindings:
 
     async def load_campaign(self, domain: str, kind: str) -> dict | None:
         """The approved campaign of a map domain in one exam (`CampaignRepository`), None
-        without one. It holds after-answer texts: `card_service.campaign_view` decides
+        without one. It holds after-answer texts: `campaigns.campaign_view` decides
         what a round may see of it."""
         return await self.campaigns.get(domain, kind) if self.campaigns is not None else None
 

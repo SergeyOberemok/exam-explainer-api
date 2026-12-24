@@ -3,11 +3,10 @@ question bank (its text index), only for questions the game serves (a `game_ques
 document, not held), and the hits come back as their composed cards, best first,
 without the key."""
 
-from claude_exam.api.game.card_findings import CardFindings
-from claude_exam.api.game.card_repository import CardRepository, Scope
-from claude_exam.api.game.card_service import card_of
+from claude_exam.api.game.card_repository import Scope
+from claude_exam.api.game.cards import GameData
 from claude_exam.api.game.domain import ASSESSMENT_ANY, ids_filter
-from claude_exam.api.game.learned_repository import LearnedRepository, current_learned
+from claude_exam.api.game.players import PlayerService
 from claude_exam.api.game.schemas import GameCardList
 from claude_exam.api.questions.domain import GAME_MAX_ANSWERS
 from claude_exam.api.questions.repository import QuestionRepository
@@ -15,17 +14,11 @@ from claude_exam.api.questions.search import build_filter
 
 
 class CardSearch:
-    def __init__(
-        self,
-        cards: CardRepository,
-        questions: QuestionRepository,
-        findings: CardFindings | None = None,
-        learned: LearnedRepository | None = None,
-    ) -> None:
-        self.cards = cards
+    def __init__(self, data: GameData, questions: QuestionRepository) -> None:
+        self.data = data
+        self.cards = data.cards
         self.questions = questions
-        self.findings = findings
-        self.learned = learned
+        self.players = PlayerService(data)
 
     async def search(
         self,
@@ -44,12 +37,7 @@ class CardSearch:
         flt = {**build_filter(q, section, kind), "_id": ids_filter(served)}
         docs = await self.questions.ranked(flt, limit)
         found = await self.cards.get_many([str(d["_id"]) for d in docs])
-        items = [card_of(found[str(d["_id"])]) for d in docs if str(d["_id"]) in found]
-        if self.findings is not None and items:
-            index = await self.findings.load()
-            items = [index.enrich(c) for c in items]
-        learned: list[str] = []
-        if player_id and self.learned is not None and items:
-            known = set(await current_learned(self.learned, self.cards, player_id))
-            learned = [c.id for c in items if c.id in known]
+        items = await self.data.show([found[str(d["_id"])] for d in docs if str(d["_id"]) in found])
+        known = set(await self.players.learned_ids(player_id)) if items else set()
+        learned = [c.id for c in items if c.id in known]
         return GameCardList(items=items, total=len(items), learned_ids=learned)

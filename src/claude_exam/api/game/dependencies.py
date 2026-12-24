@@ -18,13 +18,17 @@ from claude_exam.api.findings.repository import (
     QuestionFindingsRepository,
     ThemeRepository,
 )
+from claude_exam.api.game.answers import AnswerService
+from claude_exam.api.game.browse import BrowseService
 from claude_exam.api.game.card_findings import CardFindings
 from claude_exam.api.game.card_repository import CardRepository
 from claude_exam.api.game.card_search import CardSearch
-from claude_exam.api.game.card_service import CardService
+from claude_exam.api.game.cards import GameData
 from claude_exam.api.game.errors import RoundNotFound
 from claude_exam.api.game.learned_repository import LearnedRepository
+from claude_exam.api.game.players import PlayerService
 from claude_exam.api.game.repository import RoundRepository
+from claude_exam.api.game.rounds import RoundService
 from claude_exam.api.questions.repository import QuestionRepository
 
 
@@ -42,34 +46,45 @@ def card_findings(db: AsyncDatabase) -> CardFindings:
     )
 
 
-def learned_repository(db: AsyncDatabase) -> LearnedRepository:
-    return LearnedRepository(db[collections.LEARNED], db[collections.LEARNED_RESETS])
-
-
-async def get_card_service(db: DatabaseDep) -> CardService:
-    """The `/v2/game` service, over the composed `game_question` documents."""
-    return CardService(
+async def get_game_data(db: DatabaseDep) -> GameData:
+    """The repositories the game's services read, over the composed `game_question`
+    documents."""
+    return GameData(
         CardRepository(db[collections.GAME_QUESTION]),
         RoundRepository(db[collections.ROUNDS]),
         QuestionRepository(db[collections.EXAMINATION]),
         card_findings(db),
-        learned_repository(db),
+        LearnedRepository(db[collections.LEARNED], db[collections.LEARNED_RESETS]),
     )
 
 
-CardServiceDep = Annotated[CardService, Depends(get_card_service)]
+GameDataDep = Annotated[GameData, Depends(get_game_data)]
 
 
-async def get_card_search(db: DatabaseDep) -> CardSearch:
-    """The `/v2` game search (`game/card_search.py`)."""
-    return CardSearch(
-        CardRepository(db[collections.GAME_QUESTION]),
-        QuestionRepository(db[collections.EXAMINATION]),
-        card_findings(db),
-        learned_repository(db),
-    )
+async def get_round_service(data: GameDataDep) -> RoundService:
+    return RoundService(data)
 
 
+async def get_answer_service(data: GameDataDep) -> AnswerService:
+    return AnswerService(data)
+
+
+async def get_player_service(data: GameDataDep) -> PlayerService:
+    return PlayerService(data)
+
+
+async def get_browse_service(data: GameDataDep) -> BrowseService:
+    return BrowseService(data)
+
+
+async def get_card_search(data: GameDataDep) -> CardSearch:
+    return CardSearch(data, data.questions)
+
+
+RoundServiceDep = Annotated[RoundService, Depends(get_round_service)]
+AnswerServiceDep = Annotated[AnswerService, Depends(get_answer_service)]
+PlayerServiceDep = Annotated[PlayerService, Depends(get_player_service)]
+BrowseServiceDep = Annotated[BrowseService, Depends(get_browse_service)]
 CardSearchDep = Annotated[CardSearch, Depends(get_card_search)]
 
 

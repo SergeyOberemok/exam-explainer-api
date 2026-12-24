@@ -1,6 +1,6 @@
 """The text search of the question bank: what `$text` is asked and how a hit is shown.
 The query runs in `QuestionRepository.ranked`; the study search is
-`QuestionService.search`, the game's `CardService.search`."""
+`QuestionService.search`, the game's `CardSearch.search`."""
 
 import re
 

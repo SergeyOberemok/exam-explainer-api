@@ -17,7 +17,7 @@ from claude_exam.api.core.clock import utc_now
 from claude_exam.api.core.security import RateLimiter, require_api_key
 from claude_exam.api.game.domain import FIFTY_FIFTY_CHARGES, STREAK_FOR_CHARGE
 from claude_exam.api.game.repository import RoundRepository
-from claude_exam.api.game.service import RoundRules
+from claude_exam.api.game.round_rules import RoundRules
 from claude_exam.api.llm.errors import LlmUnavailable
 from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.providers.ica.client import IcaClient

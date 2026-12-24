@@ -5,7 +5,7 @@ Usage:
       [--kind developer] [--max-answers 6] [--vault DIR] [--out FILE] [--export] [--no-similar]
 
 The chapter's questions of one exam (`--kind`, developer by default), in the order an
-ordered round with `walk: "route"` serves them (`CardService.route_walk`, the code the game
+ordered round with `walk: "route"` serves them (`Walks.route_walk`, the code the game
 runs): station by station along the chapter's route (`knowledge/routes.py`: what a problem
 needs first, contrast partners next to each other inside a learning tier, then tier, stage,
 vault order), each problem's questions in its teaching order (the hub's "What sets each one
@@ -48,11 +48,13 @@ from claude_exam.api.findings.repository import (
     ProblemRepository,
     QuestionFindingsRepository,
 )
+from claude_exam.api.game.browse import BrowseService
 from claude_exam.api.game.card_findings import CardFindings
 from claude_exam.api.game.card_repository import CardRepository, Scope
-from claude_exam.api.game.card_service import CardService
+from claude_exam.api.game.cards import GameData
 from claude_exam.api.game.domain import ASSESSMENT_ANY
 from claude_exam.api.game.repository import RoundRepository
+from claude_exam.api.game.walks import Walks
 
 ROOT = Path(__file__).resolve().parents[1]
 SIMILAR_MIN = 0.75
@@ -221,12 +223,12 @@ async def build(args: argparse.Namespace) -> str:
             CapabilityMapRepository(db[names.CAPABILITY_MAP]),
             KnowledgeRelationRepository(db[names.KNOWLEDGE_RELATIONS]),
         )
-        service = CardService(
+        data = GameData(
             CardRepository(db[names.GAME_QUESTION]), RoundRepository(db[names.ROUNDS]), findings=findings
         )
         scope = Scope(ASSESSMENT_ANY, args.kind, args.max_answers)
-        stations, docs = await service.route_walk(args.chapter, scope)
-        route = await service.route(args.chapter, scope)
+        stations, docs = await Walks(data).route_walk(args.chapter, scope)
+        route = await BrowseService(data).route(args.chapter, scope)
         problems = {p["key"]: p async for p in db[names.PROBLEMS].find({}, {"_id": 0})}
     finally:
         await mongo.close()

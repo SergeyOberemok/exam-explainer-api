@@ -1,4 +1,4 @@
-"""The `/v2/game` rounds (`CardService` over composed `game_question` documents) against a
+"""The `/v2/game` rounds (`RoundService` over composed `game_question` documents) against a
 real MongoDB, to prove the conditional writes (and the operator semantics `tests/fakes.py`
 imitates).
 
@@ -16,10 +16,15 @@ from bson import ObjectId
 from pymongo import AsyncMongoClient
 
 from claude_exam.api.core import collections
-from claude_exam.api.game import card_service, errors, repository
+from claude_exam.api.game import errors, repository
+from claude_exam.api.game import rounds as rounds_module
+from claude_exam.api.game.answers import AnswerService
+from claude_exam.api.game.browse import BrowseService
 from claude_exam.api.game.card_repository import CardRepository
-from claude_exam.api.game.card_service import CardService
+from claude_exam.api.game.cards import GameData
 from claude_exam.api.game.repository import RoundRepository
+from claude_exam.api.game.rounds import RoundService
+from claude_exam.api.game.schemas import GameRoundRequest
 from claude_exam.api.questions.repository import QuestionRepository
 
 MONGO_URL = os.environ.get("TEST_MONGO_URL")
@@ -82,13 +87,25 @@ def card(question_id: str, **kw):
     }
 
 
+class Game(AnswerService):
+    """The game's services over the same repositories, as one object."""
+
+    def __init__(self, *repositories):
+        data = GameData(*repositories)
+        super().__init__(data)
+        playing, browsing = RoundService(data), BrowseService(data)
+        self.create, self.next_batch = playing.create, playing.next_batch
+        self.add_question, self.round_state = playing.add_question, playing.round_state
+        self.list_questions, self.sections = browsing.list_questions, browsing.sections
+
+
 async def make_service(db, count):
     """A service over `count` composed questions (and their `examination` docs); their ids."""
     ids = [str(ObjectId()) for _ in range(count)]
     if ids:
         await db["game_question"].insert_many([card(i) for i in ids])
         await db["examination"].insert_many([{"_id": ObjectId(i)} for i in ids])
-    svc = CardService(
+    svc = Game(
         CardRepository(db["game_question"]),
         RoundRepository(db["game_rounds"]),
         QuestionRepository(db["examination"]),
@@ -98,7 +115,7 @@ async def make_service(db, count):
 
 async def test_answer_once_eliminated_blocked_and_recorded(db):
     svc, ids = await make_service(db, 1)
-    game_round = await svc.create_round(10, "", "")
+    game_round = await svc.create(GameRoundRequest(count=10))
     rid, qid = ObjectId(game_round.round_id), ids[0]
 
     fifty = await svc.fifty_fifty(rid, qid)
@@ -123,12 +140,12 @@ async def test_multi_select_picks_are_conditional_on_the_picks_before(db):
     multi["key"]["correct_indices"] = [1, 3]
     await db["game_question"].insert_one(multi)
     await db["examination"].insert_one({"_id": ObjectId(qid)})
-    svc = CardService(
+    svc = Game(
         CardRepository(db["game_question"]),
         RoundRepository(db["game_rounds"]),
         QuestionRepository(db["examination"]),
     )
-    rid = ObjectId((await svc.create_round(10, "", "any")).round_id)
+    rid = ObjectId((await svc.create(GameRoundRequest(count=10, assessment_type="any"))).round_id)
 
     first = await svc.answer(rid, qid, 3)
     assert (first.scored, first.is_correct, first.correct_indices) == (False, True, [])
@@ -143,7 +160,7 @@ async def test_multi_select_picks_are_conditional_on_the_picks_before(db):
 
 async def test_a_streak_gives_a_charge_back_up_to_the_most(db):
     svc, ids = await make_service(db, 7)
-    game_round = await svc.create_round(7, "", "")
+    game_round = await svc.create(GameRoundRequest(count=7))
     rid = ObjectId(game_round.round_id)
     order = [c.id for c in game_round.items]
     await svc.fifty_fifty(rid, order[6])
@@ -161,7 +178,7 @@ async def test_a_streak_gives_a_charge_back_up_to_the_most(db):
 
 async def test_batches_exclude_everything_in_the_round(db):
     svc, ids = await make_service(db, 6)
-    game_round = await svc.create_round(2, "", "")
+    game_round = await svc.create(GameRoundRequest(count=2))
     rid = ObjectId(game_round.round_id)
     started = [c.id for c in game_round.items]
     searched = next(i for i in ids if i not in started)
@@ -176,7 +193,7 @@ async def test_batches_exclude_everything_in_the_round(db):
 
 async def test_concurrent_batch_and_add_cannot_duplicate(db):
     svc, ids = await make_service(db, 3)
-    started = await svc.create_round(1, "", "")
+    started = await svc.create(GameRoundRequest(count=1))
     rid = ObjectId(started.round_id)
     rounds = RoundRepository(db.game_rounds)
     # A question the round does not have yet (the start samples one at random).
@@ -190,9 +207,9 @@ async def test_concurrent_batch_and_add_cannot_duplicate(db):
 
 async def test_round_cap_uses_the_question_ids_index(db, monkeypatch):
     monkeypatch.setattr(repository, "MAX_ROUND_QUESTIONS", 2)
-    monkeypatch.setattr(card_service, "MAX_ROUND_QUESTIONS", 2)
+    monkeypatch.setattr(rounds_module, "MAX_ROUND_QUESTIONS", 2)
     svc, ids = await make_service(db, 3)
-    rid = ObjectId((await svc.create_round(2, "", "")).round_id)
+    rid = ObjectId((await svc.create(GameRoundRequest(count=2))).round_id)
     in_round = (await db.game_rounds.find_one({"_id": rid}))["question_ids"]
     left = next(i for i in ids if i not in in_round)
     with pytest.raises(errors.RoundFull):
@@ -202,13 +219,13 @@ async def test_round_cap_uses_the_question_ids_index(db, monkeypatch):
 async def test_v2_rounds_serve_composed_documents_and_answer_once(db):
     ids = [str(ObjectId()) for _ in range(3)]
     await db["game_question"].insert_many([card(ids[0]), card(ids[1]), card(ids[2], held=True)])
-    svc = CardService(
+    svc = Game(
         CardRepository(db["game_question"]),
         RoundRepository(db["game_rounds"]),
         QuestionRepository(db["examination"]),
     )
 
-    started = await svc.create_round(5, "", "")
+    started = await svc.create(GameRoundRequest(count=5))
     assert sorted(c.id for c in started.items) == sorted(ids[:2]) and started.total == 2
     rid = ObjectId(started.round_id)
     # The key is kept in the round, not sent; answering returns that answer's outcome.
@@ -235,7 +252,7 @@ async def test_a_round_is_read_back_and_the_old_expiry_index_retired(db):
     from claude_exam.api.indexes import ensure_indexes
 
     svc, ids = await make_service(db, 2)
-    rid = ObjectId((await svc.create_round(2, "", "")).round_id)
+    rid = ObjectId((await svc.create(GameRoundRequest(count=2))).round_id)
     await db[collections.ROUNDS].create_index("created_at", expireAfterSeconds=86400)
     await db[collections.ROUNDS].update_one({"_id": rid}, {"$unset": {"touched_at": ""}})
     await ensure_indexes(db)
@@ -317,10 +334,10 @@ async def test_game_documents_get_their_question_kind_and_rounds_keep_one_exam(d
     assert stored == {architect: "architect", developer: "developer", orphan: "architect"}
     assert await ensure_game_kinds(db) == 0  # Safe to run again.
 
-    svc = CardService(CardRepository(db[collections.GAME_QUESTION]), RoundRepository(db[collections.ROUNDS]))
-    dev = await svc.create_round(10, "", "", kind="developer")
+    svc = Game(CardRepository(db[collections.GAME_QUESTION]), RoundRepository(db[collections.ROUNDS]))
+    dev = await svc.create(GameRoundRequest(count=10, kind="developer"))
     assert [(c.id, c.kind) for c in dev.items] == [(developer, "developer")]
-    arch = await svc.create_round(10, "", "", kind="architect")
+    arch = await svc.create(GameRoundRequest(count=10, kind="architect"))
     assert sorted(c.id for c in arch.items) == sorted([architect, orphan])
 
 

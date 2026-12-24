@@ -9,7 +9,7 @@ impact (`success`, `partial`, `failure`) and the story consequence, with the rev
 the resolved flow.
 
 Flat, null-free responses with lists in `items` (JsonUtility), the answer key only after
-answering, once (`game.service.RoundRules`).
+answering, once (`round_rules.RoundRules`).
 """
 
 from typing import Annotated, Literal
@@ -19,7 +19,14 @@ from fastapi import APIRouter, Depends, Path, Query
 from claude_exam.api.core.ids import OBJECT_ID_PATTERN
 from claude_exam.api.core.security import round_rate_limit, search_rate_limit
 from claude_exam.api.game.card_repository import Scope
-from claude_exam.api.game.dependencies import CardSearchDep, CardServiceDep, RoundObjectIdDep
+from claude_exam.api.game.dependencies import (
+    AnswerServiceDep,
+    BrowseServiceDep,
+    CardSearchDep,
+    PlayerServiceDep,
+    RoundObjectIdDep,
+    RoundServiceDep,
+)
 from claude_exam.api.game.schemas import (
     PLAYER_ID_PATTERN,
     SAVED_ROUNDS_LIMIT,
@@ -75,39 +82,17 @@ PlayerIdPath = Annotated[str, Path(pattern=PLAYER_ID_PATTERN)]
 
 
 @router.post("/rounds", status_code=201, dependencies=[Depends(round_rate_limit)])
-async def create_round(body: GameRoundRequest, service: CardServiceDep) -> GameCardRound:
+async def create_round(body: GameRoundRequest, service: RoundServiceDep) -> GameCardRound:
     """Start a round of composed questions (random, or in story order with `ordered`). 404
     `no_questions` when nothing matches. With `empty` the round starts with no questions
     and serves no batches: the client adds each one with `/questions`."""
-    if body.empty:
-        return await service.create_empty_round(body.max_answers, body.player_id, body.guide)
-    return await service.create_round(
-        body.count,
-        body.section,
-        body.assessment_type,
-        body.objective,
-        body.scenario,
-        body.stage,
-        body.ordered,
-        body.problem,
-        body.tag,
-        body.kind,
-        body.max_answers,
-        body.player_id,
-        body.new_only,
-        body.problems,
-        body.domain,
-        body.board_size,
-        body.walk,
-        body.campaign,
-        body.guide,
-    )
+    return await service.create(body)
 
 
 @router.get("/rounds/{round_id}/campaign", dependencies=[Depends(round_rate_limit)])
 async def get_round_campaign(
     round_oid: RoundObjectIdDep,
-    service: CardServiceDep,
+    service: RoundServiceDep,
     board: Annotated[
         int, Query(ge=0, le=500, description="Crates on the client's board; 0: the whole round")
     ] = 0,
@@ -117,11 +102,11 @@ async def get_round_campaign(
     how many of the round's first questions the client plays, when that is all it will
     play: only those then decide what is finished. An empty
     `key` for a round without a campaign. 404 `round_not_found`."""
-    return await service.round_campaign(round_oid, board)
+    return await service.campaign(round_oid, board)
 
 
 @router.get("/rounds/{round_id}", dependencies=[Depends(round_rate_limit)])
-async def get_round_state(round_oid: RoundObjectIdDep, service: CardServiceDep) -> GameRoundState:
+async def get_round_state(round_oid: RoundObjectIdDep, service: RoundServiceDep) -> GameRoundState:
     """Read a round back to play on, e.g. after the game was closed: its cards, the results
     of the answered questions (never the key of an open one), the 50/50s used and the
     charges and streak. Restarts the round's expiry. 404 `round_not_found`."""
@@ -130,7 +115,7 @@ async def get_round_state(round_oid: RoundObjectIdDep, service: CardServiceDep) 
 
 @router.put("/rounds/{round_id}/device")
 async def save_round_device(
-    body: GameRoundSaveRequest, round_oid: RoundObjectIdDep, service: CardServiceDep
+    body: GameRoundSaveRequest, round_oid: RoundObjectIdDep, service: PlayerServiceDep
 ) -> GameRoundSaveResult:
     """Keep the device's save of the board (its `BoardProgress` JSON, stored as it comes)
     on the round, so a reinstalled game finds it under its player
@@ -140,7 +125,7 @@ async def save_round_device(
 
 
 @router.delete("/rounds/{round_id}/device", status_code=204)
-async def forget_round_device(round_oid: RoundObjectIdDep, service: CardServiceDep) -> None:
+async def forget_round_device(round_oid: RoundObjectIdDep, service: PlayerServiceDep) -> None:
     """Drop the device's save of the board (a game finished or deleted on the device), so
     a reinstalled game doesn't list it. The round stays; 404 `round_not_found`."""
     await service.forget_device(round_oid)
@@ -148,7 +133,7 @@ async def forget_round_device(round_oid: RoundObjectIdDep, service: CardServiceD
 
 @router.post("/rounds/{round_id}/batches")
 async def next_round_batch(
-    body: GameRoundBatchRequest, round_oid: RoundObjectIdDep, service: CardServiceDep
+    body: GameRoundBatchRequest, round_oid: RoundObjectIdDep, service: RoundServiceDep
 ) -> GameCardBatch:
     """The round's next questions, none already in it; asking for an existing batch
     returns it again, without a question held or edited since."""
@@ -157,7 +142,7 @@ async def next_round_batch(
 
 @router.post("/rounds/{round_id}/answers")
 async def answer_round_question(
-    body: GameAnswerRequest, round_oid: RoundObjectIdDep, service: CardServiceDep
+    body: GameAnswerRequest, round_oid: RoundObjectIdDep, service: AnswerServiceDep
 ) -> GameCardAnswerResult:
     """Answer one question of a round, once: the outcome of that answer, the review and
     the resolved flow. The same answer again repeats the result; another one is 409
@@ -168,7 +153,7 @@ async def answer_round_question(
 
 @router.get("/rounds/{round_id}/answers/{question_id}")
 async def get_round_answer(
-    question_id: QuestionIdPath, round_oid: RoundObjectIdDep, service: CardServiceDep
+    question_id: QuestionIdPath, round_oid: RoundObjectIdDep, service: AnswerServiceDep
 ) -> GameCardAnswerResult:
     """The answer the round recorded for a question (404 `question_not_answered`). Like
     the answer itself, it makes up what a lost response may have left undone: it marks the
@@ -178,7 +163,7 @@ async def get_round_answer(
 
 @router.get("/rounds/{round_id}/highlights/{question_id}")
 async def get_round_highlights(
-    question_id: QuestionIdPath, round_oid: RoundObjectIdDep, service: CardServiceDep
+    question_id: QuestionIdPath, round_oid: RoundObjectIdDep, service: AnswerServiceDep
 ) -> GameHighlights:
     """The keywords of a question in this round, at any time (the game decides when to
     show them): phrases the client finds and highlights in what it shows, by the rule
@@ -191,7 +176,7 @@ async def get_round_highlights(
 
 @router.post("/rounds/{round_id}/fifty-fifty")
 async def use_round_fifty_fifty(
-    body: GameFiftyFiftyRequest, round_oid: RoundObjectIdDep, service: CardServiceDep
+    body: GameFiftyFiftyRequest, round_oid: RoundObjectIdDep, service: AnswerServiceDep
 ) -> GameFiftyFiftyResult:
     """Remove two random wrong answers (tools) from an unanswered question; 422
     `question_not_playable` for one held since it entered the round."""
@@ -200,7 +185,7 @@ async def use_round_fifty_fifty(
 
 @router.post("/rounds/{round_id}/reveal")
 async def use_round_reveal(
-    body: GameRevealRequest, round_oid: RoundObjectIdDep, service: CardServiceDep
+    body: GameRevealRequest, round_oid: RoundObjectIdDep, service: AnswerServiceDep
 ) -> GameRevealResult:
     """Show one correct answer of a question not scored yet (one not picked yet on a
     multi-select question) and use a Reveal charge, which a correct answer on a secret
@@ -213,7 +198,7 @@ async def use_round_reveal(
 
 @router.post("/rounds/{round_id}/questions")
 async def add_round_question(
-    body: GameRoundQuestionRequest, round_oid: RoundObjectIdDep, service: CardServiceDep
+    body: GameRoundQuestionRequest, round_oid: RoundObjectIdDep, service: RoundServiceDep
 ) -> GameCardRoundQuestion:
     """Add a served question (a search result) to the round. 404 `question_not_found`
     for an unknown id, 422 `question_not_playable` for one the game does not serve, 409
@@ -223,7 +208,7 @@ async def add_round_question(
 
 @router.get("/questions")
 async def list_questions(
-    service: CardServiceDep,
+    service: BrowseServiceDep,
     count: Count = 10,
     section: Section = None,
     assessment_type: AssessmentType = None,
@@ -237,7 +222,7 @@ async def list_questions(
 
 @router.get("/questions/{question_id}")
 async def get_question(
-    question_id: QuestionIdPath, service: CardServiceDep, max_answers: MaxAnswers = 4
+    question_id: QuestionIdPath, service: BrowseServiceDep, max_answers: MaxAnswers = 4
 ) -> GameCard:
     return await service.get_question(question_id, max_answers)
 
@@ -248,7 +233,7 @@ async def get_question(
 
 
 async def get_scope(
-    service: CardServiceDep,
+    service: PlayerServiceDep,
     assessment_type: AssessmentType = None,
     kind: Kind = "",
     max_answers: MaxAnswers = 4,
@@ -264,18 +249,18 @@ ScopeDep = Annotated[Scope, Depends(get_scope)]
 
 
 @router.get("/sections")
-async def list_sections(service: CardServiceDep, scope: ScopeDep) -> GameSectionList:
+async def list_sections(service: BrowseServiceDep, scope: ScopeDep) -> GameSectionList:
     return GameSectionList(items=await service.sections(scope))
 
 
 @router.get("/objectives")
-async def list_objectives(service: CardServiceDep, scope: ScopeDep) -> GameObjectiveList:
+async def list_objectives(service: BrowseServiceDep, scope: ScopeDep) -> GameObjectiveList:
     """The objective catalog with how many served questions each objective has."""
     return await service.objectives(scope)
 
 
 @router.get("/problems")
-async def list_problems(service: CardServiceDep, scope: ScopeDep) -> GameProblemList:
+async def list_problems(service: BrowseServiceDep, scope: ScopeDep) -> GameProblemList:
     """The vault's problem groups in its order, with how many served questions each lists:
     key, title, order, crate colour and the map domain that places it (a problem's summary
     and synthesis name the fix). Send a key as `problem` to start a round of them, with the
@@ -284,7 +269,7 @@ async def list_problems(service: CardServiceDep, scope: ScopeDep) -> GameProblem
 
 
 @router.get("/capability-map")
-async def get_capability_map(service: CardServiceDep, scope: ScopeDep) -> GameCapabilityMap:
+async def get_capability_map(service: BrowseServiceDep, scope: ScopeDep) -> GameCapabilityMap:
     """The capability map of the vault: domains, their capabilities with the problems
     under each (crate colour and served questions, counted like `/problems`), how the
     domains depend on each other, the principles the problems rest on and the questions two
@@ -296,7 +281,7 @@ async def get_capability_map(service: CardServiceDep, scope: ScopeDep) -> GameCa
 
 @router.get("/routes/{chapter}")
 async def get_chapter_route(
-    chapter: Annotated[str, Path(max_length=64)], service: CardServiceDep, scope: ScopeDep
+    chapter: Annotated[str, Path(max_length=64)], service: BrowseServiceDep, scope: ScopeDep
 ) -> GameChapterRoute:
     """A chapter's route through its problems (a chapter key of `/story`): the stations
     (problems with served questions in the chapter, counted like `/problems`) in walking
@@ -307,21 +292,21 @@ async def get_chapter_route(
 
 
 @router.get("/tags")
-async def list_tags(service: CardServiceDep, scope: ScopeDep) -> GameTagList:
+async def list_tags(service: BrowseServiceDep, scope: ScopeDep) -> GameTagList:
     """The vault's tags of served questions, with counts. Send one as `tag` to start a
     round of them."""
     return await service.tags(scope)
 
 
 @router.get("/story")
-async def get_story(service: CardServiceDep, scope: ScopeDep) -> GameStory:
+async def get_story(service: BrowseServiceDep, scope: ScopeDep) -> GameStory:
     """The company, its chapters and stages with their served question counts. The
     developer exam has no chapters, so its counts are all 0."""
     return await service.story(scope)
 
 
 @router.get("/players/{player_id}/learned", dependencies=[Depends(round_rate_limit)])
-async def get_learned(player_id: PlayerIdPath, service: CardServiceDep) -> GameLearned:
+async def get_learned(player_id: PlayerIdPath, service: PlayerServiceDep) -> GameLearned:
     """How many questions the player has learned (a correct scored answer in one of their
     rounds), in all and per exam. A player nobody has seen has learned none."""
     return await service.learned_counts(player_id)
@@ -330,7 +315,7 @@ async def get_learned(player_id: PlayerIdPath, service: CardServiceDep) -> GameL
 @router.get("/players/{player_id}/rounds", dependencies=[Depends(round_rate_limit)])
 async def list_saved_rounds(
     player_id: PlayerIdPath,
-    service: CardServiceDep,
+    service: PlayerServiceDep,
     limit: Annotated[int, Query(ge=1, le=SAVED_ROUNDS_LIMIT)] = 20,
 ) -> GameSavedRoundList:
     """The player's rounds a device saved, with the last save of each, the most recently
@@ -342,7 +327,7 @@ async def list_saved_rounds(
 
 @router.post("/players/{player_id}/learned/reset", dependencies=[Depends(round_rate_limit)])
 async def reset_learned(
-    player_id: PlayerIdPath, body: GameLearnedResetRequest, service: CardServiceDep
+    player_id: PlayerIdPath, body: GameLearnedResetRequest, service: PlayerServiceDep
 ) -> GameLearned:
     """Forget what the player learned, of one exam (`kind`) or every exam, so "new only"
     rounds serve those questions again. Returns what is still learned."""

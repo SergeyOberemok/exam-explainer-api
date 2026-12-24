@@ -6,7 +6,8 @@ import json
 import pytest
 
 from claude_exam.api.core import collections
-from claude_exam.api.game.card_service import current_campaign, open_doors
+from claude_exam.api.game.campaigns import current_campaign
+from claude_exam.api.game.results import open_doors
 from claude_exam.knowledge import campaign as cp
 from fakes import DB, FakeCollection
 from test_game_v2 import many, no_backoff  # noqa: F401  (fixtures)

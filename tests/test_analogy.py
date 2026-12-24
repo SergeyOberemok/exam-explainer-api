@@ -9,7 +9,7 @@ import pytest
 from claude_exam.api.content.question_view import key_free
 from claude_exam.api.content.schemas import Analogy, Background, QuestionDecomposition
 from claude_exam.api.evaluation.preview import DRY_STAGES
-from claude_exam.api.game.card_service import card_answer_result
+from claude_exam.api.game.results import card_answer_result
 from claude_exam.api.game.schemas import GameCard, GameCardKey, GameOutcome, GameReview
 from claude_exam.api.pipeline import batch
 from claude_exam.api.pipeline.stages import STAGES, is_current

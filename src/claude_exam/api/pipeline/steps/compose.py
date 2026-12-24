@@ -331,7 +331,7 @@ def compose(
         "objectives": card.objectives,
         "difficulty": card.difficulty,
         "count": count,
-        # The guide is made from the key for the rounds that ask for it (`card_service.guided`).
+        # The guide is made from the key for the rounds that ask for it (`cards.guided`).
         "public": card.model_dump(exclude={"guide"}),
         "key": key_dump,
     }, []

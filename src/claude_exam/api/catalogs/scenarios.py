@@ -22,7 +22,7 @@ claims a paragraph or the capability-map domains that place questions, its cast)
 apart from its themed text (`SKIN`: title, district, intro, outro, with `COMPANY` and
 `COMPANY_INTRO`), which is read from the built-in theme's file (`themes/copperline.json`;
 edit the texts there). Keys are theme-neutral and never change (story records and round
-filters name them). The game can show another theme (`themes/`, `CardService.story`); the
+filters name them). The game can show another theme (`themes/`, `BrowseService.story`); the
 constants here stay the built-in one's, so swapping the theme outdates no step.
 
 **Chapters placed by domain.** A kind whose questions share no paragraph (`kinds.py`:

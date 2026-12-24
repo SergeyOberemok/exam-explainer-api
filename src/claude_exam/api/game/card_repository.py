@@ -31,6 +31,7 @@ from claude_exam.api.catalogs.kinds import DEFAULT_KIND, KINDS
 from claude_exam.api.catalogs.scenarios import BY_KEY, STAGE_KEYS
 from claude_exam.api.content.records import ICA_ORDER
 from claude_exam.api.game.domain import ASSESSMENT_ANY
+from claude_exam.api.game.filters import RoundFilters
 from claude_exam.api.questions.domain import GAME_MAX_ANSWERS, MULTI_SELECT, game_max_answers
 from claude_exam.knowledge.tiers import tier_of
 
@@ -113,7 +114,7 @@ def story_order(doc: dict, tiers: dict[str, int] | None = None) -> tuple:
     )
 
 
-def card_query(filters: dict, exclude: list[str] = ()) -> dict:
+def card_query(filters: RoundFilters, exclude: list[str] = ()) -> dict:
     """The served documents a round's filters allow (empty strings mean "any"; `ids`, when
     present, is the only question ids allowed), leaving out the question ids in `exclude`.
     An `empty` round's filters allow none: its questions are only the ones added."""
@@ -128,7 +129,7 @@ def card_query(filters: dict, exclude: list[str] = ()) -> dict:
     if filters.get("objective"):
         query["objectives"] = filters["objective"]
     ids: dict = {}
-    # A problem or tag round stores the question ids it resolved to (`CardService`).
+    # A problem or tag round stores the question ids it resolved to (`RoundService`).
     if filters.get("empty"):
         ids["$in"] = []
     elif filters.get("ids") is not None:

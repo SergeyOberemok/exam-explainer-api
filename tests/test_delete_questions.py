@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from bson import ObjectId
 
-from claude_exam.api import collections
+from claude_exam.api.core import collections
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("delete_questions", ROOT / "scripts" / "delete_questions.py")

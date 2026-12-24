@@ -20,7 +20,7 @@ from pathlib import Path
 
 from pymongo import AsyncMongoClient
 
-from claude_exam.api.config import database_url
+from claude_exam.api.core.config import database_url
 from claude_exam.api.pipeline import keys
 from claude_exam.api.pipeline.stages import stages_of
 from claude_exam.api.pipeline.stores import Stores

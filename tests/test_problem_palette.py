@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from claude_exam.api.problem_palette import PALETTE, hex_of
+from claude_exam.api.catalogs.palette import PALETTE, hex_of
 
 GAME_USS = (
     Path(__file__).resolve().parents[2]

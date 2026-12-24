@@ -1,6 +1,6 @@
 """Why a question request failed."""
 
-from claude_exam.api.errors import ApiError
+from claude_exam.api.core.errors import ApiError
 
 
 class QuestionNotFound(ApiError):

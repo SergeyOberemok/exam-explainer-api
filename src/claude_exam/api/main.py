@@ -6,21 +6,22 @@ from pathlib import Path
 from fastapi import FastAPI
 from pymongo import AsyncMongoClient
 
-from claude_exam.api.config import get_settings
-from claude_exam.api.errors import install_error_handlers
+from claude_exam.api.core.config import get_settings
+from claude_exam.api.core.errors import install_error_handlers
+from claude_exam.api.core.logging_config import configure_logging
+from claude_exam.api.evaluation.router import router as evaluate_router
+from claude_exam.api.findings.router import router as findings_router
+from claude_exam.api.game.router import router as game_v2_router
+from claude_exam.api.game.router import search_router as search_v2_router
 from claude_exam.api.indexes import ensure_indexes
+from claude_exam.api.ingest.router import router as ingest_router
 from claude_exam.api.llm.providers import build_llm
+from claude_exam.api.llm.providers.ica.router import router as ica_router
 from claude_exam.api.llm.providers.ica.service import IcaInterrogationService
-from claude_exam.api.logging_config import configure_logging
 from claude_exam.api.pipeline.jobs import JobRepository
-from claude_exam.api.routers.evaluate import router as evaluate_router
-from claude_exam.api.routers.examination import router as examination_router
-from claude_exam.api.routers.findings import router as findings_router
-from claude_exam.api.routers.game_v2 import router as game_v2_router
-from claude_exam.api.routers.game_v2 import search_router as search_v2_router
-from claude_exam.api.routers.ica import router as ica_router
-from claude_exam.api.routers.questions import router as questions_router
-from claude_exam.api.routers.search import router as search_router
+from claude_exam.api.pipeline.router import router as examination_router
+from claude_exam.api.questions.router import router as questions_router
+from claude_exam.api.questions.search_router import router as search_router
 
 API_VERSION_PREFIX = "/v1"
 # /v2/game serves the composed questions (`compose.py`). /v1 is left with the study search
@@ -61,6 +62,7 @@ install_error_handlers(app)
 app.include_router(search_router, prefix=API_VERSION_PREFIX)
 app.include_router(game_v2_router, prefix=API_V2_PREFIX)
 app.include_router(search_v2_router, prefix=API_V2_PREFIX)
+app.include_router(ingest_router)
 app.include_router(examination_router)
 app.include_router(evaluate_router)
 app.include_router(ica_router)

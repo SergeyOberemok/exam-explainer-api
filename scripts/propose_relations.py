@@ -30,7 +30,7 @@ import re
 import sys
 from pathlib import Path
 
-from claude_exam.api.config import get_settings
+from claude_exam.api.core.config import get_settings
 from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.types import DEFAULT_MODEL

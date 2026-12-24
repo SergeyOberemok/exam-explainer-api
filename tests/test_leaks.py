@@ -3,15 +3,15 @@ decomposition, the flow and the beat, and the semantic parts."""
 
 import pytest
 
+from claude_exam.api.catalogs.scenarios import text_hash
+from claude_exam.api.content.leaks import AnswerOnly, answer_only, leak, leak_errors
+from claude_exam.api.content.question_view import key_free
+from claude_exam.api.content.schemas import QuestionDecomposition
 from claude_exam.api.pipeline import batch
-from claude_exam.api.pipeline.decompose import decomposition_errors
-from claude_exam.api.pipeline.flow import flow_errors
-from claude_exam.api.pipeline.frame import beat_errors, frame_item
-from claude_exam.api.pipeline.frame import input_key as frame_key
-from claude_exam.api.pipeline.leaks import AnswerOnly, answer_only, leak, leak_errors
-from claude_exam.api.pipeline.question_view import key_free
-from claude_exam.api.scenario_catalog import text_hash
-from claude_exam.api.schemas.decomposition import QuestionDecomposition
+from claude_exam.api.pipeline.steps.decompose import decomposition_errors
+from claude_exam.api.pipeline.steps.flow import flow_errors
+from claude_exam.api.pipeline.steps.frame import beat_errors, frame_item
+from claude_exam.api.pipeline.steps.frame import input_key as frame_key
 from test_jobs import (
     ScriptedIca,
     decomposition_reply,
@@ -184,7 +184,7 @@ def test_the_seed_loader_refuses_a_beat_that_names_what_only_an_answer_proposes(
 def test_a_name_counts_from_the_start_of_a_word():
     from types import SimpleNamespace
 
-    from claude_exam.api.pipeline.leaks import names_entity
+    from claude_exam.api.content.leaks import names_entity
 
     named = [SimpleNamespace(name="Top P", aliases=["hook"])]
     assert names_entity("Some replies stop partway.", named) == ""

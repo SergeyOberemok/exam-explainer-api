@@ -10,7 +10,7 @@ from collections import Counter
 import pytest
 from bson import ObjectId
 
-from claude_exam.api.scenario_catalog import STAGE_KEYS, text_hash
+from claude_exam.api.catalogs.scenarios import STAGE_KEYS, text_hash
 from claude_exam.knowledge import graph as kg
 from claude_exam.knowledge import vault as kv
 from test_export_raw import ROOT, FakeDb, question

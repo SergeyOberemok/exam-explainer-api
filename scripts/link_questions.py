@@ -38,18 +38,18 @@ from typing import get_args
 
 from pymongo import AsyncMongoClient
 
-from claude_exam.api import collections
-from claude_exam.api.clock import utc_now
-from claude_exam.api.config import database_url, get_settings
-from claude_exam.api.game.domain import answers_of
-from claude_exam.api.ids import object_id_or_none
-from claude_exam.api.kinds import kind_of
+from claude_exam.api.catalogs.kinds import kind_of
+from claude_exam.api.content.records import matches
+from claude_exam.api.content.schemas import QuestionDecomposition
+from claude_exam.api.core import collections
+from claude_exam.api.core.clock import utc_now
+from claude_exam.api.core.config import database_url, get_settings
+from claude_exam.api.core.ids import object_id_or_none
 from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
-from claude_exam.api.pipeline.records import matches
 from claude_exam.api.pipeline.step_key import step_key
-from claude_exam.api.schemas.decomposition import QuestionDecomposition
+from claude_exam.api.questions.domain import answers_of
 from claude_exam.knowledge import question_links as ql
 from claude_exam.rag.embed import OllamaEmbedder
 from claude_exam.rag.settings import get_rag_settings

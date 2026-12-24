@@ -12,7 +12,7 @@ from collections.abc import Sequence
 
 from pydantic import BaseModel, ValidationError
 
-from claude_exam.api.themes import Theme, names_of
+from claude_exam.api.catalogs.themes import Theme, names_of
 
 LIMITS = {
     "company": (1, 1),

@@ -3,7 +3,7 @@
 The seed was the first source of the story records of its questions; since then the
 pipeline has written them again, so the file drifted from what the game
 plays. This rewrites each item's `stage`, `beat`, `win` and `fail` from the question's
-live `question_story` record (found by `scenario_catalog.text_hash`), and the play order
+live `question_story` record (found by `scenarios.text_hash`), and the play order
 inside a chapter's stage from the records' `order` (ties keep the file's order). An item
 whose question has no record, or whose record has no beat yet, keeps what it has; a record without win / fail lines (the
 step that wrote them was removed) keeps
@@ -23,9 +23,9 @@ from pathlib import Path
 
 from pymongo import AsyncMongoClient
 
-from claude_exam.api.config import database_url
+from claude_exam.api.catalogs.scenarios import STAGE_KEYS, text_hash
+from claude_exam.api.core.config import database_url
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.scenario_catalog import STAGE_KEYS, text_hash
 
 SEED = Path(__file__).resolve().parents[1] / "data" / "story_seed.json"
 LINES = ("stage", "beat", "win", "fail")

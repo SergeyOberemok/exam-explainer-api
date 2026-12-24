@@ -6,17 +6,12 @@ their place."""
 from bson import ObjectId
 from fastapi.testclient import TestClient
 
-from claude_exam.api.dependencies import (
-    get_async_collection,
-    get_async_game_question_collection,
-    get_async_knowledge_relations_collection,
-    get_async_rounds_collection,
-)
+from claude_exam.api.content.records import ICA_ORDER
+from claude_exam.api.core import collections
 from claude_exam.api.game.card_repository import story_order
 from claude_exam.api.main import app
-from claude_exam.api.pipeline.story_record import ICA_ORDER
 from claude_exam.knowledge.tiers import objective_tiers, tier_of
-from fakes import FakeCollection, FakeRounds
+from fakes import DB, FakeCollection, FakeRounds
 from test_contract import MULTI
 from test_game_multi import multi_card
 
@@ -80,11 +75,11 @@ def test_an_ordered_story_round_serves_prerequisites_first():
             }
         )
     relations = {"key": "claude", "hubs": [], "objectives": [edge(objectives[1], objectives[0])]}
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(cards)
-    app.dependency_overrides[get_async_knowledge_relations_collection] = lambda: FakeCollection([relations])
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection([MULTI])
+    DB[collections.GAME_QUESTION] = FakeCollection(cards)
+    DB[collections.KNOWLEDGE_RELATIONS] = FakeCollection([relations])
+    DB[collections.EXAMINATION] = FakeCollection([MULTI])
     rounds = FakeRounds()
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
+    DB[collections.ROUNDS] = rounds
     client = TestClient(app)
     body = {
         "count": 1,

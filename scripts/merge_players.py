@@ -24,8 +24,8 @@ import sys
 
 from pymongo import MongoClient
 
-from claude_exam.api import collections
-from claude_exam.api.schemas.game import PLAYER_ID_PATTERN
+from claude_exam.api.core import collections
+from claude_exam.api.game.schemas import PLAYER_ID_PATTERN
 
 
 def parse(argv: list[str]) -> tuple[list[str], str, list[str], bool]:
@@ -124,7 +124,7 @@ def main() -> int:
     if found:
         print("\n".join(found))
         return 2
-    from claude_exam.api.config import database_url
+    from claude_exam.api.core.config import database_url
 
     db = MongoClient(database_url(args[0] if args else None)).get_default_database()
     before = report(db, into, sources)

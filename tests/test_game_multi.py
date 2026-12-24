@@ -9,19 +9,14 @@ import pytest
 from bson import ObjectId
 from fastapi.testclient import TestClient
 
-from claude_exam.api.dependencies import (
-    get_async_collection,
-    get_async_game_question_collection,
-    get_async_problems_collection,
-    get_async_question_findings_collection,
-    get_async_rounds_collection,
-)
+from claude_exam.api.core import collections
 from claude_exam.api.game.card_service import CardService, card_entry
-from claude_exam.api.game.domain import STREAK_FOR_CHARGE, context_phrases, is_playable
+from claude_exam.api.game.domain import STREAK_FOR_CHARGE, context_phrases
 from claude_exam.api.game.repository import RoundRepository
 from claude_exam.api.main import app
-from claude_exam.api.pipeline import compose
-from fakes import FakeCollection, FakeRounds
+from claude_exam.api.pipeline.steps import compose
+from claude_exam.api.questions.domain import is_playable
+from fakes import DB, FakeCollection, FakeRounds
 from test_contract import (
     EXAM,
     MULTI,
@@ -68,11 +63,11 @@ def rounds():
 @pytest.fixture
 def client(rounds):
     card = multi_card()
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection([card])
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection([MULTI])
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
-    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection([])
-    app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection([])
+    DB[collections.GAME_QUESTION] = FakeCollection([card])
+    DB[collections.EXAMINATION] = FakeCollection([MULTI])
+    DB[collections.ROUNDS] = rounds
+    DB[collections.PROBLEMS] = FakeCollection([])
+    DB[collections.QUESTION_FINDINGS] = FakeCollection([])
     return TestClient(app)
 
 
@@ -129,9 +124,7 @@ def test_a_guide_comes_only_on_the_cards_of_a_round_that_asks_for_it(client):
     base = f"/v2/game/rounds/{created.json()['round_id']}"
     # A second question comes in a later batch, which a retry reads back.
     other = {**multi_card(), "question_id": str(ObjectId())}
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(
-        [multi_card(), other]
-    )
+    DB[collections.GAME_QUESTION] = FakeCollection([multi_card(), other])
     for _ in range(2):
         batch = client.post(f"{base}/batches", json={"batch_index": 1, "count": 1})
         assert [c["guide"] for c in batch.json()["items"]] == [guide]
@@ -181,11 +174,11 @@ def test_any_serves_single_and_multi_select_mixed(rounds):
     kind: rounds, the game search and the counts then include both; the default still
     leaves multi-select out."""
     cards = [*v2_cards(), multi_card()]
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(cards)
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection([*EXAM, MULTI])
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
-    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection([])
-    app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection([])
+    DB[collections.GAME_QUESTION] = FakeCollection(cards)
+    DB[collections.EXAMINATION] = FakeCollection([*EXAM, MULTI])
+    DB[collections.ROUNDS] = rounds
+    DB[collections.PROBLEMS] = FakeCollection([])
+    DB[collections.QUESTION_FINDINGS] = FakeCollection([])
     client = TestClient(app)
     any_kind = {"assessment_type": "any"}
 
@@ -249,7 +242,7 @@ def test_no_new_pick_once_solved(client):
 def test_held_question_repeats_a_pick_but_takes_no_new_one(client, rounds):
     base = start(client)
     first = pick(client, base, 0).json()
-    cards = app.dependency_overrides[get_async_game_question_collection]()
+    cards = DB[collections.GAME_QUESTION]
     for card in cards.docs:
         card["held"] = True
     assert pick(client, base, 0).json() == first
@@ -354,7 +347,7 @@ def test_keywords_give_context_until_the_scoring_pick(client, rounds):
     card = multi_card()
     every = ["support agent", "keep the key", "the key", "secret store", "billing team"]
     card["key"]["highlights"] = every
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection([card])
+    DB[collections.GAME_QUESTION] = FakeCollection([card])
     base = start(client)
     url = f"{base}/highlights/{QID}"
     # "the key" marks "Print the key" only, "secret store" not shown before answering

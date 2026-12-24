@@ -9,10 +9,10 @@ from types import SimpleNamespace
 import pytest
 from bson import ObjectId
 
-from claude_exam.api.kinds import ARCHITECT
+from claude_exam.api.catalogs.kinds import ARCHITECT
+from claude_exam.api.catalogs.scenarios import text_hash
 from claude_exam.api.questions.mappers import to_documents
 from claude_exam.api.questions.repository import QuestionRepository
-from claude_exam.api.scenario_catalog import text_hash
 from fakes import FakeStore
 
 pytestmark = pytest.mark.anyio

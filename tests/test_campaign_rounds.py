@@ -5,16 +5,10 @@ import json
 
 import pytest
 
-from claude_exam.api.dependencies import (
-    get_async_campaigns_collection,
-    get_async_capability_map_collection,
-    get_async_game_question_collection,
-    get_async_problems_collection,
-)
+from claude_exam.api.core import collections
 from claude_exam.api.game.card_service import current_campaign, open_doors
-from claude_exam.api.main import app
 from claude_exam.knowledge import campaign as cp
-from fakes import FakeCollection
+from fakes import DB, FakeCollection
 from test_game_v2 import many, no_backoff  # noqa: F401  (fixtures)
 
 SPOILERS = ("OUTRO", "BRIDGE", "ENDING", "INTRO-2", "REPAIR-LINE", "NEXT-LINE", "LEAD-LINE")
@@ -77,9 +71,9 @@ def story(many):  # noqa: F811
             ids[3]: [{**door, "target": ids[0], "type": "LEADS_TO", "line": "LEAD-LINE"}],
         },
     }
-    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection(problems)
-    app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(cmap)
-    app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection([campaign])
+    DB[collections.PROBLEMS] = FakeCollection(problems)
+    DB[collections.CAPABILITY_MAP] = FakeCollection(cmap)
+    DB[collections.CAMPAIGNS] = FakeCollection([campaign])
     return ids, client
 
 
@@ -225,9 +219,9 @@ def test_any_other_round_has_no_campaign(story, changes):
 
 def test_a_domain_without_a_campaign_is_the_plain_walk(story):
     ids, client = story
-    app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection([])
+    DB[collections.CAMPAIGNS] = FakeCollection([])
     _, body = start(client)
-    app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection([])
+    DB[collections.CAMPAIGNS] = FakeCollection([])
     _, plain = start(client, campaign=False)
     assert body["campaign"]["key"] == "" and [c["id"] for c in body["items"]] == [
         c["id"] for c in plain["items"]
@@ -337,11 +331,11 @@ def test_an_edited_or_deleted_question_leaves_the_campaign_without_a_reload():
 
 def test_a_round_plays_an_edited_question_at_the_end_of_its_act_without_doors(story):
     ids, client = story
-    stored = app.dependency_overrides[get_async_campaigns_collection]().docs[0]
-    cards = app.dependency_overrides[get_async_game_question_collection]().docs
+    stored = DB[collections.CAMPAIGNS].docs[0]
+    cards = DB[collections.GAME_QUESTION].docs
     hashes = {c["question_id"]: c["text_hash"] for c in cards}
     edited = {**stored, "hashes": {**hashes, ids[4]: "the old text"}}
-    app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection([edited])
+    DB[collections.CAMPAIGNS] = FakeCollection([edited])
     base, body = start(client)
     assert [c["id"] for c in body["items"]][:2] == [ids[3], ids[4]]
     assert answer(client, base, ids[4], 2)["doors"] == []
@@ -350,10 +344,10 @@ def test_a_round_plays_an_edited_question_at_the_end_of_its_act_without_doors(st
 
 def test_a_campaign_of_one_act_ends_with_that_act(many):  # noqa: F811
     ids, client, _ = many
-    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection(
+    DB[collections.PROBLEMS] = FakeCollection(
         [{"key": "one", "title": "One", "order": 0, "question_ids": ids}]
     )
-    app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(
+    DB[collections.CAPABILITY_MAP] = FakeCollection(
         [
             {
                 "key": "claude",
@@ -368,7 +362,7 @@ def test_a_campaign_of_one_act_ends_with_that_act(many):  # noqa: F811
             }
         ]
     )
-    app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection(
+    DB[collections.CAMPAIGNS] = FakeCollection(
         [
             {
                 "domain": "cost",
@@ -415,10 +409,8 @@ SHORT = {
 def short(story):
     """`story`, whose campaign can be played in part."""
     ids, client = story
-    stored = app.dependency_overrides[get_async_campaigns_collection]().docs[0]
-    app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection(
-        [{**stored, "short": SHORT}]
-    )
+    stored = DB[collections.CAMPAIGNS].docs[0]
+    DB[collections.CAMPAIGNS] = FakeCollection([{**stored, "short": SHORT}])
     return ids, client
 
 
@@ -479,7 +471,7 @@ def test_picks_the_domain_lacks_are_404(short):
 def test_a_pick_without_short_texts_or_a_campaign_is_the_plain_walk_of_the_pick(story, campaigns):
     ids, client = story
     if campaigns is not None:
-        app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection(campaigns)
+        DB[collections.CAMPAIGNS] = FakeCollection(campaigns)
     _, body = start(client, problems=["one"])
     assert body["campaign"]["key"] == "" and {c["id"] for c in body["items"]} == {ids[3], ids[4]}
 

@@ -7,7 +7,7 @@ import pytest
 
 from claude_exam.api.findings import rules
 from claude_exam.api.findings.errors import FindingInvalid
-from claude_exam.api.schemas.findings import KnowledgeRelations
+from claude_exam.api.findings.schemas import KnowledgeRelations
 from claude_exam.knowledge import graph as kg
 from test_findings import A, B, C, Db, iteration, qlib
 

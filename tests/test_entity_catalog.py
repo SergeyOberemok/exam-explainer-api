@@ -1,12 +1,13 @@
-"""Drawing a question's icons from the vault's entity catalog (`entity_catalog.py`), and
+"""Drawing a question's icons from the vault's entity catalog (`content/entity_catalog.py`), and
 the rules a pushed catalog and its links follow (`findings.rules`)."""
 
 from types import SimpleNamespace
 
-from claude_exam.api import entity_catalog as ec
+from claude_exam.api.content import entity_catalog as ec
+from claude_exam.api.content.entity_models import EntityCatalog, EntityLink
+from claude_exam.api.content.schemas import FlowNode, QuestionIcons
 from claude_exam.api.findings import rules
-from claude_exam.api.schemas.decomposition import FlowNode, QuestionIcons
-from claude_exam.api.schemas.findings import EntityCatalog, EntityLink, PushedLinkedQuestion
+from claude_exam.api.findings.schemas import PushedLinkedQuestion
 
 
 def entity(id, name, type="system"):

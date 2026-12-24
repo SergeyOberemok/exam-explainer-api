@@ -4,15 +4,15 @@ model picks for a question without a scenario paragraph."""
 import pytest
 
 import fakes
-from claude_exam.api.errors import ApiError
-from claude_exam.api.game.domain import story_of
-from claude_exam.api.pipeline import batch, frame
-from claude_exam.api.pipeline.objectives import difficulty_of
-from claude_exam.api.pipeline.question_view import key_free
-from claude_exam.api.pipeline.story_record import ICA_ORDER
+from claude_exam.api.catalogs.scenarios import BY_KEY, PARAGRAPH_SCENARIOS
+from claude_exam.api.content.question_view import key_free
+from claude_exam.api.content.records import ICA_ORDER, story_of
+from claude_exam.api.core.errors import ApiError
+from claude_exam.api.pipeline import batch
+from claude_exam.api.pipeline.steps import frame
+from claude_exam.api.pipeline.steps.objectives import difficulty_of
 from claude_exam.api.questions.import_plan import plan_import
 from claude_exam.api.questions.normalization import normalize_result
-from claude_exam.api.scenario_catalog import BY_KEY, PARAGRAPH_SCENARIOS
 from test_jobs import (
     TAGGABLE,
     FakeMongo,
@@ -231,7 +231,7 @@ def test_difficulty_follows_the_tempting_answers_and_the_level():
 
 
 def test_a_rewrite_may_not_widen_a_fact():
-    from claude_exam.api.pipeline.exam_terms import widened
+    from claude_exam.api.content.exam_terms import widened
 
     assert widened(
         "The agent posts these as definitive.", "The agent posts every finding as definitive."

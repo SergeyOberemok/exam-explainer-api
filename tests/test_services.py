@@ -10,22 +10,18 @@ import json
 import pytest
 from bson import ObjectId
 
-from claude_exam.api.clock import utc_now
-from claude_exam.api.game.domain import difficulty_of
+from claude_exam.api.content.records import ICA_ORDER, difficulty_of
+from claude_exam.api.core.clock import utc_now
+from claude_exam.api.evaluation.service import EvaluationRunRequest, EvaluationService
+from claude_exam.api.ingest.service import IngestService
 from claude_exam.api.llm.providers.ica.client import IcaClient
-from claude_exam.api.pipeline import hold
 from claude_exam.api.pipeline.errors import JobNotFound
-from claude_exam.api.pipeline.evaluation_service import (
-    EvaluationRunRequest,
-    EvaluationService,
-)
 from claude_exam.api.pipeline.hold_service import HoldService
 from claude_exam.api.pipeline.jobs import JobRepository
 from claude_exam.api.pipeline.service import PipelineService
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.pipeline.story_record import ICA_ORDER
+from claude_exam.api.questions import hold
 from claude_exam.api.questions.errors import InvalidImport
-from claude_exam.api.questions.ingest_service import IngestService
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.questions.service import QuestionService
 from test_jobs import (
@@ -215,8 +211,8 @@ class Ica(IcaClient):
 def test_the_ica_chat_route_asks_the_assistant_or_refuses_without_one():
     from fastapi.testclient import TestClient
 
-    from claude_exam.api.config import get_settings
-    from claude_exam.api.dependencies import get_ica_client
+    from claude_exam.api.core.config import get_settings
+    from claude_exam.api.llm.providers.ica.dependencies import get_ica_client
     from claude_exam.api.main import app
 
     client = TestClient(app)
@@ -262,7 +258,7 @@ def test_ica_health_sorts_what_ica_answers(status, body, exc, expected):
     import httpx
     from fastapi.testclient import TestClient
 
-    from claude_exam.api.dependencies import get_ica_client
+    from claude_exam.api.llm.providers.ica.dependencies import get_ica_client
     from claude_exam.api.main import app
 
     error = {
@@ -292,7 +288,7 @@ def test_ica_health_needs_the_ica_provider():
 def test_text_hash_is_pinned():
     # Stored on every question (unique index), and what the story seed finds questions
     # by: a refactor of the text helpers must not change it.
-    from claude_exam.api.scenario_catalog import text_hash
+    from claude_exam.api.catalogs.scenarios import text_hash
 
     doc = {
         "prompt": {
@@ -304,7 +300,7 @@ def test_text_hash_is_pinned():
 
 
 def test_object_ids_from_text():
-    from claude_exam.api.ids import object_id, object_id_or_none
+    from claude_exam.api.core.ids import object_id, object_id_or_none
 
     oid = ObjectId()
     assert object_id_or_none(str(oid)) == oid and object_id_or_none(oid) == oid
@@ -315,7 +311,7 @@ def test_object_ids_from_text():
 
 
 def test_truncate_cuts_to_the_limit():
-    from claude_exam.api.text import truncate
+    from claude_exam.api.core.text import truncate
 
     assert truncate("short", 10) == "short"
     assert truncate("one two three", 8) == "one two..."

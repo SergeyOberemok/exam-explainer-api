@@ -1,7 +1,7 @@
 """MongoDB access to the question bank, the `examination` collection.
 
 A question document (as `mappers.to_documents` stores an imported item; validated as
-`schemas.questions.ExamQuestion`):
+`questions.schemas.ExamQuestion`):
 
     {
       "_id": ObjectId,
@@ -13,7 +13,7 @@ A question document (as `mappers.to_documents` stores an imported item; validate
       "correct_response": [str],              # answer letters: "a", "b", ...
       "related_lectures": [...],
       "text_hash": str,                       # unique (sparse): question text and answers
-      "pipeline_mode": "manual",              # only while held (`pipeline/hold.py`)
+      "pipeline_mode": "manual",              # only while held (`questions/hold.py`)
     }
 """
 
@@ -23,8 +23,8 @@ from bson import ObjectId
 from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.errors import BulkWriteError, DuplicateKeyError
 
-from claude_exam.api.ids import object_id_or_none
-from claude_exam.api.pipeline import hold
+from claude_exam.api.core.ids import object_id_or_none
+from claude_exam.api.questions import hold
 from claude_exam.api.questions.errors import DuplicateQuestion
 
 # MongoDB's relevance score of a `$text` match.
@@ -124,7 +124,7 @@ class QuestionRepository:
         return result.modified_count
 
     async def set_hold(self, object_id: ObjectId, held: bool) -> None:
-        """Hold a question for manual processing, or release it (`pipeline/hold.py`)."""
+        """Hold a question for manual processing, or release it (`questions/hold.py`)."""
         update = {"$set": {hold.FIELD: hold.MANUAL}} if held else {"$unset": {hold.FIELD: ""}}
         await self.examination.update_one({"_id": object_id}, update)
 

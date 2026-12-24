@@ -1,6 +1,6 @@
 """Why a game request failed. Each `code` is part of the API contract with the Unity client."""
 
-from claude_exam.api.errors import ApiError
+from claude_exam.api.core.errors import ApiError
 from claude_exam.api.questions.errors import QuestionNotFound as QuestionNotFound
 
 

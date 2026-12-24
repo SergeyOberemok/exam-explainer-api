@@ -18,13 +18,13 @@ import json
 
 from pymongo import MongoClient
 
-from claude_exam.api.config import database_url, get_settings
-from claude_exam.api.game.domain import answers_of, correct_indices
+from claude_exam.api.core.config import database_url, get_settings
 from claude_exam.api.llm.errors import LlmError
 from claude_exam.api.llm.json_reply import extract_json
 from claude_exam.api.llm.providers import ica_client
 from claude_exam.api.llm.providers.ica.service import _format_refused, response_format
-from claude_exam.api.pipeline.objectives import messages, parse_objectives, reply_schema
+from claude_exam.api.pipeline.steps.objectives import messages, parse_objectives, reply_schema
+from claude_exam.api.questions.domain import answers_of, correct_indices
 
 
 def content_of(data: dict) -> str:

@@ -17,21 +17,16 @@ Two kinds of write (`RecordRepository`):
   may retry.
 """
 
-from collections.abc import AsyncIterator
-from datetime import datetime
 from typing import NamedTuple
 
-from pymongo import ReturnDocument
-from pymongo.asynchronous.collection import AsyncCollection
-
-from claude_exam.api.clock import utc_now
-from claude_exam.api.pipeline.errors import MissingInput, RecordChanged
-from claude_exam.api.scenario_catalog import text_hash
+from claude_exam.api.content.records import matches
+from claude_exam.api.core.errors import MissingInput
+from claude_exam.api.core.repository import RecordRepository
 
 
 class Records(NamedTuple):
     """One question's stored records (None when it has none), as the input keys
-    (`keys.py`) and the step table (`steps.py`) read them."""
+    (`keys.py`) and the step table (`step_table.py`) read them."""
 
     objectives: dict | None = None
     story: dict | None = None
@@ -44,72 +39,13 @@ class Records(NamedTuple):
     entity_links: list | None = None
     # The problem hubs the question is in (`problems`) and the vault's capability map
     # (`capability_map` document): what places a developer question in its chapter
-    # (`scenario_catalog.domain_chapter`).
+    # (`scenarios.domain_chapter`).
     problems: list | None = None
     capability_map: dict | None = None
     # The question as a step of a story, its inputs and outputs (`case.py`).
     case: dict | None = None
     # The question explained in simple words, after the answer (`explainer.py`).
     explainer: dict | None = None
-
-
-def upsert_fields(fields: dict, now: datetime) -> dict:
-    """The update that stores `fields` on a record, stamping `updated_at` (and
-    `created_at` when the record is new)."""
-    return {"$set": {**fields, "updated_at": now}, "$setOnInsert": {"created_at": now}}
-
-
-def matches(record: dict | None, doc: dict) -> bool:
-    """Whether a stored record was written for the question's text as it is (an edited
-    question has none until that step runs again)."""
-    return record is not None and record.get("text_hash") == text_hash(doc)
-
-
-class RecordRepository:
-    """One collection of per-question records."""
-
-    def __init__(self, collection: AsyncCollection) -> None:
-        self.collection = collection
-
-    async def get(self, question_id: str) -> dict | None:
-        return await self.collection.find_one({"question_id": question_id})
-
-    async def find(self, query: dict | None = None) -> AsyncIterator[dict]:
-        """The records matching `query` (all by default)."""
-        async for record in self.collection.find(query or {}):
-            yield record
-
-    async def question_ids(self, query: dict | None = None) -> AsyncIterator[str]:
-        """The question ids of the records matching `query` (all by default); a record
-        without one is left out."""
-        async for record in self.collection.find(query or {}, {"question_id": 1}):
-            if record.get("question_id"):
-                yield record["question_id"]
-
-    async def upsert(self, question_id: str, fields: dict) -> dict:
-        """Write `fields` on the record of `question_id`, creating it when there is
-        none; returns the record as stored."""
-        return await self.collection.find_one_and_update(
-            {"question_id": question_id},
-            upsert_fields(fields, utc_now()),
-            upsert=True,
-            return_document=ReturnDocument.AFTER,
-        )
-
-    async def set_if_unchanged(self, record: dict, fields: dict, conflict: str) -> dict:
-        """Write `fields` on `record` unless it was rewritten since it was read (then
-        `RecordChanged` with `conflict` as its detail); returns the record as stored."""
-        stored = await self.collection.find_one_and_update(
-            {"question_id": record["question_id"], "updated_at": record["updated_at"]},
-            {"$set": {**fields, "updated_at": utc_now()}},
-            return_document=ReturnDocument.AFTER,
-        )
-        if stored is None:
-            raise RecordChanged(conflict)
-        return stored
-
-    async def delete(self, question_id: str) -> None:
-        await self.collection.delete_one({"question_id": question_id})
 
 
 class ObjectivesRepository(RecordRepository):

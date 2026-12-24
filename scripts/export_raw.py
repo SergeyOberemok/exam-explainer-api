@@ -20,7 +20,7 @@ those the audit dropped) and `_campaigns.json` the campaigns the game plays (whe
 any). A question with a case (`pipeline/case.py`, its inputs and outputs) carries it as `case`,
 one explained in simple words (`pipeline/explainer.py`) carries that as `explainer`.
 `game.cast` and `game.actions` are the card's cast and actions with the catalog entity each
-was drawn as (`entity_catalog.py`): what `link_entities.py` and the search index's
+was drawn as (`content/entity_catalog.py`): what `link_entities.py` and the search index's
 `entity` rows read. Read-only on the database; a file is rewritten only when its content changed,
 so a second run writes nothing.
 
@@ -44,21 +44,13 @@ from pathlib import Path
 from pydantic import ValidationError
 from pymongo import MongoClient
 
-from claude_exam.api import collections, themes
-from claude_exam.api.config import database_url
-from claude_exam.api.findings.repository import (
-    CapabilityMapRepository,
-    EntityCatalogRepository,
-    KnowledgeRelationRepository,
-)
-from claude_exam.api.game.domain import chapter_of, correct_indices, usable_story
-from claude_exam.api.kinds import kind_of
-from claude_exam.api.objective_catalog import BY_KEY as OBJECTIVE_BY_KEY
-from claude_exam.api.objective_catalog import OBJECTIVES
-from claude_exam.api.pipeline.flow import mermaid
-from claude_exam.api.problem_palette import hex_of
-from claude_exam.api.scenario_catalog import BY_KEY as SCENARIO_BY_KEY
-from claude_exam.api.scenario_catalog import (
+from claude_exam.api.catalogs import themes
+from claude_exam.api.catalogs.kinds import kind_of
+from claude_exam.api.catalogs.objectives import BY_KEY as OBJECTIVE_BY_KEY
+from claude_exam.api.catalogs.objectives import OBJECTIVES
+from claude_exam.api.catalogs.palette import hex_of
+from claude_exam.api.catalogs.scenarios import BY_KEY as SCENARIO_BY_KEY
+from claude_exam.api.catalogs.scenarios import (
     COMPANY,
     COMPANY_INTRO,
     SCENARIOS,
@@ -66,8 +58,18 @@ from claude_exam.api.scenario_catalog import (
     split_scenario,
     text_hash,
 )
-from claude_exam.api.schemas.findings import MAP_ROOT
-from claude_exam.api.schemas.game import GameFlow
+from claude_exam.api.content.records import chapter_of, usable_story
+from claude_exam.api.core import collections
+from claude_exam.api.core.config import database_url
+from claude_exam.api.findings.repository import (
+    CapabilityMapRepository,
+    EntityCatalogRepository,
+    KnowledgeRelationRepository,
+)
+from claude_exam.api.findings.schemas import MAP_ROOT
+from claude_exam.api.game.schemas import GameFlow
+from claude_exam.api.pipeline.steps.flow import mermaid
+from claude_exam.api.questions.domain import correct_indices
 from claude_exam.knowledge import link_records
 from claude_exam.knowledge.campaign import with_texts
 from claude_exam.section_map import folder_for_section

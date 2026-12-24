@@ -43,14 +43,14 @@ from pathlib import Path
 from pydantic import ValidationError
 from pymongo import AsyncMongoClient
 
-from claude_exam.api import collections
-from claude_exam.api.config import database_url
-from claude_exam.api.ids import object_id_or_none
+from claude_exam.api.catalogs.scenarios import text_hash
+from claude_exam.api.core import collections
+from claude_exam.api.core.config import database_url
+from claude_exam.api.core.ids import object_id_or_none
 from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.questions.mappers import import_kind, to_documents
 from claude_exam.api.questions.normalization import strip_html
-from claude_exam.api.scenario_catalog import text_hash
-from claude_exam.api.schemas.questions import EXAM_QUESTION
+from claude_exam.api.questions.schemas import EXAM_QUESTION
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_FILE = ROOT / "data" / "question_corrections_2026-12.json"

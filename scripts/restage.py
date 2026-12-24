@@ -32,18 +32,18 @@ from collections import Counter
 
 from pymongo import AsyncMongoClient
 
-from claude_exam.api.config import database_url, get_settings
-from claude_exam.api.game.domain import usable_story
-from claude_exam.api.ids import object_id_or_none
-from claude_exam.api.kinds import kind_of
+from claude_exam.api.catalogs.kinds import kind_of
+from claude_exam.api.catalogs.scenarios import STAGES
+from claude_exam.api.content.records import usable_story
+from claude_exam.api.core.config import database_url, get_settings
+from claude_exam.api.core.ids import object_id_or_none
+from claude_exam.api.core.logging_config import configure_logging
 from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.types import DEFAULT_MODEL
-from claude_exam.api.logging_config import configure_logging
-from claude_exam.api.pipeline import frame
 from claude_exam.api.pipeline.batch import run_step
-from claude_exam.api.pipeline.steps import frame_inputs
+from claude_exam.api.pipeline.step_table import frame_inputs
+from claude_exam.api.pipeline.steps import frame
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.scenario_catalog import STAGES
 
 MODEL_ORIGINS = ("ica", frame.ORIGIN)
 

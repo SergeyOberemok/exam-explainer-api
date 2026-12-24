@@ -19,7 +19,7 @@ import json
 import sys
 from typing import get_args
 
-from claude_exam.api.config import get_settings
+from claude_exam.api.core.config import get_settings
 from claude_exam.api.llm.errors import LlmError
 from claude_exam.api.llm.providers import ica_client
 from claude_exam.api.llm.providers.ica.client import IcaClient

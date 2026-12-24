@@ -40,22 +40,22 @@ from typing import get_args
 
 from pymongo import AsyncMongoClient
 
-from claude_exam.api.config import get_settings
-from claude_exam.api.game.domain import answers_of, correct_indices
-from claude_exam.api.ids import object_id_or_none
+from claude_exam.api.core.config import get_settings
+from claude_exam.api.core.ids import object_id_or_none
+from claude_exam.api.core.logging_config import configure_logging
+from claude_exam.api.evaluation.preview import Result, run_dry
 from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
-from claude_exam.api.logging_config import configure_logging
-from claude_exam.api.pipeline.flow import mermaid
 from claude_exam.api.pipeline.jobs import JobRepository
-from claude_exam.api.pipeline.option_flows import as_flow
-from claude_exam.api.pipeline.preview import Result, run_dry
+from claude_exam.api.pipeline.schemas.jobs import JobMode, JobStage
 from claude_exam.api.pipeline.service import PipelineService
 from claude_exam.api.pipeline.stages import STAGES, stages_of
+from claude_exam.api.pipeline.steps.flow import mermaid
+from claude_exam.api.pipeline.steps.option_flows import as_flow
 from claude_exam.api.pipeline.stores import Stores
+from claude_exam.api.questions.domain import answers_of, correct_indices
 from claude_exam.api.questions.normalization import clean_plain, clean_question
-from claude_exam.api.schemas.jobs import JobMode, JobStage
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:

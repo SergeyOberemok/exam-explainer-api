@@ -13,7 +13,7 @@ depend on a reply).
 import hashlib
 import json
 
-from claude_exam.api.errors import ApiError
+from claude_exam.api.core.errors import ApiError
 
 
 def step_key(code_version: str, *parts: str) -> str:

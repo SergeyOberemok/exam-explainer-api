@@ -11,8 +11,10 @@ from bson import ObjectId
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from claude_exam.api import config, main
-from claude_exam.api.clock import utc_now
+from claude_exam.api import main
+from claude_exam.api.core import config
+from claude_exam.api.core.clock import utc_now
+from claude_exam.api.core.security import RateLimiter, require_api_key
 from claude_exam.api.game.domain import FIFTY_FIFTY_CHARGES, STREAK_FOR_CHARGE
 from claude_exam.api.game.repository import RoundRepository
 from claude_exam.api.game.service import RoundRules
@@ -21,10 +23,9 @@ from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.providers.ica.client import IcaClient
 from claude_exam.api.llm.types import ChatRequest
 from claude_exam.api.main import app
-from claude_exam.api.pipeline import batch, hold
+from claude_exam.api.pipeline import batch, switches
 from claude_exam.api.pipeline import jobs as pipeline_jobs
 from claude_exam.api.pipeline.jobs import JobRepository, new_job
-from claude_exam.api.security import RateLimiter, require_api_key
 from fakes import FakeRounds, FakeStore
 
 pytestmark = pytest.mark.anyio
@@ -121,7 +122,7 @@ async def test_without_ica_settings_the_api_starts_and_only_the_model_calls_fail
 def test_a_wrong_setting_is_not_hidden(monkeypatch):
     monkeypatch.setenv("PIPELINE_DISABLED_STEPS", "compose")
     with pytest.raises(ValueError, match="compose"):
-        hold._from_settings()
+        switches._from_settings()
 
 
 def test_the_pipeline_settings_need_no_database(monkeypatch):
@@ -129,7 +130,7 @@ def test_the_pipeline_settings_need_no_database(monkeypatch):
     monkeypatch.setenv("PIPELINE_DISABLED_STEPS", "analogy")
     with pytest.raises(ValidationError):
         config.Settings(_env_file=None)
-    assert hold._from_settings() == {"analogy"}
+    assert switches._from_settings() == {"analogy"}
 
 
 async def test_mongo_is_closed_when_the_startup_fails(monkeypatch):

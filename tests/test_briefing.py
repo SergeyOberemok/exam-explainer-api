@@ -4,8 +4,14 @@ run and backfilled without a model call)."""
 
 import pytest
 
-from claude_exam.api.pipeline import batch, briefing
-from claude_exam.api.pipeline.briefing import (
+from claude_exam.api.content.question_view import key_free
+from claude_exam.api.content.schemas import QuestionDecomposition
+from claude_exam.api.evaluation.preview import DRY_STAGES, Result, run_dry
+from claude_exam.api.game.schemas import GameCard
+from claude_exam.api.pipeline import batch
+from claude_exam.api.pipeline.stages import STAGES, is_current
+from claude_exam.api.pipeline.steps import briefing
+from claude_exam.api.pipeline.steps.briefing import (
     FILL_PARTS,
     MAX_PARTS,
     briefing_warnings,
@@ -13,14 +19,9 @@ from claude_exam.api.pipeline.briefing import (
     parts_from,
     stated_values,
 )
-from claude_exam.api.pipeline.compose import missing
-from claude_exam.api.pipeline.hold import OPTIONAL_STAGES
-from claude_exam.api.pipeline.preview import DRY_STAGES, Result, run_dry
-from claude_exam.api.pipeline.question_view import key_free
-from claude_exam.api.pipeline.stages import STAGES, is_current
+from claude_exam.api.pipeline.steps.compose import missing
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas.decomposition import QuestionDecomposition
-from claude_exam.api.schemas.game import GameCard
+from claude_exam.api.pipeline.switches import OPTIONAL_STAGES
 from test_jobs import (
     TAGGABLE,
     FakeMongo,

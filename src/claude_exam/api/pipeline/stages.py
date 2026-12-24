@@ -5,11 +5,11 @@ messages the step would send today). The job (`batch`), the backfills (`service.
 the hold (`hold_service.py`) all decide from here.
 """
 
-from claude_exam.api.pipeline import hold
 from claude_exam.api.pipeline import keys as pipeline_keys
+from claude_exam.api.pipeline import switches
 from claude_exam.api.pipeline.records import Records
+from claude_exam.api.pipeline.schemas.jobs import JobMode, JobStage
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas.jobs import JobMode, JobStage
 
 # The steps each job mode runs for a question, in order. In "full": the objectives, whose
 # difficulty orders a new story record; the decomposition, then what is built on it: the
@@ -89,8 +89,8 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
 
 def stages_of(mode: JobMode) -> tuple[JobStage, ...]:
     """The steps a job of `mode` runs today: `STAGES[mode]` without the steps switched
-    off (`hold.DISABLED`, from `PIPELINE_DISABLED_STEPS`)."""
-    return hold.enabled(STAGES[mode])
+    off (`switches.DISABLED`, from `PIPELINE_DISABLED_STEPS`)."""
+    return switches.enabled(STAGES[mode])
 
 
 async def load_records(stores: Stores, doc: dict) -> Records:
@@ -107,6 +107,6 @@ async def is_current(stage: JobStage, stores: Stores, doc: dict) -> bool:
 
 async def missing_stages(mode: JobMode, stores: Stores, doc: dict) -> list[JobStage]:
     """The steps of `mode` a question still needs (its records are read once); a step
-    switched off (`hold.DISABLED`) is never needed."""
+    switched off (`switches.DISABLED`) is never needed."""
     records = await load_records(stores, doc)
     return [s for s in stages_of(mode) if not pipeline_keys.is_current(s, doc, records)]

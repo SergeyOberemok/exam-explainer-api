@@ -29,23 +29,25 @@ from collections import Counter
 
 from pymongo import MongoClient
 
-from claude_exam.api import collections
-from claude_exam.api.config import database_url
+from claude_exam.api.catalogs.objectives import for_section, normalize_section
+from claude_exam.api.catalogs.scenarios import unknown_paragraph
+from claude_exam.api.content.question_view import key_free
+from claude_exam.api.content.schemas import BackgroundCheck, DecisionFlow, OptionFlows
+from claude_exam.api.core import collections
+from claude_exam.api.core.config import database_url
 from claude_exam.api.findings.repository import EntityCatalogRepository
-from claude_exam.api.game.domain import correct_indices, has_valid_key, is_playable
-from claude_exam.api.objective_catalog import for_section, normalize_section
-from claude_exam.api.pipeline import compose, decompose, hold
 from claude_exam.api.pipeline import keys as pipeline_keys
-from claude_exam.api.pipeline.background import background_warnings
-from claude_exam.api.pipeline.background_check import check_warnings
-from claude_exam.api.pipeline.briefing import briefing_warnings, read_analogy, read_background
-from claude_exam.api.pipeline.flow import leak_warning
-from claude_exam.api.pipeline.option_flows import option_flows_warnings
-from claude_exam.api.pipeline.question_view import key_free
+from claude_exam.api.pipeline import switches
 from claude_exam.api.pipeline.records import Records
 from claude_exam.api.pipeline.stages import STAGES, stages_of
-from claude_exam.api.scenario_catalog import unknown_paragraph
-from claude_exam.api.schemas.decomposition import BackgroundCheck, DecisionFlow, OptionFlows
+from claude_exam.api.pipeline.steps import compose, decompose
+from claude_exam.api.pipeline.steps.background import background_warnings
+from claude_exam.api.pipeline.steps.background_check import check_warnings
+from claude_exam.api.pipeline.steps.briefing import briefing_warnings, read_analogy, read_background
+from claude_exam.api.pipeline.steps.flow import leak_warning
+from claude_exam.api.pipeline.steps.option_flows import option_flows_warnings
+from claude_exam.api.questions import hold
+from claude_exam.api.questions.domain import correct_indices, has_valid_key, is_playable
 
 
 def stage_states(
@@ -215,14 +217,14 @@ def main() -> int:
     print(f"  {'step':<16}{'current':>9}{'outdated':>10}{'missing':>9}")
     for stage in REPORTED:
         c = states[stage]
-        off = "   off (PIPELINE_DISABLED_STEPS)" if hold.is_disabled(stage) else ""
+        off = "   off (PIPELINE_DISABLED_STEPS)" if switches.is_disabled(stage) else ""
         print(f"  {stage:<16}{c['current']:>9}{c['outdated']:>10}{c['missing']:>9}{off}")
     print("\n  difficulty: " + ", ".join(f"{d or 'untagged'}: {difficulty[d]}" for d in (1, 2, 3, 0)))
     print(f"  questions with background facts: {with_background}")
     print(f"  questions with an analogy: {with_analogy}")
     print("  flow views: " + (", ".join(f"{v} {c}" for v, c in views.most_common()) or "(none)"))
 
-    # A step switched off (`hold.DISABLED`) is never run, so it is no work to do.
+    # A step switched off (`switches.DISABLED`) is never run, so it is no work to do.
     todo = sum(states[s]["outdated"] + states[s]["missing"] for s in stages_of("full"))
     print("\nNEEDS WORK")
     print(f"  game steps to run (POST /examination/pipeline/backfill): {todo}")

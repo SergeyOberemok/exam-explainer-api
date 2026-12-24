@@ -21,27 +21,18 @@ from fastapi.testclient import TestClient
 from pymongo import AsyncMongoClient
 
 import fakes
-from claude_exam.api.dependencies import (
-    get_async_collection,
-    get_async_decomposition_collection,
-    get_async_entity_catalog_collection,
-    get_async_game_question_collection,
-    get_async_jobs_collection,
-    get_async_objectives_collection,
-    get_async_question_findings_collection,
-    get_async_story_collection,
-    get_llm,
-    get_simplification_lock,
-)
-from claude_exam.api.errors import ApiError
+from claude_exam.api.catalogs.scenarios import text_hash
+from claude_exam.api.content.question_view import KeyFreeQuestion, stated_values
+from claude_exam.api.content.records import ICA_ORDER as STORY_ORDER
+from claude_exam.api.content.schemas import DecompositionRecord, PromptEntities
+from claude_exam.api.core import collections
+from claude_exam.api.core.errors import ApiError
+from claude_exam.api.llm.dependencies import get_llm
 from claude_exam.api.llm.errors import LlmRateLimited
 from claude_exam.api.main import app
 from claude_exam.api.pipeline import batch
-from claude_exam.api.pipeline.question_view import KeyFreeQuestion, stated_values
-from claude_exam.api.pipeline.story_record import ICA_ORDER as STORY_ORDER
-from claude_exam.api.scenario_catalog import text_hash
-from claude_exam.api.schemas.decomposition import DecompositionRecord, PromptEntities
-from fakes import MISSING, OverIca, get_path, matches, set_path
+from claude_exam.api.pipeline.dependencies import get_simplification_lock
+from fakes import DB, MISSING, OverIca, get_path, matches, set_path
 
 pytestmark = pytest.mark.anyio
 MONGO_URL = os.environ.get("TEST_MONGO_URL")
@@ -639,7 +630,7 @@ async def test_objectives_job_skips_current_records_and_redoes_outdated_ones(mon
     assert (job.skipped, job.succeeded) == (1, 0) and ica.calls == ["objectives"]
 
     # The prompt changed since (no version bumped): the record is outdated, tagged again.
-    from claude_exam.api.pipeline import objectives
+    from claude_exam.api.pipeline.steps import objectives
 
     monkeypatch.setattr(objectives, "_SYSTEM_MESSAGE", objectives._SYSTEM_MESSAGE + "\nNew rule.")
     db = mongo.get_default_database()
@@ -714,7 +705,7 @@ async def story_record(mongo, doc):
 
 
 async def test_frame_job_writes_a_record_and_skips_what_is_done(monkeypatch):
-    from claude_exam.api.pipeline import frame
+    from claude_exam.api.pipeline.steps import frame
 
     q, plain = in_chapter(), outsider()
     mongo, ica = FakeMongo([q, plain]), ScriptedIca()
@@ -753,14 +744,14 @@ async def test_frame_job_writes_a_record_and_skips_what_is_done(monkeypatch):
 def client_for(mongo, ica, lock=None):
     db = mongo.get_default_database()
     lock = lock or asyncio.Semaphore(1)
-    app.dependency_overrides[get_async_collection] = lambda: db["examination"]
-    app.dependency_overrides[get_async_objectives_collection] = lambda: db["question_objectives"]
-    app.dependency_overrides[get_async_story_collection] = lambda: db["question_story"]
-    app.dependency_overrides[get_async_decomposition_collection] = lambda: db["question_decomposition"]
-    app.dependency_overrides[get_async_game_question_collection] = lambda: db["game_question"]
-    app.dependency_overrides[get_async_jobs_collection] = lambda: db["simplification_jobs"]
-    app.dependency_overrides[get_async_question_findings_collection] = lambda: db["question_findings"]
-    app.dependency_overrides[get_async_entity_catalog_collection] = lambda: db["entity_catalog"]
+    DB[collections.EXAMINATION] = db["examination"]
+    DB[collections.OBJECTIVES] = db["question_objectives"]
+    DB[collections.STORY] = db["question_story"]
+    DB[collections.DECOMPOSITION] = db["question_decomposition"]
+    DB[collections.GAME_QUESTION] = db["game_question"]
+    DB[collections.JOBS] = db["simplification_jobs"]
+    DB[collections.QUESTION_FINDINGS] = db["question_findings"]
+    DB[collections.ENTITY_CATALOG] = db["entity_catalog"]
     app.dependency_overrides[get_llm] = lambda: ica
     app.dependency_overrides[get_simplification_lock] = lambda: lock
     return TestClient(app)  # background tasks run before the call returns
@@ -874,7 +865,7 @@ def test_a_held_question_is_released_once_composed():
 
 
 def test_malformed_stored_entities_read_as_none():
-    from claude_exam.api.pipeline.entities import stored_entities
+    from claude_exam.api.pipeline.steps.entities import stored_entities
 
     for bad in ({"entities": [{"name": "no id"}]}, {"entities": [], "answers": "x"}, {"question": 5}):
         assert stored_entities({"entities": bad}) == PromptEntities()
@@ -929,7 +920,7 @@ def _records(caplog, text):
 
 
 async def test_a_failed_step_is_logged_with_its_job_question_stage_and_code(caplog):
-    from claude_exam.api import logging_config
+    from claude_exam.api.core import logging_config
 
     caplog.set_level("INFO", logger="claude_exam")
     caplog.handler.addFilter(logging_config.ContextFilter())  # what configure_logging adds
@@ -981,7 +972,7 @@ def test_logging_config_binds_fields_and_formats_json():
     import io
     import sys
 
-    from claude_exam.api import logging_config as lc
+    from claude_exam.api.core import logging_config as lc
 
     buffer = io.StringIO()
     real = sys.stdout

@@ -7,15 +7,9 @@ import pytest
 from bson import ObjectId
 from fastapi.testclient import TestClient
 
-from claude_exam.api.dependencies import (
-    get_async_collection,
-    get_async_game_question_collection,
-    get_async_learned_collection,
-    get_async_learned_resets_collection,
-    get_async_rounds_collection,
-)
+from claude_exam.api.core import collections
 from claude_exam.api.main import app
-from fakes import FakeCollection, FakeRounds, FakeStore
+from fakes import DB, FakeCollection, FakeRounds, FakeStore
 from test_contract import MULTI
 from test_game_multi import QID as MULTI_QID
 from test_game_multi import multi_card
@@ -38,12 +32,12 @@ def game(learned):
     cards = clones(db, 4)
     exam = [{"_id": ObjectId(c["question_id"])} for c in cards]
     rounds = FakeRounds()
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(cards)
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection(exam)
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
-    app.dependency_overrides[get_async_learned_collection] = lambda: learned
+    DB[collections.GAME_QUESTION] = FakeCollection(cards)
+    DB[collections.EXAMINATION] = FakeCollection(exam)
+    DB[collections.ROUNDS] = rounds
+    DB[collections.LEARNED] = learned
     resets = FakeStore()
-    app.dependency_overrides[get_async_learned_resets_collection] = lambda: resets
+    DB[collections.LEARNED_RESETS] = resets
     return [c["question_id"] for c in cards], TestClient(app)
 
 
@@ -162,7 +156,7 @@ def test_search_lists_the_learned_hits(game):
 
 def cards():
     """The game documents the client reads (the same dicts on every call)."""
-    return app.dependency_overrides[get_async_game_question_collection]().docs
+    return DB[collections.GAME_QUESTION].docs
 
 
 def test_a_mark_counts_only_for_the_text_it_was_learned_on(game, learned):
@@ -215,10 +209,10 @@ def test_a_bad_player_id_is_refused(game):
 
 def test_a_multi_select_question_is_learned_once_scored_right(learned):
     rounds = FakeRounds()
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection([multi_card()])
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection([MULTI])
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
-    app.dependency_overrides[get_async_learned_collection] = lambda: learned
+    DB[collections.GAME_QUESTION] = FakeCollection([multi_card()])
+    DB[collections.EXAMINATION] = FakeCollection([MULTI])
+    DB[collections.ROUNDS] = rounds
+    DB[collections.LEARNED] = learned
     client = TestClient(app)
     body = {"count": 1, "assessment_type": "multi-select", "player_id": PLAYER}
     round_id = client.post("/v2/game/rounds", json=body).json()["round_id"]

@@ -28,13 +28,13 @@ from dataclasses import dataclass, field
 import networkx as nx
 from pydantic import BaseModel, ValidationError
 
-from claude_exam.api.game.domain import correct_indices
-from claude_exam.api.kinds import has_chapters
-from claude_exam.api.pipeline.case import setting_names
-from claude_exam.api.pipeline.decompose import invented_numbers
-from claude_exam.api.pipeline.leaks import answer_only, answer_words, leak, points_at_correct
-from claude_exam.api.scenario_catalog import split_scenario
-from claude_exam.api.text import normalize
+from claude_exam.api.catalogs.kinds import has_chapters
+from claude_exam.api.catalogs.scenarios import split_scenario
+from claude_exam.api.content.leaks import answer_only, answer_words, leak, points_at_correct
+from claude_exam.api.content.numbers import invented_numbers
+from claude_exam.api.content.settings import setting_names
+from claude_exam.api.core.text import normalize
+from claude_exam.api.questions.domain import correct_indices
 
 # Bump when the gate changes what is stored from the same reply.
 CODE_VERSION = "1"

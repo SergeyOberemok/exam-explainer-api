@@ -2,9 +2,9 @@ import importlib.util
 import sys
 from pathlib import Path
 
-from claude_exam.api import pattern_catalog as pc
+from claude_exam.api.catalogs import patterns as pc
+from claude_exam.api.catalogs.icons import ICONS, PICKABLE
 from claude_exam.api.game.card_findings import FindingsIndex, game_pattern
-from claude_exam.api.icon_catalog import ICONS, PICKABLE
 
 ROOT = Path(__file__).resolve().parents[1]
 

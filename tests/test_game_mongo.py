@@ -15,7 +15,7 @@ import pytest
 from bson import ObjectId
 from pymongo import AsyncMongoClient
 
-from claude_exam.api import collections
+from claude_exam.api.core import collections
 from claude_exam.api.game import card_service, errors, repository
 from claude_exam.api.game.card_repository import CardRepository
 from claude_exam.api.game.card_service import CardService
@@ -231,7 +231,7 @@ async def test_v2_rounds_serve_composed_documents_and_answer_once(db):
 
 
 async def test_a_round_is_read_back_and_the_old_expiry_index_retired(db):
-    from claude_exam.api import collections
+    from claude_exam.api.core import collections
     from claude_exam.api.indexes import ensure_indexes
 
     svc, ids = await make_service(db, 2)
@@ -258,11 +258,11 @@ async def test_a_round_is_read_back_and_the_old_expiry_index_retired(db):
 
 
 async def test_findings_push_swaps_titles_against_the_unique_indexes(db):
-    from claude_exam.api import collections
+    from claude_exam.api.core import collections
     from claude_exam.api.findings.repository import ProblemRepository, QuestionFindingsRepository
+    from claude_exam.api.findings.schemas import VaultIteration
     from claude_exam.api.findings.service import FindingsService
     from claude_exam.api.indexes import ensure_indexes
-    from claude_exam.api.schemas.findings import VaultIteration
 
     await ensure_indexes(db)
     a, b = str(ObjectId()), str(ObjectId())
@@ -304,7 +304,7 @@ async def test_findings_push_swaps_titles_against_the_unique_indexes(db):
 
 
 async def test_game_documents_get_their_question_kind_and_rounds_keep_one_exam(db):
-    from claude_exam.api import collections
+    from claude_exam.api.core import collections
     from claude_exam.api.indexes import ensure_game_kinds, ensure_indexes
 
     architect, developer, orphan = (str(ObjectId()) for _ in range(3))

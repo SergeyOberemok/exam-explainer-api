@@ -58,7 +58,7 @@ from bson import ObjectId
 from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
 
-from claude_exam.api.clock import utc_now
+from claude_exam.api.core.clock import utc_now
 from claude_exam.api.game.domain import (
     FIFTY_FIFTY_CHARGES,
     MAX_ROUND_QUESTIONS,

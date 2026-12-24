@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from claude_exam.api.text import find_spans
+from claude_exam.api.core.text import find_spans
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 

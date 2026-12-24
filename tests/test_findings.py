@@ -7,11 +7,9 @@ import pytest
 from bson import ObjectId
 from fastapi.testclient import TestClient
 
-from claude_exam.api.dependencies import (
-    get_async_collection,
-    get_async_problems_collection,
-    get_async_question_findings_collection,
-)
+from claude_exam.api.catalogs.objectives import OBJECTIVES
+from claude_exam.api.catalogs.scenarios import SCENARIOS
+from claude_exam.api.core import collections
 from claude_exam.api.findings import rules
 from claude_exam.api.findings.errors import FindingInvalid
 from claude_exam.api.findings.repository import (
@@ -22,13 +20,11 @@ from claude_exam.api.findings.repository import (
     ProblemRepository,
     QuestionFindingsRepository,
 )
+from claude_exam.api.findings.schemas import VaultIteration
 from claude_exam.api.findings.service import FindingsService
 from claude_exam.api.main import app
-from claude_exam.api.objective_catalog import OBJECTIVES
 from claude_exam.api.questions.repository import QuestionRepository
-from claude_exam.api.scenario_catalog import SCENARIOS
-from claude_exam.api.schemas.findings import VaultIteration
-from fakes import FakeCollection, FakeStore
+from fakes import DB, FakeCollection, FakeStore
 
 pytestmark = pytest.mark.anyio
 
@@ -463,9 +459,9 @@ def stored():
 
     db = Db()
     anyio.run(db.service().push, iteration())
-    app.dependency_overrides[get_async_collection] = lambda: db.examination
-    app.dependency_overrides[get_async_problems_collection] = lambda: db.problems
-    app.dependency_overrides[get_async_question_findings_collection] = lambda: db.findings
+    DB[collections.EXAMINATION] = db.examination
+    DB[collections.PROBLEMS] = db.problems
+    DB[collections.QUESTION_FINDINGS] = db.findings
     return db
 
 
@@ -613,7 +609,7 @@ def resolved(refs):
     ],
 )
 def test_capability_map_rules(change, fault):
-    from claude_exam.api.schemas.findings import PushedCapabilityMap
+    from claude_exam.api.findings.schemas import PushedCapabilityMap
 
     cmap = PushedCapabilityMap.model_validate(a_map(**change))
     faults = rules.capability_map_faults(cmap, resolved(["p", "q", GRADING_TITLE, SUBAGENT_TITLE]))
@@ -621,7 +617,7 @@ def test_capability_map_rules(change, fault):
 
 
 def test_a_good_capability_map_has_no_fault():
-    from claude_exam.api.schemas.findings import PushedCapabilityMap
+    from claude_exam.api.findings.schemas import PushedCapabilityMap
 
     assert (
         rules.capability_map_faults(

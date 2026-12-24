@@ -1,6 +1,6 @@
 """Suggest learning objectives for one section from its questions (one ICA call).
 
-A helper for editing `src/claude_exam/api/objective_catalog.py` by hand: it reads the
+A helper for editing `src/claude_exam/api/catalogs/objectives.py` by hand: it reads the
 section's questions and explanations, sends them to the model with the objectives the
 catalog already has for that section, and prints `ObjectiveDef(...)` lines to review.
 It changes nothing: the catalog is what a person approves.
@@ -16,15 +16,11 @@ import sys
 
 from pymongo import MongoClient
 
-from claude_exam.api.config import get_settings
-from claude_exam.api.game.domain import answers_of, correct_indices
+from claude_exam.api.catalogs.objectives import KEY_PATTERN, for_section, normalize_section
+from claude_exam.api.core.config import get_settings
 from claude_exam.api.llm.ask import ask_json
 from claude_exam.api.llm.providers import build_llm
-from claude_exam.api.objective_catalog import (
-    KEY_PATTERN,
-    for_section,
-    normalize_section,
-)
+from claude_exam.api.questions.domain import answers_of, correct_indices
 
 SYSTEM = """\
 You design the learning objectives of one section of a certification exam about Claude \

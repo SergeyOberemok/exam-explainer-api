@@ -27,8 +27,8 @@ import sys
 
 from pymongo import MongoClient
 
-from claude_exam.api import collections
-from claude_exam.api.config import database_url
+from claude_exam.api.core import collections
+from claude_exam.api.core.config import database_url
 
 # Keyed by the question id as a string, in this order; `examination` goes last.
 BY_QUESTION = (

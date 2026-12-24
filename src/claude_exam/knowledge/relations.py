@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 
 import networkx as nx
 
-from claude_exam.api.schemas.findings import ORDERED_RELATIONS, SYMMETRIC_RELATIONS
+from claude_exam.api.findings.schemas import ORDERED_RELATIONS, SYMMETRIC_RELATIONS
 from claude_exam.knowledge import graph as kg
 
 HUB_TYPES = ("REQUIRES", "CONTRASTS_WITH", "SAME_PRINCIPLE", "LEADS_TO", "ADVANCED_OF")

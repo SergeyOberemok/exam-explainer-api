@@ -5,16 +5,10 @@ reviewed relations between them and the passages to other chapters."""
 from bson import ObjectId
 from fastapi.testclient import TestClient
 
-from claude_exam.api.dependencies import (
-    get_async_collection,
-    get_async_game_question_collection,
-    get_async_knowledge_relations_collection,
-    get_async_problems_collection,
-    get_async_rounds_collection,
-)
+from claude_exam.api.core import collections
 from claude_exam.api.main import app
 from claude_exam.knowledge.routes import chapter_routes, walk_order
-from fakes import FakeCollection, FakeRounds
+from fakes import DB, FakeCollection, FakeRounds
 from test_contract import MULTI
 from test_game_multi import multi_card
 
@@ -117,12 +111,12 @@ def test_a_hub_prerequisite_overrides_the_tiers():
 
 
 def _client(cards, problems, relations):
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(cards)
-    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection(problems)
-    app.dependency_overrides[get_async_knowledge_relations_collection] = lambda: FakeCollection([relations])
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection([MULTI])
+    DB[collections.GAME_QUESTION] = FakeCollection(cards)
+    DB[collections.PROBLEMS] = FakeCollection(problems)
+    DB[collections.KNOWLEDGE_RELATIONS] = FakeCollection([relations])
+    DB[collections.EXAMINATION] = FakeCollection([MULTI])
     rounds = FakeRounds()
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
+    DB[collections.ROUNDS] = rounds
     return TestClient(app)
 
 
@@ -260,7 +254,7 @@ def test_a_route_round_of_problems_walks_the_chapters_in_play_order():
     """An ordered round of problems (the capability map's pick) without a chapter: the
     chapters in play order, inside each the route over the picked problems only, and each
     card's chapter and station in `walk` (round, batches and read-back)."""
-    from claude_exam.api.scenario_catalog import SCENARIOS
+    from claude_exam.api.catalogs.scenarios import SCENARIOS
 
     first_chapter, second_chapter = SCENARIOS[0].key, SCENARIOS[1].key
     base = multi_card()
@@ -322,7 +316,7 @@ def test_a_route_round_of_problems_walks_the_chapters_in_play_order():
 def test_a_route_walks_secrets_come_along_the_whole_board_not_its_first_batch():
     """A 24-crate story board served 6 at a time: its two secrets are one in each half
     of the walk, so one is in a batch not served yet (read back once it is)."""
-    from claude_exam.api.scenario_catalog import SCENARIOS
+    from claude_exam.api.catalogs.scenarios import SCENARIOS
 
     base = multi_card()
     cards = [

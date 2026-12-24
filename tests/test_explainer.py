@@ -6,13 +6,14 @@ import json
 
 import pytest
 
+from claude_exam.api.catalogs.scenarios import text_hash
+from claude_exam.api.core.errors import MissingInput
 from claude_exam.api.llm.types import ChatReply
-from claude_exam.api.pipeline import explainer
-from claude_exam.api.pipeline.errors import MissingInput, NotProcessable
+from claude_exam.api.pipeline.errors import NotProcessable
 from claude_exam.api.pipeline.stages import STAGES, is_current
-from claude_exam.api.pipeline.steps import STEPS, StepCall
+from claude_exam.api.pipeline.step_table import STEPS, StepCall
+from claude_exam.api.pipeline.steps import explainer
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.scenario_catalog import text_hash
 from test_jobs import FakeMongo
 
 DOC = {
@@ -224,7 +225,7 @@ def test_only_a_scored_answer_result_carries_the_explainer():
     result have it, and the card (sent before answering) does not."""
     from pydantic import BaseModel
 
-    from claude_exam.api.schemas import game
+    from claude_exam.api.game import schemas as game
 
     models = [m for m in vars(game).values() if isinstance(m, type) and issubclass(m, BaseModel)]
     assert {m.__name__ for m in models if "explainer" in m.model_fields} == {

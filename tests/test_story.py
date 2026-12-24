@@ -7,9 +7,7 @@ from pathlib import Path
 import pytest
 from bson import ObjectId
 
-from claude_exam.api.errors import ApiError
-from claude_exam.api.pipeline.story_record import SEED_LINE_WORDS, parse_seed, record_fields
-from claude_exam.api.scenario_catalog import (
+from claude_exam.api.catalogs.scenarios import (
     BY_KEY,
     SCENARIOS,
     STAGE_KEYS,
@@ -18,6 +16,8 @@ from claude_exam.api.scenario_catalog import (
     stem_of,
     text_hash,
 )
+from claude_exam.api.core.errors import ApiError
+from claude_exam.api.pipeline.steps.story_record import SEED_LINE_WORDS, parse_seed, record_fields
 
 pytestmark = pytest.mark.anyio
 ROOT = Path(__file__).resolve().parents[1]
@@ -187,7 +187,7 @@ def test_seed_updates_order_items_inside_a_stage_and_report_problems():
 
 
 def _stores(docs, stories=()):
-    from claude_exam.api import collections
+    from claude_exam.api.core import collections
     from claude_exam.api.pipeline.stores import Stores
     from fakes import FakeStore
 

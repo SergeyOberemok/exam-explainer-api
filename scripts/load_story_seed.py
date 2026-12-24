@@ -1,6 +1,6 @@
 """Load the hand-written story records of `data/story_seed.json` into `question_story`.
 
-Each seed item names a question by `hash` (`scenario_catalog.text_hash`, so it survives
+Each seed item names a question by `hash` (`scenarios.text_hash`, so it survives
 a new import under new ids) and gives its stage and story lines; the order of the items
 inside a chapter's stage is the play order. Items are checked with the same parser as
 the model's replies. Only questions without a story record are written (after
@@ -22,14 +22,14 @@ from pathlib import Path
 
 from pymongo import AsyncMongoClient
 
-from claude_exam.api.config import database_url
-from claude_exam.api.errors import ApiError
-from claude_exam.api.game.domain import answers_of
-from claude_exam.api.pipeline.decompose import read_decomposition
-from claude_exam.api.pipeline.leaks import answer_only, leak
+from claude_exam.api.catalogs.scenarios import scenario_of, text_hash
+from claude_exam.api.content.leaks import answer_only, leak
+from claude_exam.api.core.config import database_url
+from claude_exam.api.core.errors import ApiError
+from claude_exam.api.pipeline.steps.decompose import read_decomposition
+from claude_exam.api.pipeline.steps.story_record import parse_seed, record_fields
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.pipeline.story_record import parse_seed, record_fields
-from claude_exam.api.scenario_catalog import scenario_of, text_hash
+from claude_exam.api.questions.domain import answers_of
 
 SEED = Path(__file__).resolve().parents[1] / "data" / "story_seed.json"
 

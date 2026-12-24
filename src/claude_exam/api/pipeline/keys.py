@@ -7,14 +7,14 @@ are stored now: the same inputs the job's step reads (`batch.run_step`). So a ch
 prompt, catalog, chapter, story or upstream result makes it outdated, and nothing has
 to be bumped by hand. Pure: it works on records already read, so the job
 (`stages.is_current`), the backfills (`PipelineService.backfill`) and the reports share it.
-What each step stores and expects is in the step table (`steps.STEPS`).
+What each step stores and expects is in the step table (`step_table.STEPS`).
 """
 
 from typing import Literal
 
 from claude_exam.api.pipeline.records import Records
-from claude_exam.api.pipeline.steps import STEPS, step
-from claude_exam.api.schemas.jobs import JobStage
+from claude_exam.api.pipeline.schemas.jobs import JobStage
+from claude_exam.api.pipeline.step_table import STEPS, step
 
 State = Literal["current", "outdated", "missing"]
 

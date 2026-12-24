@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from claude_exam.api import collections
+from claude_exam.api.core import collections
 from fakes import MISSING, get_path, matches, set_path
 
 ROOT = Path(__file__).resolve().parents[1]

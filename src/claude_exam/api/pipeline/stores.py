@@ -2,7 +2,7 @@
 
 from typing import NamedTuple
 
-from claude_exam.api import collections
+from claude_exam.api.core import collections
 from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
     EntityCatalogRepository,

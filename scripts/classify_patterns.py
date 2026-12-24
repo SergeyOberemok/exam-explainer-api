@@ -372,7 +372,7 @@ def main():
 
     failed = []
     if ids and not dry:
-        from claude_exam.api.config import get_settings
+        from claude_exam.api.core.config import get_settings
         from claude_exam.api.llm.providers import build_llm
 
         llm = build_llm(get_settings())

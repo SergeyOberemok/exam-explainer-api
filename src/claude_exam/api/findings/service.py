@@ -29,6 +29,8 @@ hub keys they name that the pass no longer pushes are reported (`relations_stale
 
 from pymongo.errors import DuplicateKeyError
 
+from claude_exam.api.catalogs.objectives import OBJECTIVES
+from claude_exam.api.content.entity_models import EntityCatalog
 from claude_exam.api.findings import rules
 from claude_exam.api.findings.errors import FindingInvalid, ProblemNotFound, TitleTaken
 from claude_exam.api.findings.repository import (
@@ -39,11 +41,7 @@ from claude_exam.api.findings.repository import (
     ProblemRepository,
     QuestionFindingsRepository,
 )
-from claude_exam.api.objective_catalog import OBJECTIVES
-from claude_exam.api.questions.errors import QuestionNotFound
-from claude_exam.api.questions.repository import QuestionRepository
-from claude_exam.api.schemas.findings import (
-    EntityCatalog,
+from claude_exam.api.findings.schemas import (
     FindingChange,
     ProblemGroup,
     ProblemGroupList,
@@ -53,6 +51,8 @@ from claude_exam.api.schemas.findings import (
     QuestionFindings,
     VaultIteration,
 )
+from claude_exam.api.questions.errors import QuestionNotFound
+from claude_exam.api.questions.repository import QuestionRepository
 
 QUESTION_FIELDS = ("title", "tags")
 PROBLEM_FIELDS = ("title", "summary", "question_ids", "see", "synthesis")

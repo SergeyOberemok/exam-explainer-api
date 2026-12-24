@@ -7,13 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from claude_exam.api import collections, themes
-from claude_exam.api.dependencies import get_async_campaigns_collection, get_async_game_theme_collection
-from claude_exam.api.main import app
-from claude_exam.api.scenario_catalog import BY_KEY, COMPANY, COMPANY_INTRO, SKIN, text_hash
+from claude_exam.api.catalogs import themes
+from claude_exam.api.catalogs.scenarios import BY_KEY, COMPANY, COMPANY_INTRO, SKIN, text_hash
+from claude_exam.api.core import collections
 from claude_exam.knowledge import campaign as cp
 from claude_exam.knowledge import theme_draft as td
-from fakes import FakeCollection
+from fakes import DB, FakeCollection
 from test_campaign_rounds import answer, start, story  # noqa: F401  (fixture)
 from test_game_v2 import many, no_backoff  # noqa: F401  (fixtures)
 from test_question_links import edge, question
@@ -280,7 +279,7 @@ def without_texts(value):
 
 def test_a_round_plays_the_same_under_another_theme(story):  # noqa: F811
     ids, client = story
-    stored = app.dependency_overrides[get_async_campaigns_collection]().docs[0]
+    stored = DB[collections.CAMPAIGNS].docs[0]
 
     def play():
         base, body = start(client)
@@ -289,7 +288,7 @@ def test_a_round_plays_the_same_under_another_theme(story):  # noqa: F811
 
     before = play()
     told = cp.with_texts(copy.deepcopy(stored), texts(["one", "two"]))
-    app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection([told])
+    DB[collections.CAMPAIGNS] = FakeCollection([told])
     after = play()
     assert without_texts(before) == without_texts(after)
     assert before[-1]["title"] == "T" and after[-1]["title"] == "cafe title"
@@ -299,7 +298,7 @@ def test_a_round_plays_the_same_under_another_theme(story):  # noqa: F811
 
 def test_a_newer_question_of_any_of_an_acts_problems_closes_that_act(story):  # noqa: F811
     ids, client = story
-    stored = app.dependency_overrides[get_async_campaigns_collection]().docs[0]
+    stored = DB[collections.CAMPAIGNS].docs[0]
     # One act of both problems: the newer question is of the second.
     both = {
         **stored,
@@ -308,7 +307,7 @@ def test_a_newer_question_of_any_of_an_acts_problems_closes_that_act(story):  # 
         ],
         "bridges": [],
     }
-    app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection([both])
+    DB[collections.CAMPAIGNS] = FakeCollection([both])
     base, body = start(client)
     assert [c["id"] for c in body["items"]] == [ids[4], ids[2], ids[3], ids[0], ids[1]]
     assert {w["station"] for w in body["walk"]} == {"one"}
@@ -327,9 +326,7 @@ def test_the_story_shows_the_loaded_theme(many):  # noqa: F811
     shown = themes.ShownTheme.model_validate(cafe().model_dump()).model_dump()
     # A chapter added after the theme was loaded falls back to the built-in text.
     shown["chapters"].pop("support")
-    app.dependency_overrides[get_async_game_theme_collection] = lambda: FakeCollection(
-        [{"_id": "active", **shown}]
-    )
+    DB[collections.GAME_THEME] = FakeCollection([{"_id": "active", **shown}])
     story_ = client.get("/v2/game/story").json()
     assert (story_["company"], story_["intro"]) == ("Beanhouse", "Beanhouse sells coffee.")
     by_key = {c["key"]: c for c in story_["chapters"]}

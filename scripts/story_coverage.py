@@ -18,21 +18,13 @@ from types import SimpleNamespace
 
 from pymongo import MongoClient
 
-from claude_exam.api.config import database_url
-from claude_exam.api.game.domain import (
-    chapter_of,
-    is_playable,
-    objectives_of,
-    usable_story,
-)
-from claude_exam.api.kinds import has_chapters
+from claude_exam.api.catalogs.kinds import has_chapters
+from claude_exam.api.catalogs.scenarios import SCENARIOS, STAGES, unknown_paragraph
+from claude_exam.api.content.records import chapter_of, objectives_of, usable_story
+from claude_exam.api.core.config import database_url
 from claude_exam.api.pipeline import keys as pipeline_keys
 from claude_exam.api.pipeline.records import Records
-from claude_exam.api.scenario_catalog import (
-    SCENARIOS,
-    STAGES,
-    unknown_paragraph,
-)
+from claude_exam.api.questions.domain import is_playable
 
 # The row of the questions of a kind without chapters (`kinds.py`: developer questions).
 NO_CHAPTER = SimpleNamespace(key="(none)")

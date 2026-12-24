@@ -8,21 +8,21 @@ from dataclasses import dataclass
 
 from bson import ObjectId
 
-from claude_exam.api.ids import object_id
-from claude_exam.api.kinds import kind_of
-from claude_exam.api.pipeline import hold
+from claude_exam.api.catalogs.kinds import kind_of
+from claude_exam.api.core.ids import object_id
+from claude_exam.api.questions import hold
 from claude_exam.api.questions.errors import DuplicateQuestion, QuestionNotFound
 from claude_exam.api.questions.import_plan import plan_import
 from claude_exam.api.questions.mappers import to_documents
 from claude_exam.api.questions.repository import QuestionRepository
-from claude_exam.api.questions.search import build_filter, to_hit
-from claude_exam.api.schemas.questions import (
+from claude_exam.api.questions.schemas import (
     Question,
     QuestionCreate,
     QuestionPage,
     QuestionSummary,
     SearchResponse,
 )
+from claude_exam.api.questions.search import build_filter, to_hit
 
 
 @dataclass

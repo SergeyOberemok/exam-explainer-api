@@ -1,5 +1,5 @@
 """Propose entity links for the cards' cast members and actions, and report what the cards
-draw (the entity catalog, `api/entity_catalog.py`).
+draw (the entity catalog, `api/content/entity_catalog.py`).
 
 Usage: uv run --extra rag python scripts/link_entities.py [VAULT] [--write] [--check]
                                                          [--no-vectors] [--min-score X]
@@ -42,8 +42,8 @@ import os
 import sys
 from pathlib import Path
 
-from claude_exam.api.entity_catalog import catalog_of
-from claude_exam.api.text import normalize
+from claude_exam.api.content.entity_catalog import catalog_of
+from claude_exam.api.core.text import normalize
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qlib

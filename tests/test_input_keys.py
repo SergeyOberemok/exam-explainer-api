@@ -5,8 +5,9 @@ nothing bumped by hand; retries do not change a key."""
 
 import pytest
 
-from claude_exam.api.pipeline import batch, decompose, frame, objectives
+from claude_exam.api.pipeline import batch
 from claude_exam.api.pipeline.stages import STAGES, is_current
+from claude_exam.api.pipeline.steps import decompose, frame, objectives
 from claude_exam.api.pipeline.stores import Stores
 from test_jobs import (
     TAGGABLE,

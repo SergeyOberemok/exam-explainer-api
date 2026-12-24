@@ -3,7 +3,7 @@ a backfill works on, run one step for one question, and read a job back.
 
 The routes call this; it calls the job runner (`batch`) and the repositories (`Stores`,
 `JobRepository`). Starting the pipeline after an import is explicit: the ingest
-(`questions/ingest_service.py`) calls `start_job`.
+(`ingest/service.py`) calls `start_job`.
 """
 
 import asyncio
@@ -12,21 +12,17 @@ from collections.abc import AsyncIterator
 from bson import ObjectId
 from fastapi import BackgroundTasks
 
-from claude_exam.api.ids import object_id_or_none
+from claude_exam.api.core.ids import object_id_or_none
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
-from claude_exam.api.pipeline import hold
+from claude_exam.api.pipeline import switches
 from claude_exam.api.pipeline.batch import run_simplification_job, run_step
 from claude_exam.api.pipeline.errors import StepDisabled
 from claude_exam.api.pipeline.jobs import JobRepository
+from claude_exam.api.pipeline.schemas.jobs import BackfillStarted, JobMode, JobStage, SimplificationJob
 from claude_exam.api.pipeline.stages import missing_stages
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas.jobs import (
-    BackfillStarted,
-    JobMode,
-    JobStage,
-    SimplificationJob,
-)
+from claude_exam.api.questions import hold
 
 
 class PipelineService:
@@ -114,8 +110,8 @@ class PipelineService:
         """Run one step for one question now (the single-step routes) and return what it
         stored. The caller holds the job lock. A step built in code (entities, briefing,
         compose) ignores the model arguments; only the frame reads `restage`. 409
-        `step_disabled` for a step switched off (`hold.DISABLED`)."""
-        if hold.is_disabled(stage):
+        `step_disabled` for a step switched off (`switches.DISABLED`)."""
+        if switches.is_disabled(stage):
             raise StepDisabled(f"step {stage!r} is switched off (PIPELINE_DISABLED_STEPS)")
         return await run_step(stage, self.llm, self.stores, doc, model_id, max_tokens, restage)
 
@@ -135,8 +131,8 @@ class PipelineService:
         with `include_manual`; with `decomposed_only`, only questions with a
         decomposition record). With `only_missing`, only those that still need a step of
         `mode` (`missing_stages`). At most `limit` questions. A mode named after a step
-        switched off (`hold.DISABLED`) is 409 `step_disabled`."""
-        if hold.is_disabled(mode):
+        switched off (`switches.DISABLED`) is 409 `step_disabled`."""
+        if switches.is_disabled(mode):
             raise StepDisabled(f"step {mode!r} is switched off (PIPELINE_DISABLED_STEPS)")
         question_ids: list[ObjectId] = []
         async for doc in self._candidates(query or {}, include_manual, decomposed_only):

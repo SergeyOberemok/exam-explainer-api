@@ -10,7 +10,7 @@ This prints, per group of domains, how many developer questions it would hold, i
 hubs, and a `ScenarioDef(...)` drafted by ICA in the style of the existing chapters
 (title, district, intro, outro; no people, no marker: these chapters are placed by
 domain, not by a paragraph). Nothing is written: a chapter is what a person approves
-into `src/claude_exam/api/scenario_catalog.py`.
+into `src/claude_exam/api/catalogs/scenarios.py`.
 
 Usage: uv run python scripts/propose_dev_chapters.py [DATABASE_URL]
            [--groups "api,cost;eval,output,prompts;..."] [--samples N] [--model M] [--dry-run]
@@ -28,12 +28,12 @@ from collections import Counter
 
 from pymongo import MongoClient
 
-from claude_exam.api.config import database_url, get_settings
-from claude_exam.api.kinds import DEVELOPER, kind_of
+from claude_exam.api.catalogs.kinds import DEVELOPER, kind_of
+from claude_exam.api.catalogs.scenarios import COMPANY, COMPANY_INTRO, SCENARIOS
+from claude_exam.api.core.config import database_url, get_settings
 from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.types import DEFAULT_MODEL
-from claude_exam.api.scenario_catalog import COMPANY, COMPANY_INTRO, SCENARIOS
 from claude_exam.knowledge import graph as kg
 
 sys.path.insert(0, __file__.rsplit("scripts", 1)[0] + "scripts")

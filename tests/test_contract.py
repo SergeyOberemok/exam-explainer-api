@@ -4,7 +4,7 @@
   per type the game parses, built from fixed data. The Unity EditMode tests parse a copy
   of the same files (`../exam-cards-game/Assets/Tests/EditMode/Contract/`), so a change
   here that the game can't read fails there too.
-- `tests/contract/icon_catalog.json`: every icon key the API can send; the game's tests
+- `tests/contract/icons.json`: every icon key the API can send; the game's tests
   check that it ships a picture for each.
 - `tests/contract/openapi_game_v2.json`: the OpenAPI schemas and paths of `/v2/game`
   (composed questions, `compose.py`).
@@ -27,24 +27,13 @@ import pytest
 from bson import ObjectId
 from fastapi.testclient import TestClient
 
-from claude_exam.api.dependencies import (
-    get_async_campaigns_collection,
-    get_async_capability_map_collection,
-    get_async_collection,
-    get_async_game_question_collection,
-    get_async_knowledge_relations_collection,
-    get_async_learned_collection,
-    get_async_problem_colours_collection,
-    get_async_problems_collection,
-    get_async_question_findings_collection,
-    get_async_rounds_collection,
-)
-from claude_exam.api.icon_catalog import ICONS
+from claude_exam.api.catalogs.icons import ICONS
+from claude_exam.api.catalogs.scenarios import text_hash
+from claude_exam.api.content.schemas import DecisionFlow
+from claude_exam.api.core import collections
 from claude_exam.api.main import app
-from claude_exam.api.pipeline import compose
-from claude_exam.api.scenario_catalog import text_hash
-from claude_exam.api.schemas.decomposition import DecisionFlow
-from fakes import FakeCollection, FakeRounds, FakeStore
+from claude_exam.api.pipeline.steps import compose
+from fakes import DB, FakeCollection, FakeRounds, FakeStore
 from test_jobs import (
     _edge,
     _node,
@@ -255,7 +244,7 @@ V2_DECOMPOSITION = {
 }
 
 
-# The vault's entity catalog (`entity_catalog.py`): the API key is a canonical Claude
+# The vault's entity catalog (`content/entity_catalog.py`): the API key is a canonical Claude
 # entity and sending a request an action class, so the card carries their keys.
 V2_ENTITY_CATALOG = {
     "entities": [
@@ -334,12 +323,12 @@ def v2_cards() -> list[dict]:
 @pytest.fixture
 def client_v2():
     rounds = FakeRounds()
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(v2_cards())
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection(EXAM)
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
+    DB[collections.GAME_QUESTION] = FakeCollection(v2_cards())
+    DB[collections.EXAMINATION] = FakeCollection(EXAM)
+    DB[collections.ROUNDS] = rounds
     # The vault's pushed findings; the game sees only a problem's key, title, order and
     # colour and a question's tags.
-    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection(
+    DB[collections.PROBLEMS] = FakeCollection(
         [
             {
                 "key": "api-keys-leak",
@@ -362,14 +351,14 @@ def client_v2():
         ]
     )
     # Each problem's crate colour: a slot of its own, not its order.
-    app.dependency_overrides[get_async_problem_colours_collection] = lambda: FakeCollection(
+    DB[collections.PROBLEM_COLOURS] = FakeCollection(
         [
             {"key": "api-keys-leak", "colour": 3},
             {"key": "empty-problem", "colour": 30},
         ]
     )
     # The capability map: problems by key under capabilities and domains.
-    app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(
+    DB[collections.CAPABILITY_MAP] = FakeCollection(
         [
             {
                 "key": "claude",
@@ -401,7 +390,7 @@ def client_v2():
     )
     # The curated relations: the reviewed one joins a problem with no question in Q1's
     # chapter, so the chapter's route has no link.
-    app.dependency_overrides[get_async_knowledge_relations_collection] = lambda: FakeCollection(
+    DB[collections.KNOWLEDGE_RELATIONS] = FakeCollection(
         [
             {
                 "key": "claude",
@@ -419,7 +408,7 @@ def client_v2():
             }
         ]
     )
-    app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection(
+    DB[collections.QUESTION_FINDINGS] = FakeCollection(
         [
             {
                 "question_id": str(Q1),
@@ -458,7 +447,7 @@ def test_game_v2_flow_responses(client_v2):
     )
     # A Reveal, with a charge as if a secret crate had earned it.
     revealing = client.post("/v2/game/rounds", json={"count": 1}).json()["round_id"]
-    rounds = app.dependency_overrides[get_async_rounds_collection]()
+    rounds = DB[collections.ROUNDS]
     rounds.docs[ObjectId(revealing)]["reveal_remaining"] = 1
     check(
         "v2_reveal.json",
@@ -524,7 +513,7 @@ def test_game_v2_campaign_responses(client_v2):
     """A map domain's campaign: the round, a scored answer with its doors, the campaign
     once its only act is finished, and the round read back."""
     client = client_v2
-    app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection(
+    DB[collections.CAMPAIGNS] = FakeCollection(
         [
             {
                 "domain": "security",
@@ -650,11 +639,11 @@ def client_multi():
     composed = with_answer_texts(composed, MULTI_STORY, MULTI_TAGS)
     cards = [{**composed, "_id": ObjectId("65f0000000000000000000f4"), "question_id": str(Q4), "held": False}]
     rounds = FakeRounds()
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(cards)
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection([MULTI])
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
-    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection([])
-    app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection([])
+    DB[collections.GAME_QUESTION] = FakeCollection(cards)
+    DB[collections.EXAMINATION] = FakeCollection([MULTI])
+    DB[collections.ROUNDS] = rounds
+    DB[collections.PROBLEMS] = FakeCollection([])
+    DB[collections.QUESTION_FINDINGS] = FakeCollection([])
     return TestClient(app)
 
 
@@ -794,11 +783,11 @@ def client_developer():
         *v2_cards(),
     ]
     rounds = FakeRounds()
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(cards)
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection([DEVELOPER, *EXAM])
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
-    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection([])
-    app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection([])
+    DB[collections.GAME_QUESTION] = FakeCollection(cards)
+    DB[collections.EXAMINATION] = FakeCollection([DEVELOPER, *EXAM])
+    DB[collections.ROUNDS] = rounds
+    DB[collections.PROBLEMS] = FakeCollection([])
+    DB[collections.QUESTION_FINDINGS] = FakeCollection([])
     return TestClient(app)
 
 
@@ -876,7 +865,7 @@ def test_game_v2_learned_responses(client_v2):
     """A player's correct answer is learned: their counts, a search that marks it, "new
     only" rounds and counts without it, and the reset."""
     learned = FakeStore()
-    app.dependency_overrides[get_async_learned_collection] = lambda: learned
+    DB[collections.LEARNED] = learned
     client = client_v2
     rid = client.post("/v2/game/rounds", json={"count": 2, "player_id": PLAYER}).json()["round_id"]
     client.post(f"/v2/game/rounds/{rid}/answers", json={"question_id": str(Q1), "answer_index": 1})

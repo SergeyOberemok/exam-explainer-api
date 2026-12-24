@@ -28,18 +28,18 @@ from typing import get_args
 
 from pymongo import AsyncMongoClient
 
-from claude_exam.api import collections
-from claude_exam.api.config import database_url, get_settings
-from claude_exam.api.game.domain import answers_of, correct_indices
-from claude_exam.api.ids import object_id_or_none
-from claude_exam.api.kinds import kind_of
+from claude_exam.api.catalogs.kinds import kind_of
+from claude_exam.api.catalogs.scenarios import split_scenario
+from claude_exam.api.core import collections
+from claude_exam.api.core.config import database_url, get_settings
+from claude_exam.api.core.ids import object_id_or_none
 from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
-from claude_exam.api.pipeline import case
 from claude_exam.api.pipeline.batch import run_simplification_job
 from claude_exam.api.pipeline.jobs import JobRepository
+from claude_exam.api.pipeline.steps import case
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.scenario_catalog import split_scenario
+from claude_exam.api.questions.domain import answers_of, correct_indices
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:

@@ -10,7 +10,7 @@ stored step (input keys), and `normalize_result` feeds `text_hash`: keep them as
 import html
 import re
 
-from claude_exam.api.scenario_catalog import text_hash
+from claude_exam.api.catalogs.scenarios import text_hash
 from claude_exam.html_clean import clean_plain, clean_question
 
 __all__ = ["clean_plain", "clean_question", "normalize_result", "strip_html"]

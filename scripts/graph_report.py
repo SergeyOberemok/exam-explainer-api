@@ -41,10 +41,11 @@ from collections import Counter
 
 from pymongo import MongoClient
 
-from claude_exam.api.config import database_url
-from claude_exam.api.game.domain import chapter_of, correct_indices, is_playable, objectives_of, usable_story
-from claude_exam.api.objective_catalog import BY_KEY, known
-from claude_exam.api.scenario_catalog import SCENARIOS, STAGES, text_hash
+from claude_exam.api.catalogs.objectives import BY_KEY, known
+from claude_exam.api.catalogs.scenarios import SCENARIOS, STAGES, text_hash
+from claude_exam.api.content.records import chapter_of, objectives_of, usable_story
+from claude_exam.api.core.config import database_url
+from claude_exam.api.questions.domain import correct_indices, is_playable
 from claude_exam.knowledge import checks, link_records, path_checks
 from claude_exam.knowledge import graph as kg
 from claude_exam.knowledge import vault as kv

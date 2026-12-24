@@ -69,8 +69,8 @@ the questions two problems share are read from `problems` and `problem_colours` 
 from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
 
-from claude_exam.api.clock import utc_now
-from claude_exam.api.pipeline.records import RecordRepository, upsert_fields
+from claude_exam.api.core.clock import utc_now
+from claude_exam.api.core.repository import RecordRepository, upsert_fields
 
 
 class QuestionFindingsRepository(RecordRepository):

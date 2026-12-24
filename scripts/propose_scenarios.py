@@ -1,6 +1,6 @@
 """List the scenario paragraphs no chapter claims, with a chapter draft for each.
 
-A helper for editing `src/claude_exam/api/scenario_catalog.py` by hand, like
+A helper for editing `src/claude_exam/api/catalogs/scenarios.py` by hand, like
 `propose_objectives.py` is for the objective catalog. Questions whose `SCENARIO:`
 paragraph is in no chapter's `marker` get no story (the import's dry run counts them).
 This prints each such paragraph in full, how many questions carry it, a few of their
@@ -21,12 +21,8 @@ from collections import defaultdict
 
 from pymongo import MongoClient
 
-from claude_exam.api.config import database_url
-from claude_exam.api.scenario_catalog import (
-    SCENARIOS,
-    split_scenario,
-    unknown_paragraph,
-)
+from claude_exam.api.catalogs.scenarios import SCENARIOS, split_scenario, unknown_paragraph
+from claude_exam.api.core.config import database_url
 
 
 def unclaimed(docs: list[dict]) -> dict[str, list[dict]]:

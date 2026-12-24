@@ -10,7 +10,7 @@ paragraph is no sign of an architect question, since developer files may carry o
 
 - `architect`: already in that structure; only `kind` is added. The section keeps its
   `Domain N: ` prefix (stored sections are in the objectives prompts, and
-  `objective_catalog.normalize_section` strips it).
+  `catalogs.objectives.normalize_section` strips it).
 - `developer`: when `prompt.feedbacks` already hold one per answer (files with a
   scenario paragraph do), they are kept. Otherwise they are empty and each answer's
   reasoning sits in the explanation instead, under the answer's text in `<strong>`:
@@ -34,10 +34,10 @@ import re
 
 from pydantic import ValidationError
 
-from claude_exam.api.kinds import DEVELOPER, KINDS
+from claude_exam.api.catalogs.kinds import DEVELOPER, KINDS
 from claude_exam.api.questions.errors import InvalidImport
 from claude_exam.api.questions.normalization import normalize_result
-from claude_exam.api.schemas.questions import EXAM_QUESTION
+from claude_exam.api.questions.schemas import EXAM_QUESTION
 
 _STRONG = re.compile(r"<strong>(.*?)</strong>", re.DOTALL | re.IGNORECASE)
 _IMG = re.compile(r"<img[^>]*>", re.IGNORECASE)
@@ -49,7 +49,7 @@ _HREF = re.compile(r'<a\s[^>]*href="([^"]+)"', re.IGNORECASE)
 # Keys of `prompt` some files carry and the stored structure has no use for.
 _DROPPED_PROMPT_KEYS = ("links", "relatedLectureIds")
 # Developer section names spelled differently across files, to the catalog's spelling
-# (`objective_catalog.DEV_*`), so one section is not split in two.
+# (`catalogs.objectives.DEV_*`), so one section is not split in two.
 DEVELOPER_SECTION_ALIASES = {"Tools and MCP": "Tools and MCPs"}
 
 

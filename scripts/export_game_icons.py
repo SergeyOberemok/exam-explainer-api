@@ -1,6 +1,6 @@
 """Write one SVG per icon-catalog key into the game.
 
-The catalog (`claude_exam.api.icon_catalog`) names icons by provider-neutral keys; this
+The catalog (`claude_exam.api.catalogs.icons`) names icons by provider-neutral keys; this
 script is where a key becomes a picture. Today that is the Lucide glyph in the entry's
 `lucide` column, saved as `<key>.svg` with a white stroke (the game tints it).
 To move to another icon set, change where `fetch` reads from.
@@ -21,7 +21,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from claude_exam.api.icon_catalog import ICONS
+from claude_exam.api.catalogs.icons import ICONS
 
 LUCIDE_VERSION = "1.69.0"
 SOURCE = "https://unpkg.com/lucide-static@{version}/icons/{name}.svg"

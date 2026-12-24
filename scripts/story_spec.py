@@ -38,8 +38,9 @@ from pymongo import AsyncMongoClient
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qlib
-from claude_exam.api import collections as names
-from claude_exam.api.config import database_url
+from claude_exam.api.catalogs.scenarios import BY_KEY, STAGES
+from claude_exam.api.core import collections as names
+from claude_exam.api.core.config import database_url
 from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
     KnowledgeRelationRepository,
@@ -52,7 +53,6 @@ from claude_exam.api.game.card_repository import CardRepository, Scope
 from claude_exam.api.game.card_service import CardService
 from claude_exam.api.game.domain import ASSESSMENT_ANY
 from claude_exam.api.game.repository import RoundRepository
-from claude_exam.api.scenario_catalog import BY_KEY, STAGES
 
 ROOT = Path(__file__).resolve().parents[1]
 SIMILAR_MIN = 0.75

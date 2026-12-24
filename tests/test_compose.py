@@ -7,11 +7,12 @@ import json
 
 import pytest
 
-from claude_exam.api.errors import ApiError
-from claude_exam.api.pipeline import batch, compose
+from claude_exam.api.core.errors import ApiError
+from claude_exam.api.game.schemas import GameCard, GameCardKey
+from claude_exam.api.pipeline import batch
 from claude_exam.api.pipeline.stages import is_current
+from claude_exam.api.pipeline.steps import compose
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas.game import GameCard, GameCardKey
 from test_jobs import (
     TAGGABLE,
     FakeMongo,
@@ -382,7 +383,7 @@ async def test_the_job_the_dry_run_and_the_report_draw_the_same_card():
     # Compose reads the catalog, the question's links, its case and its explainer; every
     # caller has to pass them, or a card is called outdated (or current) when the job
     # would say otherwise, or is composed with other icons than the job's.
-    from claude_exam.api.pipeline.preview import Result, run_dry
+    from claude_exam.api.evaluation.preview import Result, run_dry
     from fakes import matches
 
     q = in_chapter(section=TAGGABLE)

@@ -6,14 +6,15 @@ import json
 
 import pytest
 
-from claude_exam.api.pipeline import background, background_check, batch, briefing, compose, decompose
-from claude_exam.api.pipeline.hold import OPTIONAL_STAGES
-from claude_exam.api.pipeline.preview import DRY_STAGES
-from claude_exam.api.pipeline.question_view import key_free
+from claude_exam.api.content.question_view import key_free
+from claude_exam.api.content.schemas import Background, QuestionDecomposition
+from claude_exam.api.evaluation.preview import DRY_STAGES
+from claude_exam.api.game.schemas import GameCard
+from claude_exam.api.pipeline import batch
 from claude_exam.api.pipeline.stages import STAGES, is_current
+from claude_exam.api.pipeline.steps import background, background_check, briefing, compose, decompose
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas.decomposition import Background, QuestionDecomposition
-from claude_exam.api.schemas.game import GameCard
+from claude_exam.api.pipeline.switches import OPTIONAL_STAGES
 from test_jobs import (
     TAGGABLE,
     FakeMongo,

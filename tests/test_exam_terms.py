@@ -1,5 +1,5 @@
-from claude_exam.api.pipeline.decompose import invented_numbers
-from claude_exam.api.pipeline.exam_terms import lost_numbers
+from claude_exam.api.content.exam_terms import lost_numbers
+from claude_exam.api.content.numbers import invented_numbers
 
 
 def test_a_number_the_source_lacks_is_invented():

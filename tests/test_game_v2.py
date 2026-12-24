@@ -12,19 +12,11 @@ import pytest
 from bson import ObjectId
 from fastapi.testclient import TestClient
 
-from claude_exam.api import pattern_catalog as pc
-from claude_exam.api.dependencies import (
-    get_async_capability_map_collection,
-    get_async_collection,
-    get_async_game_question_collection,
-    get_async_problem_colours_collection,
-    get_async_problems_collection,
-    get_async_question_findings_collection,
-    get_async_rounds_collection,
-)
+from claude_exam.api.catalogs import patterns as pc
+from claude_exam.api.core import collections
 from claude_exam.api.main import app
 from claude_exam.api.pipeline import batch
-from fakes import FakeCollection, FakeRounds, run_job
+from fakes import DB, FakeCollection, FakeRounds, run_job
 from test_jobs import (
     MODEL,
     TAGGABLE,
@@ -73,9 +65,9 @@ def bank():
     assert [d["question_id"] for d in db["game_question"].docs] == [str(q["_id"]) for q in questions]
     cards = FakeCollection(db["game_question"].docs)
     rounds = FakeRounds()
-    app.dependency_overrides[get_async_game_question_collection] = lambda: cards
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection(db["examination"].docs)
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
+    DB[collections.GAME_QUESTION] = cards
+    DB[collections.EXAMINATION] = FakeCollection(db["examination"].docs)
+    DB[collections.ROUNDS] = rounds
     return questions, TestClient(app)
 
 
@@ -198,9 +190,9 @@ def many():
     cards = clones(db, 5)
     exam = [{"_id": ObjectId(c["question_id"])} for c in cards]
     rounds = FakeRounds()
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(cards)
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection(exam)
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
+    DB[collections.GAME_QUESTION] = FakeCollection(cards)
+    DB[collections.EXAMINATION] = FakeCollection(exam)
+    DB[collections.ROUNDS] = rounds
     return [c["question_id"] for c in cards], TestClient(app), rounds
 
 
@@ -344,7 +336,7 @@ def test_reading_back_leaves_out_a_question_edited_or_gone(many):
     _, client, rounds = many
     base, in_round = _play(client, 3)
     client.post(f"{base}/answers", json={"question_id": in_round[0], "answer_index": 1})
-    cards = app.dependency_overrides[get_async_game_question_collection]()
+    cards = DB[collections.GAME_QUESTION]
     stored = next(iter(rounds.docs.values()))
     # The round took the card's hash; a card composed from other texts has another.
     stored["questions"][in_round[0]]["text_hash"] = "before-the-edit"
@@ -352,7 +344,7 @@ def test_reading_back_leaves_out_a_question_edited_or_gone(many):
         doc["text_hash"] = "now"
     stored["questions"][in_round[1]]["text_hash"] = "now"
     stored["questions"][in_round[2]].pop("text_hash")  # a round from before hashes
-    app.dependency_overrides[get_async_game_question_collection] = lambda: cards
+    DB[collections.GAME_QUESTION] = cards
     state = client.get(base).json()
     assert [c["id"] for c in state["items"]] == in_round[1:] and state["answers"] == []
 
@@ -363,13 +355,13 @@ def test_reading_back_leaves_out_a_question_edited_or_gone(many):
 def test_adding_a_question_edited_since_it_entered_the_round_is_refused(many):
     _, client, rounds = many
     base, in_round = _play(client, 2)
-    cards = app.dependency_overrides[get_async_game_question_collection]()
+    cards = DB[collections.GAME_QUESTION]
     stored = next(iter(rounds.docs.values()))
     for doc in cards.docs:
         doc["text_hash"] = "now"
     stored["questions"][in_round[0]]["text_hash"] = "before-the-edit"
     stored["questions"][in_round[1]]["text_hash"] = "now"
-    app.dependency_overrides[get_async_game_question_collection] = lambda: cards
+    DB[collections.GAME_QUESTION] = cards
     before = copy.deepcopy(stored)
 
     refused = client.post(f"{base}/questions", json={"question_id": in_round[0]})
@@ -383,10 +375,10 @@ def test_adding_a_question_edited_since_it_entered_the_round_is_refused(many):
 def test_a_replayed_batch_leaves_out_a_question_edited_since(many):
     _, client, rounds = many
     base, _ = _play(client, 2)
-    cards = app.dependency_overrides[get_async_game_question_collection]()
+    cards = DB[collections.GAME_QUESTION]
     for doc in cards.docs:
         doc["text_hash"] = "now"
-    app.dependency_overrides[get_async_game_question_collection] = lambda: cards
+    DB[collections.GAME_QUESTION] = cards
     stored = next(iter(rounds.docs.values()))
     for entry in stored["questions"].values():
         entry["text_hash"] = "now"
@@ -402,10 +394,10 @@ def test_a_question_held_since_it_entered_the_round_is_not_played_on(many):
     base, in_round = _play(client, 3)
     answered, held, other = in_round
     first = _answer(client, base, answered)
-    cards = app.dependency_overrides[get_async_game_question_collection]()
+    cards = DB[collections.GAME_QUESTION]
     for doc in cards.docs:
         doc["held"] = doc["question_id"] in (answered, held)
-    app.dependency_overrides[get_async_game_question_collection] = lambda: cards
+    DB[collections.GAME_QUESTION] = cards
 
     state = client.get(base).json()
     assert [c["id"] for c in state["items"]] == [other] and state["answers"] == []
@@ -425,10 +417,10 @@ def test_a_replayed_batch_leaves_out_a_held_question(many):
     base, _ = _play(client, 2)
     batch = client.post(f"{base}/batches", json={"batch_index": 1, "count": 2}).json()
     first, second = (c["id"] for c in batch["items"])
-    cards = app.dependency_overrides[get_async_game_question_collection]()
+    cards = DB[collections.GAME_QUESTION]
     for doc in cards.docs:
         doc["held"] = doc["question_id"] == first
-    app.dependency_overrides[get_async_game_question_collection] = lambda: cards
+    DB[collections.GAME_QUESTION] = cards
     again = client.post(f"{base}/batches", json={"batch_index": 1, "count": 2}).json()
     assert [c["id"] for c in again["items"]] == [second]
 
@@ -572,7 +564,7 @@ def test_validation_error_detail_is_a_string(many):
 
 
 def test_round_creation_is_rate_limited(many, monkeypatch):
-    from claude_exam.api.security import round_rate_limit
+    from claude_exam.api.core.security import round_rate_limit
 
     monkeypatch.setattr(round_rate_limit, "times", 2)
     _, client, _ = many
@@ -632,9 +624,9 @@ def _with_findings(bank_ids):
     ]
     # A colour of its own for the first problem (not its order); none yet for the second.
     colours = [{"key": "first-problem", "colour": 7}]
-    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection(problems)
-    app.dependency_overrides[get_async_problem_colours_collection] = lambda: FakeCollection(colours)
-    app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection(findings)
+    DB[collections.PROBLEMS] = FakeCollection(problems)
+    DB[collections.PROBLEM_COLOURS] = FakeCollection(colours)
+    DB[collections.QUESTION_FINDINGS] = FakeCollection(findings)
 
 
 @pytest.fixture
@@ -820,8 +812,8 @@ def _with_map(ids):
             "relations": [{"source": "api", "target": "tools", "label": "tools ride on the request"}],
         }
     ]
-    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection(problems)
-    app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(cmap)
+    DB[collections.PROBLEMS] = FakeCollection(problems)
+    DB[collections.CAPABILITY_MAP] = FakeCollection(cmap)
 
 
 def test_the_capability_map_carries_crate_colours_and_served_counts(bank):
@@ -918,7 +910,7 @@ def test_the_capability_map_leaves_out_what_only_gone_problems_filled(bank):
             "relations": [{"source": "api", "target": "old", "label": "gone"}],
         }
     ]
-    app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(cmap)
+    DB[collections.CAPABILITY_MAP] = FakeCollection(cmap)
     body = client.get("/v2/game/capability-map").json()
     # The empty capability goes; so does the domain whose only problem is already placed,
     # and the relation to it.
@@ -1016,7 +1008,7 @@ def test_a_domain_round_places_a_problem_where_the_map_does(bank):
             ],
         }
     ]
-    app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(cmap)
+    DB[collections.CAPABILITY_MAP] = FakeCollection(cmap)
     _, served = _served(client, {"count": 10, "domain": "tools"})
     assert served == {ids[2]}
 
@@ -1040,7 +1032,7 @@ def test_a_domain_round_nothing_fills_is_404(bank, domain):
             ],
         }
     ]
-    app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(cmap)
+    DB[collections.CAPABILITY_MAP] = FakeCollection(cmap)
     resp = client.post("/v2/game/rounds", json={"count": 10, "domain": domain})
     assert resp.status_code == 404 and resp.json()["code"] == "no_questions"
 

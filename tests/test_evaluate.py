@@ -145,7 +145,7 @@ def test_a_persisted_run_is_refused_while_a_job_runs():
 
     q = question()
     client = client_for(FakeMongo([q]), ScriptedIca())
-    from claude_exam.api.dependencies import get_simplification_lock
+    from claude_exam.api.pipeline.dependencies import get_simplification_lock
 
     locked = asyncio.Semaphore(0)
     app.dependency_overrides[get_simplification_lock] = lambda: locked

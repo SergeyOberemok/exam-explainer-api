@@ -12,11 +12,14 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from claude_exam.api.game import domain
+from claude_exam.api.catalogs.kinds import ARCHITECT, DEVELOPER, has_chapters, kind_of
+from claude_exam.api.catalogs.scenarios import scenario_of, stem_of, unknown_paragraph
+from claude_exam.api.content import records
+from claude_exam.api.content.question_view import key_free
 from claude_exam.api.game.card_repository import SERVED, served_query
-from claude_exam.api.kinds import ARCHITECT, DEVELOPER, has_chapters, kind_of
-from claude_exam.api.pipeline import batch, compose, frame, story_record
-from claude_exam.api.pipeline.question_view import key_free
+from claude_exam.api.pipeline import batch
+from claude_exam.api.pipeline.steps import compose, frame, story_record
+from claude_exam.api.questions import domain
 from claude_exam.api.questions.errors import InvalidImport
 from claude_exam.api.questions.import_plan import plan_import
 from claude_exam.api.questions.mappers import (
@@ -27,8 +30,7 @@ from claude_exam.api.questions.mappers import (
     to_documents,
 )
 from claude_exam.api.questions.normalization import normalize_result
-from claude_exam.api.scenario_catalog import scenario_of, stem_of, unknown_paragraph
-from claude_exam.api.schemas.questions import (
+from claude_exam.api.questions.schemas import (
     EXAM_QUESTION,
     ArchitectQuestion,
     DeveloperQuestion,
@@ -166,7 +168,7 @@ def test_a_developer_explanation_becomes_one_feedback_per_answer():
 
 
 def test_a_developer_section_spelled_differently_takes_the_catalogs_spelling():
-    from claude_exam.api.objective_catalog import DEV_TOOLS, for_section
+    from claude_exam.api.catalogs.objectives import DEV_TOOLS, for_section
     from claude_exam.api.questions.mappers import map_item
 
     item = developer_item()
@@ -308,8 +310,8 @@ def test_a_developer_question_is_placed_by_its_stage():
         "scenario": "",
         "text_hash": normalize_result(q, "x")["text_hash"],
     }
-    assert domain.chapter_of(q, record) == ""
-    assert domain.story_of(q, record) == {
+    assert records.chapter_of(q, record) == ""
+    assert records.story_of(q, record) == {
         "scenario": "",
         "stem": "Which mode?",
         "stage": "build",
@@ -317,7 +319,7 @@ def test_a_developer_question_is_placed_by_its_stage():
     }
     # The same record means nothing for an architect question without a chapter.
     assert (
-        domain.story_of(question(), {**record, "text_hash": normalize_result(question(), "x")["text_hash"]})[
+        records.story_of(question(), {**record, "text_hash": normalize_result(question(), "x")["text_hash"]})[
             "stage"
         ]
         == ""
@@ -403,7 +405,7 @@ def test_architect_questions_are_tagged_from_the_architect_objectives_only():
     """The tagging prompt lists every other section's objectives: the developer ones
     must not reach an architect question's prompt, or every stored tag would be
     outdated. A developer question reads both exams' objectives."""
-    from claude_exam.api.pipeline import objectives
+    from claude_exam.api.pipeline.steps import objectives
 
     arch_system, _ = objectives.messages(question(section=TAGGABLE))
     assert "dev-apps-messages" not in arch_system and "agents-hooks" in arch_system
@@ -415,8 +417,8 @@ def test_architect_questions_are_tagged_from_the_architect_objectives_only():
 
 # --- chapters placed by domain (developer questions) ---------------------------------
 
-from claude_exam.api.kinds import has_domain_chapters  # noqa: E402
-from claude_exam.api.scenario_catalog import (  # noqa: E402
+from claude_exam.api.catalogs.kinds import has_domain_chapters  # noqa: E402
+from claude_exam.api.catalogs.scenarios import (  # noqa: E402
     BY_KEY,
     DOMAIN_SCENARIOS,
     PARAGRAPH_SCENARIOS,
@@ -469,9 +471,9 @@ def test_a_developer_story_is_placed_in_its_domain_chapter():
     # The stored record reads back (the job validates it after writing).
     from datetime import datetime
 
-    from claude_exam.api.schemas.records import QuestionStory
+    from claude_exam.api.pipeline.schemas.records import QuestionStory
 
     now = datetime.now(UTC)
     QuestionStory(**record, question_id="q", created_at=now, updated_at=now)
-    assert domain.chapter_of(q, record) == chapter.key
-    assert domain.story_of(q, record)["scenario"] == chapter.key
+    assert records.chapter_of(q, record) == chapter.key
+    assert records.story_of(q, record)["scenario"] == chapter.key

@@ -35,11 +35,11 @@ import random
 import sys
 from collections import Counter
 
-from claude_exam.api.config import get_settings
+from claude_exam.api.catalogs.objectives import BY_KEY as OBJECTIVE_BY_KEY
+from claude_exam.api.core.config import get_settings
 from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.types import DEFAULT_MODEL
-from claude_exam.api.objective_catalog import BY_KEY as OBJECTIVE_BY_KEY
 from claude_exam.knowledge import graph as kg
 from claude_exam.knowledge import relations as kr
 from claude_exam.knowledge import vault as kv

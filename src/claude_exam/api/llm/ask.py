@@ -22,12 +22,12 @@ from collections.abc import Callable
 
 from pydantic import BaseModel
 
-from claude_exam.api.errors import ApiError
+from claude_exam.api.core.errors import ApiError
+from claude_exam.api.core.logging_config import clip
 from claude_exam.api.llm.errors import LlmBadReply, LlmCutOff, LlmNotJson, ReplyRejected
 from claude_exam.api.llm.json_reply import extract_json
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ChatRequest
-from claude_exam.api.logging_config import clip
 
 logger = logging.getLogger(__name__)
 

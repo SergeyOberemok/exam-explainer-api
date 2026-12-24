@@ -1,7 +1,7 @@
 """Why a pipeline step refuses to run or to store, apart from model failures
 (`llm.errors`). None of these is retried by a job: asking again cannot help."""
 
-from claude_exam.api.errors import ApiError
+from claude_exam.api.core.errors import ApiError
 
 
 class NotProcessable(ApiError):
@@ -11,23 +11,6 @@ class NotProcessable(ApiError):
     status_code = 422
     code = "not_processable"
     detail = "the question cannot go through this step"
-
-
-class MissingInput(ApiError):
-    """A record this step reads is missing or outdated (the question, its story record,
-    decomposition or flow): run the step that writes it first."""
-
-    status_code = 404
-    code = "missing_input"
-    detail = "a record this step needs is missing"
-
-
-class RecordChanged(ApiError):
-    """The record was rewritten while this step worked on it; run the step again."""
-
-    status_code = 409
-    code = "record_changed"
-    detail = "the record changed meanwhile; retry"
 
 
 class NeedsStep(ApiError):

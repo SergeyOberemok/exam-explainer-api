@@ -8,18 +8,10 @@ import pytest
 from bson import ObjectId
 from fastapi.testclient import TestClient
 
-from claude_exam.api.dependencies import (
-    get_async_collection,
-    get_async_game_question_collection,
-    get_async_learned_collection,
-    get_async_learned_resets_collection,
-    get_async_problems_collection,
-    get_async_question_findings_collection,
-    get_async_rounds_collection,
-)
+from claude_exam.api.core import collections
 from claude_exam.api.game.domain import pick_secrets, secret_count, spread_secrets
 from claude_exam.api.main import app
-from fakes import FakeCollection, FakeRounds, FakeStore
+from fakes import DB, FakeCollection, FakeRounds, FakeStore
 from test_contract import MULTI
 from test_game_multi import QID as MULTI_QID
 from test_game_multi import multi_card
@@ -45,12 +37,12 @@ def game(rounds, learned):
     _, db = _bank()
     cards = clones(db, 4)
     exam = [{"_id": ObjectId(c["question_id"])} for c in cards]
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(cards)
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection(exam)
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
-    app.dependency_overrides[get_async_learned_collection] = lambda: learned
+    DB[collections.GAME_QUESTION] = FakeCollection(cards)
+    DB[collections.EXAMINATION] = FakeCollection(exam)
+    DB[collections.ROUNDS] = rounds
+    DB[collections.LEARNED] = learned
     resets = FakeStore()
-    app.dependency_overrides[get_async_learned_resets_collection] = lambda: resets
+    DB[collections.LEARNED_RESETS] = resets
     return [c["question_id"] for c in cards], TestClient(app)
 
 
@@ -207,11 +199,11 @@ def test_a_secret_crate_answered_after_a_reveal_earns_nothing(game, rounds):
 @pytest.fixture
 def multi(rounds):
     card = multi_card()
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection([card])
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection([MULTI])
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
-    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection([])
-    app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection([])
+    DB[collections.GAME_QUESTION] = FakeCollection([card])
+    DB[collections.EXAMINATION] = FakeCollection([MULTI])
+    DB[collections.ROUNDS] = rounds
+    DB[collections.PROBLEMS] = FakeCollection([])
+    DB[collections.QUESTION_FINDINGS] = FakeCollection([])
     return TestClient(app)
 
 

@@ -1,15 +1,16 @@
-"""The step table (`steps.STEPS`) agrees with what is kept outside it: the stage
+"""The step table (`step_table.STEPS`) agrees with what is kept outside it: the stage
 names, the job modes, the optional steps, the dry forms and what a decomposition
 clears."""
 
 from typing import get_args
 
-from claude_exam.api.pipeline import batch, decompose, keys
-from claude_exam.api.pipeline.hold import OPTIONAL_STAGES
-from claude_exam.api.pipeline.preview import DRY_STAGES
+from claude_exam.api.evaluation.preview import DRY_STAGES
+from claude_exam.api.pipeline import batch, keys
+from claude_exam.api.pipeline.schemas.jobs import JobMode, JobStage
 from claude_exam.api.pipeline.stages import STAGES
-from claude_exam.api.pipeline.steps import STEPS, step
-from claude_exam.api.schemas.jobs import JobMode, JobStage
+from claude_exam.api.pipeline.step_table import STEPS, step
+from claude_exam.api.pipeline.steps import decompose
+from claude_exam.api.pipeline.switches import OPTIONAL_STAGES
 
 
 def test_every_stage_has_one_step_and_every_mode_only_known_steps():

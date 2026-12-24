@@ -4,7 +4,7 @@ from pathlib import Path
 
 from bson import ObjectId
 
-from claude_exam.api.scenario_catalog import text_hash
+from claude_exam.api.catalogs.scenarios import text_hash
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -338,7 +338,7 @@ def test_findings_of_the_last_push_are_exported(tmp_path):
 
 
 def test_colours_and_the_capability_map_are_exported(tmp_path):
-    from claude_exam.api.problem_palette import hex_of
+    from claude_exam.api.catalogs.palette import hex_of
 
     mod = script()
     one = question()

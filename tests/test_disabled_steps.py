@@ -1,10 +1,10 @@
-"""Switching optional pipeline steps off (`PIPELINE_DISABLED_STEPS`, `hold.DISABLED`)."""
+"""Switching optional pipeline steps off (`PIPELINE_DISABLED_STEPS`, `switches.DISABLED`)."""
 
 import asyncio
 
 import pytest
 
-from claude_exam.api.pipeline import hold
+from claude_exam.api.pipeline import switches
 from claude_exam.api.pipeline.errors import StepDisabled
 from claude_exam.api.pipeline.jobs import JobRepository
 from claude_exam.api.pipeline.service import PipelineService
@@ -14,22 +14,22 @@ from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, in_chapter, run_job
 
 
 def test_only_optional_steps_can_be_switched_off():
-    assert hold.parse_disabled(" option_flows , ") == {"option_flows"}
-    assert hold.parse_disabled("") == frozenset()
+    assert switches.parse_disabled(" option_flows , ") == {"option_flows"}
+    assert switches.parse_disabled("") == frozenset()
     for required in ("frame", "objectives", "decompose", "flow", "briefing", "compose"):
         with pytest.raises(ValueError, match=required):
-            hold.parse_disabled(f"option_flows,{required}")
+            switches.parse_disabled(f"option_flows,{required}")
 
 
 def test_the_removed_steps_are_ignored_with_a_warning(caplog):
     """An environment written while they could be switched off still starts the API."""
-    assert hold.parse_disabled("highlights,story,beat,resolve,playout,analogy") == {"analogy"}
+    assert switches.parse_disabled("highlights,story,beat,resolve,playout,analogy") == {"analogy"}
     assert "removed steps" in caplog.text and "playout" in caplog.text
 
 
 @pytest.mark.anyio
 async def test_a_switched_off_step_is_not_run_not_needed_and_refused(monkeypatch):
-    monkeypatch.setattr(hold, "DISABLED", frozenset({"option_flows"}))
+    monkeypatch.setattr(switches, "DISABLED", frozenset({"option_flows"}))
     assert "option_flows" not in stages_of("full")
     assert stages_of("option_flows") == ("compose",)
 

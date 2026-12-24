@@ -8,7 +8,9 @@ analogy's payoff) do get them."""
 
 from dataclasses import fields
 
-from claude_exam.api.pipeline import (
+from claude_exam.api.content.question_view import KeyFreeQuestion, key_free
+from claude_exam.api.content.schemas import Analogy, QuestionDecomposition
+from claude_exam.api.pipeline.steps import (
     analogy,
     analogy_payoff,
     background,
@@ -17,11 +19,6 @@ from claude_exam.api.pipeline import (
     frame,
     objectives,
     option_flows,
-)
-from claude_exam.api.pipeline.question_view import KeyFreeQuestion, key_free
-from claude_exam.api.schemas.decomposition import (
-    Analogy,
-    QuestionDecomposition,
 )
 from test_jobs import decomposition_reply
 

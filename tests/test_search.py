@@ -1,12 +1,10 @@
 from bson import ObjectId
 from fastapi.testclient import TestClient
 
-from claude_exam.api.dependencies import (
-    get_async_collection,
-    get_async_game_question_collection,
-)
+from claude_exam.api.core import collections
 from claude_exam.api.main import app
 from claude_exam.api.questions.search import build_filter, plain_terms, to_hit
+from fakes import DB
 from fakes import FakeCollection as BaseFake
 
 
@@ -55,15 +53,11 @@ class FakeCollection:
         return FakeCursor(list(self.docs))
 
 
-def teardown_function():
-    app.dependency_overrides.clear()
-
-
 def client_with(docs):
     """The study search over `docs`; the game search (`/v2`) serves none of them."""
     fake = FakeCollection(docs)
-    app.dependency_overrides[get_async_collection] = lambda: fake
-    app.dependency_overrides[get_async_game_question_collection] = lambda: BaseFake([])
+    DB[collections.EXAMINATION] = fake
+    DB[collections.GAME_QUESTION] = BaseFake([])
     return TestClient(app), fake
 
 

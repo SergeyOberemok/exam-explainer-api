@@ -1,6 +1,6 @@
 """Picks the model provider: the one place that names a concrete implementation."""
 
-from claude_exam.api.config import Settings
+from claude_exam.api.core.config import Settings
 from claude_exam.api.llm.errors import LlmNotConfigured
 from claude_exam.api.llm.providers.ica.client import IcaClient
 from claude_exam.api.llm.providers.ica.service import IcaInterrogationService

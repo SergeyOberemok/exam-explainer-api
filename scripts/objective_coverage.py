@@ -17,16 +17,11 @@ from collections import Counter
 
 from pymongo import MongoClient
 
-from claude_exam.api.config import database_url
-from claude_exam.api.game.domain import is_playable
-from claude_exam.api.objective_catalog import (
-    BY_KEY,
-    OBJECTIVES,
-    for_section,
-    normalize_section,
-)
+from claude_exam.api.catalogs.objectives import BY_KEY, OBJECTIVES, for_section, normalize_section
+from claude_exam.api.core.config import database_url
 from claude_exam.api.pipeline import keys as pipeline_keys
 from claude_exam.api.pipeline.records import Records
+from claude_exam.api.questions.domain import is_playable
 
 
 def main() -> int:

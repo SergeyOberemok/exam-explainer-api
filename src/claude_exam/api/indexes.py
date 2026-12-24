@@ -13,17 +13,17 @@ from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import DuplicateKeyError, OperationFailure
 
-from claude_exam.api import collections
-from claude_exam.api.clock import utc_now
+from claude_exam.api.catalogs.kinds import DEFAULT_KIND, kind_of
+from claude_exam.api.catalogs.scenarios import text_hash
+from claude_exam.api.core import collections
+from claude_exam.api.core.clock import utc_now
 from claude_exam.api.game.domain import ROUND_TTL_SECONDS
-from claude_exam.api.kinds import DEFAULT_KIND, kind_of
 from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.api.questions.search import (
     TEXT_INDEX_KEYS,
     TEXT_INDEX_NAME,
     TEXT_INDEX_WEIGHTS,
 )
-from claude_exam.api.scenario_catalog import text_hash
 
 logger = logging.getLogger(__name__)
 

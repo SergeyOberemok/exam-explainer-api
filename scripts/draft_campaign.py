@@ -50,13 +50,14 @@ from typing import get_args
 
 from pymongo import AsyncMongoClient
 
-from claude_exam.api import collections, themes
-from claude_exam.api.config import database_url, get_settings
+from claude_exam.api.catalogs import themes
+from claude_exam.api.catalogs.scenarios import CHAPTERS, text_hash
+from claude_exam.api.core import collections
+from claude_exam.api.core.config import database_url, get_settings
 from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
-from claude_exam.api.scenario_catalog import CHAPTERS, text_hash
 from claude_exam.knowledge import campaign as cp
 from claude_exam.knowledge.path_checks import act_needs
 

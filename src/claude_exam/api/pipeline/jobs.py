@@ -22,12 +22,12 @@ from datetime import timedelta
 from bson import ObjectId
 from pymongo.asynchronous.collection import AsyncCollection
 
-from claude_exam.api import collections
-from claude_exam.api.clock import utc_now
-from claude_exam.api.ids import object_id
+from claude_exam.api.core import collections
+from claude_exam.api.core.clock import utc_now
+from claude_exam.api.core.ids import object_id
 from claude_exam.api.llm.types import ModelId
 from claude_exam.api.pipeline.errors import JobNotFound
-from claude_exam.api.schemas.jobs import JobMode, SimplificationJob
+from claude_exam.api.pipeline.schemas.jobs import JobMode, SimplificationJob
 
 logger = logging.getLogger(__name__)
 

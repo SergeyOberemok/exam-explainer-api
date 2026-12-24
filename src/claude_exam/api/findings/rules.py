@@ -5,9 +5,9 @@ together), and a question title may not be the name of a page the vault builds."
 import re
 from typing import get_args
 
-from claude_exam.api.objective_catalog import OBJECTIVES
-from claude_exam.api.scenario_catalog import COMPANY, SCENARIOS
-from claude_exam.api.schemas.findings import (
+from claude_exam.api.catalogs.objectives import OBJECTIVES
+from claude_exam.api.catalogs.scenarios import COMPANY, SCENARIOS
+from claude_exam.api.findings.schemas import (
     ORDERED_RELATIONS,
     SYMMETRIC_RELATIONS,
     HubRelationType,
@@ -135,8 +135,8 @@ def entity_catalog_faults(catalog) -> list[str]:
     keys are kebab-case and unique, every icon is in the icon catalog, a spelling (a name
     or an alias, after `text.normalize`) names one entity of its side (actions apart from
     the cast), and a `claude` entity has one icon."""
-    from claude_exam.api.icon_catalog import ICON_KEYS
-    from claude_exam.api.text import normalize
+    from claude_exam.api.catalogs.icons import ICON_KEYS
+    from claude_exam.api.core.text import normalize
 
     faults: list[str] = []
     keys: set[str] = set()

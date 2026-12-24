@@ -25,10 +25,10 @@ from itertools import combinations, permutations
 
 from pydantic import BaseModel, ValidationError
 
-from claude_exam.api.game.domain import correct_indices
-from claude_exam.api.pipeline.case import _NOT_SETTING
-from claude_exam.api.pipeline.leaks import answer_only, answer_words, leak, names_entity, points_at_correct
-from claude_exam.api.text import normalize
+from claude_exam.api.content.leaks import answer_only, answer_words, leak, names_entity, points_at_correct
+from claude_exam.api.content.settings import NOT_SETTING
+from claude_exam.api.core.text import normalize
+from claude_exam.api.questions.domain import correct_indices
 from claude_exam.knowledge.question_links import SAME_CASE, LinkQuestion, line_errors
 
 # What a step along a link is worth. REPAIRS counts for nothing: its line is only for a
@@ -667,7 +667,7 @@ def _named(line: str, q: LinkQuestion) -> str | None:
     """The company a line names, when the scenario opens with it ("Dunmore Bank adds
     ..."): `setting_names` knows only the forms a case may not repeat."""
     first = re.match(r"[A-Z][a-z]{3,}\b", q.paragraph)
-    if first and first.group().lower() not in _NOT_SETTING and re.search(rf"\b{first.group()}\b", line):
+    if first and first.group().lower() not in NOT_SETTING and re.search(rf"\b{first.group()}\b", line):
         return first.group()
     return None
 

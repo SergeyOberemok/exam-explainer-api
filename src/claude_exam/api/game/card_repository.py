@@ -27,15 +27,11 @@ from typing import NamedTuple
 
 from pymongo.asynchronous.collection import AsyncCollection
 
-from claude_exam.api.game.domain import (
-    ASSESSMENT_ANY,
-    GAME_MAX_ANSWERS,
-    MULTI_SELECT,
-    game_max_answers,
-)
-from claude_exam.api.kinds import DEFAULT_KIND, KINDS
-from claude_exam.api.pipeline.story_record import ICA_ORDER
-from claude_exam.api.scenario_catalog import BY_KEY, STAGE_KEYS
+from claude_exam.api.catalogs.kinds import DEFAULT_KIND, KINDS
+from claude_exam.api.catalogs.scenarios import BY_KEY, STAGE_KEYS
+from claude_exam.api.content.records import ICA_ORDER
+from claude_exam.api.game.domain import ASSESSMENT_ANY
+from claude_exam.api.questions.domain import GAME_MAX_ANSWERS, MULTI_SELECT, game_max_answers
 from claude_exam.knowledge.tiers import tier_of
 
 # What every read of a card asks for, by id too: not held. How many answers it may have

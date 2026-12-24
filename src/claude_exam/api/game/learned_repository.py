@@ -31,7 +31,7 @@ from datetime import datetime
 from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
 
-from claude_exam.api.clock import utc_now
+from claude_exam.api.core.clock import utc_now
 
 
 class LearnedRepository:

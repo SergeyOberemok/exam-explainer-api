@@ -24,9 +24,9 @@ import sys
 
 from pymongo import MongoClient
 
-from claude_exam.api import collections
-from claude_exam.api.config import database_url
-from claude_exam.api.pipeline import hold
+from claude_exam.api.core import collections
+from claude_exam.api.core.config import database_url
+from claude_exam.api.questions import hold
 
 KEPT = collections.EXAMINATION
 # Kept too: what the vault's improvement passes pushed (`scripts/push_findings.py`).

@@ -1,7 +1,7 @@
 """Multi-select questions ("Select TWO") in the soft leak check, which looks at every
 correct answer."""
 
-from claude_exam.api.pipeline.leaks import points_at_correct
+from claude_exam.api.content.leaks import points_at_correct
 from test_contract import MULTI
 
 

@@ -3,13 +3,12 @@ game document a full job composes with it."""
 
 import pytest
 
-from claude_exam.api.game.domain import difficulty_of
-from claude_exam.api.pipeline import frame
+from claude_exam.api.catalogs.scenarios import COMPANY, COMPANY_INTRO, text_hash
+from claude_exam.api.content.question_view import key_free
+from claude_exam.api.content.records import ICA_ORDER, difficulty_of
 from claude_exam.api.pipeline.keys import is_current
-from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.pipeline.records import Records
-from claude_exam.api.pipeline.story_record import ICA_ORDER
-from claude_exam.api.scenario_catalog import COMPANY, COMPANY_INTRO, text_hash
+from claude_exam.api.pipeline.steps import frame
 from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, in_chapter, question, reply, run_job
 
 

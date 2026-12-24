@@ -1,15 +1,16 @@
 """The visual entities as their own step (`entities.py`): built in code from the
 decomposition, stored with an input key, cleared by a new decomposition, rebuilt by a
 backfill without a model call. They carry no icons: shown, they take the icons compose
-draws (`entity_catalog.py`)."""
+draws (`content/entity_catalog.py`)."""
 
 import pytest
 
-from claude_exam.api.pipeline import batch, entities
-from claude_exam.api.pipeline.hold import OPTIONAL_STAGES
-from claude_exam.api.pipeline.preview import DRY_STAGES, Result, run_dry
+from claude_exam.api.evaluation.preview import DRY_STAGES, Result, run_dry
+from claude_exam.api.pipeline import batch
 from claude_exam.api.pipeline.stages import STAGES, is_current
+from claude_exam.api.pipeline.steps import entities
 from claude_exam.api.pipeline.stores import Stores
+from claude_exam.api.pipeline.switches import OPTIONAL_STAGES
 from test_jobs import (
     TAGGABLE,
     FakeMongo,

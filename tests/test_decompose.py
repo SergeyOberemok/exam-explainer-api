@@ -4,18 +4,20 @@ fallback, and the jobs and routes over them."""
 
 import pytest
 
-from claude_exam.api.errors import ApiError
+from claude_exam.api.content.question_view import key_free
+from claude_exam.api.content.schemas import DecisionFlow, QuestionDecomposition
+from claude_exam.api.core.errors import ApiError
+from claude_exam.api.core.text import normalize
 from claude_exam.api.llm import ask
 from claude_exam.api.llm.ask import ask_json
 from claude_exam.api.llm.errors import LlmUnavailable
 from claude_exam.api.llm.providers.ica.service import strict_schema
-from claude_exam.api.pipeline import batch, decompose
-from claude_exam.api.pipeline.decompose import (
-    decomposition_errors,
-    scenario_view,
-)
-from claude_exam.api.pipeline.entities import derive_entities
-from claude_exam.api.pipeline.flow import (
+from claude_exam.api.pipeline import batch
+from claude_exam.api.pipeline.stages import is_current
+from claude_exam.api.pipeline.steps import decompose
+from claude_exam.api.pipeline.steps.decompose import decomposition_errors, scenario_view
+from claude_exam.api.pipeline.steps.entities import derive_entities
+from claude_exam.api.pipeline.steps.flow import (
     flow_errors,
     leak_warning,
     mermaid,
@@ -23,14 +25,7 @@ from claude_exam.api.pipeline.flow import (
     the_ask,
     with_question_label,
 )
-from claude_exam.api.pipeline.question_view import key_free
-from claude_exam.api.pipeline.stages import is_current
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas.decomposition import (
-    DecisionFlow,
-    QuestionDecomposition,
-)
-from claude_exam.api.text import normalize
 from fakes import OverIca
 from test_jobs import (
     FakeMongo,
@@ -195,8 +190,8 @@ def decomposition(q):
 
 
 def test_a_nodes_icon_must_be_a_catalog_key_and_the_game_never_serves_another():
-    from claude_exam.api.game.domain import game_flow
-    from claude_exam.api.icon_catalog import ICON_KEYS
+    from claude_exam.api.catalogs.icons import ICON_KEYS
+    from claude_exam.api.game.document import game_flow
 
     q = review_question()
     d = decomposition(q)
@@ -432,7 +427,7 @@ def test_an_odd_reply_shape_is_not_taken_for_a_tool_calls_reply():
 
 
 async def test_a_refused_schema_is_remembered_per_step_not_per_model():
-    from claude_exam.api.pipeline.frame import FrameReply
+    from claude_exam.api.pipeline.steps.frame import FrameReply
 
     class Refusing(ScriptedIca):
         async def chat_model(self, *args, response_format=None, **kwargs):
@@ -709,7 +704,7 @@ async def test_a_changed_flow_prompt_outdates_it_and_an_old_record_shape_still_r
     assert record["parts"] and record["input_key"]
     stores = Stores.from_db(mongo.get_default_database())
     assert await is_current("flow", stores, q)
-    from claude_exam.api.pipeline import flow
+    from claude_exam.api.pipeline.steps import flow
 
     monkeypatch.setattr(flow, "_FLOW_SYSTEM", flow._FLOW_SYSTEM + "\nNew rule.")
     assert not await is_current("flow", stores, q)
@@ -730,7 +725,7 @@ def test_single_question_routes_answer_404_for_an_unknown_question():
 
 
 def test_an_unknown_flow_icon_is_blanked_instead_of_refusing_the_reply():
-    from claude_exam.api.pipeline.flow import blank_unknown_icons
+    from claude_exam.api.pipeline.steps.flow import blank_unknown_icons
 
     flow = {
         "nodes": [

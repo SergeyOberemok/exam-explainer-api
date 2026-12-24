@@ -6,7 +6,7 @@ and a job retries them by status code (`pipeline.batch.RETRIES_BY_STATUS`: 429, 
 keeps its status but is not tried again (a request the provider refused, a reply that
 was cut off at the token limit)."""
 
-from claude_exam.api.errors import ApiError
+from claude_exam.api.core.errors import ApiError
 
 
 class LlmError(ApiError):

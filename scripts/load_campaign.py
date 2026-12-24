@@ -24,11 +24,12 @@ from pathlib import Path
 
 from pymongo import MongoClient, ReplaceOne
 
-from claude_exam.api import collections, themes
-from claude_exam.api.clock import utc_now
-from claude_exam.api.config import database_url
+from claude_exam.api.catalogs import themes
+from claude_exam.api.catalogs.scenarios import BY_KEY, text_hash
+from claude_exam.api.core import collections
+from claude_exam.api.core.clock import utc_now
+from claude_exam.api.core.config import database_url
 from claude_exam.api.findings.repository import ThemeRepository
-from claude_exam.api.scenario_catalog import BY_KEY, text_hash
 from claude_exam.knowledge import campaign as cp
 
 FILES = Path(__file__).resolve().parents[1] / "data" / "campaigns"

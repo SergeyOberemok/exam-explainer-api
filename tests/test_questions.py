@@ -5,11 +5,11 @@ import pytest
 from bson import ObjectId
 from fastapi.testclient import TestClient
 
-from claude_exam.api.dependencies import get_async_collection
+from claude_exam.api.catalogs.scenarios import text_hash
+from claude_exam.api.core import collections
 from claude_exam.api.main import app
-from claude_exam.api.pipeline import hold
-from claude_exam.api.scenario_catalog import text_hash
-from fakes import FakeCollection
+from claude_exam.api.questions import hold
+from fakes import DB, FakeCollection
 
 
 def stored(question="Which model?", section="Tools", source="exam.json", **kw):
@@ -47,7 +47,7 @@ def body(**kw):
 @pytest.fixture
 def bank():
     collection = FakeCollection([])
-    app.dependency_overrides[get_async_collection] = lambda: collection
+    DB[collections.EXAMINATION] = collection
     return collection
 
 

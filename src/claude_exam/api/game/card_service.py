@@ -13,40 +13,29 @@ from dataclasses import replace
 
 from bson import ObjectId
 
-from claude_exam.api.clock import iso_utc
+from claude_exam.api.catalogs.kinds import kind_of
+from claude_exam.api.catalogs.objectives import OBJECTIVES
+from claude_exam.api.catalogs.patterns import is_pattern
+from claude_exam.api.catalogs.scenarios import BY_KEY, SCENARIOS, STAGES
+from claude_exam.api.catalogs.themes import ShownTheme, shown
+from claude_exam.api.core.clock import iso_utc
+from claude_exam.api.findings.schemas import MAP_ROOT
 from claude_exam.api.game import errors
 from claude_exam.api.game.card_findings import CardFindings, FindingsIndex, game_pattern
 from claude_exam.api.game.card_repository import CardRepository, Scope, card_query, story_order
 from claude_exam.api.game.domain import (
     ASSESSMENT_ANY,
     FIFTY_FIFTY_CHARGES,
-    GAME_MAX_ANSWERS,
-    GAME_MAX_ANSWERS_LIMIT,
     MAX_ROUND_QUESTIONS,
     OVERSAMPLE_FACTOR,
     context_phrases,
     dedupe,
-    game_max_answers,
     pick_secrets,
     spread_secrets,
 )
 from claude_exam.api.game.learned_repository import LearnedRepository, current_learned
 from claude_exam.api.game.repository import RoundRepository
-from claude_exam.api.game.service import (
-    RoundRules,
-    correct_set,
-    last_answer,
-    picks_needed,
-    picks_of,
-    revealed_of,
-)
-from claude_exam.api.kinds import kind_of
-from claude_exam.api.objective_catalog import OBJECTIVES
-from claude_exam.api.pattern_catalog import is_pattern
-from claude_exam.api.questions.repository import QuestionRepository
-from claude_exam.api.scenario_catalog import BY_KEY, SCENARIOS, STAGES
-from claude_exam.api.schemas.findings import MAP_ROOT
-from claude_exam.api.schemas.game import (
+from claude_exam.api.game.schemas import (
     SCOPE_CONTEXT,
     SCOPE_FULL,
     GameCampaign,
@@ -96,7 +85,16 @@ from claude_exam.api.schemas.game import (
     GameTagList,
     GameWalkStep,
 )
-from claude_exam.api.themes import ShownTheme, shown
+from claude_exam.api.game.service import (
+    RoundRules,
+    correct_set,
+    last_answer,
+    picks_needed,
+    picks_of,
+    revealed_of,
+)
+from claude_exam.api.questions.domain import GAME_MAX_ANSWERS, GAME_MAX_ANSWERS_LIMIT, game_max_answers
+from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.knowledge.campaign import short_campaign
 from claude_exam.knowledge.routes import Route, Station, chapter_routes
 

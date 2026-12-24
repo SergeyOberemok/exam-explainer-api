@@ -5,13 +5,14 @@ the job (`batch`), the examination routes and the evaluation page read back.
 
 from pydantic import ValidationError
 
+from claude_exam.api.content.schemas import DecompositionRecord
+from claude_exam.api.core.errors import MissingInput
 from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
     EntityCatalogRepository,
     ProblemRepository,
     QuestionFindingsRepository,
 )
-from claude_exam.api.pipeline.errors import MissingInput
 from claude_exam.api.pipeline.records import (
     CaseRepository,
     DecompositionRepository,
@@ -21,7 +22,6 @@ from claude_exam.api.pipeline.records import (
     Records,
     StoryRepository,
 )
-from claude_exam.api.schemas.decomposition import DecompositionRecord
 
 
 class QuestionRecords:

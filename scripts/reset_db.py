@@ -38,9 +38,14 @@ CURATED = (
     collections.CAMPAIGNS,
     collections.GAME_THEME,
 )
-# Kept too: what the players did (learned questions, their resets, and the rounds a
-# reinstalled game resumes). A round whose question's text changed leaves it out.
-PLAYERS = (collections.LEARNED, collections.LEARNED_RESETS, collections.ROUNDS)
+# Kept too: what the players did (learned questions, their resets, the rounds a
+# reinstalled game resumes, and their marks on texts). A round whose question's text changed leaves it out.
+PLAYERS = (
+    collections.LEARNED,
+    collections.LEARNED_RESETS,
+    collections.ROUNDS,
+    collections.QUESTION_FLAGS,
+)
 
 
 def parse(argv: list[str]) -> tuple[list[str], set[str]]:

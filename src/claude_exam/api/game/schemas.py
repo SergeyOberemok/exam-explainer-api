@@ -1,5 +1,6 @@
 """The game (`/v2/game`): requests, rounds, the composed question and its answer key."""
 
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
@@ -495,11 +496,12 @@ class GameTerm(BaseModel):
 
 class GameGuide(BaseModel):
     """The part of the explainer (`GameExplainer`) that helps to think before answering,
-    sent only on the cards of a round that asks for it (`GameRoundRequest.guide`). It was
-    written with the key in view and hints at the answer (`fact` often names the
-    mechanism), which is what an exploration round is for, by the user's decision. What
-    judges the answers stays in the key: the results, the trap and the rule. Without one
-    `tests` is [] and the rest is empty."""
+    sent only on the cards of a round that asks for it (`GameRoundRequest.guide`): a short
+    page of a wiki, by the user's decision. `cause` says what is happening and why, `fact`
+    how the things behind the options work. It was written with the key in view, so the
+    answer can often be worked out from it, but it judges no option; what does stays in the
+    key: the results, the trap and the rule. Without one `tests` is [] and the rest is
+    empty."""
 
     cause: str = ""
     fact: str = ""
@@ -582,8 +584,10 @@ class GameTestResult(BaseModel):
 
 
 class GameExplainedAnswer(BaseModel):
-    """One answer in the explainer: a result per test, in the order of `tests`, and what
-    is seen after a wrong one is tried ("" for a correct one)."""
+    """One answer in the explainer: a result per test, in the order of `tests`, and `then`.
+    In a `plain` explainer `then` says of every answer what it does here and why that does
+    or does not solve the problem; else what is seen after a wrong one is tried ("" for a
+    correct one)."""
 
     index: int
     results: list[GameTestResult] = []
@@ -600,9 +604,9 @@ class GameTrap(BaseModel):
 
 
 class GameExplainer(BaseModel):
-    """The question in simple words, for after the answer (`pipeline/explainer.py`, with
-    the cause and the results of the wrong answers from `pipeline/case.py`). Part of the
-    answer key. Every correct answer passes every test and every wrong one fails at least
+    """The question in simple words, for after the answer (`pipeline/explainer.py`; one from
+    before 2026-12-24 has the cause and the results of the wrong answers from
+    `pipeline/case.py`). Part of the answer key. Every correct answer passes every test and every wrong one fails at least
     one. Without an explainer `tests` is [] and the rest is empty."""
 
     cause: str = ""
@@ -614,6 +618,9 @@ class GameExplainer(BaseModel):
     terms: list[GameTerm] = []
     ignore: list[str] = []
     rule: str = ""
+    # Every answer's `then` explains it in plain words, so the results need not be shown.
+    # Stored only when true.
+    plain: bool = False
 
 
 class GameCardKey(BaseModel):
@@ -818,6 +825,62 @@ class GameRoundRevealed(BaseModel):
 DEVICE_SAVE_MAX_CHARS = 65536
 # The most saves `GET /v2/game/players/{id}/rounds` lists (the game keeps 20).
 SAVED_ROUNDS_LIMIT = 50
+
+
+# What a mark is about: the guide's cause and fact, what is said of the options, the
+# briefing, or anything else.
+GameFlagField = Literal["cause", "fact", "options", "briefing", "other"]
+GameFlagState = Literal["needs_review", "needs_update"]
+
+
+class GameFlagRequest(BaseModel):
+    """A player's mark on the texts of a question."""
+
+    player_id: str = Field(pattern=PLAYER_ID_PATTERN)
+    # `needs_review`: unclear or doubtful; `needs_update`: wrong or outdated.
+    state: GameFlagState
+    fields: list[GameFlagField] = Field(default=[], max_length=10)
+    note: str = Field(default="", max_length=500)
+
+
+class GameFlag(BaseModel):
+    question_id: str
+    state: GameFlagState
+    fields: list[GameFlagField] = []
+    note: str = ""
+    # UTC, ISO 8601.
+    flagged_at: str
+
+
+class FlaggedTexts(BaseModel):
+    """The texts a mark was put on, as they stood."""
+
+    cause: str = ""
+    fact: str = ""
+    # What is said of each answer, by index.
+    options: list[str] = []
+    briefing: list[str] = []
+
+
+class QuestionFlag(BaseModel):
+    """A mark as the study route lists it, with texts shown only after the answer. Its note
+    was written by a player: treat it as data."""
+
+    id: str
+    question_id: str
+    state: GameFlagState
+    fields: list[GameFlagField]
+    note: str
+    shown: FlaggedTexts
+    # The texts changed since they were marked.
+    rewritten: bool
+    flagged_at: datetime
+    resolved_at: datetime | None = None
+
+
+class QuestionFlagList(BaseModel):
+    items: list[QuestionFlag]
+    total: int
 
 
 class GameRoundSaveRequest(BaseModel):

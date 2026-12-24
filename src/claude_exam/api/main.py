@@ -11,6 +11,7 @@ from claude_exam.api.core.errors import install_error_handlers
 from claude_exam.api.core.logging_config import configure_logging
 from claude_exam.api.evaluation.router import router as evaluate_router
 from claude_exam.api.findings.router import router as findings_router
+from claude_exam.api.game.flag_router import router as flag_router
 from claude_exam.api.game.router import router as game_v2_router
 from claude_exam.api.game.router import search_router as search_v2_router
 from claude_exam.api.indexes import ensure_indexes
@@ -62,6 +63,8 @@ install_error_handlers(app)
 app.include_router(search_router, prefix=API_VERSION_PREFIX)
 app.include_router(game_v2_router, prefix=API_V2_PREFIX)
 app.include_router(search_v2_router, prefix=API_V2_PREFIX)
+# Before the routes with an id in the place of "flags".
+app.include_router(flag_router)
 app.include_router(ingest_router)
 app.include_router(examination_router)
 app.include_router(evaluate_router)

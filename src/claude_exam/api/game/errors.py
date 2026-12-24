@@ -16,6 +16,10 @@ class QuestionNotAnswered(ApiError):
     status_code, code, detail = 404, "question_not_answered", "question has not been answered"
 
 
+class FlagNotFound(ApiError):
+    status_code, code, detail = 404, "flag_not_found", "no such mark"
+
+
 class ChapterNotFound(ApiError):
     status_code, code, detail = 404, "chapter_not_found", "no chapter has this key"
 

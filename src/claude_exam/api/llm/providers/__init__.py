@@ -10,10 +10,13 @@ from claude_exam.api.llm.types import ChatReply, ChatRequest
 
 class NotConfigured:
     """The interrogation service of an API without provider settings: everything that needs
-    no model works, and every model call says what is missing."""
+    no model works, and every model call says what is missing (`detail`; None: ICA's)."""
+
+    def __init__(self, detail: str | None = None) -> None:
+        self.detail = detail
 
     async def complete(self, request: ChatRequest) -> ChatReply:
-        raise LlmNotConfigured()
+        raise LlmNotConfigured(self.detail)
 
     async def aclose(self) -> None:
         pass
@@ -34,4 +37,13 @@ def build_llm(settings: Settings) -> InterrogationService:
             return IcaInterrogationService(ica_client(settings))
         except LlmNotConfigured:
             return NotConfigured()
+    if settings.llm_provider == "claude":
+        # The SDK is an optional extra, so it is imported only when it is asked for.
+        try:
+            from claude_exam.api.llm.providers.claude.service import ClaudeInterrogationService
+        except ModuleNotFoundError as exc:
+            if exc.name != "claude_agent_sdk":
+                raise
+            return NotConfigured("the Claude provider needs its SDK: uv sync --extra claude")
+        return ClaudeInterrogationService()
     raise ValueError(f"unknown LLM provider {settings.llm_provider!r}")

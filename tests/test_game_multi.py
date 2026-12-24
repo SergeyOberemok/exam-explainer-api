@@ -146,6 +146,39 @@ def test_a_guide_comes_only_on_the_cards_of_a_round_that_asks_for_it(client):
     assert "guide" not in multi_card()["public"]
 
 
+def test_a_plain_guide_replaces_the_background_and_analogy_of_the_briefing(client):
+    """The cause and fact of a plain explainer say what those parts said, so a guided round
+    drops them, and the analogy's payoff too; any other round keeps them. What is said of
+    each answer waits for the score."""
+    card = multi_card()
+    card["public"]["briefing"] = [
+        {"role": "context", "text": "CONTEXT", "entity_ids": []},
+        {"role": "background", "text": "BACKGROUND", "entity_ids": []},
+        {"role": "analogy", "text": "ANALOGY", "entity_ids": []},
+    ]
+    card["key"]["analogy"] = "PAYOFF"
+    told = card["key"]["explainer"]
+    told["plain"] = True
+    for option in told["options"]:
+        option["then"] = "AFTER"
+    DB[collections.GAME_QUESTION] = FakeCollection([card])
+
+    def play(guide):
+        asks = {"count": 1, "assessment_type": "any", "guide": guide}
+        created = client.post("/v2/game/rounds", json=asks)
+        base = f"/v2/game/rounds/{created.json()['round_id']}"
+        first = pick(client, base, 0)
+        assert "AFTER" not in created.text and "AFTER" not in first.text
+        roles = [p["role"] for p in created.json()["items"][0]["briefing"]]
+        return roles, pick(client, base, 1).json()
+
+    roles, scored = play(guide=True)
+    assert roles == ["context"] and scored["analogy"] == ""
+    assert [o["then"] for o in scored["explainer"]["options"]] == ["AFTER"] * 4
+    roles, scored = play(guide=False)
+    assert roles == ["context", "background", "analogy"] and scored["analogy"] == "PAYOFF"
+
+
 def test_multi_select_is_served_only_when_asked_for(client):
     """A client that does not ask for multi-select questions never meets one: not in a
     round, a browse, the game search or the counts."""

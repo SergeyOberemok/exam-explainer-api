@@ -131,8 +131,9 @@ def _outcome_body(o, misconception):
 
 
 def _explainer_block(d):
-    """The "In simple words" callout (`pipeline/steps/explainer.py`), with the cause and the
-    result of each wrong answer from the question's case; [] without an explainer."""
+    """The "In simple words" callout (`pipeline/steps/explainer.py`); an explainer from
+    before 2026-12-24 takes the cause and the result of each wrong answer from the
+    question's case. [] without an explainer."""
     e = d.get("explainer")
     if not e:
         return []
@@ -153,12 +154,17 @@ def _explainer_block(d):
         name = f"**{o['answer']}** (correct)" if o["answer"] in correct else o["answer"]
         cells = [("✅ " if r["passes"] else "❌ ") + cell(r["result"]) for r in o["results"]]
         table.append(f"| {name} | " + " | ".join(cells) + " |")
-    wrong = [f"**{w['answer']}**: {md(w['then'])}" for w in case.get("if_wrong") or []]
+    cause = e.get("problem") or case.get("cause")
+    if e.get("problem"):
+        said = [(o["answer"], o.get("why")) for o in e["options"]]
+    else:
+        said = [(w["answer"], w["then"]) for w in case.get("if_wrong") or []]
+    wrong = [f"**{a}**: {md(text)}" for a, text in said if plain(text) and a not in correct]
     terms = [f"**{md(t['term'])}**: {md(t['meaning'])}" for t in e.get("terms") or []]
     ignore = [md(i) for i in e.get("ignore") or []]
     return [
         {
-            "cause": md(case.get("cause")),
+            "cause": md(cause),
             "fact": md(e.get("fact")),
             "explainer_table": "\n".join(table),
             "if_wrong": items(wrong),
@@ -169,7 +175,7 @@ def _explainer_block(d):
             "ignore": items(ignore),
             "explainer_rule": md(e["rule"]),
             "_blocks": {
-                "explainer_cause": [{}] if plain(case.get("cause")) else [],
+                "explainer_cause": [{}] if plain(cause) else [],
                 "explainer_fact": [{}] if plain(e.get("fact")) else [],
                 "explainer_wrong": [{}] if wrong else [],
                 "explainer_terms": [{}] if terms else [],

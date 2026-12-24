@@ -605,6 +605,10 @@ def test_a_note_explains_the_question_in_a_folded_callout_when_it_has_an_explain
     assert "> - **a**: Refunds still pass." in block and "> - **session**: One conversation." in block
     assert "Does not matter here" not in block and "{{" not in note
 
+    long = {**EXPLAINER, "fact": "First part.\n\nSecond part."}
+    note = render_template(tpl, {**record(), "explainer": long, "case": case}, "T", [], None)
+    assert "First part.\n>\n> Second part." in note  # quoted once, not nested
+
     assert "In simple words" not in render_template(tpl, record(), "T", [], None)
 
 

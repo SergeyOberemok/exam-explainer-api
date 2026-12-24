@@ -47,6 +47,7 @@ outdates it, and nothing has to be bumped.
 """
 
 import json
+import re
 
 from pydantic import ValidationError
 
@@ -120,9 +121,20 @@ def _shown_payoff(record: dict, briefing: list) -> str:
     return read_payoff(record)
 
 
+# Paired bold marks; the `**` of a file pattern (`**/*.sql`) is none.
+_BOLD = re.compile(r"\*\*(?=\S)([^*\n]+?)(?<=\S)\*\*")
+
+
+def _unmarked(text: str) -> str:
+    """`text` without bold and code marks, which the game would show as they are. Its
+    paragraphs stay."""
+    return _BOLD.sub(r"\1", text).replace("`", "")
+
+
 def _explainer(doc: dict, case: dict | None, record: dict | None) -> GameExplainer:
-    """The question in simple words: its explainer with the cause and the wrong answers'
-    results of its case. Empty unless both were written for the question's text as it is
+    """The question in simple words: its explainer, whose `problem` and `why` texts are the
+    cause and what is said of each answer (`plain`). One written before it had them takes
+    the cause and the wrong answers' results of its case. Empty unless both were written for the question's text as it is
     and the table fits the key (a result per answer and test; exactly the correct answers
     pass every test), so a corrected key never shows an explainer that argues for the old
     one. It never keeps a question from being composed."""
@@ -152,6 +164,21 @@ def _explainer(doc: dict, case: dict | None, record: dict | None) -> GameExplain
     )
     if not fits:
         return GameExplainer()
+    whys = {int(o["index"]): o.get("why") or "" for o in record["options"]}
+    if record.get("problem") and all(whys.values()):
+        found.plain = True
+        found.cause = _unmarked(record["problem"])
+        found.fact = _unmarked(found.fact)
+        found.trap.shared = _unmarked(found.trap.shared)
+        found.trap.difference = _unmarked(found.trap.difference)
+        found.rule = _unmarked(found.rule)
+        for term in found.terms:
+            term.meaning = _unmarked(term.meaning)
+        found.options = [
+            GameExplainedAnswer(index=o.index, results=o.results, then=_unmarked(whys[o.index]))
+            for o in options
+        ]
+        return found
     found.cause = case.get("cause") or ""
     found.options = [
         GameExplainedAnswer(
@@ -312,9 +339,13 @@ def _key(doc: dict, analogy: str, explained: GameExplainer) -> dict:
         analogy=analogy,
         explainer=explained,
     )
-    empty = {"highlights"} | (set() if key.analogy else {"analogy"})
+    empty: dict = {"highlights": True}
+    if not key.analogy:
+        empty["analogy"] = True
     if not key.explainer.tests:
-        empty.add("explainer")
+        empty["explainer"] = True
+    elif not key.explainer.plain:
+        empty["explainer"] = {"plain"}
     return key.model_dump(exclude=empty)
 
 

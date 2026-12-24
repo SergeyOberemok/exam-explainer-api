@@ -1,33 +1,47 @@
-"""Explain questions in simple words with ICA (`pipeline/steps/explainer.py`), for one section of
-the bank: named questions, a capability-map domain or a chapter.
+"""Explain questions in simple words (`pipeline/steps/explainer.py`) and grade the texts
+(`steps/grade.py`), for one section of the bank: named questions, a capability-map domain or
+a chapter.
 
 It runs the ordinary "explainer" job, so a question whose explainer is current is skipped
 and an interrupted run is simply started again. A question needs a current case
 (`scripts/write_cases.py`). For the whole bank use `POST /examination/explainer/backfill`.
 
 Usage: uv run python scripts/write_explainers.py [DATABASE_URL]
-           (--ids ID,ID,... | --section NAME | --domain KEY | --chapter KEY | --all)
+           (--ids ID,ID,... | --section NAME | --domain KEY | --chapter KEY | --all
+            | --flagged)
            [--kind developer] [--sample N] [--model M] [--concurrency 4]
-           [--force] [--dry-run] [--show] [--out FILE]
+           [--force] [--dry-run | --preview | --regrade] [--show] [--out FILE]
   --section NAME  one category of the exam, by its exact name ("Security and Safety")
+  --flagged   the questions players marked (`question_flags`, open marks), with their notes
   --sample N  only N of them, spread evenly over the section
   --force     write them again, current or not
   --dry-run   list the questions and print the first prompt; ask no model, write nothing
+  --preview   ask the model but store nothing: the stored texts and the new ones, with the
+              grade (print, or --out FILE)
+  --regrade   grade the stored explainers again, rewriting none
   --show      print the stored explainers afterwards
   --out FILE  write the stored explainers as Markdown, for a review (holds the answer key)
 
-Check `scripts/ica_health.py` first. The API's job lock does not cover this process: do
+Check `scripts/claude_health.py` (or `ica_health.py`) first; with the Claude provider use
+--concurrency 2. The API's job lock does not cover this process: do
 not run it while a job of the API works on the same questions.
 """
+
+import argparse
+import asyncio
 
 from claude_exam.api.catalogs.kinds import kind_of
 from claude_exam.api.catalogs.scenarios import split_scenario
 from claude_exam.api.core import collections
-from claude_exam.api.pipeline.steps import explainer
+from claude_exam.api.core.errors import ApiError
+from claude_exam.api.core.ids import object_id_or_none
+from claude_exam.api.game.flag_repository import FlagRepository
+from claude_exam.api.pipeline.steps import explainer, grade
+from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.questions.domain import answers_of, correct_indices, letter
 from claude_exam.cli.arguments import add_section, script_parser
-from claude_exam.cli.questions import section_docs
-from claude_exam.cli.session import open_database, run
+from claude_exam.cli.questions import section_docs, spread
+from claude_exam.cli.session import open_database, open_llm, run
 from claude_exam.cli.write_step import add_run, write_step
 
 
@@ -36,7 +50,9 @@ def as_markdown(doc: dict, record: dict) -> str:
     answers, correct = answers_of(doc), set(correct_indices(doc))
     stem = split_scenario((doc.get("prompt") or {}).get("question"))[1]
     lines = [f"### `{record['question_id']}`", "", stem, ""]
-    lines += [f"- fact: {record['fact'] or '(none)'}"]
+    if record.get("problem"):
+        lines += [f"- **problem:** {record['problem']}"]
+    lines += [f"- **fact:** {record['fact'] or '(none)'}"]
     lines += [f"- test {n}: {t}" for n, t in enumerate(record["tests"], start=1)]
     for o in record["options"]:
         i = o["index"]
@@ -44,16 +60,86 @@ def as_markdown(doc: dict, record: dict) -> str:
         lines.append(
             f"- {'**' if i in correct else ''}{letter(i)}{'**' if i in correct else ''} {answers[i][:90]} -> {results}"
         )
+        if o.get("why"):
+            lines.append(f"  - why: {o['why']}")
     lines.append(
         f"- trap {letter(record['trap']['index'])}: {record['trap']['shared']} || {record['trap']['difference']}"
     )
     lines += [f"- term {t['term']}: {t['meaning']}" for t in record["terms"]]
     lines += [f"- ignore: {t}" for t in record["ignore"]]
-    return "\n".join([*lines, f"- rule: {record['rule']}", ""])
+    lines.append(f"- rule: {record['rule']}")
+    if graded := record.get("grade"):
+        lines.append(f"- grade: {'passed' if graded['passed'] else 'NOT PASSED'}")
+        lines += [f"  - {v['check']}: {v['reason']}" for v in graded["verdicts"] if not v["passes"]]
+    return "\n".join([*lines, ""])
+
+
+async def preview(db, docs: list[dict], args: argparse.Namespace) -> int:
+    """Writes and grades the explainers of `docs` without storing them, and shows each next
+    to the texts the game shows today. The exit code."""
+    stores, slots = Stores.from_db(db), asyncio.Semaphore(args.concurrency)
+
+    async def one(llm, doc: dict) -> tuple[str, bool]:
+        records = await stores.records.load(str(doc["_id"]))
+        case = explainer.current_case(doc, records.case)
+        if case is None:
+            return f"### `{doc['_id']}`\n\nno current case\n", False
+        background = explainer.background_facts(doc, records.decomposition)
+        stored = records.explainer or {}
+        before = [
+            "**Now:**",
+            f"- background: {' '.join(background) or '(none)'}",
+            f"- what is going on: {stored.get('problem') or case.get('cause')}",
+            f"- what you need to know: {stored.get('fact') or '(none)'}",
+        ]
+        async with slots:
+            try:
+                reply, meta, graded = await explainer.explainer_item(
+                    llm, doc, records.objectives, case, background, args.model
+                )
+            except ApiError as exc:
+                failed = [
+                    f"### `{doc['_id']}`",
+                    "",
+                    *before,
+                    "",
+                    f"FAILED: {exc.detail}",
+                    exc.reply or "",
+                    "",
+                ]
+                return "\n".join(failed), False
+        fields = explainer.record_fields(doc, records.objectives, case, background, reply, meta, graded)
+        text = as_markdown(doc, {"question_id": str(doc["_id"]), **fields})
+        return "\n".join([text, *before, ""]), True
+
+    async with open_llm() as llm:
+        done = await asyncio.gather(*(one(llm, d) for d in docs))
+    out = "\n".join(text for text, _ in done)
+    if args.out:
+        args.out.write_text(out, encoding="utf-8", newline="\n")
+        print(f"wrote {args.out}")
+    else:
+        print(out)
+    print(f"{sum(ok for _, ok in done)} of {len(done)} written, none stored")
+    return 0 if all(ok for _, ok in done) else 1
+
+
+async def flagged_docs(db) -> list[dict]:
+    """The questions with an open mark. The notes are what players typed: they are printed
+    for a person and go into no prompt."""
+    ids: dict[str, None] = {}
+    for flag in await FlagRepository(db[collections.QUESTION_FLAGS]).list():
+        ids[flag["question_id"]] = None
+        about = ", ".join(flag["fields"]) or "all"
+        print(f"  {flag['question_id']} {flag['state']} ({about}): {flag['note']!r}")
+    query = {"_id": {"$in": [object_id_or_none(i) for i in ids]}}
+    return [d async for d in db[collections.EXAMINATION].find(query).sort("_id", 1)]
 
 
 async def chosen_docs(db, args) -> list[dict]:
     """The questions of the chosen section, category or the whole bank."""
+    if args.flagged:
+        return await flagged_docs(db)
     if not (args.all or args.section):
         return await section_docs(db, args)
     query: dict = {"pipeline_mode": {"$ne": "manual"}}
@@ -68,16 +154,31 @@ async def main(argv: list[str]) -> int:
     which = add_section(parser)
     which.add_argument("--section")
     which.add_argument("--all", action="store_true")
+    which.add_argument("--flagged", action="store_true")
+    parser.add_argument("--preview", action="store_true")
+    parser.add_argument("--regrade", action="store_true")
     add_run(parser)
     args = parser.parse_args(argv)
     async with open_database(args.database_url) as db:
+        docs = await chosen_docs(db, args)
+        if args.preview:
+            return await preview(db, spread(docs, args.sample), args)
+
+        def prompt_of(doc, records):
+            if args.regrade:
+                record = records.explainer
+                whys = [o["why"] for o in record["options"]]
+                return grade.messages(doc, record["problem"], record["fact"], whys)
+            background = explainer.background_facts(doc, records.decomposition)
+            return explainer.messages(doc, records.objectives, records.case, background)
+
         return await write_step(
             db,
-            "explainer",
+            "grade" if args.regrade else "explainer",
             "write_explainers.py",
-            await chosen_docs(db, args),
+            docs,
             args,
-            lambda doc, records: explainer.messages(doc, records.objectives, records.case),
+            prompt_of,
             as_markdown,
         )
 

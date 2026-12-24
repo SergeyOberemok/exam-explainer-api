@@ -154,8 +154,20 @@ STEPS = (
         QuestionExplainer,
         """
         (Re)write the explainer of a question: the question in simple words, from its case
-        (with the key, `explainer.py`; never shown before answering). 404 without a current
-        case, 409 while a job runs.
+        and background (with the key, `explainer.py`), and grade it (`grade.py`). 404
+        without a current case, 502 when the grader finds it false or giving the answer
+        away (the stored one then stays), 409 while a job runs.
+        """,
+    ),
+    StepRoute(
+        "grade_explainer",
+        "grade",
+        "grade",
+        QuestionExplainer,
+        """
+        Grade the stored explainer of a question again, without rewriting it (with the key,
+        `grade.py`). 404 without a current explainer that has all its texts, 409 while a
+        job runs.
         """,
     ),
     StepRoute(

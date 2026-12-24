@@ -79,6 +79,8 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
     # The question in simple words (`explainer.py`), from its case, then the game document,
     # whose key holds it. Not in "full": only the developer questions have one.
     "explainer": ("explainer", "compose"),
+    # The grade of the stored explainers again, without rewriting them (`grade.py`).
+    "grade": ("grade",),
     # The frame (key-free: the beat and the place in the story, `frame.py`), then the
     # game document.
     "frame": ("frame", "compose"),

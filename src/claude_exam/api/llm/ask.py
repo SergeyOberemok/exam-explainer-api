@@ -67,7 +67,7 @@ async def ask_json(
     )
     if reply.stopped_early:
         # Only a token-limit stop repeats; any other early stop is worth another try.
-        cut = (LlmCutOff if reply.finish_reason == "length" else LlmBadReply)(
+        cut = (LlmCutOff if reply.finish_reason in ("length", "max_tokens") else LlmBadReply)(
             f"model stopped with finish_reason={reply.finish_reason!r} — cannot parse {what}"
         )
         cut.reply = reply.text

@@ -23,6 +23,7 @@ from claude_exam.api.game.dependencies import (
     AnswerServiceDep,
     BrowseServiceDep,
     CardSearchDep,
+    FlagServiceDep,
     PlayerServiceDep,
     RoundObjectIdDep,
     RoundServiceDep,
@@ -42,6 +43,8 @@ from claude_exam.api.game.schemas import (
     GameChapterRoute,
     GameFiftyFiftyRequest,
     GameFiftyFiftyResult,
+    GameFlag,
+    GameFlagRequest,
     GameHighlights,
     GameLearned,
     GameLearnedResetRequest,
@@ -246,6 +249,26 @@ async def get_scope(
 
 
 ScopeDep = Annotated[Scope, Depends(get_scope)]
+
+
+@router.put("/questions/{question_id}/flag", dependencies=[Depends(round_rate_limit)])
+async def flag_question(
+    question_id: QuestionIdPath, body: GameFlagRequest, service: FlagServiceDep
+) -> GameFlag:
+    """Mark what the game shows for a question as needing a review (unclear, doubtful) or an
+    update (wrong, outdated), with the parts it is about and a note. A player has one mark
+    per question; a new one replaces it. 404 `question_not_found`."""
+    return await service.put(question_id, body)
+
+
+@router.delete("/questions/{question_id}/flag", status_code=204, dependencies=[Depends(round_rate_limit)])
+async def unflag_question(
+    question_id: QuestionIdPath,
+    service: FlagServiceDep,
+    player_id: Annotated[str, Query(pattern=PLAYER_ID_PATTERN)],
+) -> None:
+    """Take the player's mark back; nothing happens without one."""
+    await service.remove(question_id, player_id)
 
 
 @router.get("/sections")

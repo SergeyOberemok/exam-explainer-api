@@ -25,12 +25,14 @@ def explainer_of(record: dict) -> dict:
     """A `question_explainer` record as a question's export holds it."""
     trap = record["trap"]
     return {
+        **({"problem": record["problem"]} if record.get("problem") else {}),
         "fact": record.get("fact") or "",
         "tests": list(record["tests"]),
         "options": [
             {
                 "answer": letter(o["index"]),
                 "results": [{"passes": r["passes"], "result": r["result"]} for r in o["results"]],
+                **({"why": o["why"]} if o.get("why") else {}),
             }
             for o in record["options"]
         ],

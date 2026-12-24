@@ -55,6 +55,14 @@ class LlmRateLimited(LlmError):
     detail = "the model provider is rate limiting"
 
 
+class LlmUsageLimit(LlmRateLimited):
+    """The account's usage limit is reached: nothing is answered before it resets (hours),
+    so a job does not retry. Same status and code as `LlmRateLimited`."""
+
+    detail = "the usage limit of the model provider is reached"
+    retryable = False
+
+
 class LlmBadReply(LlmError):
     """The model stopped before finishing, or its reply holds no JSON object. A reply
     with no usable JSON may come out right the next time, so a job retries it."""
@@ -70,7 +78,7 @@ class LlmNotJson(LlmBadReply):
 
 
 class LlmCutOff(LlmBadReply):
-    """The reply was cut off at the token limit (`finish_reason` "length"): asking again
+    """The reply was cut off at the token limit (`finish_reason` "length" or "max_tokens"): asking again
     with the same limit repeats it, so a job does not retry. Same status and code as
     `LlmBadReply`."""
 

@@ -91,7 +91,8 @@
     },
     "terms": [],
     "ignore": [],
-    "rule": ""
+    "rule": "",
+    "plain": false
   },
   "patterns": [],
   "doors": []

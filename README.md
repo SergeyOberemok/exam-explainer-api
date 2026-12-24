@@ -31,6 +31,7 @@ The API is then at <http://127.0.0.1:8000>; interactive docs at `/docs`.
 | Variable | Required | Meaning |
 | --- | --- | --- |
 | `DATABASE_URL` | yes | MongoDB connection string |
+| `LLM_PROVIDER` | no | `ica` (default) or `claude`: Claude Code on this machine with its own login, for your own work while ICA is down. Needs `uv sync --extra claude`; check it with `scripts/claude_health.py`. |
 | `ICA_API_KEY` | for the pipeline | ICA API key. Without it and `ICA_URL`, what asks the model answers 503 `llm_not_configured`. |
 | `ICA_URL` | for the pipeline | ICA base URL |
 | `ICA_ASSISTANT` | no | ICA assistant to use |

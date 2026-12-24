@@ -8,6 +8,7 @@ randomly named database and drops it afterwards; nothing else on the server is t
     TEST_MONGO_URL=mongodb://127.0.0.1:27017 uv run --with pytest pytest tests/test_game_mongo.py
 """
 
+import asyncio
 import os
 import secrets
 
@@ -22,9 +23,11 @@ from claude_exam.api.game.answers import AnswerService
 from claude_exam.api.game.browse import BrowseService
 from claude_exam.api.game.card_repository import CardRepository
 from claude_exam.api.game.cards import GameData
+from claude_exam.api.game.flag_repository import FlagRepository
 from claude_exam.api.game.repository import RoundRepository
 from claude_exam.api.game.rounds import RoundService
 from claude_exam.api.game.schemas import GameRoundRequest
+from claude_exam.api.indexes import ensure_indexes
 from claude_exam.api.questions.repository import QuestionRepository
 
 MONGO_URL = os.environ.get("TEST_MONGO_URL")
@@ -129,6 +132,21 @@ async def test_answer_once_eliminated_blocked_and_recorded(db):
     with pytest.raises(errors.AlreadyAnswered):
         await svc.answer(rid, qid, 0)
     assert await svc.recorded_answer(rid, qid) == result
+
+
+@pytest.mark.parametrize("guide", [True, False])
+async def test_an_answer_knows_whether_its_round_is_guided(db, guide):
+    """The payoff of an analogy a guided round did not show stays out of its results: every
+    read and write behind a result has to fetch the round's `guide`."""
+    svc, ids = await make_service(db, 1)
+    told = {"key.analogy": "PAYOFF", "key.explainer": {"cause": "C", "fact": "F", "plain": True}}
+    await db["game_question"].update_one({"question_id": ids[0]}, {"$set": told})
+    rid = ObjectId((await svc.create(GameRoundRequest(count=1, guide=guide))).round_id)
+
+    result = await svc.answer(rid, ids[0], 1)
+    assert result.explainer.plain and result.analogy == ("" if guide else "PAYOFF")
+    assert await svc.recorded_answer(rid, ids[0]) == result
+    assert (await svc.round_state(rid)).answers[0].analogy == result.analogy
 
 
 async def test_multi_select_picks_are_conditional_on_the_picks_before(db):
@@ -249,7 +267,6 @@ async def test_v2_rounds_serve_composed_documents_and_answer_once(db):
 
 async def test_a_round_is_read_back_and_the_old_expiry_index_retired(db):
     from claude_exam.api.core import collections
-    from claude_exam.api.indexes import ensure_indexes
 
     svc, ids = await make_service(db, 2)
     rid = ObjectId((await svc.create(GameRoundRequest(count=2))).round_id)
@@ -279,7 +296,6 @@ async def test_findings_push_swaps_titles_against_the_unique_indexes(db):
     from claude_exam.api.findings.repository import ProblemRepository, QuestionFindingsRepository
     from claude_exam.api.findings.schemas import VaultIteration
     from claude_exam.api.findings.service import FindingsService
-    from claude_exam.api.indexes import ensure_indexes
 
     await ensure_indexes(db)
     a, b = str(ObjectId()), str(ObjectId())
@@ -383,7 +399,6 @@ async def test_learned_questions_mark_once_count_and_reset(db):
 async def test_device_saves_are_listed_per_player_newest_first(db):
     """`save_device` keeps the device's board save on the round, and `saved_for_player`
     lists the player's saved rounds by the index `ensure_indexes` makes."""
-    from claude_exam.api.indexes import ensure_indexes
 
     await ensure_indexes(db)
     rounds = RoundRepository(db[collections.ROUNDS])
@@ -410,3 +425,21 @@ async def test_device_saves_are_listed_per_player_newest_first(db):
         .explain()
     )
     assert "filters.player_1_device_saved_at_-1" in str(plan)
+
+
+async def test_a_mark_is_one_per_player_and_question_and_opens_again(db):
+    await ensure_indexes(db)
+    flags = FlagRepository(db[collections.QUESTION_FLAGS])
+    fields = {"state": "needs_review", "fields": [], "note": "", "text_hash": "h", "shown": {}}
+    # Two marks at once can't make two records (the unique index).
+    await asyncio.gather(*(flags.put("p1", "q1", fields) for _ in range(5)), return_exceptions=True)
+    await flags.put("p2", "q1", {**fields, "state": "needs_update"})
+    assert [f["player_id"] for f in await flags.list()] == ["p2", "p1"]
+    (mine,) = await flags.list("needs_review")
+    await flags.resolve(mine["_id"])
+    assert await flags.list("needs_review") == []
+    assert len(await flags.list("needs_review", open_only=False)) == 1
+    await flags.put("p1", "q1", fields)
+    assert len(await flags.list("needs_review")) == 1
+    await flags.remove("p1", "q1")
+    assert await db[collections.QUESTION_FLAGS].count_documents({}) == 1

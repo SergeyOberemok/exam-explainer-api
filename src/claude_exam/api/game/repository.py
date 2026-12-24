@@ -67,6 +67,10 @@ from claude_exam.api.game.domain import (
 
 # The round's 50/50 charges and streak, and its Reveal charges and secret crates, as
 # every answer result reports them.
+# What a result says of the round beside the question: `guide` decides what it leaves out
+# (`cards.told_by_guide`).
+RESULT_FIELDS = {"filters.guide": 1}
+
 CHARGE_FIELDS = {
     "fifty_fifty_remaining": 1,
     "correct_streak": 1,
@@ -162,6 +166,7 @@ class RoundRepository:
                 f"picks.{question_id}": 1,
                 f"eliminated.{question_id}": 1,
                 f"revealed.{question_id}": 1,
+                **RESULT_FIELDS,
                 **CHARGE_FIELDS,
             },
         )
@@ -215,6 +220,7 @@ class RoundRepository:
                 f"questions.{question_id}": 1,
                 f"answers.{question_id}": 1,
                 f"revealed.{question_id}": 1,
+                **RESULT_FIELDS,
                 **CHARGE_FIELDS,
             },
             return_document=ReturnDocument.AFTER,
@@ -261,6 +267,7 @@ class RoundRepository:
                 path: 1,
                 f"answers.{question_id}": 1,
                 f"revealed.{question_id}": 1,
+                **RESULT_FIELDS,
                 **CHARGE_FIELDS,
             },
             return_document=ReturnDocument.AFTER,

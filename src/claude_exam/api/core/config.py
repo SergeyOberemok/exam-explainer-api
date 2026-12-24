@@ -16,12 +16,14 @@ class PipelineSettings(BaseSettings):
     # Optional pipeline steps switched off (comma list; `pipeline.switches.OPTIONAL_STAGES`
     # only): no job runs them and the reports show them "off". What they stored stays.
     pipeline_disabled_steps: str = ""
+    # The model provider the pipeline asks (`llm.providers.build_llm`): "ica", or "claude"
+    # (Claude Code on this machine, with its own login). Read here since the default model
+    # depends on it (`llm.types.DEFAULT_MODEL`).
+    llm_provider: Literal["ica", "claude"] = "ica"
 
 
 class Settings(PipelineSettings):
     database_url: str
-    # The model provider the pipeline asks (`llm.providers.build_llm`).
-    llm_provider: Literal["ica"] = "ica"
     # Both are needed to ask ICA. Without them the API still starts and serves the game;
     # only what asks the model fails (503 `llm_not_configured`).
     ica_api_key: str | None = None
@@ -31,7 +33,7 @@ class Settings(PipelineSettings):
     # which return the answer key, require an `X-API-Key` header with this value.
     # The game routes stay open. Unset keeps every route open.
     api_key: str | None = None
-    # Questions a pipeline job sends to ICA at the same time. Lower it when ICA
+    # Questions a pipeline job sends to the model at the same time. Lower it when the provider
     # answers with rate limits; 1 processes one question after the other.
     pipeline_concurrency: int = 3
     # Logging of the `claude_exam` loggers (`logging_config.configure_logging`): stdout,

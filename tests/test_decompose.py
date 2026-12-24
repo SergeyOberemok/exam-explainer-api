@@ -12,7 +12,7 @@ from claude_exam.api.core.text import normalize
 from claude_exam.api.llm import ask
 from claude_exam.api.llm.ask import ask_json
 from claude_exam.api.llm.errors import LlmUnavailable
-from claude_exam.api.llm.providers.ica.service import strict_schema
+from claude_exam.api.llm.strict_schema import strict_schema
 from claude_exam.api.pipeline import batch
 from claude_exam.api.pipeline.flowchart import mermaid
 from claude_exam.api.pipeline.stages import is_current

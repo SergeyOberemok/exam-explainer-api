@@ -21,6 +21,10 @@ dependencies = [
 claude-exam = "claude_exam:main"
 
 [project.optional-dependencies]
+# The Claude provider (`LLM_PROVIDER=claude`), for work from a machine logged in to Claude Code.
+claude = [
+    "claude-agent-sdk>=0.1",
+]
 rag = [
     "lancedb>=0.42.1",
     "numpy>=2.5.5",

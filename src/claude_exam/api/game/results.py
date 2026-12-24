@@ -1,6 +1,7 @@
 """The result of an answer: what a round may tell once a question is answered, and what a
 multi-select pick may tell before it is scored."""
 
+from claude_exam.api.game.cards import told_by_guide
 from claude_exam.api.game.round_rules import (
     correct_set,
     picks_of,
@@ -92,7 +93,8 @@ def card_answer_result(
         rule=key.rule,
         answer_requirements=key.answer_requirements,
         resolution_flow=key.resolution_flow,
-        analogy=key.analogy,
+        # Its setup was not in the briefing of such a round (`cards.guided`).
+        analogy="" if told_by_guide(round_doc.get("filters"), key) else key.analogy,
         explainer=key.explainer,
         patterns=list(key.patterns),
         doors=open_doors(entry, picks[:needed]),

@@ -25,6 +25,8 @@ from claude_exam.api.game.card_repository import CardRepository
 from claude_exam.api.game.card_search import CardSearch
 from claude_exam.api.game.cards import GameData
 from claude_exam.api.game.errors import RoundNotFound
+from claude_exam.api.game.flag_repository import FlagRepository
+from claude_exam.api.game.flags import FlagService
 from claude_exam.api.game.learned_repository import LearnedRepository
 from claude_exam.api.game.players import PlayerService
 from claude_exam.api.game.repository import RoundRepository
@@ -81,6 +83,13 @@ async def get_card_search(data: GameDataDep) -> CardSearch:
     return CardSearch(data, data.questions)
 
 
+async def get_flag_service(db: DatabaseDep) -> FlagService:
+    return FlagService(
+        FlagRepository(db[collections.QUESTION_FLAGS]), CardRepository(db[collections.GAME_QUESTION])
+    )
+
+
+FlagServiceDep = Annotated[FlagService, Depends(get_flag_service)]
 RoundServiceDep = Annotated[RoundService, Depends(get_round_service)]
 AnswerServiceDep = Annotated[AnswerService, Depends(get_answer_service)]
 PlayerServiceDep = Annotated[PlayerService, Depends(get_player_service)]

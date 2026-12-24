@@ -623,6 +623,105 @@
         ]
       }
     },
+    "/v2/game/questions/{question_id}/flag": {
+      "delete": {
+        "description": "Take the player's mark back; nothing happens without one.",
+        "operationId": "unflag_question_v2_game_questions__question_id__flag_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{24}$",
+              "title": "Question Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "player_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{16,64}$",
+              "title": "Player Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unflag Question",
+        "tags": [
+          "game v2"
+        ]
+      },
+      "put": {
+        "description": "Mark what the game shows for a question as needing a review (unclear, doubtful) or an\nupdate (wrong, outdated), with the parts it is about and a note. A player has one mark\nper question; a new one replaces it. 404 `question_not_found`.",
+        "operationId": "flag_question_v2_game_questions__question_id__flag_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{24}$",
+              "title": "Question Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GameFlagRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameFlag"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Flag Question",
+        "tags": [
+          "game v2"
+        ]
+      }
+    },
     "/v2/game/rounds": {
       "post": {
         "description": "Start a round of composed questions (random, or in story order with `ordered`). 404\n`no_questions` when nothing matches. With `empty` the round starts with no questions\nand serves no batches: the client adds each one with `/questions`.",
@@ -2881,7 +2980,7 @@
       "type": "object"
     },
     "GameExplainedAnswer": {
-      "description": "One answer in the explainer: a result per test, in the order of `tests`, and what\nis seen after a wrong one is tried (\"\" for a correct one).",
+      "description": "One answer in the explainer: a result per test, in the order of `tests`, and `then`.\nIn a `plain` explainer `then` says of every answer what it does here and why that does\nor does not solve the problem; else what is seen after a wrong one is tried (\"\" for a\ncorrect one).",
       "properties": {
         "index": {
           "title": "Index",
@@ -2908,7 +3007,7 @@
       "type": "object"
     },
     "GameExplainer": {
-      "description": "The question in simple words, for after the answer (`pipeline/explainer.py`, with\nthe cause and the results of the wrong answers from `pipeline/case.py`). Part of the\nanswer key. Every correct answer passes every test and every wrong one fails at least\none. Without an explainer `tests` is [] and the rest is empty.",
+      "description": "The question in simple words, for after the answer (`pipeline/explainer.py`; one from\nbefore 2026-12-24 has the cause and the results of the wrong answers from\n`pipeline/case.py`). Part of the answer key. Every correct answer passes every test and every wrong one fails at least\none. Without an explainer `tests` is [] and the rest is empty.",
       "properties": {
         "cause": {
           "default": "",
@@ -2935,6 +3034,11 @@
           },
           "title": "Options",
           "type": "array"
+        },
+        "plain": {
+          "default": false,
+          "title": "Plain",
+          "type": "boolean"
         },
         "rule": {
           "default": "",
@@ -3004,6 +3108,99 @@
       "title": "GameFiftyFiftyResult",
       "type": "object"
     },
+    "GameFlag": {
+      "properties": {
+        "fields": {
+          "default": [],
+          "items": {
+            "enum": [
+              "cause",
+              "fact",
+              "options",
+              "briefing",
+              "other"
+            ],
+            "type": "string"
+          },
+          "title": "Fields",
+          "type": "array"
+        },
+        "flagged_at": {
+          "title": "Flagged At",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "title": "Note",
+          "type": "string"
+        },
+        "question_id": {
+          "title": "Question Id",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "needs_review",
+            "needs_update"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "question_id",
+        "state",
+        "flagged_at"
+      ],
+      "title": "GameFlag",
+      "type": "object"
+    },
+    "GameFlagRequest": {
+      "description": "A player's mark on the texts of a question.",
+      "properties": {
+        "fields": {
+          "default": [],
+          "items": {
+            "enum": [
+              "cause",
+              "fact",
+              "options",
+              "briefing",
+              "other"
+            ],
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Fields",
+          "type": "array"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Note",
+          "type": "string"
+        },
+        "player_id": {
+          "pattern": "^[A-Za-z0-9-]{16,64}$",
+          "title": "Player Id",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "needs_review",
+            "needs_update"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "player_id",
+        "state"
+      ],
+      "title": "GameFlagRequest",
+      "type": "object"
+    },
     "GameFlow": {
       "description": "A flow for the game, flat and null-free (`DecisionFlow` with its visualization\nspread out). All lists are empty when the question has no flow.",
       "properties": {
@@ -3051,7 +3248,7 @@
       "type": "object"
     },
     "GameGuide": {
-      "description": "The part of the explainer (`GameExplainer`) that helps to think before answering,\nsent only on the cards of a round that asks for it (`GameRoundRequest.guide`). It was\nwritten with the key in view and hints at the answer (`fact` often names the\nmechanism), which is what an exploration round is for, by the user's decision. What\njudges the answers stays in the key: the results, the trap and the rule. Without one\n`tests` is [] and the rest is empty.",
+      "description": "The part of the explainer (`GameExplainer`) that helps to think before answering,\nsent only on the cards of a round that asks for it (`GameRoundRequest.guide`): a short\npage of a wiki, by the user's decision. `cause` says what is happening and why, `fact`\nhow the things behind the options work. It was written with the key in view, so the\nanswer can often be worked out from it, but it judges no option; what does stays in the\nkey: the results, the trap and the rule. Without one `tests` is [] and the rest is\nempty.",
       "properties": {
         "cause": {
           "default": "",

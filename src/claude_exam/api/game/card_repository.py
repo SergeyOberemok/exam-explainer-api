@@ -195,6 +195,14 @@ class CardRepository:
         cursor = self.cards.find({"question_id": {"$in": list(question_ids)}}, _NO_KEY)
         return {d["question_id"]: d for d in await cursor.to_list()}
 
+    async def with_keys(self, question_ids: list[str]) -> dict[str, dict]:
+        """Whole documents by question id, served or not, with their answer key: for the
+        study routes, never for a game response."""
+        if not question_ids:
+            return {}
+        cursor = self.cards.find({"question_id": {"$in": list(question_ids)}})
+        return {d["question_id"]: d for d in await cursor.to_list()}
+
     async def texts(self, question_ids: list[str]) -> dict[str, str]:
         """Each existing document's `text_hash` ("" without one), served or not."""
         if not question_ids:

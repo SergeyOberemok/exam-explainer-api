@@ -39,15 +39,30 @@ def card_entry(doc: dict, patterns: list[str] | None = None) -> dict:
     }
 
 
+# Briefing parts whose content a plain explainer's cause and fact took over.
+REPLACED_ROLES = ("background", "analogy")
+
+
+def told_by_guide(filters: RoundFilters | dict | None, key: GameCardKey) -> bool:
+    """Whether the round's guide says what the background and the analogy of the briefing
+    say, so neither they nor the analogy's payoff are shown."""
+    return bool((filters or {}).get("guide")) and key.explainer.plain
+
+
 def guided(card: GameCard, filters: RoundFilters, entry: dict) -> GameCard:
     """`card` with its guide when the round asked for guides (`filters.guide`), from the
     key the round holds, so it fits the explainer that comes with the scored answer. Only
-    the fields `GameGuide` has are taken: no result, trap or rule can come along."""
+    the fields `GameGuide` has are taken: no result, trap or rule can come along. A plain
+    explainer replaces the background and the analogy of the briefing."""
     if not filters.get("guide"):
         return card
-    explainer = GameCardKey.model_validate(entry["key"]).explainer
+    key = GameCardKey.model_validate(entry["key"])
+    explainer = key.explainer
     guide = GameGuide(**{name: getattr(explainer, name) for name in GameGuide.model_fields})
-    return card.model_copy(update={"guide": guide})
+    update: dict = {"guide": guide}
+    if told_by_guide(filters, key):
+        update["briefing"] = [p for p in card.briefing if p.role not in REPLACED_ROLES]
+    return card.model_copy(update=update)
 
 
 def same_text(entry: dict, doc: dict) -> bool:

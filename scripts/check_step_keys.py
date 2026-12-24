@@ -23,7 +23,7 @@ from claude_exam.api.pipeline.stores import Stores
 from claude_exam.cli.session import open_database, run
 
 # Steps outside the "full" job whose results the game document holds.
-EXTRA = ("case", "explainer")
+EXTRA = ("case", "explainer", "grade")
 # Questions read at the same time.
 CONCURRENCY = 16
 

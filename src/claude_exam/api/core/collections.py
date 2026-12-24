@@ -26,6 +26,9 @@ LEARNED = "learned_questions"
 # When each player last reset what they learned, per exam ("" for every exam), so a
 # repeat of an answer given before the reset doesn't mark its question again.
 LEARNED_RESETS = "learned_resets"
+# The marks players put on a question's texts, "needs review" or "needs update"
+# (`FlagRepository`): examples for improving them, kept by `scripts/reset_db.py`.
+QUESTION_FLAGS = "question_flags"
 # Pipeline jobs (`JobRepository`).
 JOBS = "simplification_jobs"
 # What the study vault's improvement passes found, pushed after each pass

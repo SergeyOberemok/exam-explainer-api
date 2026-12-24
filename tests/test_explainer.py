@@ -8,12 +8,14 @@ import pytest
 
 from claude_exam.api.catalogs.scenarios import text_hash
 from claude_exam.api.core.errors import MissingInput
+from claude_exam.api.llm.errors import ReplyRejected
 from claude_exam.api.llm.types import ChatReply
 from claude_exam.api.pipeline.errors import NotProcessable
+from claude_exam.api.pipeline.schemas.explainer import ExplainerReply, GradeReply
 from claude_exam.api.pipeline.stages import STAGES, is_current
 from claude_exam.api.pipeline.step import StepCall
 from claude_exam.api.pipeline.step_table import STEPS
-from claude_exam.api.pipeline.steps import explainer
+from claude_exam.api.pipeline.steps import explainer, grade
 from claude_exam.api.pipeline.stores import Stores
 from test_jobs import FakeMongo
 
@@ -46,7 +48,10 @@ CASE = {
     ],
 }
 REPLY = {
-    "fact": "The API can store the start of a request and read it again at a lower price.",
+    "problem": "The model keeps nothing, so the app sends the whole talk again. It is like "
+    "retelling a story from the start before every new sentence.",
+    "fact": "The API can store an unchanged opening and read it back at a lower price. "
+    "A message that is left out is unknown to the model.",
     "tests": ["Does the repeated history cost less?", "Can the assistant still read every turn?"],
     "options": [
         {
@@ -55,6 +60,7 @@ REPLY = {
                 {"passes": True, "result": "Fewer tokens sent"},
                 {"passes": False, "result": "First turns are gone"},
             ],
+            "why": "Each call gets smaller, but the assistant forgets what was said first.",
         },
         {
             "answer": "B",
@@ -62,6 +68,7 @@ REPLY = {
                 {"passes": True, "result": "Read from the cache"},
                 {"passes": True, "result": "Nothing is removed"},
             ],
+            "why": "The part that stays the same is stored and read back at a lower price.",
         },
         {
             "answer": "C",
@@ -69,6 +76,7 @@ REPLY = {
                 {"passes": False, "result": "Only the reply is shorter"},
                 {"passes": True, "result": "Nothing is removed"},
             ],
+            "why": "Replies get shorter, while the part that grows is what the app sends.",
         },
     ],
     "trap": {
@@ -89,9 +97,39 @@ def errors(change=None, **changes) -> str:
     return "\n".join(explainer.explainer_errors(DOC, TAGS, reply))
 
 
-def test_a_good_explainer_passes_and_the_fact_terms_and_ignore_may_be_empty():
+def test_a_good_explainer_passes_and_the_terms_and_ignore_may_be_empty():
     assert errors() == ""
-    assert errors(fact="", terms=[], ignore=[]) == ""
+    assert errors(terms=[], ignore=[]) == ""
+    assert "fact is empty" in errors(fact="") and "problem is empty" in errors(problem="")
+
+
+@pytest.mark.parametrize(
+    ("changes", "expected"),
+    [
+        ({"problem": "Input cost grows with every turn of the booking assistant."}, "only retells"),
+        ({"fact": "The model keeps nothing, so the app sends the whole talk again."}, "fact repeats problem"),
+        ({"fact": "It is cheap to cache the repeated prefix of each request."}, "copies an answer"),
+        ({"fact": "The team should store the unchanged opening and read it back."}, "advises or judges"),
+        (
+            {"problem": "Storing the unchanged opening is the best option for a long talk."},
+            "advises or judges",
+        ),
+        (
+            {"fact": "Setting a temperature is not supported together with a stored opening."},
+            "name the models",
+        ),
+        ({"problem": "word " * 200}, "at most 150"),
+    ],
+)
+def test_the_texts_read_before_answering_explain_and_do_not_repeat_or_judge(changes, expected):
+    assert expected in errors(**changes)
+
+
+def test_a_why_says_more_than_its_answer():
+    def change(reply):
+        reply["options"][1]["why"] = "It will cache the repeated prefix of each request."
+
+    assert "options B why only repeats the answer" in errors(change)
 
 
 def _result(option, test, passes):
@@ -122,7 +160,7 @@ def _result(option, test, passes):
         ),
         (lambda r: r["trap"].update(difference="A commits the file to the repository."), "by letter"),
         (lambda r: r.update(rule='When a start repeats, cache the \\"same\\" start.'), "backslash"),
-        (lambda r: r.update(rule="word " * 60), "at most 30"),
+        (lambda r: r.update(rule="word " * 80), "at most 50"),
         (lambda r: r.update(rule=""), "rule is empty"),
         (lambda r: r.update(fact="ignored duplicate"), "fact is no full sentence"),
         (lambda r: r.update(rule="When a start repeats, do what option B does."), "by letter"),
@@ -171,11 +209,22 @@ def test_the_nearest_wording_is_a_trap_candidate_the_tags_do_not_name():
     assert explainer.trap_candidates(DOC, None) == [0]
 
 
+def test_each_question_is_offered_its_own_settings_for_the_comparison():
+    offered = [explainer.settings_for({"_id": n}) for n in range(200)]
+    assert offered == [explainer.settings_for({"_id": n}) for n in range(200)]
+    assert all(len(set(o)) == explainer.SETTINGS_OFFERED for o in offered)
+    assert {s for o in offered for s in o} == set(explainer.SETTINGS)
+    listed = "SETTINGS FOR THE COMPARISON: " + "; ".join(explainer.settings_for(DOC))
+    assert listed in explainer.messages(DOC, TAGS, CASE)[1]
+
+
 def test_the_prompt_carries_the_key_the_case_and_the_misconceptions():
     system, user = explainer.messages(DOC, TAGS, CASE)
     assert "{{" not in system
     assert "[CORRECT]" in user and "after C: Replies are cut short." in user
     assert "A: Old turns never matter." in user and user.endswith("TRAP CANDIDATES: A, C")
+    assert "CHECKED BACKGROUND" not in user
+    assert "- A cache expires." in explainer.messages(DOC, TAGS, CASE, ["A cache expires."])[1]
     with pytest.raises(NotProcessable):
         explainer.messages({**DOC, "correct_response": []}, TAGS, CASE)
 
@@ -183,18 +232,38 @@ def test_the_prompt_carries_the_key_the_case_and_the_misconceptions():
 def test_the_key_needs_a_case_written_for_this_text():
     key = explainer.input_key(DOC, TAGS, CASE)
     assert key and key != explainer.input_key(DOC, TAGS, {**CASE, "cause": "Something else."})
+    assert key != explainer.input_key(DOC, TAGS, CASE, ["A cache expires."])
     assert explainer.input_key(DOC, TAGS, None) is None
     assert explainer.input_key(DOC, TAGS, {**CASE, "text_hash": "old"}) is None
 
 
+def graded(**failed) -> dict:
+    """A grader's reply in which only the checks named in `failed` fail."""
+    return {
+        "verdicts": [
+            {"check": c, "passes": c not in failed, "reason": failed.get(c, "")} for c in grade.CHECKS
+        ]
+    }
+
+
 class _Llm:
-    def __init__(self):
+    """Answers the writer with `REPLY` and the grader with `grades`, the last one again
+    when they run out."""
+
+    def __init__(self, *grades):
         self.requests = []
+        self.grades = list(grades) or [graded()]
+
+    def asked(self, schema):
+        return [r for r in self.requests if r.schema is schema]
 
     async def complete(self, request):
         self.requests.append(request)
+        reply = REPLY
+        if request.schema is GradeReply:
+            reply = self.grades[min(len(self.asked(GradeReply)), len(self.grades)) - 1]
         return ChatReply(
-            text=json.dumps(REPLY),
+            text=json.dumps(reply),
             model_id="m",
             finish_reason="stop",
             stopped_early=False,
@@ -214,11 +283,75 @@ async def test_the_step_stores_a_current_record_and_refuses_without_a_case():
     call = StepCall(_Llm(), stores, DOC, "claude-sonnet-5-5")
     with pytest.raises(MissingInput):
         await STEPS["explainer"].run(call)
-    await stores.case.upsert(str(DOC["_id"]), CASE)
-    await stores.objectives.upsert(str(DOC["_id"]), TAGS)
+    call = await _ready(_Llm())
+    stores = call.stores
     stored = await STEPS["explainer"].run(call)
     assert [o.index for o in stored.options] == [0, 1, 2] and stored.trap.index == 0
     assert await is_current("explainer", stores, DOC)
+    assert stored.options[1].why and stored.problem == REPLY["problem"]
+    assert stored.grade.passed and await is_current("grade", stores, DOC)
+
+
+async def _ready(llm) -> StepCall:
+    """A call for the question with its case and tags stored."""
+    stores = Stores.from_db(FakeMongo([DOC]).get_default_database())
+    await stores.case.upsert(str(DOC["_id"]), CASE)
+    await stores.objectives.upsert(str(DOC["_id"]), TAGS)
+    return StepCall(llm, stores, DOC, "claude-sonnet-5-5")
+
+
+@pytest.mark.anyio
+async def test_a_failed_grade_sends_the_text_back_once_with_the_reasons():
+    call = await _ready(_Llm(graded(need_why="'read it back' gives no reason"), graded()))
+    stored = await STEPS["explainer"].run(call)
+    assert stored.grade.passed
+    first, second = call.llm.asked(ExplainerReply)
+    assert "gives no reason" in second.user and "gives no reason" not in first.user
+
+
+@pytest.mark.anyio
+async def test_a_weak_text_is_stored_as_not_passed():
+    call = await _ready(_Llm(graded(need_why="no reason", fair="one side"), graded(need_why="no reason")))
+    stored = await STEPS["explainer"].run(call)
+    assert not stored.grade.passed and grade.faults(stored.grade) == ["need_why: no reason"]
+    assert len(call.llm.asked(ExplainerReply)) == 1 + explainer.MAX_REWRITES
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("check", sorted(grade.BLOCKING))
+async def test_a_false_or_revealing_text_is_never_stored(check):
+    call = await _ready(_Llm())
+    await STEPS["explainer"].run(call)
+    before = await call.stores.explainer.get(call.question_id)
+    bad = call._replace(llm=_Llm(graded(**{check: "it is not so"})))
+    with pytest.raises(ReplyRejected) as failed:
+        await STEPS["explainer"].run(bad)
+    assert "it is not so" in failed.value.detail and not failed.value.retryable
+    assert await call.stores.explainer.get(call.question_id) == before
+    # An acceptable first text is kept when the rewrite turns out worse.
+    mixed = call._replace(llm=_Llm(graded(fair="one side"), graded(**{check: "it is not so"})))
+    stored = await STEPS["explainer"].run(mixed)
+    assert grade.faults(stored.grade) == ["fair: one side"]
+
+
+@pytest.mark.anyio
+async def test_the_grade_step_judges_a_stored_text_again_and_rewrites_nothing():
+    call = await _ready(_Llm())
+    with pytest.raises(MissingInput):
+        await STEPS["grade"].run(call)
+    written = await STEPS["explainer"].run(call)
+    again = call._replace(llm=_Llm(graded(problem_plain="jargon")))
+    stored = await STEPS["grade"].run(again)
+    assert stored.problem == written.problem and not stored.grade.passed
+    assert again.llm.asked(ExplainerReply) == []
+
+
+def test_a_grade_has_one_verdict_per_check_and_a_reason_for_each_failure():
+    assert grade.grade_errors(graded()) == []
+    assert "one verdict per check" in grade.grade_errors({"verdicts": graded()["verdicts"][1:]})[0]
+    assert grade.grade_errors(graded(fair="")) == ["fair fails without a reason"]
+    system, user = grade.messages(DOC, "P-TEXT", "F-TEXT", ["W-A", "W-B", "W-C"])
+    assert "{{" not in system and "[CORRECT]" in user and "B. W-B" in user
 
 
 def test_only_a_scored_answer_result_carries_the_explainer():

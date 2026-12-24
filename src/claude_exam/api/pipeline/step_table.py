@@ -20,6 +20,7 @@ from claude_exam.api.pipeline.steps import (
     explainer,
     flow,
     frame,
+    grade,
     objectives,
     option_flows,
 )
@@ -38,6 +39,7 @@ _MODULES = (
     option_flows,
     case,
     explainer,
+    grade,
     compose,
 )
 

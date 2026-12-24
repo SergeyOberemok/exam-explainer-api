@@ -186,6 +186,8 @@ async def ensure_indexes(db: AsyncDatabase) -> None:
         (collections.LEARNED, [("player_id", 1), ("question_id", 1)], {"unique": True}),
         # One reset time per player and exam.
         (collections.LEARNED_RESETS, [("player_id", 1), ("kind", 1)], {"unique": True}),
+        # One mark per player and question (`game/flag_repository.py`).
+        (collections.QUESTION_FLAGS, [("player_id", 1), ("question_id", 1)], {"unique": True}),
         # Rounds are kept while a game may be resumed; Mongo drops one left untouched.
         (collections.ROUNDS, "touched_at", {"expireAfterSeconds": ROUND_TTL_SECONDS}),
         # A player's saved rounds, the most recently saved first (`saved_for_player`).

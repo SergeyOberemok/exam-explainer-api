@@ -32,6 +32,10 @@ unknown `ICA_API_KEY`: the user renews it in `.env` and restarts the API; a new 
 take a few minutes to become active), `rate_limited`, `timeout` / `unreachable`. Every
 step of a job fails while the key is rejected, so do not start one.
 
+With `LLM_PROVIDER=claude` (the stand-in while ICA is down) that route answers 503
+`provider_not_ica`; run `uv run python scripts/claude_health.py` instead. It names a missing
+login or a reached usage limit and when that resets. Backfill in small batches (`limit`).
+
 ## 1. Dry run
 
 ```

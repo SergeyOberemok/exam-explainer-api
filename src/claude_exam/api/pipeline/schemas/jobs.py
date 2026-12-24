@@ -21,6 +21,7 @@ class BackfillStarted(BaseModel):
 # "decompose": the decomposition and what is built on it.
 # "objectives": tag questions with learning objectives.
 # "case": each question's inputs and outputs (`case.py`), for the question links.
+# "grade": judges stored explainers again (`grade.py`), rewriting nothing.
 # Every other mode is one step with what reads its result, up to the game document
 # (icons are no step: compose draws them from the entity catalog, `content/entity_catalog.py`).
 JobMode = Literal[
@@ -37,6 +38,7 @@ JobMode = Literal[
     "entities",
     "case",
     "explainer",
+    "grade",
     "compose",
 ]
 # Which step a per-question job error comes from.
@@ -54,6 +56,7 @@ JobStage = Literal[
     "option_flows",
     "case",
     "explainer",
+    "grade",
     "compose",
 ]
 

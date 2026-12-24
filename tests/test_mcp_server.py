@@ -7,13 +7,13 @@ import pytest
 pytest.importorskip("lancedb")
 
 from mcp import Client
-from rag_fixtures import SUBAGENT, TOKEN, FakeEmbedder, make_vault
 
 from claude_exam.rag import indexer
 from claude_exam.rag.embed import EmbedError
 from claude_exam.rag.store import VaultIndex
 from claude_exam.vault_mcp import notes_io
 from claude_exam.vault_mcp.server import build_server
+from rag_fixtures import SUBAGENT, TOKEN, FakeEmbedder, make_vault
 
 TOKEN_PATH = f"Questions/Claude/{TOKEN['title']}.md"
 SUBAGENT_PATH = f"Questions/Agents and Workflows/{SUBAGENT['title']}.md"
@@ -79,9 +79,19 @@ def files_table(index):
 async def test_write_tools_only_with_the_flag(vault, index, writes):
     async with client(vault, index, writes=writes) as c:
         names = {t.name for t in (await c.list_tools()).tools}
-    reads = {"search", "similar", "groups", "get_note", "get_raw", "graph", "route", "catalog", "index_status"}
+    reads = {
+        "search",
+        "similar",
+        "groups",
+        "get_note",
+        "get_raw",
+        "graph",
+        "route",
+        "catalog",
+        "index_status",
+    }
     assert reads <= names
-    assert (WRITE_TOOLS <= names) is writes
+    assert (names >= WRITE_TOOLS) is writes
     assert not (WRITE_TOOLS & names) or writes
 
 
@@ -104,9 +114,7 @@ async def test_search(vault, index, mode):
 async def test_search_filters(vault, index):
     async with client(vault, index) as c:
         out = (
-            await c.call_tool(
-                "search", {"query": "subagent", "objective": "Subagent context", "limit": 10}
-            )
+            await c.call_tool("search", {"query": "subagent", "objective": "Subagent context", "limit": 10})
         ).structured_content
     assert {h["note_id"] for h in out["hits"]} == {SUBAGENT["id"]}
 
@@ -114,9 +122,7 @@ async def test_search_filters(vault, index):
 @pytest.mark.anyio
 async def test_search_falls_back_to_keywords_without_ollama(vault, index):
     async with client(vault, index, DownEmbedder()) as c:
-        out = (
-            await c.call_tool("search", {"query": "GITHUB_TOKEN CI workflow"})
-        ).structured_content
+        out = (await c.call_tool("search", {"query": "GITHUB_TOKEN CI workflow"})).structured_content
     assert out["mode_used"] == "text"
     assert out["hits"][0]["note_id"] == TOKEN["id"]
     assert "keyword search only" in out["warnings"][0]
@@ -126,9 +132,7 @@ async def test_search_falls_back_to_keywords_without_ollama(vault, index):
 async def test_search_uses_keywords_when_the_index_needs_a_rebuild(vault, index):
     embedder = FakeEmbedder(model="other")
     async with client(vault, index, embedder) as c:
-        out = (
-            await c.call_tool("search", {"query": "GITHUB_TOKEN CI workflow"})
-        ).structured_content
+        out = (await c.call_tool("search", {"query": "GITHUB_TOKEN CI workflow"})).structured_content
     assert out["mode_used"] == "text"
     assert out["index"]["pending"].startswith("rebuild")
     assert embedder.queries == []
@@ -241,9 +245,7 @@ async def test_similar_and_groups(vault, index):
         near = (
             await c.call_tool("similar", {"ref": SUBAGENT["title"], "kind": "question"})
         ).structured_content
-        found = (
-            await c.call_tool("groups", {"level": "chunk", "threshold": 0.0})
-        ).structured_content
+        found = (await c.call_tool("groups", {"level": "chunk", "threshold": 0.0})).structured_content
         unknown = await c.call_tool("similar", {"ref": "nothing like it"})
     assert [h["note_id"] for h in near["hits"]] == [TOKEN["id"]]
     assert found["groups"] and found["stats"]["threshold"] == 0.0
@@ -265,9 +267,7 @@ async def test_distances(vault, index):
     )
     async with client(vault, index, DownEmbedder()) as c:
         out = (await c.call_tool("distances", {"by": "problem"})).structured_content
-        one = (
-            await c.call_tool("distances", {"by": "problem", "group": "Tokens"})
-        ).structured_content
+        one = (await c.call_tool("distances", {"by": "problem", "group": "Tokens"})).structured_content
         unknown = await c.call_tool("distances", {"group": "nope"})
     assert out["by"] == "problem" and {g["group"] for g in out["groups"]} == {
         "Subagents",
@@ -346,9 +346,7 @@ def write_raw(vault, question_id):
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize(
-    "ref", [TOKEN["id"], f"{TOKEN['id']}#case#0", TOKEN_PATH, TOKEN["title"]]
-)
+@pytest.mark.parametrize("ref", [TOKEN["id"], f"{TOKEN['id']}#case#0", TOKEN_PATH, TOKEN["title"]])
 async def test_get_raw(vault, index, ref):
     data = write_raw(vault, TOKEN["id"])
     async with client(vault, index) as c:

@@ -1,15 +1,15 @@
 """`rag.distances`: how near the vault's groupings are (hubs, map domains, categories)."""
 
-import importlib.util
 import json
 from pathlib import Path
 
 import pytest
 
+from qlib.problems import resolve_problem_ref
+
 pytest.importorskip("lancedb")
 
 import numpy as np
-from rag_fixtures import SUBAGENT, TOKEN, FakeEmbedder, make_vault
 
 from claude_exam.rag import indexer
 from claude_exam.rag.distances import (
@@ -21,6 +21,7 @@ from claude_exam.rag.distances import (
     resolve_ref,
 )
 from claude_exam.rag.store import VaultIndex
+from rag_fixtures import SUBAGENT, TOKEN, FakeEmbedder, make_vault
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -82,13 +83,6 @@ def test_group_filter_and_unknown_group():
         compare(items, groups, by="problem", group="nope")
 
 
-def qlib():
-    spec = importlib.util.spec_from_file_location("qlib", ROOT / "scripts" / "qlib.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 @pytest.mark.parametrize(
     "ref",
     ["sub-key", "Subagents Know Little", "subagents know little", "Other", "other-key", "missing"],
@@ -106,7 +100,7 @@ def test_refs_resolve_as_qlib_resolves_them(ref):
     for p in problems:
         by_ref.setdefault(p.title.lower(), p.title)
     ours = resolve_ref(ref_table(problems), ref)
-    assert (ours.title if ours else None) == qlib().resolve_problem_ref(by_ref, ref)
+    assert (ours.title if ours else None) == resolve_problem_ref(by_ref, ref)
 
 
 @pytest.fixture

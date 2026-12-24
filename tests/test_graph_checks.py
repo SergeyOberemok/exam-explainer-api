@@ -7,24 +7,42 @@ from claude_exam.knowledge import graph as kg
 
 # One question per hub; q1's wrong answer is right for q2's main objective, so h1 and h2
 # are joined by a confusion; h3 and h4 share nothing.
-QUESTIONS = {"q1": ("h1", "o1", "o2"), "q2": ("h2", "o2", None), "q3": ("h3", "o3", None), "q4": ("h4", "o0", None)}
+QUESTIONS = {
+    "q1": ("h1", "o1", "o2"),
+    "q2": ("h2", "o2", None),
+    "q3": ("h3", "o3", None),
+    "q4": ("h4", "o0", None),
+}
 
 
 def edge(source, target, type, status="reviewed", evidence=()):
-    return {"source": source, "target": target, "type": type, "why": "Because.",
-            "evidence": list(evidence), "status": status}
+    return {
+        "source": source,
+        "target": target,
+        "type": type,
+        "why": "Because.",
+        "evidence": list(evidence),
+        "status": status,
+    }
 
 
 def run(hubs=(), objectives=(), built_reviewed_only=False, reviewed_only=False):
     relations = {"hubs": list(hubs), "objectives": list(objectives)}
-    g = kg.build_graph(kg.GraphInputs(
-        questions={q: {} for q in QUESTIONS},
-        objectives={q: {"objectives": [main], "distractors": [{"confused_with": c}] if c else []}
-                    for q, (_, main, c) in QUESTIONS.items()},
-        problems=[{"key": h, "question_ids": [q], "order": i} for i, (q, (h, _, _)) in enumerate(QUESTIONS.items())],
-        relations=relations,
-        reviewed_only=built_reviewed_only,
-    ))
+    g = kg.build_graph(
+        kg.GraphInputs(
+            questions={q: {} for q in QUESTIONS},
+            objectives={
+                q: {"objectives": [main], "distractors": [{"confused_with": c}] if c else []}
+                for q, (_, main, c) in QUESTIONS.items()
+            },
+            problems=[
+                {"key": h, "question_ids": [q], "order": i}
+                for i, (q, (h, _, _)) in enumerate(QUESTIONS.items())
+            ],
+            relations=relations,
+            reviewed_only=built_reviewed_only,
+        )
+    )
     return checks.consistency(g, relations, reviewed_only)
 
 
@@ -85,7 +103,9 @@ def test_an_edge_without_any_signal_is_a_warning():
 
 
 def test_redundant_requires_reviewed_ones_too():
-    found = run(objectives=[edge("o3", "o2", "REQUIRES"), edge("o2", "o1", "REQUIRES"), edge("o3", "o1", "REQUIRES")])
+    found = run(
+        objectives=[edge("o3", "o2", "REQUIRES"), edge("o2", "o1", "REQUIRES"), edge("o3", "o1", "REQUIRES")]
+    )
     assert [f.message for f in found if f.code == "REDUNDANT_REQUIRES"] == [
         "objectives o3 REQUIRES o1 is implied by a longer path"
     ]

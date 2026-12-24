@@ -1,12 +1,13 @@
-"""Drawing a question's icons from the vault's entity catalog (`entity_catalog.py`), and
+"""Drawing a question's icons from the vault's entity catalog (`content/entity_catalog.py`), and
 the rules a pushed catalog and its links follow (`findings.rules`)."""
 
 from types import SimpleNamespace
 
-from claude_exam.api import entity_catalog as ec
+from claude_exam.api.content import entity_catalog as ec
+from claude_exam.api.content.entity_models import EntityCatalog, EntityLink
+from claude_exam.api.content.schemas import FlowNode, QuestionIcons
 from claude_exam.api.findings import rules
-from claude_exam.api.schemas.decomposition import FlowNode, QuestionIcons
-from claude_exam.api.schemas.findings import EntityCatalog, EntityLink, PushedLinkedQuestion
+from claude_exam.api.findings.schemas import PushedLinkedQuestion
 
 
 def entity(id, name, type="system"):
@@ -15,20 +16,59 @@ def entity(id, name, type="system"):
 
 CATALOG = {
     "entities": [
-        {"key": "coordinator", "name": "Coordinator", "kind": "claude", "type": "actor",
-         "icons": ["coordinator"], "aliases": ["coordinator agent"]},
+        {
+            "key": "coordinator",
+            "name": "Coordinator",
+            "kind": "claude",
+            "type": "actor",
+            "icons": ["coordinator"],
+            "aliases": ["coordinator agent"],
+        },
         {"key": "subagent", "name": "Subagent", "kind": "claude", "type": "actor", "icons": ["subagent"]},
-        {"key": "hook-pre-tool-use", "name": "PreToolUse hook", "kind": "claude", "type": "system",
-         "icons": ["before-tool"]},
-        {"key": "hook-post-tool-use", "name": "PostToolUse hook", "kind": "claude", "type": "system",
-         "icons": ["after-tool"]},
-        {"key": "agent-tool", "name": "Agent tool", "kind": "claude", "type": "system", "icons": ["delegate"]},
-        {"key": "claude-md-project", "name": "Project CLAUDE.md", "kind": "claude", "type": "artifact",
-         "icons": ["file"], "aliases": ["root claude.md"]},
-        {"key": "template-file", "name": "Template file", "kind": "scene", "type": "artifact",
-         "icons": ["file", "note", "copy"], "aliases": ["prompt template files"]},
-        {"key": "delegate", "name": "Delegate", "kind": "action", "icons": ["delegate"],
-         "aliases": ["spawn a subagent"]},
+        {
+            "key": "hook-pre-tool-use",
+            "name": "PreToolUse hook",
+            "kind": "claude",
+            "type": "system",
+            "icons": ["before-tool"],
+        },
+        {
+            "key": "hook-post-tool-use",
+            "name": "PostToolUse hook",
+            "kind": "claude",
+            "type": "system",
+            "icons": ["after-tool"],
+        },
+        {
+            "key": "agent-tool",
+            "name": "Agent tool",
+            "kind": "claude",
+            "type": "system",
+            "icons": ["delegate"],
+        },
+        {
+            "key": "claude-md-project",
+            "name": "Project CLAUDE.md",
+            "kind": "claude",
+            "type": "artifact",
+            "icons": ["file"],
+            "aliases": ["root claude.md"],
+        },
+        {
+            "key": "template-file",
+            "name": "Template file",
+            "kind": "scene",
+            "type": "artifact",
+            "icons": ["file", "note", "copy"],
+            "aliases": ["prompt template files"],
+        },
+        {
+            "key": "delegate",
+            "name": "Delegate",
+            "kind": "action",
+            "icons": ["delegate"],
+            "aliases": ["spawn a subagent"],
+        },
     ]
 }
 
@@ -45,8 +85,15 @@ CAST = [
 PICKS = QuestionIcons(
     question="idea",
     answers=["system-prompt", "example", "stop", "bug"],
-    entities={"e1": "coordinator", "e2": "subagent", "e3": "agent", "e6": "hook", "e7": "hook",
-              "e8": "tool", "e10": "report"},
+    entities={
+        "e1": "coordinator",
+        "e2": "subagent",
+        "e3": "agent",
+        "e6": "hook",
+        "e7": "hook",
+        "e8": "tool",
+        "e10": "report",
+    },
     actions={"ev1": "delegate"},
 )
 
@@ -58,8 +105,17 @@ def drawn(links=()):
 
 
 def node(id, label, icon, *refs):
-    return FlowNode(id=id, type="process", label=label, entity_ids=list(refs), icon=icon,
-                    condition_id="", source_status="explicit", is_question=False, added=False)
+    return FlowNode(
+        id=id,
+        type="process",
+        label=label,
+        entity_ids=list(refs),
+        icon=icon,
+        condition_id="",
+        source_status="explicit",
+        is_question=False,
+        added=False,
+    )
 
 
 def test_matching_is_by_whole_name_after_normalizing_and_by_side():
@@ -75,8 +131,12 @@ def test_matching_is_by_whole_name_after_normalizing_and_by_side():
 
 
 def test_a_link_counts_while_the_member_keeps_its_name():
-    resolved, icons = drawn([{"ref": "e3", "name": "Report-Generation Subagent", "key": "subagent"},
-                             {"ref": "e2", "name": "Another name", "key": "subagent"}])
+    resolved, icons = drawn(
+        [
+            {"ref": "e3", "name": "Report-Generation Subagent", "key": "subagent"},
+            {"ref": "e2", "name": "Another name", "key": "subagent"},
+        ]
+    )
     assert resolved["e3"].key == "subagent" and icons["e3"] == "subagent"
     # The decomposition renamed e2 since it was linked: the link no longer counts, and
     # unlinked it gives way to the icon the linked subagent holds (link it to fix that).
@@ -89,15 +149,22 @@ def test_a_link_counts_while_the_member_keeps_its_name():
 def test_claude_entities_take_their_icon_the_rest_keep_the_stored_pick():
     resolved, icons = drawn()
     assert {r: e.key for r, e in resolved.items()} == {
-        "e1": "coordinator", "e6": "hook-pre-tool-use", "e7": "hook-post-tool-use", "e8": "agent-tool",
+        "e1": "coordinator",
+        "e6": "hook-pre-tool-use",
+        "e7": "hook-post-tool-use",
+        "e8": "agent-tool",
     }
     assert (icons["e6"], icons["e7"], icons["e8"]) == ("before-tool", "after-tool", "delegate")
     assert (icons["e3"], icons["e10"]) == ("agent", "report")
 
 
 def test_a_scene_class_or_an_unlinked_member_gives_way_to_a_claude_entity_s_icon():
-    cast = [entity("e1", "Root CLAUDE.md", "artifact"), entity("e2", "Prompt Template Files", "artifact"),
-            entity("e3", "Draft", "artifact"), entity("e4", "Notes", "artifact")]
+    cast = [
+        entity("e1", "Root CLAUDE.md", "artifact"),
+        entity("e2", "Prompt Template Files", "artifact"),
+        entity("e3", "Draft", "artifact"),
+        entity("e4", "Notes", "artifact"),
+    ]
     picks = QuestionIcons(entities={"e3": "file", "e4": "note"})
     catalog = ec.catalog_of(CATALOG)
     resolved = ec.resolve(catalog, [], cast)
@@ -169,8 +236,9 @@ def test_actions_take_their_class_icon_else_the_stored_pick():
     event = SimpleNamespace(id="ev1", name="Spawn report generation before synthesis returns")
     assert ec.action_icon(event, {}, PICKS) == "delegate"
     assert ec.action_icon(SimpleNamespace(id="ev9", name="x"), {}, PICKS) == "action"
-    linked = ec.resolve(ec.catalog_of(CATALOG), [EntityLink(ref="ev1", name=event.name, key="delegate")],
-                        [event], action=True)
+    linked = ec.resolve(
+        ec.catalog_of(CATALOG), [EntityLink(ref="ev1", name=event.name, key="delegate")], [event], action=True
+    )
     assert linked["ev1"].key == "delegate"
 
 
@@ -186,18 +254,27 @@ def test_a_well_formed_catalog_has_no_faults():
 
 
 def test_catalog_faults():
-    faults = rules.entity_catalog_faults(catalog(
-        {"key": "Bad Key", "name": "x", "kind": "scene", "icons": ["nope"]},
-        {"key": "a", "name": "Hook", "kind": "claude", "icons": ["hook", "tool"]},
-        {"key": "a", "name": "Other", "kind": "scene", "icons": ["file", "file"]},
-        {"key": "d", "name": "hook", "kind": "scene", "icons": ["file"]},
-        # The same spelling for an action is fine: events match apart from the cast.
-        {"key": "b", "name": "Hook", "kind": "action", "icons": ["hook"]},
-        {"key": "c", "name": "c", "kind": "scene", "icons": []},
-    ))
+    faults = rules.entity_catalog_faults(
+        catalog(
+            {"key": "Bad Key", "name": "x", "kind": "scene", "icons": ["nope"]},
+            {"key": "a", "name": "Hook", "kind": "claude", "icons": ["hook", "tool"]},
+            {"key": "a", "name": "Other", "kind": "scene", "icons": ["file", "file"]},
+            {"key": "d", "name": "hook", "kind": "scene", "icons": ["file"]},
+            # The same spelling for an action is fine: events match apart from the cast.
+            {"key": "b", "name": "Hook", "kind": "action", "icons": ["hook"]},
+            {"key": "c", "name": "c", "kind": "scene", "icons": []},
+        )
+    )
     text = "\n".join(faults)
-    for expected in ("not a kebab-case slug", "'nope' is not in the icon catalog", "has one icon",
-                     "key used twice", "'hook' also names 'a'", "listed twice", "no icon"):
+    for expected in (
+        "not a kebab-case slug",
+        "'nope' is not in the icon catalog",
+        "has one icon",
+        "key used twice",
+        "'hook' also names 'a'",
+        "listed twice",
+        "no icon",
+    ):
         assert expected in text, expected
     assert "'b'" not in text
 
@@ -205,27 +282,45 @@ def test_catalog_faults():
 def test_link_faults():
     known = {"q1", "q2"}
     links = [
-        PushedLinkedQuestion(question_id="q1", entities=[
-            EntityLink(ref="e1", name="PreToolUse Hook", key="hook-pre-tool-use"),
-            EntityLink(ref="e1", name="PreToolUse Hook", key="hook-pre-tool-use"),
-            EntityLink(ref="e2", name="Spawn", key="delegate"),
-            EntityLink(ref="ev1", name="x", key="subagent"),
-            EntityLink(ref="e3", name="y", key="nope"),
-        ]),
+        PushedLinkedQuestion(
+            question_id="q1",
+            entities=[
+                EntityLink(ref="e1", name="PreToolUse Hook", key="hook-pre-tool-use"),
+                EntityLink(ref="e1", name="PreToolUse Hook", key="hook-pre-tool-use"),
+                EntityLink(ref="e2", name="Spawn", key="delegate"),
+                EntityLink(ref="ev1", name="x", key="subagent"),
+                EntityLink(ref="e3", name="y", key="nope"),
+            ],
+        ),
         PushedLinkedQuestion(question_id="q9", entities=[]),
     ]
     text = "\n".join(rules.entity_link_faults(links, EntityCatalog.model_validate(CATALOG), known))
-    for expected in ("e1 is linked twice", "e2 ('Spawn') cannot be a action", "ev1 ('x') cannot be a claude",
-                     "links to 'nope'", "q9: the bank has no such question"):
+    for expected in (
+        "e1 is linked twice",
+        "e2 ('Spawn') cannot be a action",
+        "ev1 ('x') cannot be a claude",
+        "links to 'nope'",
+        "q9: the bank has no such question",
+    ):
         assert expected in text, expected
 
 
 def test_two_claude_entities_linked_in_one_card_may_not_share_an_icon():
-    shared = EntityCatalog.model_validate({"entities": [
-        {"key": "hook", "name": "Hook", "kind": "claude", "icons": ["hook"]},
-        {"key": "hook-stop", "name": "Stop hook", "kind": "claude", "icons": ["hook"]},
-    ]})
-    links = [PushedLinkedQuestion(question_id="q1", entities=[
-        EntityLink(ref="e1", name="Hook", key="hook"), EntityLink(ref="e2", name="Stop hook", key="hook-stop"),
-    ])]
+    shared = EntityCatalog.model_validate(
+        {
+            "entities": [
+                {"key": "hook", "name": "Hook", "kind": "claude", "icons": ["hook"]},
+                {"key": "hook-stop", "name": "Stop hook", "kind": "claude", "icons": ["hook"]},
+            ]
+        }
+    )
+    links = [
+        PushedLinkedQuestion(
+            question_id="q1",
+            entities=[
+                EntityLink(ref="e1", name="Hook", key="hook"),
+                EntityLink(ref="e2", name="Stop hook", key="hook-stop"),
+            ],
+        )
+    ]
     assert "share the icon 'hook'" in "\n".join(rules.entity_link_faults(links, shared, {"q1"}))

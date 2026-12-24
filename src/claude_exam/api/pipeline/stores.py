@@ -2,7 +2,7 @@
 
 from typing import NamedTuple
 
-from claude_exam.api import collections
+from claude_exam.api.core import collections
 from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
     EntityCatalogRepository,
@@ -11,8 +11,8 @@ from claude_exam.api.findings.repository import (
 )
 from claude_exam.api.pipeline.records import (
     CaseRepository,
-    ExplainerRepository,
     DecompositionRepository,
+    ExplainerRepository,
     GameQuestionRepository,
     ObjectivesRepository,
     StoryRepository,
@@ -33,7 +33,7 @@ class Stores(NamedTuple):
     # The vault's findings compose reads: each question's entity links and the catalog.
     findings: QuestionFindingsRepository
     entity_catalog: EntityCatalogRepository
-    # The vault's problem hubs, which the highlights step reads (None: none read).
+    # The vault's problem hubs, which place a developer question (None: none read).
     problems: ProblemRepository | None = None
     # The vault's capability map, which places developer questions in their chapters
     # (None: none read, so they get no chapter).

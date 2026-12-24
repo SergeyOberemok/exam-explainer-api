@@ -1,12 +1,12 @@
 """The text search of the question bank: what `$text` is asked and how a hit is shown.
 The query runs in `QuestionRepository.ranked`; the study search is
-`QuestionService.search`, the game's `CardService.search`."""
+`QuestionService.search`, the game's `CardSearch.search`."""
 
 import re
 
-from claude_exam.api.game.domain import answers_of, correct_indices
-from claude_exam.api.schemas.questions import SearchHit
-from claude_exam.api.text import squash
+from claude_exam.api.core.text import squash
+from claude_exam.api.questions.domain import answers_of, correct_indices
+from claude_exam.api.questions.schemas import SearchHit
 
 # Ranking is done by MongoDB: a weighted text index (`TEXT_INDEX_*`, created in the
 # app lifespan) scored with `$meta: "textScore"`.

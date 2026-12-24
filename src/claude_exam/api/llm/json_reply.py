@@ -28,9 +28,7 @@ def extract_json(raw: str) -> dict:
             except json.JSONDecodeError:
                 parsed = json.loads(text[start : end + 1])
         except json.JSONDecodeError:
-            raise LlmNotJson(
-                f"model returned non-JSON output: {exc}. Raw: {raw[:300]}"
-            ) from exc
+            raise LlmNotJson(f"model returned non-JSON output: {exc}. Raw: {raw[:300]}") from exc
     if not isinstance(parsed, dict):
         raise LlmNotJson(f"model returned {type(parsed).__name__}, expected a JSON object")
     return parsed

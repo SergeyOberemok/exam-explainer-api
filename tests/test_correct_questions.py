@@ -8,12 +8,12 @@ from types import SimpleNamespace
 
 import pytest
 from bson import ObjectId
-from fakes import FakeStore
 
-from claude_exam.api.kinds import ARCHITECT
+from claude_exam.api.catalogs.kinds import ARCHITECT
+from claude_exam.api.catalogs.scenarios import text_hash
 from claude_exam.api.questions.mappers import to_documents
 from claude_exam.api.questions.repository import QuestionRepository
-from claude_exam.api.scenario_catalog import text_hash
+from fakes import FakeStore
 
 pytestmark = pytest.mark.anyio
 
@@ -27,7 +27,9 @@ def anyio_backend():
 
 
 def script():
-    spec = importlib.util.spec_from_file_location("correct_questions", ROOT / "scripts" / "correct_questions.py")
+    spec = importlib.util.spec_from_file_location(
+        "correct_questions", ROOT / "scripts" / "correct_questions.py"
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -35,20 +37,27 @@ def script():
 
 def source_item(n: int, question: str) -> dict:
     return {
-        "_class": "assessment", "id": 1000 + n, "assessment_type": "multiple-choice",
+        "_class": "assessment",
+        "id": 1000 + n,
+        "assessment_type": "multiple-choice",
         "prompt": {
             "question": f"<p>SCENARIO: A team builds agents. QUESTION: {question}</p>",
             "answers": ["Add a PreToolUse hook on the Task tool.", "Rewrite the prompt."],
             "feedbacks": ["Right: it blocks the Task call.", "Wrong: prompts only guide."],
             "explanation": "<p>Hooks run in code before the Task tool executes.</p>",
         },
-        "correct_response": ["a"], "section": "Domain 1: Agentic Architecture", "related_lectures": [],
+        "correct_response": ["a"],
+        "section": "Domain 1: Agentic Architecture",
+        "related_lectures": [],
     }
 
 
 @pytest.fixture
 def bank():
-    items = [source_item(0, "Which change enforces the order?"), source_item(1, "Which change blocks the spawn?")]
+    items = [
+        source_item(0, "Which change enforces the order?"),
+        source_item(1, "Which change blocks the spawn?"),
+    ]
     docs, _ = to_documents(items, SOURCE, ARCHITECT)
     for doc in docs:
         doc["_id"] = ObjectId()
@@ -67,8 +76,15 @@ async def test_corrects_text_and_hash_once(bank):
     m = script()
     _, docs = bank
     stores = stores_of(docs)
-    items = [correction(docs[0], [{"field": "answers.0", "old": "Task", "new": "Agent"},
-                                  {"field": "explanation", "old": "the Task tool", "new": "the Agent tool"}])]
+    items = [
+        correction(
+            docs[0],
+            [
+                {"field": "answers.0", "old": "Task", "new": "Agent"},
+                {"field": "explanation", "old": "the Task tool", "new": "the Agent tool"},
+            ],
+        )
+    ]
     changes, problems = await m.correct(stores, items, dry_run=False)
     assert problems == []
     stored = await stores.examination.get(docs[0]["_id"])
@@ -89,7 +105,9 @@ async def test_explanation_only_keeps_the_hash(bank):
     items = [correction(docs[0], [{"field": "feedbacks.1", "set": "Wrong: a prompt is guidance."}])]
     changes, problems = await m.correct(stores, items, dry_run=False)
     assert problems == [] and changes[0]["new_hash"] == docs[0]["text_hash"]
-    assert (await stores.examination.get(docs[0]["_id"]))["prompt"]["feedbacks"][1] == "Wrong: a prompt is guidance."
+    assert (await stores.examination.get(docs[0]["_id"]))["prompt"]["feedbacks"][
+        1
+    ] == "Wrong: a prompt is guidance."
 
 
 async def test_any_fault_writes_nothing(bank):
@@ -126,7 +144,9 @@ async def test_dry_run_writes_nothing(bank):
 
 def test_unknown_field_is_refused():
     with pytest.raises(ValueError, match="unknown field"):
-        script().apply_edits({"question": "q", "answers": ["a", "b"]}, [{"field": "correct_response", "set": "b"}])
+        script().apply_edits(
+            {"question": "q", "answers": ["a", "b"]}, [{"field": "correct_response", "set": "b"}]
+        )
 
 
 def test_seed_and_source_follow_the_new_hash(bank):
@@ -142,7 +162,9 @@ def test_seed_and_source_follow_the_new_hash(bank):
         change["source"] = SOURCE
     old, new = changes[0]["old_hash"], changes[0]["new_hash"]
 
-    seed = '{\n  "items": [\n    {"hash": "%s", "stage": "design"},\n    {"hash": "other"}\n  ]\n}\n' % old
+    seed = (
+        f'{{\n  "items": [\n    {{"hash": "{old}", "stage": "design"}},\n    {{"hash": "other"}}\n  ]\n}}\n'
+    )
     text, n = m.rewrite_seed(seed, {old: new})
     assert n == 1 and f'"hash": "{new}"' in text and '"hash": "other"' in text
 

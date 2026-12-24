@@ -3,16 +3,16 @@
 A FastAPI backend for a Claude certification exam question bank, plus the Obsidian vault (study cards and roadmap) it grew out of. It:
 
 - stores practice-exam questions in MongoDB and serves them through study routes (with answer key) and a game API (`/v2/game`, no answer key until answered) for a Unity client;
-- turns an uploaded exam file into playable questions through an IBM Consulting Advantage (ICA) pipeline: learning objectives, story, a decomposition, its visual entities, background facts and briefing, the beat, icons, the pre-answer flow and its resolution, the answers played out as strategies, composed into one game document per question;
+- turns an uploaded exam file into playable questions through an IBM Consulting Advantage (ICA) pipeline: learning objectives, a decomposition, its visual entities, background facts, analogy and briefing, the line that introduces the question, the pre-answer flow and the steps of each answer, composed into one game document per question;
 - builds an Obsidian study vault from the database, with a search index (local embeddings) and an MCP server over it.
 
-See [CLAUDE.md](CLAUDE.md) for the detailed design of each part.
+See [CLAUDE.md](CLAUDE.md) for the rules that hold everywhere and `.claude/rules/` for the design of each part.
 
 ## Requirements
 
 - Python 3.13+ and [uv](https://docs.astral.sh/uv/)
 - A MongoDB instance (local or Atlas)
-- ICA credentials (only needed for the import pipeline)
+- ICA credentials (only for the import pipeline; the API starts and serves the game without them)
 
 ## Getting started
 
@@ -31,11 +31,13 @@ The API is then at <http://127.0.0.1:8000>; interactive docs at `/docs`.
 | Variable | Required | Meaning |
 | --- | --- | --- |
 | `DATABASE_URL` | yes | MongoDB connection string |
-| `ICA_API_KEY` | yes | ICA API key |
-| `ICA_URL` | yes | ICA base URL |
+| `LLM_PROVIDER` | no | `ica` (default) or `claude`: Claude Code on this machine with its own login, for your own work while ICA is down. Needs `uv sync --extra claude`; check it with `scripts/claude_health.py`. |
+| `ICA_API_KEY` | for the pipeline | ICA API key. Without it and `ICA_URL`, what asks the model answers 503 `llm_not_configured`. |
+| `ICA_URL` | for the pipeline | ICA base URL |
 | `ICA_ASSISTANT` | no | ICA assistant to use |
 | `API_KEY` | no | When set, the study routes (`/questions`, `/examination`, `/ica`, `/v1/search/questions`) require an `X-API-Key` header. The game routes stay open. |
 | `PIPELINE_CONCURRENCY` | no | Questions sent to ICA at once (default 3); lower it on rate limits |
+| `PIPELINE_DISABLED_STEPS` | no | Optional pipeline steps to switch off (comma list; default none) |
 | `VAULT_PATH` | no | Folder of the generated [Obsidian study vault](#obsidian-study-vault-generated-from-the-database) (default `../claude-exam-questions`); read by the vault scripts, not the API |
 | `LOG_LEVEL` | no | `INFO` (default), or `DEBUG` to also log full prompts and cut-off replies |
 | `LOG_FORMAT` | no | `text` (default) or `json` (one JSON object per line) |
@@ -56,13 +58,13 @@ Errors are `{"detail": "...", "code": "..."}`. Game responses are flat and null-
 
 ## Testing the extraction pipeline (UI)
 
-With the API running, open <http://127.0.0.1:8000/evaluate/ui/> to try a prompt or gate change on one question. Find a question by id or by its text, pick the steps to run, and see each result (steps, parts, entities, icons, decomposition, beat, flow, resolution, strategies, game card, raw JSON). Runs are dry by default: nothing is written to the database unless "save to database" is ticked. If `API_KEY` is set, enter it in the page's key field.
+With the API running, open <http://127.0.0.1:8000/evaluate/ui/> to try a prompt or gate change on one question. Find a question by id or by its text, pick the steps to run, and see each result (steps, parts, entities, icons, decomposition, beat, flow, answer steps, game card, raw JSON). Runs are dry by default: nothing is written to the database unless "save to database" is ticked. If `API_KEY` is set, enter it in the page's key field.
 
 The page is a Svelte 5 + Tailwind v4 app in `frontend/`, built into `src/claude_exam/api/static/evaluate/` (not tracked). Build it once before serving it locally: `cd frontend && npm ci && npm run build`. For live editing run `npm run dev` there (Vite proxies the API on `http://127.0.0.1:8000`, or set `API_URL`). The Docker image builds it in a Node stage.
 
 ## Adding questions
 
-Upload a practice-exam JSON file to `POST /examination/import` (use `?dry_run=true` first to see the report: new, duplicates, unplayable, unknown scenarios/sections). The import starts a `full` job: `objectives → story → decompose → beat → icons → flow → resolve → playout → compose`. Re-uploading the same file is safe (duplicates are skipped).
+Upload a practice-exam JSON file to `POST /examination/import` (use `?dry_run=true` first to see the report: new, duplicates, unplayable, unknown scenarios/sections). The import starts a `full` job: `objectives → decompose → entities → background → background_check → analogy → analogy_payoff → briefing → frame → flow → option_flows → compose`. Re-uploading the same file is safe (duplicates are skipped).
 
 To resume a broken import or apply a changed prompt or catalog, call `POST /examination/pipeline/backfill` (each step's input key notices what changed). The `ingest-exam` Claude Code skill runs this end to end.
 
@@ -72,7 +74,7 @@ Progress report:
 uv run python scripts/pipeline_report.py [DATABASE_URL] [--source FILE] [--check]
 ```
 
-After changing how the visual entities are derived from a decomposition (`entities.derive_entities`), bump `entities.CODE_VERSION` and rebuild the stored ones without asking the model (`POST /examination/entities/backfill`, mode `entities`). The icons are stored apart and stay current.
+After changing how the visual entities are derived from a decomposition (`entities.derive_entities`), bump `entities.CODE_VERSION` and rebuild the stored ones without asking the model (`POST /examination/entities/backfill`, mode `entities`).
 
 Other scripts in `scripts/`: `objective_coverage.py`, `story_coverage.py`, `propose_objectives.py`, `propose_scenarios.py`, `load_story_seed.py`, `export_game_icons.py`, `run_pipeline.py`, `reset_db.py`.
 
@@ -105,7 +107,7 @@ To remove the questions too, drop the database in `mongosh` (`use <db>; db.dropD
 
 ## Telling the story at another company
 
-The game's setting (Copperline) is a theme, one file in `src/claude_exam/api/themes/`. To swap it:
+The game's setting (Copperline) is a theme, one file in `src/claude_exam/api/catalogs/themes/`. To swap it:
 
 ```bash
 uv run python scripts/write_theme.py --key coffee-shop --brief "A chain of coffee shops with an ordering app"
@@ -181,12 +183,14 @@ Logs are rotated by `docker-compose.yml` (`json-file`, 10 MB x 5 files). Recreat
 ## Tests
 
 ```bash
-uv run --with pytest pytest
+uv run pytest
 ```
 
+- `uv run pytest -n 8` runs them in parallel. `uv run ruff check` and `uv run ruff format` keep the style.
+- `tests/test_architecture.py` checks which package may import which. Before and after a refactoring of the pipeline, `scripts/check_step_keys.py` (`--save FILE`, `--compare FILE`) shows whether any stored result would be outdated.
 - Most tests use in-memory fakes and need no database.
-- `tests/test_game_mongo.py` and the pipeline tests against a real MongoDB are opt-in: `TEST_MONGO_URL=mongodb://127.0.0.1:27017 uv run --with pytest pytest`.
-- After an intended contract change: `UPDATE_CONTRACT=1 uv run --with pytest pytest tests/test_contract.py`, then commit both this repo and `../exam-cards-game`.
+- `tests/test_game_mongo.py` and the pipeline tests against a real MongoDB are opt-in: `TEST_MONGO_URL=mongodb://127.0.0.1:27017 uv run pytest`.
+- After an intended contract change: `UPDATE_CONTRACT=1 uv run pytest tests/test_contract.py`, then commit both this repo and `../exam-cards-game`.
 
 ## Obsidian study vault (generated from the database)
 
@@ -248,16 +252,16 @@ Repeat steps 2-4, then ask Claude to ingest. All the scripts can be run again:
 
 ## The older in-repo vault
 
-- `Questions/<Topic>/<Title>.md`: Q&A cards (format in CLAUDE.md); `Templates/` holds the card template.
+- `Questions/<Topic>/<Title>.md`: Q&A cards (format in `.claude/rules/vault-export.md`); `Templates/` holds the card template.
 - `public/roadmap.yaml` is the study roadmap. Regenerate the `roadmap/` notes with `uv run python -m claude_exam.roadmap_gen` (this wipes and rewrites `roadmap/`).
-- Claude Code skills in `.claude/skills/`: `ingest-exam`, `problem-linker`, `duplicate-patterns`, `capability-map`, `entity-linker`, `keyword-highlighter`, `vault-distances`.
+- Claude Code skills in `.claude/skills/`: `ingest-exam`, `problem-linker`, `duplicate-patterns`, `capability-map`, `entity-linker`, `relation-linker`, `question-links`, `vault-distances`.
 
 ## The vault MCP server
 
 `.mcp.json` registers `claude-exam-vault`, an MCP server over the study vault and its search index, and a read-only `mongodb-local` server that reads `DATABASE_URL` from `.env` (needs Node/`npx`).
 
 - **Starting it:** `uv run --extra rag python -m claude_exam.mcp_server [--allow-writes]`. It needs Ollama for meaning search; without it, searches fall back to keywords.
-- **Tools:** `search`, `similar`, `groups`, `get_note`, `catalog` and `index_status`. With `--allow-writes` it adds `update_note` (rating, status, a dated note on a question note) and `reindex`.
+- **Tools:** `search`, `similar`, `groups`, `distances`, `graph`, `route`, `get_note`, `get_raw`, `catalog` and `index_status`. With `--allow-writes` it adds `update_note` (rating, status, a dated note on a question note) and `reindex`.
 - **Who starts it:**
   - The vault's `.mcp.json` (from `scripts/vault_skeleton/`) starts it with `--allow-writes`.
   - This repo and `../exam-cards-game` start it read-only: those servers never write the index, they only report when it is behind.
@@ -267,11 +271,23 @@ Repeat steps 2-4, then ask Claude to ingest. All the scripts can be run again:
 
 ```
 src/claude_exam/
-  api/          FastAPI app: routers, game/ (service, repository, domain), pipeline steps, catalogs
-  rag/, vault_mcp/, mcp_server.py                  vault search index and its MCP server
-  roadmap_gen.py, extract.py, ...                  roadmap and one-off import helpers
-scripts/        reports and loaders
-tests/          pytest suite, contract/ holds pinned responses
-data/           story seed
-Questions/, roadmap/, Docs/, Templates/            Obsidian vault
+  api/          FastAPI app, one package per feature; each imports only from those above it
+    core/         settings, errors, database access, logging, security
+    catalogs/     closed lists: objectives, chapters, icons, patterns, themes
+    llm/          the model provider
+    questions/    the question bank
+    content/      what a question says, as pure functions: key-free view, leak rules, entity icons
+    findings/     what the vault pushes: problems, tags, capability map, relations
+    game/         /v2/game
+    pipeline/     jobs and steps/, one module per step
+    ingest/       uploading an exam file
+    evaluation/   the prompt evaluation page
+  knowledge/    the knowledge graph, routes and campaigns
+  cli/          what the scripts share
+  rag/, vault_mcp/, mcp_server.py    vault search index and its MCP server
+  roadmap_gen.py, extract.py, ...    roadmap and one-off import helpers
+frontend/       the evaluation page (Svelte)
+scripts/        reports, loaders and the vault scripts (qlib/: what those share, standard library only)
+tests/          pytest suite; contract/ holds pinned responses
+data/           story seed, campaigns, reviewed corrections
 ```

@@ -3,31 +3,24 @@ answering (the decomposition, the flow, the answer steps, the background,
 the analogy, the beat) builds its messages from
 `KeyFreeQuestion`, which has no field
 for the key, the feedback or the explanation. Sentinel strings in those fields must
-never reach such a prompt; the steps that may see the key (objectives, story,
-resolution, the analogy's payoff) do get them."""
+never reach such a prompt; the steps that may see the key (objectives, the
+analogy's payoff) do get them."""
 
 from dataclasses import fields
 
-from test_jobs import decomposition_reply, flow_reply
-
-from claude_exam.api.pipeline import (
+from claude_exam.api.content.question_view import KeyFreeQuestion, key_free
+from claude_exam.api.content.schemas import Analogy, QuestionDecomposition
+from claude_exam.api.pipeline.steps import (
     analogy,
     analogy_payoff,
     background,
-    beat,
     decompose,
     flow,
+    frame,
     objectives,
     option_flows,
-    resolve,
-    story,
 )
-from claude_exam.api.pipeline.question_view import KeyFreeQuestion, key_free
-from claude_exam.api.schemas.decomposition import (
-    Analogy,
-    DecisionFlow,
-    QuestionDecomposition,
-)
+from test_jobs import decomposition_reply
 
 FEEDBACK = "SENTINEL-FEEDBACK"
 EXPLANATION = "SENTINEL-EXPLANATION"
@@ -43,7 +36,6 @@ DOC = {
         "explanation": EXPLANATION,
     },
 }
-PLACE = {"scenario": "support", "stage": "build", "beat": "The agent edits too much."}
 
 
 def leaks(*messages: str) -> list[str]:
@@ -64,29 +56,16 @@ def test_no_pre_answer_prompt_carries_the_key():
     d = QuestionDecomposition.model_validate(decomposition_reply())
     assert leaks(*decompose.messages(q)) == []
     assert leaks(*flow.flow_messages(q, d)) == []
-    assert leaks(*beat.messages(q, PLACE)) == []
+    assert leaks(*frame.messages(q)) == []
     assert leaks(*option_flows.messages(q, d)) == []
     assert leaks(*background.messages(q, d)) == []
     assert leaks(*analogy.messages(q, d)) == []
     # Built from the view: the same messages whatever the record it came from holds.
-    assert option_flows.input_key(DOC, d) == option_flows.input_key(
-        {**DOC, "correct_response": ["a"]}, d
-    )
+    assert option_flows.input_key(DOC, d) == option_flows.input_key({**DOC, "correct_response": ["a"]}, d)
 
 
 def test_the_steps_shown_after_answering_do_read_the_key():
-    d = QuestionDecomposition.model_validate(decomposition_reply())
-    drawn = DecisionFlow.model_validate(flow_reply())
     assert EXPLANATION in "\n".join(objectives.messages(DOC))
-    assert "CORRECT ANSWER: B" in "\n".join(story.messages({**DOC, "_id": "x"}))
-    assert "[CORRECT]" in "\n".join(resolve.resolve_messages(DOC, d, drawn, None))
+    d = QuestionDecomposition.model_validate(decomposition_reply())
     told = Analogy(setup="A cook keeps a card.", mapping=[{"element": "card", "entity_id": "e1"}])
     assert EXPLANATION in "\n".join(analogy_payoff.messages(DOC, d, told))
-
-
-def test_the_beat_is_not_written_by_the_step_that_reads_the_key():
-    # The story step (with the key) writes only the lines after the answer.
-    system, _user = story.messages({**DOC, "_id": "x"})
-    assert '"beat"' not in system and "BEFORE the question" not in system
-    # The beat step reads the stage and chapter, not an earlier beat.
-    assert PLACE["beat"] not in "\n".join(beat.messages(key_free(DOC), PLACE))

@@ -5,11 +5,15 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from claude_exam.api.core.config import PipelineSettings
+
 # Models a pipeline job or call may use (validated on the routes, listed by
 # `GET /evaluate/options`). Stored records keep the id as a plain string.
-ModelId = Literal["claude-sonnet-5-5", "claude-opus-5-5"]
+ModelId = Literal["claude-sonnet-5-5", "claude-opus-5-5", "claude-sonnet-5-6"]
+# The default of each provider (`Settings.llm_provider`).
+DEFAULT_MODELS: dict[str, ModelId] = {"ica": "claude-sonnet-5-5", "claude": "claude-sonnet-5-6"}
 # What a job, a call or the evaluation page uses when no model is named.
-DEFAULT_MODEL: ModelId = "claude-sonnet-5-5"
+DEFAULT_MODEL: ModelId = DEFAULT_MODELS[PipelineSettings().llm_provider]
 
 
 @dataclass(frozen=True)
@@ -43,7 +47,7 @@ class ChatReply:
 
 class CallMeta(BaseModel):
     """Metadata of the model call(s) behind a stored result. Stored under the record's
-    `ica`, `semantic_ica`, `icons_ica`, `flow_ica`, `resolution_ica` or `beat_ica`
+    `ica`, `semantic_ica`, `icons_ica`, `flow_ica` or `frame_ica`
     field (names kept from before the provider was abstracted)."""
 
     model_id: str

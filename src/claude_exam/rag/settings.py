@@ -5,7 +5,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from claude_exam.paths import REPO_ROOT
 
-# The vault next to this repository, as in `scripts/qlib.DEFAULT_VAULT`.
+# The vault next to this repository, as in `scripts/qlib.vault.DEFAULT_VAULT`.
 DEFAULT_VAULT = REPO_ROOT.parent / "claude-exam-questions"
 
 

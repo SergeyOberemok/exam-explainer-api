@@ -25,10 +25,8 @@ Without DATABASE_URL the one from the environment or `.env` is used.
 
 import sys
 
-from pymongo import MongoClient
-
-from claude_exam.api import collections
-from claude_exam.api.config import database_url
+from claude_exam.api.core import collections
+from claude_exam.cli.session import sync_database
 
 # Keyed by the question id as a string, in this order; `examination` goes last.
 BY_QUESTION = (
@@ -118,7 +116,7 @@ def main() -> int:
     except Usage as exc:
         print(f"{exc}\n\n{__doc__.strip().splitlines()[-2]}", file=sys.stderr)
         return 2
-    db = MongoClient(database_url(url)).get_default_database()
+    db = sync_database(url)
     print(f"database {db.name!r}:")
     return run(db, sources, "--yes" in flags, "--force" in flags)
 

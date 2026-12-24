@@ -5,7 +5,7 @@ description: Use when the game's cards should draw the same thing with the same 
 
 # Entity linker
 
-Identity and icons come from a curated catalog, not from a model's pick per question. The decomposition keeps its question-local entities (`e1`, `ev1`...: the leak gates, briefing, flows and analogy hang on those ids); the catalog says which of them are the same thing across the bank, and compose draws every icon from it (`api/entity_catalog.py`).
+Identity and icons come from a curated catalog, not from a model's pick per question. The decomposition keeps its question-local entities (`e1`, `ev1`...: the leak gates, briefing, flows and analogy hang on those ids); the catalog says which of them are the same thing across the bank, and compose draws every icon from it (`api/content/entity_catalog.py`).
 
 | What | Where | Who writes it |
 | --- | --- | --- |
@@ -46,7 +46,7 @@ Rules:
 - **claude**: a thing of Claude, its API, SDKs or Claude Code, named as the docs name it. One icon, never shared with another `claude` entity that can share a card (the push refuses two linked in one card with the same icon). Add the docs' other spellings as aliases.
 - **scene**: a generic class of the scenarios (report, ticket, template file, customer, CI pipeline). Primary icon plus 1-3 alternates, so it can step aside in a card.
 - **action**: a verb class for events (delegate, validate, generate, retry); its aliases are event names as decompositions write them.
-- A new icon key the classes need goes into `api/icon_catalog.py` with `pick=False`, then `scripts/export_game_icons.py` and `UPDATE_CONTRACT=1 uv run --with pytest pytest tests/test_contract.py` (CLAUDE.md "Icons").
+- A new icon key the classes need goes into `api/catalogs/icons.py` with `pick=False`, then `scripts/export_game_icons.py` and `UPDATE_CONTRACT=1 uv run pytest tests/test_contract.py` (CLAUDE.md "Icons").
 - Never rename a key: the links and the game's `entity` fields hold it.
 
 ## 3. Link

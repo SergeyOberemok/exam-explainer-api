@@ -2,12 +2,12 @@
 only `complete` and its own stop reasons drives a whole job."""
 
 import pytest
-from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, in_chapter, run_job
 
-from claude_exam.api.llm.errors import LlmBadReply
+from claude_exam.api.llm.errors import LlmBadReply, LlmRejected
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import ChatReply, ChatRequest
 from claude_exam.api.pipeline import batch
+from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, in_chapter, run_job
 
 pytestmark = pytest.mark.anyio
 
@@ -54,7 +54,15 @@ async def test_another_provider_drives_a_full_job_to_a_game_document():
     assert isinstance(llm, InterrogationService)
     job = await run_job(mongo, llm, [q["_id"]], "full")
     assert (job.status, job.succeeded, job.failed) == ("completed", 1, 0)
-    assert llm.script.calls == ["objectives", "story", "decompose", "background", "analogy", "frame", "beat", "flow", "option_flows", "resolve", "playout", "highlights"]
+    assert llm.script.calls == [
+        "objectives",
+        "decompose",
+        "background",
+        "analogy",
+        "frame",
+        "flow",
+        "option_flows",
+    ]
     # The schema is passed as a type; how to honour it is the provider's business.
     assert any(r.schema is not None for r in llm.requests)
     db = mongo.get_default_database()
@@ -80,8 +88,14 @@ async def test_a_reply_the_provider_marks_unfinished_is_a_bad_reply():
 
 @pytest.mark.parametrize(
     "status, body, error",
-    [(401, "no", "LlmRejected"), (400, "bad", "LlmRejected"), (400, "RateLimitError", "LlmRateLimited"),
-     (429, "", "LlmRateLimited"), (500, "", "LlmUnavailable"), (503, "", "LlmUnavailable")],
+    [
+        (401, "no", "LlmRejected"),
+        (400, "bad", "LlmRejected"),
+        (400, "RateLimitError", "LlmRateLimited"),
+        (429, "", "LlmRateLimited"),
+        (500, "", "LlmUnavailable"),
+        (503, "", "LlmUnavailable"),
+    ],
 )
 async def test_the_ica_client_marks_refused_requests_not_retryable(status, body, error):
     import httpx
@@ -159,7 +173,7 @@ async def test_the_ica_client_logs_each_call_without_its_key(caplog):
     assert "model=claude-sonnet-5-5" in call and "format=json_object" in call
     assert "finish_reason=length" in call and "tokens(prompt/completion/total)=11/22/33" in call
 
-    with pytest.raises(Exception):
+    with pytest.raises(LlmRejected):
         await client.chat_model("claude-sonnet-5-5", "boom")
     (refused,) = [r.getMessage() for r in caplog.records if "-> 400" in r.getMessage()]
     assert len(refused) < 700  # the body is cut to 500 characters

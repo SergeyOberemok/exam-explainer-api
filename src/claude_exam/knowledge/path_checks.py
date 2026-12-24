@@ -74,7 +74,10 @@ def act_needs(relations: dict | None, groups: Mapping[str, Sequence[str]]) -> se
     order = walking_order(relations)
     act = {h: key for key, hubs in groups.items() for h in hubs}
     return {
-        (act[u], act[v]) for u in act if u in order for v in nx.descendants(order, u)
+        (act[u], act[v])
+        for u in act
+        if u in order
+        for v in nx.descendants(order, u)
         if v in act and act[u] != act[v]
     }
 
@@ -100,13 +103,22 @@ def route_findings(route: Route, relations: dict | None) -> list[Finding]:
             continue
         source, target = e.get("source"), e.get("target")
         if source in at and target in at and at[source] > at[target]:
-            out.append(Finding("warn", "LEADS_TO_SKIPPED",
-                               f"{route.chapter}: {source} leads to {target}, which comes before it"))
+            out.append(
+                Finding(
+                    "warn",
+                    "LEADS_TO_SKIPPED",
+                    f"{route.chapter}: {source} leads to {target}, which comes before it",
+                )
+            )
     here = needs.subgraph(at)
     out += [
-        Finding("warn", "NEEDS_THROUGH_ABSENT",
-                f"{route.chapter}: {v} comes before {u}, which it needs through a hub not in the chapter")
-        for u, v in _needs_against(needs, at) if v not in (nx.descendants(here, u) if u in here else ())
+        Finding(
+            "warn",
+            "NEEDS_THROUGH_ABSENT",
+            f"{route.chapter}: {v} comes before {u}, which it needs through a hub not in the chapter",
+        )
+        for u, v in _needs_against(needs, at)
+        if v not in (nx.descendants(here, u) if u in here else ())
     ]
     return out
 
@@ -156,8 +168,12 @@ def campaign_findings(campaign: dict, texts: Mapping[str, str], relations: dict 
     for u, v in _needs_against(walking_order(relations), placed):
         add("warn", "ACTS_AGAINST_REQUIRES", f"{v} is played before {u}, which it needs")
     back = Counter(
-        e["type"] for e in edges
-        if e["type"] in BACKWARDS and e["source"] in at and e["target"] in at and at[e["source"]] > at[e["target"]]
+        e["type"]
+        for e in edges
+        if e["type"] in BACKWARDS
+        and e["source"] in at
+        and e["target"] in at
+        and at[e["source"]] > at[e["target"]]
     )
     if back:
         add("warn", "DOORS_BACKWARDS", ", ".join(f"{n} {kind}" for kind, n in sorted(back.items())))

@@ -1,6 +1,6 @@
 """Load the hand-written story records of `data/story_seed.json` into `question_story`.
 
-Each seed item names a question by `hash` (`scenario_catalog.text_hash`, so it survives
+Each seed item names a question by `hash` (`scenarios.text_hash`, so it survives
 a new import under new ids) and gives its stage and story lines; the order of the items
 inside a chapter's stage is the play order. Items are checked with the same parser as
 the model's replies. Only questions without a story record are written (after
@@ -20,20 +20,14 @@ import json
 import sys
 from pathlib import Path
 
-from pymongo import AsyncMongoClient
-
-from claude_exam.api.config import database_url
-from claude_exam.api.errors import ApiError
-from claude_exam.api.game.domain import answers_of
-from claude_exam.api.pipeline.decompose import read_decomposition
-from claude_exam.api.pipeline.leaks import answer_only, leak
+from claude_exam.api.catalogs.scenarios import scenario_of, text_hash
+from claude_exam.api.content.leaks import answer_only, leak
+from claude_exam.api.content.stored import read_decomposition
+from claude_exam.api.core.errors import ApiError
+from claude_exam.api.pipeline.steps.story_record import parse_seed, record_fields
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.pipeline.story import (
-    SEED_LINE_WORDS,
-    parse_story,
-    record_fields,
-)
-from claude_exam.api.scenario_catalog import scenario_of, text_hash
+from claude_exam.api.questions.domain import answers_of
+from claude_exam.cli.session import open_database
 
 SEED = Path(__file__).resolve().parents[1] / "data" / "story_seed.json"
 
@@ -42,7 +36,7 @@ def seed_updates(
     items: list[dict], docs: list[dict], decompositions: dict[str, dict] | None = None
 ) -> tuple[list[tuple[str, dict]], list[str]]:
     """`(question_id, record fields)` for every seed item, and what is wrong with the
-    seed (empty when it can be loaded). A beat is also tested as the beat step tests its
+    seed (empty when it can be loaded). A beat is also tested as the frame step tests its
     own (`leaks.leak`, with the question's decomposition from `decompositions`, by
     question id, when it has a current one)."""
     decompositions = decompositions or {}
@@ -69,7 +63,7 @@ def seed_updates(
             )
             continue
         try:
-            fields = parse_story(item, answers_of(doc), max_words=SEED_LINE_WORDS, with_beat=True)
+            fields = parse_seed(item, answers_of(doc))
         except ApiError as exc:
             problems.append(f"{name}: {exc.detail}")
             continue
@@ -78,8 +72,6 @@ def seed_updates(
         if reason:
             problems.append(f"{name}: the beat {reason}")
             continue
-        # A beat the model wrote earlier leaves its metadata behind otherwise.
-        fields = {**fields, "beat_ica": None, "beat_input_key": None}
         node = (scenario.key, fields["stage"])
         position[node] = position.get(node, 0) + 1
         updates.append((str(doc["_id"]), record_fields(doc, fields, "seed", position[node])))
@@ -88,7 +80,7 @@ def seed_updates(
 
 async def load(stores: Stores, items: list[dict], dry_run: bool, force: bool = False) -> int:
     """Check the seed against the stored questions and, unless `dry_run`, write it
-    (`StoryRepository.upsert`, as the story step writes its records) for the questions
+    (`StoryRepository.upsert`, as the frame step writes its records) for the questions
     that have no story record yet, or for all of them with `force`."""
     docs = [doc async for doc in stores.examination.find({})]
     decompositions = {d["question_id"]: d async for d in stores.decomposition.find()}
@@ -116,14 +108,9 @@ async def load(stores: Stores, items: list[dict], dry_run: bool, force: bool = F
 async def main() -> int:
     argv = sys.argv[1:]
     args = [a for a in argv if not a.startswith("--")]
-    mongo: AsyncMongoClient = AsyncMongoClient(database_url(args[0] if args else None))
-    try:
+    async with open_database(args[0] if args else None) as db:
         items = json.loads(SEED.read_text(encoding="utf-8"))["items"]
-        return await load(
-            Stores.from_db(mongo.get_default_database()), items, "--dry-run" in argv, "--force" in argv
-        )
-    finally:
-        await mongo.close()
+        return await load(Stores.from_db(db), items, "--dry-run" in argv, "--force" in argv)
 
 
 if __name__ == "__main__":

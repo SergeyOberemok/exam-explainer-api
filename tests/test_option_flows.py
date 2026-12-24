@@ -6,6 +6,16 @@ import copy
 import json
 
 import pytest
+
+from claude_exam.api.content.question_view import key_free
+from claude_exam.api.content.schemas import OptionFlows, QuestionDecomposition
+from claude_exam.api.core.errors import ApiError
+from claude_exam.api.game.schemas import GameCard
+from claude_exam.api.pipeline import batch
+from claude_exam.api.pipeline.stages import STAGES, is_current
+from claude_exam.api.pipeline.steps import option_flows
+from claude_exam.api.pipeline.stores import Stores
+from claude_exam.api.pipeline.switches import OPTIONAL_STAGES
 from test_jobs import (
     TAGGABLE,
     FakeMongo,
@@ -20,15 +30,6 @@ from test_jobs import (
     reply,
     run_job,
 )
-
-from claude_exam.api.errors import ApiError
-from claude_exam.api.pipeline import batch, option_flows
-from claude_exam.api.pipeline.hold import OPTIONAL_STAGES
-from claude_exam.api.pipeline.question_view import key_free
-from claude_exam.api.pipeline.stages import STAGES, is_current
-from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas.decomposition import OptionFlows, QuestionDecomposition
-from claude_exam.api.schemas.game import GameCard
 
 pytestmark = pytest.mark.anyio
 
@@ -306,10 +307,12 @@ async def test_a_rejected_reply_is_sent_back_and_repaired():
 async def test_only_a_new_decomposition_clears_the_steps():
     q, mongo, _ = await done()
     client = client_for(mongo, ScriptedIca())
-    record = lambda: mongo.get_default_database()["question_decomposition"].docs[0]
-    for step in ("flow", "resolve", "playout"):
-        assert client.post(f"/examination/{q['_id']}/{step}").status_code == 200
-        assert record()["option_flows"] is not None
+
+    def record():
+        return mongo.get_default_database()["question_decomposition"].docs[0]
+
+    assert client.post(f"/examination/{q['_id']}/flow").status_code == 200
+    assert record()["option_flows"] is not None
     assert client.post(f"/examination/{q['_id']}/decompose").status_code == 200
     assert record()["option_flows"] is None and record()["option_flows_input_key"] is None
 
@@ -340,3 +343,13 @@ async def test_the_backfill_asks_nothing_else_and_composes():
     assert ica.calls == ["option_flows"] and job.failed == 0
     card = GameCard.model_validate(db["game_question"].docs[0]["public"])
     assert card.tools[0].steps.nodes
+
+
+async def test_options_sent_as_a_string_are_decoded():
+    """A model asked to repair its reply tends to encode the list: the content is fine."""
+    sent = option_flows_reply()
+    encoded = reply({"options": json.dumps(sent["options"])})
+    _, mongo, job = await done(option_flows=[encoded])
+    assert job.failed == 0
+    record = mongo.get_default_database()["question_decomposition"].docs[0]
+    assert len(record["option_flows"]["options"]) == 2 and record["option_flows_ica"]["attempts"] == 1

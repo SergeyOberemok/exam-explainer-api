@@ -1,6 +1,6 @@
 """Why a game request failed. Each `code` is part of the API contract with the Unity client."""
 
-from claude_exam.api.errors import ApiError
+from claude_exam.api.core.errors import ApiError
 from claude_exam.api.questions.errors import QuestionNotFound as QuestionNotFound
 
 
@@ -14,6 +14,10 @@ class QuestionNotInRound(ApiError):
 
 class QuestionNotAnswered(ApiError):
     status_code, code, detail = 404, "question_not_answered", "question has not been answered"
+
+
+class FlagNotFound(ApiError):
+    status_code, code, detail = 404, "flag_not_found", "no such mark"
 
 
 class ChapterNotFound(ApiError):

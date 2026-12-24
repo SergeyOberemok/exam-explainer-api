@@ -3,8 +3,8 @@
 Re-run this whenever roadmap.yaml changes:
     uv run python -m claude_exam.roadmap_gen
 """
+
 import shutil
-import sys
 from pathlib import Path
 
 import yaml
@@ -50,15 +50,11 @@ def write_node(node: dict, parent_title: str, parent_dir: Path) -> None:
     if children:
         node_dir = parent_dir / filename
         node_dir.mkdir(parents=True, exist_ok=True)
-        (node_dir / f"{filename}.md").write_text(
-            note_text(title, parent_title, children), encoding="utf-8"
-        )
+        (node_dir / f"{filename}.md").write_text(note_text(title, parent_title, children), encoding="utf-8")
         for child in children:
             write_node(child, title, node_dir)
     else:
-        (parent_dir / f"{filename}.md").write_text(
-            note_text(title, parent_title, None), encoding="utf-8"
-        )
+        (parent_dir / f"{filename}.md").write_text(note_text(title, parent_title, None), encoding="utf-8")
 
 
 def main() -> int:
@@ -68,9 +64,7 @@ def main() -> int:
         shutil.rmtree(ROADMAP_DIR)
     ROADMAP_DIR.mkdir(parents=True)
 
-    (ROADMAP_DIR / f"{ROOT_TITLE}.md").write_text(
-        note_text(ROOT_TITLE, None, nodes), encoding="utf-8"
-    )
+    (ROADMAP_DIR / f"{ROOT_TITLE}.md").write_text(note_text(ROOT_TITLE, None, nodes), encoding="utf-8")
     for node in nodes:
         write_node(node, ROOT_TITLE, ROADMAP_DIR)
 

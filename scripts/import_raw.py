@@ -11,13 +11,13 @@ Usage: python -I scripts/import_raw.py [vault_dir] [--dry-run] [--force] [--only
   section are SKIPPED unless --force is given. With --force, status and the Notes section are kept.
 - Notes with no raw source are left untouched.
 - --only (repeatable, or comma-separated ids) re-renders just those questions' notes; an id
-  without a raw file aborts the run. Re-rendering replaces hand markup in the body (the
-  keyword ==highlights== are written again from raw `game.highlights`), so limit it to the
-  notes whose question changed.
+  without a raw file aborts the run. Re-rendering replaces hand markup in the body, so
+  limit it to the notes whose question changed.
 - Prints PUSH for a note whose file name or tags differ from the title and tags the last
   pushed improvement pass stored (raw `title`, `tags`): the vault is ahead of the database,
   so run push_findings.py. The note keeps its own.
 """
+
 import glob
 import json
 import os
@@ -25,10 +25,9 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I removes it
-from qlib import (  # noqa: E402
-    load_template, norm, parse_flags, parse_old, raw_paths, render_template, resolve_vault,
-    safe_filename, validate,
-)
+from qlib.notes import load_template, parse_old, render_template, validate
+from qlib.text import norm, safe_filename
+from qlib.vault import parse_flags, raw_paths, resolve_vault
 
 
 def read(path):
@@ -43,7 +42,7 @@ def status_of(text):
 
 def notes_section(text):
     m = re.search(r"^#{1,6} Notes\s*$", text, re.M)
-    return text[m.start():].rstrip("\n") if m else ""
+    return text[m.start() :].rstrip("\n") if m else ""
 
 
 def main():
@@ -77,7 +76,11 @@ def main():
         if err:
             problems.append(f"INVALID {d.get('id')}: {err}")
             continue
-        hits = [f for f, t in notes.items() if re.search(rf'^id:\s*"?{re.escape(d["id"])}"?\s*$', t.split("\n---", 1)[0], re.M)]
+        hits = [
+            f
+            for f, t in notes.items()
+            if re.search(rf'^id:\s*"?{re.escape(d["id"])}"?\s*$', t.split("\n---", 1)[0], re.M)
+        ]
         if len(hits) != 1:
             key = norm(d["stem"])[:120]
             hits = [f for f, t in idx.items() if key in t and f not in used]
@@ -97,7 +100,8 @@ def main():
             continue
         new = os.path.join(qdir, safe_filename(d["folder"]), os.path.basename(old))
         if os.path.normcase(os.path.normpath(old)) != os.path.normcase(os.path.normpath(new)) and (
-                os.path.exists(new) or new in targets):
+            os.path.exists(new) or new in targets
+        ):
             problems.append(f"TARGET EXISTS {os.path.relpath(new, vault)}")
             continue
         targets.add(new)
@@ -125,8 +129,14 @@ def main():
             continue
         moved = os.path.normcase(os.path.normpath(old)) != os.path.normcase(os.path.normpath(new))
         moves += moved
-        folders[os.path.basename(os.path.dirname(new))] = folders.get(os.path.basename(os.path.dirname(new)), 0) + 1
-        print(("MOVE " if moved else "KEEP ") + os.path.relpath(old, qdir) + (" -> " + os.path.relpath(new, qdir) if moved else ""))
+        folders[os.path.basename(os.path.dirname(new))] = (
+            folders.get(os.path.basename(os.path.dirname(new)), 0) + 1
+        )
+        print(
+            ("MOVE " if moved else "KEEP ")
+            + os.path.relpath(old, qdir)
+            + (" -> " + os.path.relpath(new, qdir) if moved else "")
+        )
         if dry:
             continue
         os.makedirs(os.path.dirname(new), exist_ok=True)
@@ -136,7 +146,9 @@ def main():
             os.remove(old)
     for title in ahead:
         print(f"PUSH {title} (title or tags differ from the last push: run push_findings.py)")
-    print(f"{'DRY RUN: ' if dry else ''}matched={len(used)} skipped={skipped} moves={moves} folders={folders}")
+    print(
+        f"{'DRY RUN: ' if dry else ''}matched={len(used)} skipped={skipped} moves={moves} folders={folders}"
+    )
 
 
 main()

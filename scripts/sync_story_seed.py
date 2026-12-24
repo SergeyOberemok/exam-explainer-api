@@ -1,12 +1,12 @@
 """Bring `data/story_seed.json` in line with the live story records.
 
 The seed was the first source of the story records of its questions; since then the
-story and beat steps have written them again, so the file drifted from what the game
+pipeline has written them again, so the file drifted from what the game
 plays. This rewrites each item's `stage`, `beat`, `win` and `fail` from the question's
-live `question_story` record (found by `scenario_catalog.text_hash`), and the play order
+live `question_story` record (found by `scenarios.text_hash`), and the play order
 inside a chapter's stage from the records' `order` (ties keep the file's order). An item
 whose question has no record, or whose record has no beat yet, keeps what it has; a record without win / fail lines (the
-story step is switched off since 2026-12-20 and `prune_step_data.py` removed them) keeps
+step that wrote them was removed) keeps
 the file's.
 
 It reads the database and writes only the file, and nothing when any resulting item
@@ -21,11 +21,9 @@ import json
 import sys
 from pathlib import Path
 
-from pymongo import AsyncMongoClient
-
-from claude_exam.api.config import database_url
+from claude_exam.api.catalogs.scenarios import STAGE_KEYS, text_hash
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.scenario_catalog import STAGE_KEYS, text_hash
+from claude_exam.cli.session import open_database
 
 SEED = Path(__file__).resolve().parents[1] / "data" / "story_seed.json"
 LINES = ("stage", "beat", "win", "fail")
@@ -57,7 +55,7 @@ def synced_items(
         elif not record.get("beat"):
             changes.append(f"{item.get('hash')}: the live record has no beat, kept")
         else:
-            # A live record without win / fail lines (the story step is switched off and
+            # A live record without win / fail lines (the story step is gone and
             # its lines pruned since 2026-12-20) leaves the file's hand-written ones.
             lines = [k for k in LINES if record.get(k)]
             changed = [k for k in lines if record.get(k) != item.get(k)]
@@ -127,11 +125,8 @@ async def sync(stores: Stores, path: Path, dry_run: bool) -> int:
 async def main() -> int:
     argv = sys.argv[1:]
     args = [a for a in argv if not a.startswith("--")]
-    mongo: AsyncMongoClient = AsyncMongoClient(database_url(args[0] if args else None))
-    try:
-        return await sync(Stores.from_db(mongo.get_default_database()), SEED, "--dry-run" in argv)
-    finally:
-        await mongo.close()
+    async with open_database(args[0] if args else None) as db:
+        return await sync(Stores.from_db(db), SEED, "--dry-run" in argv)
 
 
 if __name__ == "__main__":

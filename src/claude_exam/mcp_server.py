@@ -54,9 +54,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     try:
         index = VaultIndex(settings.index_path, settings.embed_dims)
-        build_server(
-            settings.vault, index, embedder, allow_writes=args.allow_writes
-        ).run()
+        build_server(settings.vault, index, embedder, allow_writes=args.allow_writes).run()
     finally:
         embedder.close()
     return 0

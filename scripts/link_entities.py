@@ -1,5 +1,5 @@
 """Propose entity links for the cards' cast members and actions, and report what the cards
-draw (the entity catalog, `api/entity_catalog.py`).
+draw (the entity catalog, `api/content/entity_catalog.py`).
 
 Usage: uv run --extra rag python scripts/link_entities.py [VAULT] [--write] [--check]
                                                          [--no-vectors] [--min-score X]
@@ -42,11 +42,18 @@ import os
 import sys
 from pathlib import Path
 
-from claude_exam.api.entity_catalog import catalog_of
-from claude_exam.api.text import normalize
+from claude_exam.api.content.entity_catalog import catalog_of
+from claude_exam.api.core.text import normalize
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import qlib  # noqa: E402
+from qlib.entities import (
+    ENTITIES_REL,
+    ENTITY_LINKS_REL,
+    load_entities,
+    load_entity_links,
+    write_entity_links_file,
+)
+from qlib.vault import raw_paths, resolve_vault
 
 KINDS = (("entity", "cast"), ("action", "actions"))
 
@@ -54,7 +61,7 @@ KINDS = (("entity", "cast"), ("action", "actions"))
 def read_raw(vault: Path) -> dict[str, dict]:
     """{question id: {"cast": [...], "actions": [...]}} of every raw export with a game."""
     out = {}
-    for path in qlib.raw_paths(str(vault)):
+    for path in raw_paths(str(vault)):
         try:
             with open(path, encoding="utf8") as fh:
                 data = json.load(fh)
@@ -114,8 +121,14 @@ def link(vault: Path, raw: dict, catalog: dict, links: dict, proposals: dict) ->
                 if found:
                     result["matched"].append((qid, ref, name, found.key))
                     continue
-                alias = next((cat.match(a, action=is_action) for a in m.get("aliases") or []
-                              if cat.match(a, action=is_action)), None)
+                alias = next(
+                    (
+                        cat.match(a, action=is_action)
+                        for a in m.get("aliases") or []
+                        if cat.match(a, action=is_action)
+                    ),
+                    None,
+                )
                 proposal = (alias.key, 1.0) if alias else proposals.get(f"{qid}#{kind}#{ref}")
                 if proposal and (kinds.get(proposal[0]) == "action") == (kind == "action"):
                     kept.append({"ref": ref, "name": name, "key": proposal[0]})
@@ -168,13 +181,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-vectors", action="store_true")
     parser.add_argument("--min-score", type=float, default=0.0)
     args = parser.parse_args(argv)
-    vault = Path(qlib.resolve_vault(args.vault))
+    vault = Path(resolve_vault(args.vault))
 
-    catalog, errors = qlib.load_entities(str(vault))
+    catalog, errors = load_entities(str(vault))
     if catalog is None:
-        print("\n".join(f"ERROR  {e}" for e in errors) or f"ERROR  no {qlib.ENTITIES_REL}")
+        print("\n".join(f"ERROR  {e}" for e in errors) or f"ERROR  no {ENTITIES_REL}")
         return 1
-    links, errors = qlib.load_entity_links(str(vault), {e["key"] for e in catalog["entities"]})
+    links, errors = load_entity_links(str(vault), {e["key"] for e in catalog["entities"]})
     if errors:
         print("\n".join(f"ERROR  {e}" for e in errors))
         return 1
@@ -188,8 +201,10 @@ def main(argv: list[str] | None = None) -> int:
     for qid, ref, name, key, score in result["propose"]:
         print(f"PROPOSE  {qid} {ref} {name!r} -> {key} ({score:.3f})")
     for qid, ref, name, held in result["stale"]:
-        print(f"STALE    {qid} {ref} link for {held['name']!r} -> {held['key']}"
-              + (f" (now {name!r})" if name else " (no such member now)"))
+        print(
+            f"STALE    {qid} {ref} link for {held['name']!r} -> {held['key']}"
+            + (f" (now {name!r})" if name else " (no such member now)")
+        )
     recurring = collections.Counter((kind, normalize(name)) for _, kind, name in result["unlinked"])
     for (kind, name), n in recurring.most_common(40):
         print(f"UNLINKED {n:4} {kind:6} {name}")
@@ -209,12 +224,14 @@ def main(argv: list[str] | None = None) -> int:
         f"collision={len(drawn['collision'])} clash={len(drawn['clash'])} split={len(drawn['split'])}"
     )
     if args.write:
-        path = vault / qlib.ENTITY_LINKS_REL
+        path = vault / ENTITY_LINKS_REL
         if result["links"] != links:
-            qlib.write_entity_links_file(str(path), result["links"], {"updated": datetime.date.today().isoformat()})
-            print(f"WROTE    {qlib.ENTITY_LINKS_REL} ({sum(map(len, result['links'].values()))} links)")
+            write_entity_links_file(
+                str(path), result["links"], {"updated": datetime.date.today().isoformat()}
+            )
+            print(f"WROTE    {ENTITY_LINKS_REL} ({sum(map(len, result['links'].values()))} links)")
         else:
-            print(f"UNCHANGED {qlib.ENTITY_LINKS_REL}")
+            print(f"UNCHANGED {ENTITY_LINKS_REL}")
     if args.check and (drawn["collision"] or result["stale"]):
         return 1
     return 0

@@ -5,15 +5,12 @@ description: Use when the user wants to add practice-exam questions to the game'
 
 # Ingest practice-exam questions
 
-One upload does everything for a new question: learning objectives, its place in the
-game's story, its decomposition and what is built on it (visual entities, background
-facts, an analogy, the briefing), the story line shown before it (the beat, written
-without the key), the flow shown before answering and each answer's steps, the
-resolution shown after (with a story consequence and an impact per answer), the
-strategies played out (what the player lives through when trying each answer), the
-keyword highlights, and last the game document the game serves (`compose`: the
-question as briefing, ask, tools, map and outcomes, put together in code, every icon
-drawn from the entity catalog). Your job is
+One upload does everything for a new question: learning objectives, its decomposition and
+what is built on it (visual entities, background facts, an analogy, the briefing), the
+frame (its place in the game's story and the line shown before it, written without the
+key), the flow shown before answering and each answer's steps, and last the game document
+the game serves (`compose`: the question as briefing, ask, tools, map and outcomes, put
+together in code, every icon drawn from the entity catalog). Your job is
 to run it, read the report, and fix what the report names. Do not hand-write
 records for questions: if the pipeline cannot do something, the fix is a catalog or a
 prompt, so the next upload needs no hand work either.
@@ -34,6 +31,10 @@ curl -s http://127.0.0.1:8000/ica/health
 unknown `ICA_API_KEY`: the user renews it in `.env` and restarts the API; a new key may
 take a few minutes to become active), `rate_limited`, `timeout` / `unreachable`. Every
 step of a job fails while the key is rejected, so do not start one.
+
+With `LLM_PROVIDER=claude` (the stand-in while ICA is down) that route answers 503
+`provider_not_ica`; run `uv run python scripts/claude_health.py` instead. It names a missing
+login or a reached usage limit and when that resets. Backfill in small batches (`limit`).
 
 ## 1. Dry run
 
@@ -62,10 +63,9 @@ Nothing is stored. Read the result before going on:
 
 After the import (the script reads stored questions): `uv run python scripts/propose_scenarios.py`
 prints each unclaimed paragraph, its question count, sample questions and a
-`ScenarioDef(...)` skeleton. Add a chapter to `src/claude_exam/api/scenario_catalog.py`:
+`ScenarioDef(...)` skeleton. Add a chapter to `src/claude_exam/api/catalogs/scenarios.py`:
 a team of the same company wanting that system, an intro in the company's words, an
-empty `cast` (chapters get people only once characters are designed; a cast puts names
-into the story, beat and resolution prompts and outdates that chapter's records), and a
+empty `cast` (chapters get people only once characters are designed), and a
 `marker` (lower-case words of the paragraph found in no
 other). Show the user the new chapter; it is theirs to approve. Other chapters are not
 redone.
@@ -74,7 +74,7 @@ redone.
 
 `uv run python scripts/propose_objectives.py "<section>"` asks the model for objectives
 from the section's questions and prints `ObjectiveDef(...)` lines. Add the ones that
-hold up to `src/claude_exam/api/objective_catalog.py` and show the user. Changing the
+hold up to `src/claude_exam/api/catalogs/objectives.py` and show the user. Changing the
 catalog makes the next backfill tag every question again (one call per question).
 
 ## 4. Import
@@ -134,16 +134,6 @@ to one upload; `?limit=N` to a few questions for a trial. Questions held for man
 processing are skipped unless `?include_manual=true` (which also releases each one
 whose required steps the job completes).
 
-To add only the play-outs of the strategies to questions that are already resolved,
-without redoing anything upstream:
-
-```
-curl -s -X POST "http://127.0.0.1:8000/examination/playout/backfill?limit=5"
-```
-
-Read a few on `/evaluate/ui/` ("Strategies"), then run it without `limit`. It composes
-the game documents itself.
-
 ## 6. Report
 
 ```
@@ -154,23 +144,19 @@ Exit status 0 means done. Otherwise it names what is left:
 
 - **game steps to run**: step 5.
 - **not composed for the game, missing ...**: what keeps questions out of the game.
-  Usually the steps step 5 runs. "resolution with a consequence per answer" is a
-  resolution written before the resolve step wrote consequences; step 5 writes it again.
+  Usually the steps step 5 runs.
 - **section without objectives / scenario no chapter claims**: steps 3 and 2.
-- **wrong strategies that may point at the correct answer** (for reading; does not fail
-  `--check`): redo one with `POST /examination/<id>/playout`, or tighten the prompt in
-  `playout.py`.
 - **pre-answer flows that may point at the correct answer**: the flow shown before
   answering shares clearly more words with the correct answer than with the others.
   Look at one with `uv run python scripts/run_pipeline.py <id> --stages flow --dry-run --mermaid`;
-  redo it with `POST /examination/<id>/flow` (then `/resolve`), or, when it repeats,
+  redo it with `POST /examination/<id>/flow`, or, when it repeats,
   tighten the flow prompt in `flow.py` (the next backfill redoes the flows).
 
 To look at or redo one question step by step, use
 `uv run python scripts/run_pipeline.py <id> --show --mermaid` (add `--dry-run` to write
 nothing, `--stages a,b` for some steps, `--force` to redo current ones). `--show` ends
 with the game card the compose step makes (briefing, ask, tools with what they are made
-of, outcomes); `--dry-run --stages resolve,compose --show` tries a resolve prompt change
+of, outcomes); `--dry-run --stages briefing,compose --show` tries a briefing change
 on the card without writing anything.
 
 Then `uv run python scripts/story_coverage.py` and `uv run python scripts/objective_coverage.py`

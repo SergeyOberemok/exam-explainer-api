@@ -5,21 +5,15 @@ player's reset brings them back. Four served copies of the composed four-answer 
 
 import pytest
 from bson import ObjectId
-from fakes import FakeCollection, FakeRounds, FakeStore
 from fastapi.testclient import TestClient
-from test_game_v2 import _bank, clones
+
+from claude_exam.api.core import collections
+from claude_exam.api.main import app
+from fakes import DB, FakeCollection, FakeRounds, FakeStore
+from test_contract import MULTI
 from test_game_multi import QID as MULTI_QID
 from test_game_multi import multi_card
-from test_contract import MULTI
-
-from claude_exam.api.dependencies import (
-    get_async_collection,
-    get_async_game_question_collection,
-    get_async_learned_collection,
-    get_async_learned_resets_collection,
-    get_async_rounds_collection,
-)
-from claude_exam.api.main import app
+from test_game_v2 import _bank, clones
 
 PLAYER = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
 OTHER = "ffffffffffffffffffffffffffffffff"
@@ -38,12 +32,12 @@ def game(learned):
     cards = clones(db, 4)
     exam = [{"_id": ObjectId(c["question_id"])} for c in cards]
     rounds = FakeRounds()
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(cards)
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection(exam)
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
-    app.dependency_overrides[get_async_learned_collection] = lambda: learned
+    DB[collections.GAME_QUESTION] = FakeCollection(cards)
+    DB[collections.EXAMINATION] = FakeCollection(exam)
+    DB[collections.ROUNDS] = rounds
+    DB[collections.LEARNED] = learned
     resets = FakeStore()
-    app.dependency_overrides[get_async_learned_resets_collection] = lambda: resets
+    DB[collections.LEARNED_RESETS] = resets
     return [c["question_id"] for c in cards], TestClient(app)
 
 
@@ -110,9 +104,7 @@ def test_a_new_only_round_with_nothing_left_is_no_questions(game):
     round_id = start(client, player_id=PLAYER)["round_id"]
     for qid in ids:
         answer(client, round_id, qid, RIGHT)
-    response = client.post(
-        "/v2/game/rounds", json={"count": 5, "player_id": PLAYER, "new_only": True}
-    )
+    response = client.post("/v2/game/rounds", json={"count": 5, "player_id": PLAYER, "new_only": True})
     assert (response.status_code, response.json()["code"]) == (404, "no_questions")
 
 
@@ -156,9 +148,7 @@ def test_search_lists_the_learned_hits(game):
     ids, client = game
     round_id = start(client, player_id=PLAYER)["round_id"]
     answer(client, round_id, ids[0], RIGHT)
-    found = client.post(
-        "/v2/search/game-questions", json={"q": "which mode", "player_id": PLAYER}
-    ).json()
+    found = client.post("/v2/search/game-questions", json={"q": "which mode", "player_id": PLAYER}).json()
     assert found["learned_ids"] == [ids[0]]
     anonymous = client.post("/v2/search/game-questions", json={"q": "which mode"}).json()
     assert anonymous["learned_ids"] == []
@@ -166,7 +156,7 @@ def test_search_lists_the_learned_hits(game):
 
 def cards():
     """The game documents the client reads (the same dicts on every call)."""
-    return app.dependency_overrides[get_async_game_question_collection]().docs
+    return DB[collections.GAME_QUESTION].docs
 
 
 def test_a_mark_counts_only_for_the_text_it_was_learned_on(game, learned):
@@ -219,12 +209,10 @@ def test_a_bad_player_id_is_refused(game):
 
 def test_a_multi_select_question_is_learned_once_scored_right(learned):
     rounds = FakeRounds()
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(
-        [multi_card()]
-    )
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection([MULTI])
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
-    app.dependency_overrides[get_async_learned_collection] = lambda: learned
+    DB[collections.GAME_QUESTION] = FakeCollection([multi_card()])
+    DB[collections.EXAMINATION] = FakeCollection([MULTI])
+    DB[collections.ROUNDS] = rounds
+    DB[collections.LEARNED] = learned
     client = TestClient(app)
     body = {"count": 1, "assessment_type": "multi-select", "player_id": PLAYER}
     round_id = client.post("/v2/game/rounds", json=body).json()["round_id"]
@@ -318,7 +306,10 @@ def test_a_device_save_is_listed_under_its_player_newest_first(game):
     save(client, first, '{"roundId":"a2"}')
 
     items = saved(client)
-    assert [(i["round_id"], i["progress"]) for i in items] == [(first, '{"roundId":"a2"}'), (second, '{"roundId":"b"}')]
+    assert [(i["round_id"], i["progress"]) for i in items] == [
+        (first, '{"roundId":"a2"}'),
+        (second, '{"roundId":"b"}'),
+    ]
     assert unsaved not in {i["round_id"] for i in items}
     assert [i["round_id"] for i in saved(client, OTHER)] == [other]
     assert len(saved(client, limit=1)) == 1

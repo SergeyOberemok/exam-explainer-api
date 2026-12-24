@@ -13,7 +13,7 @@ The scripts live in the API repository (`../exam-explainer-api/scripts/`, see it
 | Layer | What | Who writes it |
 | --- | --- | --- |
 | `raw/*.json` | One file per question, exported from MongoDB (question, key, feedback, objectives, misconceptions, story, game play-through, and `explainer`: the question in simple words, where written, shown in the note's folded "In simple words" block). `raw/_catalog.json`: company, stages, chapters, objectives. | `export_raw.py` only. **Never edit.** |
-| `Questions/<Category>/<Title>.md` | One note per question, rendered from `Templates/Question_Template.md`. | `new_from_raw.py` creates; `import_raw.py` re-renders. By hand: only `rating`, `status`, `tags`, the file name, and a trailing `##### Notes` section. The `==highlight==` marks are the question's keywords (`raw` `game.highlights`, picked by the pipeline): `apply_highlights.py` and every re-render write them; never by hand. |
+| `Questions/<Category>/<Title>.md` | One note per question, rendered from `Templates/Question_Template.md`. | `new_from_raw.py` creates; `import_raw.py` re-renders. By hand: only `rating`, `status`, `tags`, the file name, and a trailing `##### Notes` section. |
 | `Wiki/Story`, `Wiki/Chapters`, `Wiki/Objectives`, `Wiki/Problems`, `Wiki/Misconceptions.md`, `index.md` | Entity, problem-hub and overview pages. | `build_wiki.py` writes **only between** `<!-- generated:start … -->` and `<!-- generated:end -->`. Claude writes the `## Synthesis` section below the generated part. |
 | `Wiki/problems.json` | The problem hubs: each recurring problem's stable `key` (given by the first push), title, one-line summary, its questions (by `id`) and related `see` pages. `build_wiki.py` renders one `Wiki/Problems/<Title>.md` per problem. A hub links **only its questions** (chapters, objectives and related pages are plain text, also in its Synthesis), so in the graph view the questions cluster around it. | Claude, with the `problem-linker` skill (API repo). |
 | `Wiki/capability_map.json` | The capability map: domains (key, title, summary), their capabilities, the problem hubs placed under each (by `key`; a new hub by title until its first push), and how the domains depend on each other. Every hub sits under exactly one capability. `build_wiki.py` draws the diagrams of `Wiki/Synthesis/Claude capability map.md` from it (only between its generated markers), in the crate colours of the last push; the game reads it after the push. | Claude, when hubs change (API repo `problem-linker`). |
@@ -67,7 +67,6 @@ in the database, followed by a new export.
    uv run python scripts/export_raw.py
    python -I scripts/new_from_raw.py --dry-run
    python -I scripts/new_from_raw.py
-   python -I scripts/apply_highlights.py
    python -I scripts/build_wiki.py
    ```
 2. Read each new note (the `CREATE` lines). Titles are cut from the stem and are often

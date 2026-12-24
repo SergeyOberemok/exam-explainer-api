@@ -3,20 +3,14 @@
 reviewed relations between them and the passages to other chapters."""
 
 from bson import ObjectId
-from fakes import FakeCollection, FakeRounds
 from fastapi.testclient import TestClient
-from test_contract import MULTI
-from test_game_multi import multi_card
 
-from claude_exam.api.dependencies import (
-    get_async_collection,
-    get_async_game_question_collection,
-    get_async_knowledge_relations_collection,
-    get_async_problems_collection,
-    get_async_rounds_collection,
-)
+from claude_exam.api.core import collections
 from claude_exam.api.main import app
 from claude_exam.knowledge.routes import chapter_routes, walk_order
+from fakes import DB, FakeCollection, FakeRounds
+from test_contract import MULTI
+from test_game_multi import multi_card
 
 STAGES = ["design", "build", "team", "incident", "scale"]
 
@@ -58,8 +52,12 @@ def test_walk_order_puts_a_contrast_partner_right_after_its_station():
 
 def test_stations_links_and_passages_of_a_chapter():
     places = {
-        "q1": ("ch", "build"), "q2": ("ch", "build"), "q3": ("ch", "design"),
-        "q4": ("other", "scale"), "q5": ("ch", "scale"), "q6": ("", ""),
+        "q1": ("ch", "build"),
+        "q2": ("ch", "build"),
+        "q3": ("ch", "design"),
+        "q4": ("other", "scale"),
+        "q5": ("ch", "scale"),
+        "q6": ("", ""),
     }
     objectives = {"q1": ["late"], "q2": ["late"], "q3": ["early"], "q4": ["late"], "q5": ["x"]}
     problems = [("hub-late", ["q1", "q2", "q4", "q6"]), ("hub-early", ["q3"]), ("empty", ["gone"])]
@@ -81,8 +79,13 @@ def test_stations_links_and_passages_of_a_chapter():
     ]
     # Only the reviewed relation whose two ends are stations.
     assert ch.links == [
-        {"source": "hub-late", "target": "hub-early", "type": "CONTRASTS_WITH", "why": "different fixes",
-         "status": "reviewed"}
+        {
+            "source": "hub-late",
+            "target": "hub-early",
+            "type": "CONTRASTS_WITH",
+            "why": "different fixes",
+            "status": "reviewed",
+        }
     ]
     # With the proposals (the vault's preview), the proposed relation is a link too.
     preview = chapter_routes(places, objectives, problems, relations, STAGES, reviewed_only=False)["ch"]
@@ -108,14 +111,12 @@ def test_a_hub_prerequisite_overrides_the_tiers():
 
 
 def _client(cards, problems, relations):
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(cards)
-    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection(problems)
-    app.dependency_overrides[get_async_knowledge_relations_collection] = lambda: FakeCollection(
-        [relations]
-    )
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection([MULTI])
+    DB[collections.GAME_QUESTION] = FakeCollection(cards)
+    DB[collections.PROBLEMS] = FakeCollection(problems)
+    DB[collections.KNOWLEDGE_RELATIONS] = FakeCollection([relations])
+    DB[collections.EXAMINATION] = FakeCollection([MULTI])
     rounds = FakeRounds()
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
+    DB[collections.ROUNDS] = rounds
     return TestClient(app)
 
 
@@ -124,17 +125,26 @@ def test_the_route_of_a_chapter_over_the_served_questions():
     chapter = base["scenario"]
     cards = []
     for n, (stage, main) in enumerate([("build", "agents-loop-control"), ("design", "agents-orchestration")]):
-        cards.append({
-            **base,
-            "_id": ObjectId(),
-            "question_id": f"q{n}",
-            "public": {**base["public"], "id": f"q{n}"},
-            "stage": stage,
-            "objectives": [main],
-        })
+        cards.append(
+            {
+                **base,
+                "_id": ObjectId(),
+                "question_id": f"q{n}",
+                "public": {**base["public"], "id": f"q{n}"},
+                "stage": stage,
+                "objectives": [main],
+            }
+        )
     problems = [
-        {"key": "loops", "title": "Loops stop early", "order": 0, "question_ids": ["q0"],
-         "summary": "names the fix", "synthesis": "names the fix", "see": ["a principle"]},
+        {
+            "key": "loops",
+            "title": "Loops stop early",
+            "order": 0,
+            "question_ids": ["q0"],
+            "summary": "names the fix",
+            "synthesis": "names the fix",
+            "see": ["a principle"],
+        },
         {"key": "teams", "title": "Agents talk past each other", "order": 1, "question_ids": ["q1"]},
     ]
     relations = {
@@ -146,8 +156,13 @@ def test_the_route_of_a_chapter_over_the_served_questions():
     body = client.get(f"/v2/game/routes/{chapter}", params={"assessment_type": "any"}).json()
     assert [s["key"] for s in body["stations"]] == ["loops", "teams"]
     assert body["stations"][0] == {
-        "key": "loops", "title": "Loops stop early", "order": 0, "colour": -1, "count": 1,
-        "tier": 1, "stage": "build",
+        "key": "loops",
+        "title": "Loops stop early",
+        "order": 0,
+        "colour": -1,
+        "count": 1,
+        "tier": 1,
+        "stage": "build",
     }
     assert body["links"] == [
         {"source": "loops", "target": "teams", "type": "LEADS_TO", "why": "once loops stop, split the team"}
@@ -170,25 +185,29 @@ def test_the_walk_does_not_depend_on_the_answer_limit():
     base = multi_card()
     chapter = base["scenario"]
     cards = []
-    for n, (stage, count) in enumerate(
-        [("incident", 4), ("design", 5), ("design", 5), ("build", 4)]
-    ):
-        cards.append({
-            **base,
-            "_id": ObjectId(),
-            "question_id": f"q{n}",
-            "public": {**base["public"], "id": f"q{n}"},
-            "stage": stage,
-            "count": count,
-            "objectives": ["agents-loop-control"],
-        })
+    for n, (stage, count) in enumerate([("incident", 4), ("design", 5), ("design", 5), ("build", 4)]):
+        cards.append(
+            {
+                **base,
+                "_id": ObjectId(),
+                "question_id": f"q{n}",
+                "public": {**base["public"], "id": f"q{n}"},
+                "stage": stage,
+                "count": count,
+                "objectives": ["agents-loop-control"],
+            }
+        )
     problems = [
         {"key": "first", "title": "First", "order": 0, "question_ids": ["q0", "q1", "q2"]},
         {"key": "second", "title": "Second", "order": 1, "question_ids": ["q3"]},
     ]
     client = _client(cards, problems, {"key": "claude", "objectives": [], "hubs": []})
-    wide = client.get(f"/v2/game/routes/{chapter}", params={"assessment_type": "any", "max_answers": 6}).json()
-    narrow = client.get(f"/v2/game/routes/{chapter}", params={"assessment_type": "any", "max_answers": 4}).json()
+    wide = client.get(
+        f"/v2/game/routes/{chapter}", params={"assessment_type": "any", "max_answers": 6}
+    ).json()
+    narrow = client.get(
+        f"/v2/game/routes/{chapter}", params={"assessment_type": "any", "max_answers": 4}
+    ).json()
     assert [s["key"] for s in wide["stations"]] == ["first", "second"]
     assert [s["key"] for s in narrow["stations"]] == ["first", "second"]
     assert [s["count"] for s in narrow["stations"]] == [1, 1]
@@ -202,14 +221,16 @@ def test_a_route_round_walks_the_chapter_problem_by_problem():
     chapter = base["scenario"]
     cards = []
     for qid, stage in [("q0", "incident"), ("q1", "design"), ("q2", "build"), ("q3", "design")]:
-        cards.append({
-            **base,
-            "_id": ObjectId(),
-            "question_id": qid,
-            "public": {**base["public"], "id": qid},
-            "stage": stage,
-            "objectives": ["agents-loop-control"],
-        })
+        cards.append(
+            {
+                **base,
+                "_id": ObjectId(),
+                "question_id": qid,
+                "public": {**base["public"], "id": qid},
+                "stage": stage,
+                "objectives": ["agents-loop-control"],
+            }
+        )
     problems = [
         {"key": "fix", "title": "Fix", "order": 0, "question_ids": ["q0"]},
         {"key": "plan", "title": "Plan", "order": 1, "question_ids": ["q3", "q1"]},
@@ -233,22 +254,29 @@ def test_a_route_round_of_problems_walks_the_chapters_in_play_order():
     """An ordered round of problems (the capability map's pick) without a chapter: the
     chapters in play order, inside each the route over the picked problems only, and each
     card's chapter and station in `walk` (round, batches and read-back)."""
-    from claude_exam.api.scenario_catalog import SCENARIOS
+    from claude_exam.api.catalogs.scenarios import SCENARIOS
 
     first_chapter, second_chapter = SCENARIOS[0].key, SCENARIOS[1].key
     base = multi_card()
     cards = []
-    for qid, chapter in [("q0", second_chapter), ("q1", first_chapter), ("q2", first_chapter),
-                         ("q3", second_chapter), ("q4", first_chapter)]:
-        cards.append({
-            **base,
-            "_id": ObjectId(),
-            "question_id": qid,
-            "public": {**base["public"], "id": qid},
-            "scenario": chapter,
-            "stage": "design",
-            "objectives": ["agents-loop-control"],
-        })
+    for qid, chapter in [
+        ("q0", second_chapter),
+        ("q1", first_chapter),
+        ("q2", first_chapter),
+        ("q3", second_chapter),
+        ("q4", first_chapter),
+    ]:
+        cards.append(
+            {
+                **base,
+                "_id": ObjectId(),
+                "question_id": qid,
+                "public": {**base["public"], "id": qid},
+                "scenario": chapter,
+                "stage": "design",
+                "objectives": ["agents-loop-control"],
+            }
+        )
     problems = [
         {"key": "fix", "title": "Fix", "order": 0, "question_ids": ["q0", "q2"]},
         {"key": "plan", "title": "Plan", "order": 1, "question_ids": ["q3", "q1"]},
@@ -256,14 +284,20 @@ def test_a_route_round_of_problems_walks_the_chapters_in_play_order():
     ]
     relations = {"key": "claude", "objectives": [], "hubs": [edge("fix", "plan", why="plan before fixing")]}
     client = _client(cards, problems, relations)
-    body = {"count": 3, "assessment_type": "any", "problems": ["fix", "plan"], "ordered": True,
-            "walk": "route"}
+    body = {
+        "count": 3,
+        "assessment_type": "any",
+        "problems": ["fix", "plan"],
+        "ordered": True,
+        "walk": "route",
+    }
     started = client.post("/v2/game/rounds", json=body)
     assert started.status_code == 201, started.text
     # First chapter: plan (needed by fix) then fix; then the second chapter's plan.
     assert [i["id"] for i in started.json()["items"]] == ["q1", "q2", "q3"]
-    assert [(w["question_id"], w["chapter"], w["station"], w["station_title"])
-            for w in started.json()["walk"]] == [
+    assert [
+        (w["question_id"], w["chapter"], w["station"], w["station_title"]) for w in started.json()["walk"]
+    ] == [
         ("q1", first_chapter, "plan", "Plan"),
         ("q2", first_chapter, "fix", "Fix"),
         ("q3", second_chapter, "plan", "Plan"),
@@ -282,7 +316,7 @@ def test_a_route_round_of_problems_walks_the_chapters_in_play_order():
 def test_a_route_walks_secrets_come_along_the_whole_board_not_its_first_batch():
     """A 24-crate story board served 6 at a time: its two secrets are one in each half
     of the walk, so one is in a batch not served yet (read back once it is)."""
-    from claude_exam.api.scenario_catalog import SCENARIOS
+    from claude_exam.api.catalogs.scenarios import SCENARIOS
 
     base = multi_card()
     cards = [
@@ -300,8 +334,14 @@ def test_a_route_walks_secrets_come_along_the_whole_board_not_its_first_batch():
     ]
     problems = [{"key": "fix", "title": "Fix", "order": 0, "question_ids": [c["question_id"] for c in cards]}]
     client = _client(cards, problems, {"key": "claude", "objectives": [], "hubs": []})
-    body = {"count": 6, "assessment_type": "any", "problems": ["fix"], "ordered": True, "walk": "route",
-            "board_size": 24}
+    body = {
+        "count": 6,
+        "assessment_type": "any",
+        "problems": ["fix"],
+        "ordered": True,
+        "walk": "route",
+        "board_size": 24,
+    }
     started = client.post("/v2/game/rounds", json=body).json()
     walk = [i["id"] for i in started["items"]]
     round_id = started["round_id"]

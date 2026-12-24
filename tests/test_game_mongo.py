@@ -1,4 +1,4 @@
-"""The `/v2/game` rounds (`CardService` over composed `game_question` documents) against a
+"""The `/v2/game` rounds (`RoundService` over composed `game_question` documents) against a
 real MongoDB, to prove the conditional writes (and the operator semantics `tests/fakes.py`
 imitates).
 
@@ -8,6 +8,7 @@ randomly named database and drops it afterwards; nothing else on the server is t
     TEST_MONGO_URL=mongodb://127.0.0.1:27017 uv run --with pytest pytest tests/test_game_mongo.py
 """
 
+import asyncio
 import os
 import secrets
 
@@ -15,11 +16,18 @@ import pytest
 from bson import ObjectId
 from pymongo import AsyncMongoClient
 
-from claude_exam.api import collections
-from claude_exam.api.game import card_service, errors, repository
+from claude_exam.api.core import collections
+from claude_exam.api.game import errors, repository
+from claude_exam.api.game import rounds as rounds_module
+from claude_exam.api.game.answers import AnswerService
+from claude_exam.api.game.browse import BrowseService
 from claude_exam.api.game.card_repository import CardRepository
-from claude_exam.api.game.card_service import CardService
+from claude_exam.api.game.cards import GameData
+from claude_exam.api.game.flag_repository import FlagRepository
 from claude_exam.api.game.repository import RoundRepository
+from claude_exam.api.game.rounds import RoundService
+from claude_exam.api.game.schemas import GameRoundRequest
+from claude_exam.api.indexes import ensure_indexes
 from claude_exam.api.questions.repository import QuestionRepository
 
 MONGO_URL = os.environ.get("TEST_MONGO_URL")
@@ -58,18 +66,40 @@ def card(question_id: str, **kw):
         "objectives": ["o1"],
         "difficulty": 1,
         "count": 4,
-        "public": {"id": question_id, "section": "S", "assessment_type": "t", "question": "q", "ask": {"text": "q?"}},
+        "public": {
+            "id": question_id,
+            "section": "S",
+            "assessment_type": "t",
+            "question": "q",
+            "ask": {"text": "q?"},
+        },
         "key": {
             "correct": 1,
             "review": {"explanation": "e", "feedbacks": ["a", "b", "c", "d"]},
             "outcomes": [
-                {"index": i, "verdict": "correct" if i == 1 else "incorrect",
-                 "impact": "success" if i == 1 else "failure", "consequence": f"c{i}"}
+                {
+                    "index": i,
+                    "verdict": "correct" if i == 1 else "incorrect",
+                    "impact": "success" if i == 1 else "failure",
+                    "consequence": f"c{i}",
+                }
                 for i in range(4)
             ],
         },
         **kw,
     }
+
+
+class Game(AnswerService):
+    """The game's services over the same repositories, as one object."""
+
+    def __init__(self, *repositories):
+        data = GameData(*repositories)
+        super().__init__(data)
+        playing, browsing = RoundService(data), BrowseService(data)
+        self.create, self.next_batch = playing.create, playing.next_batch
+        self.add_question, self.round_state = playing.add_question, playing.round_state
+        self.list_questions, self.sections = browsing.list_questions, browsing.sections
 
 
 async def make_service(db, count):
@@ -78,7 +108,7 @@ async def make_service(db, count):
     if ids:
         await db["game_question"].insert_many([card(i) for i in ids])
         await db["examination"].insert_many([{"_id": ObjectId(i)} for i in ids])
-    svc = CardService(
+    svc = Game(
         CardRepository(db["game_question"]),
         RoundRepository(db["game_rounds"]),
         QuestionRepository(db["examination"]),
@@ -88,7 +118,7 @@ async def make_service(db, count):
 
 async def test_answer_once_eliminated_blocked_and_recorded(db):
     svc, ids = await make_service(db, 1)
-    game_round = await svc.create_round(10, "", "")
+    game_round = await svc.create(GameRoundRequest(count=10))
     rid, qid = ObjectId(game_round.round_id), ids[0]
 
     fifty = await svc.fifty_fifty(rid, qid)
@@ -104,6 +134,21 @@ async def test_answer_once_eliminated_blocked_and_recorded(db):
     assert await svc.recorded_answer(rid, qid) == result
 
 
+@pytest.mark.parametrize("guide", [True, False])
+async def test_an_answer_knows_whether_its_round_is_guided(db, guide):
+    """The payoff of an analogy a guided round did not show stays out of its results: every
+    read and write behind a result has to fetch the round's `guide`."""
+    svc, ids = await make_service(db, 1)
+    told = {"key.analogy": "PAYOFF", "key.explainer": {"cause": "C", "fact": "F", "plain": True}}
+    await db["game_question"].update_one({"question_id": ids[0]}, {"$set": told})
+    rid = ObjectId((await svc.create(GameRoundRequest(count=1, guide=guide))).round_id)
+
+    result = await svc.answer(rid, ids[0], 1)
+    assert result.explainer.plain and result.analogy == ("" if guide else "PAYOFF")
+    assert await svc.recorded_answer(rid, ids[0]) == result
+    assert (await svc.round_state(rid)).answers[0].analogy == result.analogy
+
+
 async def test_multi_select_picks_are_conditional_on_the_picks_before(db):
     """A multi-select question (B and D correct): the first pick matches a missing
     `picks` field (an equality on [] would not), a pick decided on stale picks misses,
@@ -113,12 +158,12 @@ async def test_multi_select_picks_are_conditional_on_the_picks_before(db):
     multi["key"]["correct_indices"] = [1, 3]
     await db["game_question"].insert_one(multi)
     await db["examination"].insert_one({"_id": ObjectId(qid)})
-    svc = CardService(
+    svc = Game(
         CardRepository(db["game_question"]),
         RoundRepository(db["game_rounds"]),
         QuestionRepository(db["examination"]),
     )
-    rid = ObjectId((await svc.create_round(10, "", "any")).round_id)
+    rid = ObjectId((await svc.create(GameRoundRequest(count=10, assessment_type="any"))).round_id)
 
     first = await svc.answer(rid, qid, 3)
     assert (first.scored, first.is_correct, first.correct_indices) == (False, True, [])
@@ -133,7 +178,7 @@ async def test_multi_select_picks_are_conditional_on_the_picks_before(db):
 
 async def test_a_streak_gives_a_charge_back_up_to_the_most(db):
     svc, ids = await make_service(db, 7)
-    game_round = await svc.create_round(7, "", "")
+    game_round = await svc.create(GameRoundRequest(count=7))
     rid = ObjectId(game_round.round_id)
     order = [c.id for c in game_round.items]
     await svc.fifty_fifty(rid, order[6])
@@ -151,7 +196,7 @@ async def test_a_streak_gives_a_charge_back_up_to_the_most(db):
 
 async def test_batches_exclude_everything_in_the_round(db):
     svc, ids = await make_service(db, 6)
-    game_round = await svc.create_round(2, "", "")
+    game_round = await svc.create(GameRoundRequest(count=2))
     rid = ObjectId(game_round.round_id)
     started = [c.id for c in game_round.items]
     searched = next(i for i in ids if i not in started)
@@ -166,7 +211,7 @@ async def test_batches_exclude_everything_in_the_round(db):
 
 async def test_concurrent_batch_and_add_cannot_duplicate(db):
     svc, ids = await make_service(db, 3)
-    started = await svc.create_round(1, "", "")
+    started = await svc.create(GameRoundRequest(count=1))
     rid = ObjectId(started.round_id)
     rounds = RoundRepository(db.game_rounds)
     # A question the round does not have yet (the start samples one at random).
@@ -180,9 +225,9 @@ async def test_concurrent_batch_and_add_cannot_duplicate(db):
 
 async def test_round_cap_uses_the_question_ids_index(db, monkeypatch):
     monkeypatch.setattr(repository, "MAX_ROUND_QUESTIONS", 2)
-    monkeypatch.setattr(card_service, "MAX_ROUND_QUESTIONS", 2)
+    monkeypatch.setattr(rounds_module, "MAX_ROUND_QUESTIONS", 2)
     svc, ids = await make_service(db, 3)
-    rid = ObjectId((await svc.create_round(2, "", "")).round_id)
+    rid = ObjectId((await svc.create(GameRoundRequest(count=2))).round_id)
     in_round = (await db.game_rounds.find_one({"_id": rid}))["question_ids"]
     left = next(i for i in ids if i not in in_round)
     with pytest.raises(errors.RoundFull):
@@ -192,13 +237,13 @@ async def test_round_cap_uses_the_question_ids_index(db, monkeypatch):
 async def test_v2_rounds_serve_composed_documents_and_answer_once(db):
     ids = [str(ObjectId()) for _ in range(3)]
     await db["game_question"].insert_many([card(ids[0]), card(ids[1]), card(ids[2], held=True)])
-    svc = CardService(
+    svc = Game(
         CardRepository(db["game_question"]),
         RoundRepository(db["game_rounds"]),
         QuestionRepository(db["examination"]),
     )
 
-    started = await svc.create_round(5, "", "")
+    started = await svc.create(GameRoundRequest(count=5))
     assert sorted(c.id for c in started.items) == sorted(ids[:2]) and started.total == 2
     rid = ObjectId(started.round_id)
     # The key is kept in the round, not sent; answering returns that answer's outcome.
@@ -221,11 +266,10 @@ async def test_v2_rounds_serve_composed_documents_and_answer_once(db):
 
 
 async def test_a_round_is_read_back_and_the_old_expiry_index_retired(db):
-    from claude_exam.api import collections
-    from claude_exam.api.indexes import ensure_indexes
+    from claude_exam.api.core import collections
 
     svc, ids = await make_service(db, 2)
-    rid = ObjectId((await svc.create_round(2, "", "")).round_id)
+    rid = ObjectId((await svc.create(GameRoundRequest(count=2))).round_id)
     await db[collections.ROUNDS].create_index("created_at", expireAfterSeconds=86400)
     await db[collections.ROUNDS].update_one({"_id": rid}, {"$unset": {"touched_at": ""}})
     await ensure_indexes(db)
@@ -248,11 +292,10 @@ async def test_a_round_is_read_back_and_the_old_expiry_index_retired(db):
 
 
 async def test_findings_push_swaps_titles_against_the_unique_indexes(db):
-    from claude_exam.api import collections
+    from claude_exam.api.core import collections
     from claude_exam.api.findings.repository import ProblemRepository, QuestionFindingsRepository
+    from claude_exam.api.findings.schemas import VaultIteration
     from claude_exam.api.findings.service import FindingsService
-    from claude_exam.api.indexes import ensure_indexes
-    from claude_exam.api.schemas.findings import VaultIteration
 
     await ensure_indexes(db)
     a, b = str(ObjectId()), str(ObjectId())
@@ -265,11 +308,18 @@ async def test_findings_push_swaps_titles_against_the_unique_indexes(db):
 
     def iteration(qa, qb, pa, pb, keys=None):
         keys = keys or {}
-        return VaultIteration.model_validate({
-            "questions": [{"question_id": a, "title": qa, "tags": []}, {"question_id": b, "title": qb, "tags": []}],
-            "problems": [{"key": keys.get("p"), "title": pa, "question_ids": [a]},
-                         {"key": keys.get("q"), "title": pb, "question_ids": [b]}],
-        })
+        return VaultIteration.model_validate(
+            {
+                "questions": [
+                    {"question_id": a, "title": qa, "tags": []},
+                    {"question_id": b, "title": qb, "tags": []},
+                ],
+                "problems": [
+                    {"key": keys.get("p"), "title": pa, "question_ids": [a]},
+                    {"key": keys.get("q"), "title": pb, "question_ids": [b]},
+                ],
+            }
+        )
 
     first = await service.push(iteration("Alpha", "Beta", "Problem one", "Problem two"))
     keys = {"p": first.keys["Problem one"], "q": first.keys["Problem two"]}
@@ -287,7 +337,7 @@ async def test_findings_push_swaps_titles_against_the_unique_indexes(db):
 
 
 async def test_game_documents_get_their_question_kind_and_rounds_keep_one_exam(db):
-    from claude_exam.api import collections
+    from claude_exam.api.core import collections
     from claude_exam.api.indexes import ensure_game_kinds, ensure_indexes
 
     architect, developer, orphan = (str(ObjectId()) for _ in range(3))
@@ -300,10 +350,10 @@ async def test_game_documents_get_their_question_kind_and_rounds_keep_one_exam(d
     assert stored == {architect: "architect", developer: "developer", orphan: "architect"}
     assert await ensure_game_kinds(db) == 0  # Safe to run again.
 
-    svc = CardService(CardRepository(db[collections.GAME_QUESTION]), RoundRepository(db[collections.ROUNDS]))
-    dev = await svc.create_round(10, "", "", kind="developer")
+    svc = Game(CardRepository(db[collections.GAME_QUESTION]), RoundRepository(db[collections.ROUNDS]))
+    dev = await svc.create(GameRoundRequest(count=10, kind="developer"))
     assert [(c.id, c.kind) for c in dev.items] == [(developer, "developer")]
-    arch = await svc.create_round(10, "", "", kind="architect")
+    arch = await svc.create(GameRoundRequest(count=10, kind="architect"))
     assert sorted(c.id for c in arch.items) == sorted([architect, orphan])
 
 
@@ -327,7 +377,9 @@ async def test_learned_questions_mark_once_count_and_reset(db):
     def kinds(marks):
         return sorted((m["question_id"], m["kind"]) for m in marks)
 
-    assert kinds(await learned.marks(player)) == sorted([(a, "architect"), (b, "architect"), (c, "developer")])
+    assert kinds(await learned.marks(player)) == sorted(
+        [(a, "architect"), (b, "architect"), (c, "developer")]
+    )
     # Learning it again on a new text brings the mark's text up to date, still one record.
     await learned.mark(player, a, "architect", "h2")
     assert {m["question_id"]: m["text_hash"] for m in await learned.marks(player)}[a] == "h2"
@@ -347,7 +399,6 @@ async def test_learned_questions_mark_once_count_and_reset(db):
 async def test_device_saves_are_listed_per_player_newest_first(db):
     """`save_device` keeps the device's board save on the round, and `saved_for_player`
     lists the player's saved rounds by the index `ensure_indexes` makes."""
-    from claude_exam.api.indexes import ensure_indexes
 
     await ensure_indexes(db)
     rounds = RoundRepository(db[collections.ROUNDS])
@@ -367,7 +418,28 @@ async def test_device_saves_are_listed_per_player_newest_first(db):
     assert len(await rounds.saved_for_player(player, 1)) == 1
     assert await rounds.forget_device(ObjectId(second))
     assert [str(d["_id"]) for d in await rounds.saved_for_player(player, 20)] == [first]
-    plan = await db[collections.ROUNDS].find(
-        {"filters.player": player, "device": {"$exists": True}}
-    ).sort([("device_saved_at", -1)]).explain()
+    plan = (
+        await db[collections.ROUNDS]
+        .find({"filters.player": player, "device": {"$exists": True}})
+        .sort([("device_saved_at", -1)])
+        .explain()
+    )
     assert "filters.player_1_device_saved_at_-1" in str(plan)
+
+
+async def test_a_mark_is_one_per_player_and_question_and_opens_again(db):
+    await ensure_indexes(db)
+    flags = FlagRepository(db[collections.QUESTION_FLAGS])
+    fields = {"state": "needs_review", "fields": [], "note": "", "text_hash": "h", "shown": {}}
+    # Two marks at once can't make two records (the unique index).
+    await asyncio.gather(*(flags.put("p1", "q1", fields) for _ in range(5)), return_exceptions=True)
+    await flags.put("p2", "q1", {**fields, "state": "needs_update"})
+    assert [f["player_id"] for f in await flags.list()] == ["p2", "p1"]
+    (mine,) = await flags.list("needs_review")
+    await flags.resolve(mine["_id"])
+    assert await flags.list("needs_review") == []
+    assert len(await flags.list("needs_review", open_only=False)) == 1
+    await flags.put("p1", "q1", fields)
+    assert len(await flags.list("needs_review")) == 1
+    await flags.remove("p1", "q1")
+    assert await db[collections.QUESTION_FLAGS].count_documents({}) == 1

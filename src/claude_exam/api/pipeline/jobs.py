@@ -22,14 +22,18 @@ from datetime import timedelta
 from bson import ObjectId
 from pymongo.asynchronous.collection import AsyncCollection
 
-from claude_exam.api import collections
-from claude_exam.api.clock import utc_now
-from claude_exam.api.ids import object_id
+from claude_exam.api.core import collections
+from claude_exam.api.core.clock import utc_now
+from claude_exam.api.core.ids import object_id
 from claude_exam.api.llm.types import ModelId
 from claude_exam.api.pipeline.errors import JobNotFound
-from claude_exam.api.schemas.jobs import JobMode, SimplificationJob
+from claude_exam.api.pipeline.schemas.jobs import JobMode, SimplificationJob
 
 logger = logging.getLogger(__name__)
+
+# A live job refreshes `heartbeat_at` every `batch.HEARTBEAT_SECONDS`, waiting or running;
+# one that has been quiet this long died with its process.
+STALE_JOB_SECONDS = 5 * 60
 
 
 def new_job(
@@ -90,8 +94,11 @@ class JobRepository:
         return await self.jobs.find_one({"_id": job_id})
 
     async def read(self, job_id: str | ObjectId) -> SimplificationJob:
-        """The job; `JobNotFound` for an unknown or malformed id."""
-        doc = await self.get(object_id(job_id, JobNotFound))
+        """The job; `JobNotFound` for an unknown or malformed id. One whose process died is
+        failed here, so a client that polls it sees it end without an API restart."""
+        found = object_id(job_id, JobNotFound)
+        await self.fail_stale({"_id": found})
+        doc = await self.get(found)
         if doc is None:
             raise JobNotFound()
         return to_job(doc)
@@ -111,19 +118,18 @@ class JobRepository:
         await self.jobs.update_one({"_id": job_id}, update)
 
     async def finish(self, job_id: ObjectId, status: str) -> None:
-        await self.jobs.update_one(
-            {"_id": job_id}, {"$set": {"status": status, "finished_at": utc_now()}}
-        )
+        await self.jobs.update_one({"_id": job_id}, {"$set": {"status": status, "finished_at": utc_now()}})
 
-    async def fail_stale(self, older_than_seconds: float) -> None:
-        """Fail the queued or running jobs whose heartbeat has gone quiet: background jobs
-        die with their process, and only a quiet one is dead (a worker starting up must
-        not kill jobs live in another one)."""
+    async def fail_stale(self, which: dict | None = None) -> None:
+        """Fail the queued or running jobs (all, or those matching `which`) whose heartbeat
+        has gone quiet: background jobs die with their process, and only a quiet one is
+        dead (a worker starting up must not kill jobs live in another one)."""
         now = utc_now()
         result = await self.jobs.update_many(
             {
+                **(which or {}),
                 "status": {"$in": ["queued", "running"]},
-                "heartbeat_at": {"$lt": now - timedelta(seconds=older_than_seconds)},
+                "heartbeat_at": {"$lt": now - timedelta(seconds=STALE_JOB_SECONDS)},
             },
             {"$set": {"status": "failed", "finished_at": now}},
         )
@@ -132,5 +138,5 @@ class JobRepository:
                 "failed %d stale job(s) whose heartbeat was quiet for %.0fs: the process "
                 "running them died (restart or dev reload?)",
                 result.modified_count,
-                older_than_seconds,
+                STALE_JOB_SECONDS,
             )

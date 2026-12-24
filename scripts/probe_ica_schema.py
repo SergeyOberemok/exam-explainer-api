@@ -19,8 +19,9 @@ import json
 import sys
 from typing import get_args
 
-from claude_exam.api.config import get_settings
+from claude_exam.api.core.config import get_settings
 from claude_exam.api.llm.errors import LlmError
+from claude_exam.api.llm.providers import ica_client
 from claude_exam.api.llm.providers.ica.client import IcaClient
 from claude_exam.api.llm.types import ModelId
 
@@ -65,7 +66,7 @@ async def probe(ica: IcaClient, model: str) -> str:
 async def main() -> None:
     settings = get_settings()
     models = sys.argv[1:] or list(get_args(ModelId))
-    ica = IcaClient(settings.ica_url, settings.ica_api_key)
+    ica = ica_client(settings)
     try:
         for model in models:
             print(f"{model}: {await probe(ica, model)}")

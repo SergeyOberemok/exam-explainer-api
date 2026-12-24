@@ -14,8 +14,8 @@ import httpx
 from claude_exam.api.llm.errors import (
     LlmNotFound,
     LlmRateLimited,
-    LlmTimeout,
     LlmRejected,
+    LlmTimeout,
     LlmUnavailable,
 )
 from claude_exam.api.llm.types import ChatReply
@@ -24,9 +24,7 @@ logger = logging.getLogger(__name__)
 
 # The ICA gateway rejects non-browser user agents with HTTP 403.
 USER_AGENT = (
-    "Mozilla/5.0 (X11; Linux x86_64) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/125.0.0.0 Safari/537.36"
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
 )
 # Claude's extended thinking consumes max_tokens before the visible answer.
 THINKING_RESERVE = 5000
@@ -70,22 +68,16 @@ class IcaClient:
             timeout=TIMEOUT_SECONDS,
         )
         self._assistant_ids: dict[str, str] = {}
-        # Separate cache for agent name → id lookups (agents ≠ assistants).
-        self._agent_ids: dict[str, str] = {}
 
     async def aclose(self) -> None:
         await self._http.aclose()
 
-    async def _request(
-        self, method: str, path: str, json: dict[str, Any] | None = None
-    ) -> dict[str, Any]:
+    async def _request(self, method: str, path: str, json: dict[str, Any] | None = None) -> dict[str, Any]:
         started = time.monotonic()
         try:
             response = await self._http.request(method, path, json=json)
         except httpx.TimeoutException as exc:
-            logger.warning(
-                "ICA %s %s timed out after %.1fs", method, path, time.monotonic() - started
-            )
+            logger.warning("ICA %s %s timed out after %.1fs", method, path, time.monotonic() - started)
             raise LlmTimeout("ICA request timed out") from exc
         except httpx.HTTPError as exc:
             logger.warning(
@@ -119,7 +111,17 @@ class IcaClient:
             error.upstream_status = response.status_code
             raise error
         logger.debug("ICA %s %s -> %d in %.1fs", method, path, response.status_code, elapsed)
-        return response.json()
+        try:
+            data = response.json()
+        except ValueError:
+            data = None
+        # A gateway in between may answer 200 with a page of its own.
+        if not isinstance(data, dict):
+            logger.warning("ICA %s %s answered no JSON object: %s", method, path, response.text[:500])
+            error = LlmUnavailable("ICA answered without a JSON object")
+            error.upstream_status = response.status_code
+            raise error
+        return data
 
     async def list_assistants(self) -> list[dict[str, Any]]:
         return (await self._request("GET", "/assistants")).get("data", [])
@@ -138,19 +140,6 @@ class IcaClient:
                 self._assistant_ids[key] = assistant["id"]
                 return assistant["id"]
         raise LlmNotFound(f"ICA assistant not found: {name_or_id!r}")
-
-    async def resolve_agent_id(self, name_or_id: str) -> str:
-        """Resolve an agent name or id to its id (cached per name)."""
-        if UUID_RE.match(name_or_id):
-            return name_or_id
-        key = name_or_id.lower()
-        if key in self._agent_ids:
-            return self._agent_ids[key]
-        for agent in await self.list_agents():
-            if agent.get("name", "").lower() == key:
-                self._agent_ids[key] = agent["id"]
-                return agent["id"]
-        raise LlmNotFound(f"ICA agent not found: {name_or_id!r}")
 
     async def chat(
         self,
@@ -173,26 +162,11 @@ class IcaClient:
             payload["max_tokens"] = max_tokens + THINKING_RESERVE
         return await self._request("POST", "/assistants/chat/completions", json=payload)
 
-    async def ask_assistant(
-        self, name_or_id: str, prompt: str, max_tokens: int | None = None
-    ) -> ChatReply:
+    async def ask_assistant(self, name_or_id: str, prompt: str, max_tokens: int | None = None) -> ChatReply:
         """Ask an assistant (by name or id) one prompt; the reply's `model_id` is the
         assistant's id."""
         assistant_id = await self.resolve_assistant_id(name_or_id)
         return reply_of(await self.chat(assistant_id, prompt, max_tokens), assistant_id)
-
-    async def agent_chat(
-        self, agent_id: str, prompt: str, max_tokens: int | None = None
-    ) -> dict[str, Any]:
-        """POST /agents/chat/completions — same shape as assistant chat."""
-        payload: dict[str, Any] = {
-            "model": agent_id,
-            "messages": [{"role": "user", "content": prompt}],
-            "stream": False,
-        }
-        if max_tokens is not None:
-            payload["max_tokens"] = max_tokens + THINKING_RESERVE
-        return await self._request("POST", "/agents/chat/completions", json=payload)
 
     async def chat_model(
         self,

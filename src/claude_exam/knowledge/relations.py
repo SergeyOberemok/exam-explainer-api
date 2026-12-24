@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 
 import networkx as nx
 
-from claude_exam.api.schemas.findings import ORDERED_RELATIONS, SYMMETRIC_RELATIONS
+from claude_exam.api.findings.schemas import ORDERED_RELATIONS, SYMMETRIC_RELATIONS
 from claude_exam.knowledge import graph as kg
 
 HUB_TYPES = ("REQUIRES", "CONTRASTS_WITH", "SAME_PRINCIPLE", "LEADS_TO", "ADVANCED_OF")
@@ -29,7 +29,9 @@ WHY_WORDS = (6, 45)
 MAX_EVIDENCE = 4
 # "A" and "B" are the prompt's names for the hubs; the why is read on a hub page, where
 # they mean nothing. "A" alone is also an article, so only its unambiguous uses count.
-_LETTER_NAMES = re.compile(r"\bB\b|\bA['’]s\b|\b(?:in|for|of|to|than|from|and|with|like) A\b|\bA (?:and|or|vs\.?|versus) B\b")
+_LETTER_NAMES = re.compile(
+    r"\bB\b|\bA['’]s\b|\b(?:in|for|of|to|than|from|and|with|like) A\b|\bA (?:and|or|vs\.?|versus) B\b"
+)
 # The key of an "unrelated" pair recorded in Wiki/relations.json (`unrelated`), so a
 # rerun does not ask again.
 PAIR_SEP = "|"
@@ -89,8 +91,12 @@ def hub_candidates(g: nx.MultiDiGraph, per_hub: int = 4) -> list[Candidate]:
             same = domains[a] is not None and domains[a] == domains[b]
             score = conf + 4 * overlap + (0.5 if same else 0)
             scored[pair] = Candidate(
-                g.nodes[pair[0]]["key"], g.nodes[pair[1]]["key"], round(score, 3), conf,
-                sorted(g.nodes[o]["key"] for o in shared), same,
+                g.nodes[pair[0]]["key"],
+                g.nodes[pair[1]]["key"],
+                round(score, 3),
+                conf,
+                sorted(g.nodes[o]["key"] for o in shared),
+                same,
             )
     by_hub: dict[str, list[Candidate]] = defaultdict(list)
     for c in scored.values():
@@ -164,11 +170,16 @@ def edges_of_reply(parsed: dict, a: str, b: str) -> list[dict]:
         source, target = (b, a) if item.get("direction") == "B->A" else (a, b)
         if item["type"] in SYMMETRIC_RELATIONS:
             source, target = sorted((a, b))
-        out.append({
-            "source": source, "target": target, "type": item["type"],
-            "why": re.sub(r"\s+", " ", item["why"]).strip(),
-            "evidence": list(dict.fromkeys(item["evidence"])), "status": "proposed",
-        })
+        out.append(
+            {
+                "source": source,
+                "target": target,
+                "type": item["type"],
+                "why": re.sub(r"\s+", " ", item["why"]).strip(),
+                "evidence": list(dict.fromkeys(item["evidence"])),
+                "status": "proposed",
+            }
+        )
     return out
 
 
@@ -233,8 +244,11 @@ def redundant_requires(edges: list[dict]) -> list[dict]:
         return []
     kept = set(nx.transitive_reduction(dag).edges)
     return [
-        e for e in edges
-        if e["type"] == "REQUIRES" and e.get("status") != "reviewed" and (e["source"], e["target"]) not in kept
+        e
+        for e in edges
+        if e["type"] == "REQUIRES"
+        and e.get("status") != "reviewed"
+        and (e["source"], e["target"]) not in kept
     ]
 
 

@@ -4,34 +4,51 @@ from claude_exam.knowledge import graph as kg
 
 
 def _inputs(**over) -> kg.GraphInputs:
-    base = dict(
-        questions={
+    base = {
+        "questions": {
             "q1": {"chapter": "support", "stage": "build"},
             "q2": {"chapter": "support", "stage": "incident"},
             "q3": {"chapter": "pipeline", "stage": "build"},
             "q4": {"chapter": "", "stage": ""},
         },
-        objectives={
-            "q1": {"objectives": ["tools-errors", "agents-hooks"], "distractors": [None, {"confused_with": "agents-hooks"}]},
-            "q2": {"objectives": ["tools-errors"], "distractors": [{"confused_with": "prompts-criteria"}, None]},
-            "q3": {"objectives": ["prompts-criteria"], "distractors": [None, {"confused_with": "tools-errors"}]},
+        "objectives": {
+            "q1": {
+                "objectives": ["tools-errors", "agents-hooks"],
+                "distractors": [None, {"confused_with": "agents-hooks"}],
+            },
+            "q2": {
+                "objectives": ["tools-errors"],
+                "distractors": [{"confused_with": "prompts-criteria"}, None],
+            },
+            "q3": {
+                "objectives": ["prompts-criteria"],
+                "distractors": [None, {"confused_with": "tools-errors"}],
+            },
             "q4": {"objectives": ["prompts-criteria"], "distractors": []},
         },
-        problems=[
+        "problems": [
             {"key": "h-errors", "title": "Errors", "order": 0, "question_ids": ["q1", "q2", "gone"]},
             {"key": "h-criteria", "title": "Criteria", "order": 1, "question_ids": ["q3", "q4", "q1"]},
         ],
-        capability_map={
+        "capability_map": {
             "key": "claude",
             "domains": [
-                {"key": "tools", "title": "Tool use", "capabilities": [{"title": "Errors", "problem_keys": ["h-errors"]}]},
-                {"key": "prompts", "title": "Prompts", "capabilities": [{"title": "Criteria", "problem_keys": ["h-criteria", "h-errors"]}]},
+                {
+                    "key": "tools",
+                    "title": "Tool use",
+                    "capabilities": [{"title": "Errors", "problem_keys": ["h-errors"]}],
+                },
+                {
+                    "key": "prompts",
+                    "title": "Prompts",
+                    "capabilities": [{"title": "Criteria", "problem_keys": ["h-criteria", "h-errors"]}],
+                },
             ],
             "relations": [{"source": "prompts", "target": "tools", "label": "builds on"}],
         },
-        tags={"q1": ["pattern/near-twin", "domain-1"], "q2": ["pattern/near-twin"]},
-        entities={"q1": ["main-agent", "main-agent"], "q3": ["main-agent"]},
-    )
+        "tags": {"q1": ["pattern/near-twin", "domain-1"], "q2": ["pattern/near-twin"]},
+        "entities": {"q1": ["main-agent", "main-agent"], "q3": ["main-agent"]},
+    }
     base.update(over)
     return kg.GraphInputs(**base)
 
@@ -68,7 +85,11 @@ def test_domain_relations_give_tiers_and_find_cycles():
 def test_transitive_reduction_names_redundant_relations():
     cmap = {
         "domains": [{"key": k, "capabilities": []} for k in "abc"],
-        "relations": [{"source": "a", "target": "b"}, {"source": "b", "target": "c"}, {"source": "a", "target": "c"}],
+        "relations": [
+            {"source": "a", "target": "b"},
+            {"source": "b", "target": "c"},
+            {"source": "a", "target": "c"},
+        ],
     }
     g = kg.build_graph(_inputs(capability_map=cmap))
     assert kg.dag_check(kg.domain_dag(g))["redundant"] == [("dom:a", "dom:c")]
@@ -125,7 +146,9 @@ def test_communities_do_not_depend_on_the_hash_seed():
     out = set()
     for hash_seed in ("1", "2", "3"):
         env = {**os.environ, "PYTHONHASHSEED": hash_seed}
-        run = subprocess.run([sys.executable, "-c", script], env=env, capture_output=True, text=True, check=True)
+        run = subprocess.run(
+            [sys.executable, "-c", script], env=env, capture_output=True, text=True, check=True
+        )
         out.add(run.stdout)
     assert len(out) == 1
 
@@ -143,14 +166,18 @@ def test_the_game_tiers_are_the_graph_tiers():
         # A random DAG: an edge only from a later key to an earlier one.
         edges = [
             {"source": keys[i], "target": keys[j], "type": "REQUIRES", "why": "w", "status": "reviewed"}
-            for i in range(len(keys)) for j in range(i) if rng.random() < 0.15
+            for i in range(len(keys))
+            for j in range(i)
+            if rng.random() < 0.15
         ]
         relations = {"hubs": [], "objectives": edges}
-        g = kg.build_graph(kg.GraphInputs(
-            questions={k: {} for k in keys},
-            objectives={k: {"objectives": [k]} for k in keys},
-            relations=relations,
-        ))
+        g = kg.build_graph(
+            kg.GraphInputs(
+                questions={k: {} for k in keys},
+                objectives={k: {"objectives": [k]} for k in keys},
+                relations=relations,
+            )
+        )
         check = kg.dag_check(kg.requires_dag(g, "obj"))
         graph = {g.nodes[n]["key"]: i for i, tier in enumerate(check["tiers"]) for n in tier}
         game = objective_tiers(relations)

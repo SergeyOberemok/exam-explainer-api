@@ -58,17 +58,15 @@ _COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 _MERMAID = re.compile(r"^```mermaid\n.*?^```\s*$", re.DOTALL | re.MULTILINE)
 _CALLOUT_HEAD = re.compile(r"^\[!(\w+)\][-+]?\s*(.*)$")
 _OPTION_LINE = re.compile(r"^-\s+\*\*([a-z])\.\*\*\s+(.*)$", re.MULTILINE)
-_STRATEGY_HEAD = re.compile(
-    r"^([a-z])\.\s+(.*?)(?:\s+\((?:success|partial|failure)\))?$"
-)
-# The callout `scripts/qlib.py` `_explainer_block` fills, up to its last quoted line.
+_STRATEGY_HEAD = re.compile(r"^([a-z])\.\s+(.*?)(?:\s+\((?:success|partial|failure)\))?$")
+# The callout `scripts/qlib/notes.py` `_explainer_block` fills, up to its last quoted line.
 _EXPLAINER = re.compile(r"^> \[!\w+\][-+]? In simple words.*\n?(?:^>.*\n?)*", re.MULTILINE)
 _WHY_HEAD = re.compile(r"^([a-z])\s+[—-]\s+why")
 _MISCONCEPTION_ITEM = re.compile(r"^-\s+\*\*([a-z])\*\*:\s+(.*)$", re.MULTILINE)
 _STRATEGY_BELIEF = re.compile(r"\*\*Misconception:\*\*\s*(.+)")
 _CONFUSED_WITH = re.compile(r"\s*·\s*confused with .*$")
 _BLANKS = re.compile(r"\n{3,}")
-# A keyword highlight (`==text==`, `scripts/apply_highlights.py`): only its text is kept,
+# A keyword highlight (`==text==`): only its text is kept,
 # so highlighting a note changes no chunk's text and embeds nothing. Never Mermaid's `==>`.
 _HIGHLIGHT = re.compile(r"==(?=[^\s=>])(.+?)(?<=[^\s=])==(?!>)")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
@@ -120,11 +118,7 @@ def clean(markdown: str) -> str:
             line = line[1:].lstrip(" ")
             head = _CALLOUT_HEAD.match(line)
             if head:
-                line = (
-                    ""
-                    if head.group(2).strip().lower() in _PLAIN_TITLES
-                    else head.group(2)
-                )
+                line = "" if head.group(2).strip().lower() in _PLAIN_TITLES else head.group(2)
         out.append(line)
     text = "\n".join(out)
     text = _WIKILINK.sub(lambda m: (m.group(2) or m.group(1)).strip(), text)
@@ -272,7 +266,9 @@ def _entity_chunks(note: Note) -> list[Chunk]:
         if kind == "entity":
             head = f"Entity: {m['name']}" + (f" ({m['type']})" if m.get("type") else "")
             aliases = [a for a in m.get("aliases") or [] if isinstance(a, str) and a.strip()]
-            text = _join(head, "Also called: " + ", ".join(aliases) if aliases else "", m.get("description") or "")
+            text = _join(
+                head, "Also called: " + ", ".join(aliases) if aliases else "", m.get("description") or ""
+            )
         else:
             text = f"Action: {m['name']}"
         chunks.append(Chunk(id=cid, section=m["name"], section_kind=kind, text=text, option=m["ref"]))
@@ -339,9 +335,7 @@ def _question_chunks(note: Note) -> list[Chunk]:
                 if why.get(letter)
                 else "",
                 "Played out:\n" + strategy if strategy else "",
-                f"**Misconception:** {belief}"
-                if belief and "Misconception:" not in strategy
-                else "",
+                f"**Misconception:** {belief}" if belief and "Misconception:" not in strategy else "",
             ),
             option=letter,
             is_correct=correct,
@@ -387,9 +381,7 @@ def _page_chunks(note: Note) -> list[Chunk]:
     for head, subs in groups:
         synthesis = whole_synthesis or head.heading.lower().startswith("synthesis")
         kind = "synthesis" if synthesis else "section"
-        whole = _join(
-            head.text, *(f"{'#' * s.level} {s.heading}\n{s.text}" for s in subs)
-        )
+        whole = _join(head.text, *(f"{'#' * s.level} {s.heading}\n{s.text}" for s in subs))
         if len(clean(whole)) <= MAX_CHARS or not subs:
             build.add(head.heading, kind, whole)
             continue

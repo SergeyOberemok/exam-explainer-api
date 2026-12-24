@@ -5,23 +5,23 @@ the job (`batch`), the examination routes and the evaluation page read back.
 
 from pydantic import ValidationError
 
+from claude_exam.api.content.schemas import DecompositionRecord
+from claude_exam.api.core.errors import MissingInput
 from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
     EntityCatalogRepository,
     ProblemRepository,
     QuestionFindingsRepository,
 )
-from claude_exam.api.pipeline.errors import MissingInput
 from claude_exam.api.pipeline.records import (
     CaseRepository,
-    ExplainerRepository,
-    Records,
     DecompositionRepository,
+    ExplainerRepository,
     GameQuestionRepository,
     ObjectivesRepository,
+    Records,
     StoryRepository,
 )
-from claude_exam.api.schemas.decomposition import DecompositionRecord
 
 
 class QuestionRecords:
@@ -62,14 +62,13 @@ class QuestionRecords:
             entity_catalog=await self.entity_catalog.get(),
             entity_links=await self.findings.links(question_id),
             problems=await self.problems.with_question(question_id) if self.problems else None,
-            title=((await self.findings.get(question_id)) or {}).get("title"),
             capability_map=await self.capability_map.get() if self.capability_map else None,
             case=await self.case.get(question_id) if self.case else None,
             explainer=await self.explainer.get(question_id) if self.explainer else None,
         )
 
     async def decomposition_record(self, question_id: str) -> DecompositionRecord:
-        """The stored decomposition, flow and resolution; `MissingInput` (404) when there
+        """The stored decomposition and what is built on it; `MissingInput` (404) when there
         is none, or only one of an older shape (outdated anyway)."""
         record = await self.decomposition.get(question_id)
         if record is None:

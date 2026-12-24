@@ -6,13 +6,11 @@ from pathlib import Path
 
 import pytest
 from bson import ObjectId
-from test_decompose import review_question
-from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, client_for, in_chapter, question
 
 from claude_exam.api.llm.errors import LlmBadReply
 from claude_exam.api.pipeline import batch
-from claude_exam.api.scenario_catalog import text_hash
-
+from test_decompose import review_question
+from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, client_for, in_chapter, question
 
 STATIC = Path(__file__).parent.parent / "src" / "claude_exam" / "api" / "static" / "evaluate"
 
@@ -69,44 +67,20 @@ def test_a_dry_run_streams_one_line_per_step_and_writes_nothing():
     mongo, ica = FakeMongo([q]), ScriptedIca()
     client = client_for(mongo, ica)
     before = written(mongo)
-    stages = ["decompose", "briefing", "flow", "resolve", "playout", "objectives"]
+    stages = ["decompose", "briefing", "frame", "flow", "objectives"]
     response = client.post(f"/evaluate/questions/{q['_id']}/run", json={"stages": stages})
     assert response.status_code == 200
     events = lines(response)
     assert [e["stage"] for e in events] == [*stages, "done"]
-    assert [e["status"] for e in events[:5]] == ["ok"] * 5
+    assert [e["status"] for e in events[:4]] == ["ok"] * 4
     # The briefing asks no model.
-    assert [e["attempts"] for e in events[:5]].count(0) == 1 and events[1]["attempts"] == 0
-    assert events[5]["status"].startswith("skipped")
+    assert [e["attempts"] for e in events[:4]].count(0) == 1 and events[1]["attempts"] == 0
+    assert events[4]["status"].startswith("skipped")
     result = events[-1]["result"]
     assert result["decomposition"] and result["parts"][-1]["role"] == "ask"
-    assert result["resolution"]["rule"]
-    assert result["playout"]["options"][0]["beats"]
+    assert result["beat"] == "The team cannot agree on a working mode."
     assert result["entities"]["question_icon"] and result["mermaid"]["flow"].startswith("flowchart")
-    assert "code_flow" not in result and set(result["mermaid"]) == {"flow", "resolution", "options"}
-    assert written(mongo) == before
-
-
-def test_a_dry_beat_needs_the_stored_story():
-    q = question()
-    q["prompt"]["question"] = (
-        "SCENARIO: You are integrating Claude Code into your Continuous Integration pipeline. "
-        "QUESTION: Which mode?"
-    )
-    mongo, ica = FakeMongo([q]), ScriptedIca()
-    client = client_for(mongo, ica)
-    run = lambda: lines(client.post(f"/evaluate/questions/{q['_id']}/run", json={"stages": ["beat"]}))  # noqa: E731
-    # No story record: no stage to write the beat for.
-    assert run()[0]["status"] == "failed 422"
-    db = mongo.get_default_database()
-    db["question_story"].docs.append(
-        {"question_id": str(q["_id"]), "text_hash": text_hash(q), "scenario": "pipeline", "stage": "build",
-         "order": 1, "beat": "", "win": "w", "fail": "f", "origin": "ica"}
-    )
-    before = written(mongo)
-    events = run()
-    assert events[0]["status"] == "ok"
-    assert events[-1]["result"]["beat"] == "The team cannot agree on a working mode."
+    assert "code_flow" not in result and set(result["mermaid"]) == {"flow", "options"}
     assert written(mongo) == before
 
 
@@ -114,9 +88,7 @@ def test_a_failed_step_is_reported_and_the_run_goes_on():
     q = question()
     ica = ScriptedIca(decompose=[LlmBadReply("bad reply")] * 5)
     client = client_for(FakeMongo([q]), ica)
-    events = lines(
-        client.post(f"/evaluate/questions/{q['_id']}/run", json={"stages": ["decompose", "flow"]})
-    )
+    events = lines(client.post(f"/evaluate/questions/{q['_id']}/run", json={"stages": ["decompose", "flow"]}))
     by_stage = {e["stage"]: e for e in events}
     assert by_stage["decompose"]["status"] == "failed 502"
     assert by_stage["flow"]["status"] == "failed 409" and "decomposition" in by_stage["flow"]["detail"]
@@ -140,9 +112,7 @@ def test_a_persisted_run_writes_the_records_and_streams_what_is_stored():
     mongo = FakeMongo([q])
     client = client_for(mongo, ScriptedIca())
     stages = ["decompose", "flow"]
-    response = client.post(
-        f"/evaluate/questions/{q['_id']}/run", json={"stages": stages, "persist": True}
-    )
+    response = client.post(f"/evaluate/questions/{q['_id']}/run", json={"stages": stages, "persist": True})
     assert response.status_code == 200
     events = lines(response)
     assert [e["stage"] for e in events] == [*stages, "done"]
@@ -175,7 +145,7 @@ def test_a_persisted_run_is_refused_while_a_job_runs():
 
     q = question()
     client = client_for(FakeMongo([q]), ScriptedIca())
-    from claude_exam.api.dependencies import get_simplification_lock
+    from claude_exam.api.pipeline.dependencies import get_simplification_lock
 
     locked = asyncio.Semaphore(0)
     app.dependency_overrides[get_simplification_lock] = lambda: locked
@@ -184,7 +154,9 @@ def test_a_persisted_run_is_refused_while_a_job_runs():
     )
     assert (response.status_code, response.json()["code"]) == (409, "job_running")
     # A dry run does not take the lock.
-    assert client.post(f"/evaluate/questions/{q['_id']}/run", json={"stages": ["decompose"]}).status_code == 200
+    assert (
+        client.post(f"/evaluate/questions/{q['_id']}/run", json={"stages": ["decompose"]}).status_code == 200
+    )
 
 
 def test_the_held_questions_are_listed_with_the_steps_they_need():
@@ -222,10 +194,10 @@ def test_a_persisted_run_that_completes_the_steps_releases_the_question():
     client = client_for(mongo, ScriptedIca())
     exam = mongo.get_default_database()["examination"].docs
     url = f"/evaluate/questions/{held['_id']}/run"
-    client.post(url, json={"stages": ["objectives", "story", "decompose"], "persist": True})
-    assert exam[0]["pipeline_mode"] == "manual"  # entities, briefing, beat, flow... still missing
+    client.post(url, json={"stages": ["objectives", "decompose"], "persist": True})
+    assert exam[0]["pipeline_mode"] == "manual"  # entities, briefing, frame, flow... still missing
     missing = client.get(f"/evaluate/questions/{held['_id']}").json()["original"]["missing"]
-    assert missing[:9] == [
+    assert missing[:8] == [
         "entities",
         "background",
         "background_check",
@@ -233,7 +205,6 @@ def test_a_persisted_run_that_completes_the_steps_releases_the_question():
         "analogy_payoff",
         "briefing",
         "frame",
-        "beat",
         "flow",
     ]
     client.post(url, json={"stages": missing, "persist": True})

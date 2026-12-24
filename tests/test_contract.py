@@ -4,7 +4,7 @@
   per type the game parses, built from fixed data. The Unity EditMode tests parse a copy
   of the same files (`../exam-cards-game/Assets/Tests/EditMode/Contract/`), so a change
   here that the game can't read fails there too.
-- `tests/contract/icon_catalog.json`: every icon key the API can send; the game's tests
+- `tests/contract/icons.json`: every icon key the API can send; the game's tests
   check that it ships a picture for each.
 - `tests/contract/openapi_game_v2.json`: the OpenAPI schemas and paths of `/v2/game`
   (composed questions, `compose.py`).
@@ -25,32 +25,22 @@ from pathlib import Path
 
 import pytest
 from bson import ObjectId
-from fakes import FakeCollection, FakeRounds, FakeStore
 from fastapi.testclient import TestClient
+
+from claude_exam.api.catalogs.icons import ICONS
+from claude_exam.api.catalogs.scenarios import text_hash
+from claude_exam.api.content.schemas import DecisionFlow
+from claude_exam.api.core import collections
+from claude_exam.api.main import app
+from claude_exam.api.pipeline.steps import compose
+from fakes import DB, FakeCollection, FakeRounds, FakeStore
 from test_jobs import (
+    _edge,
+    _node,
     decomposition_reply,
     flow_reply,
     option_flows_reply,
-    playout_reply,
-    resolution_reply,
 )
-
-from claude_exam.api.dependencies import (
-    get_async_collection,
-    get_async_game_question_collection,
-    get_async_learned_collection,
-    get_async_campaigns_collection,
-    get_async_capability_map_collection,
-    get_async_knowledge_relations_collection,
-    get_async_problem_colours_collection,
-    get_async_problems_collection,
-    get_async_question_findings_collection,
-    get_async_rounds_collection,
-)
-from claude_exam.api.icon_catalog import ICONS
-from claude_exam.api.main import app
-from claude_exam.api.pipeline import compose
-from claude_exam.api.scenario_catalog import text_hash
 
 CONTRACT_DIR = Path(__file__).parent / "contract"
 UNITY_CONTRACT_DIR = (
@@ -101,8 +91,16 @@ DECOMPOSITION = [
         "text_hash": text_hash(EXAM[0]),
         "parts": [
             {"role": "context", "text": "A support agent calls the API.", "entity_ids": ["e1"]},
-            {"role": "background", "text": "The API authenticates each request before it processes it.", "entity_ids": ["e1"]},
-            {"role": "analogy", "text": "A guard stops a visitor who holds the pass the wrong way.", "entity_ids": ["e1"]},
+            {
+                "role": "background",
+                "text": "The API authenticates each request before it processes it.",
+                "entity_ids": ["e1"],
+            },
+            {
+                "role": "analogy",
+                "text": "A guard stops a visitor who holds the pass the wrong way.",
+                "entity_ids": ["e1"],
+            },
             {"role": "ask", "text": "Which header carries the API key?", "entity_ids": ["e1"]},
         ],
         "entities": {
@@ -115,7 +113,12 @@ DECOMPOSITION = [
                 {
                     "icon": "permission",
                     "entities": [
-                        {"name": "Authorization", "kind": "object", "aliases": ["auth header"], "icon": "retired-key"}
+                        {
+                            "name": "Authorization",
+                            "kind": "object",
+                            "aliases": ["auth header"],
+                            "icon": "retired-key",
+                        }
                     ],
                 },
                 {"entities": [{"name": "x-api-key", "kind": "object", "aliases": []}]},
@@ -184,12 +187,20 @@ def test_icon_catalog():
 # --- /v2/game: composed questions -------------------------------------------------------
 
 # Q1 composed from fixed records: its decomposition (the stored parts and entities
-# above, a decomposition whose answer options name what each answer proposes, a flow
-# and a resolution with a consequence per answer), its objectives and its story.
+# above, a decomposition whose answer options name what each answer proposes, a flow),
+# its objectives and its story.
 V2_SEMANTIC = decomposition_reply(3)
 V2_SEMANTIC["entities"][0].update({"name": "API Key", "type": "artifact", "aliases": ["key"]})
 V2_SEMANTIC["entities"].append(
-    {"id": "e3", "name": "x-api-key", "type": "concept", "aliases": [], "description": "A header", "source_status": "inferred", "evidence": ""}
+    {
+        "id": "e3",
+        "name": "x-api-key",
+        "type": "concept",
+        "aliases": [],
+        "description": "A header",
+        "source_status": "inferred",
+        "evidence": "",
+    }
 )
 V2_SEMANTIC["answer_options"] = [
     {"index": 0, "mechanism": "Send the key as a bearer token", "entity_ids": ["e1"]},
@@ -197,8 +208,17 @@ V2_SEMANTIC["answer_options"] = [
     {"index": 2, "mechanism": "Send the key in a custom header", "entity_ids": ["e1"]},
 ]
 V2_SEMANTIC["events"] = [
-    {"id": "v1", "name": "sends a request with the key", "actor_id": None, "target_id": "e1", "input_ids": [],
-     "output_ids": [], "sequence": 1, "source_status": "inferred", "evidence": ""}
+    {
+        "id": "v1",
+        "name": "sends a request with the key",
+        "actor_id": None,
+        "target_id": "e1",
+        "input_ids": [],
+        "output_ids": [],
+        "sequence": 1,
+        "source_status": "inferred",
+        "evidence": "",
+    }
 ]
 V2_ICONS = {
     "question": "api",
@@ -206,91 +226,197 @@ V2_ICONS = {
     "entities": {"e1": "credential", "e2": "idea", "e3": "parameter"},
     "actions": {"v1": "send"},
 }
-V2_RESOLUTION = resolution_reply(3, (1,))
-V2_RESOLUTION["options"][2]["impact"] = "partial"
 V2_DECOMPOSITION = {
     **DECOMPOSITION[0],
     "semantic": V2_SEMANTIC,
     "icons": V2_ICONS,
     "icons_ica": {"model_id": "claude-sonnet-5-5", "finish_reason": "stop", "total_tokens": 1, "attempts": 1},
     "flow": flow_reply(),
-    "resolution": V2_RESOLUTION,
     # The analogy's setup is the briefing's `analogy` part above; the payoff is key.
     "analogy": {
         "setup": "A guard stops a visitor who holds the pass the wrong way.",
         "mapping": [{"element": "the pass", "entity_id": "e1"}],
     },
     "analogy_payoff": {"text": "The guard reads the pass only in its own slot."},
-    "playout": playout_reply(3),
     # Q1's tools carry their steps; the multi-select and developer cards have none, as
     # a question composed before the step ran.
     "option_flows": option_flows_reply(3),
-    # The keywords (`/rounds/{id}/highlights/{question_id}`): all of them after answering,
-    # the ones that only add context before.
-    "highlights": {"phrases": ["API key", "request header"]},
 }
 
 
-# The vault's entity catalog (`entity_catalog.py`): the API key is a canonical Claude
+# The vault's entity catalog (`content/entity_catalog.py`): the API key is a canonical Claude
 # entity and sending a request an action class, so the card carries their keys.
 V2_ENTITY_CATALOG = {
     "entities": [
         {"key": "api-key", "name": "API key", "kind": "claude", "type": "object", "icons": ["credential"]},
-        {"key": "send", "name": "Send", "kind": "action", "icons": ["send"],
-         "aliases": ["sends a request with the key"]},
+        {
+            "key": "send",
+            "name": "Send",
+            "kind": "action",
+            "icons": ["send"],
+            "aliases": ["sends a request with the key"],
+        },
     ]
 }
 
 
-def v2_cards() -> list[dict]:
-    composed, lacks = compose.compose(
-        EXAM[0], TAGS[0], STORY[0], V2_DECOMPOSITION, V2_ENTITY_CATALOG
+def with_answer_texts(composed: dict, story: dict, tags: dict, highlights=(), partial=()) -> dict:
+    """A composed document with the answer texts of the contract that no step writes any
+    more (consequences, beats, rule, resolution flow, keywords, ...), as rounds stored
+    before 2026-12-20 hold them: the contract still serves every field."""
+    key = composed["key"]
+    correct = key["correct_indices"]
+    needs = ["No edit before review"]
+    flow = DecisionFlow(
+        visualization=flow_reply()["visualization"],
+        trigger="Work starts",
+        nodes=[
+            _node("n1", "start", "Work starts"),
+            _node("n2", "process", "Edits happen"),
+            _node("n4", "process", "Plan before editing", added=True),
+            _node("n5", "end", "Reviewed changes", added=True),
+        ],
+        edges=[_edge("n1", "n2"), _edge("n2", "n4", added=True), _edge("n4", "n5", added=True)],
     )
+    outcomes = []
+    for o in key["outcomes"]:
+        i, right = o["index"], o["index"] in correct
+        outcomes.append(
+            {
+                **o,
+                "impact": "partial" if i in partial else o["impact"],
+                "consequence": "The review goes well." if right else "The edits land unreviewed.",
+                "misconception": "" if right else tags["distractors"][i]["misconception"],
+                "reason": "Because.",
+                "gaps": [] if right else ["Edits before review"],
+                "supported_requirements": needs if right else [],
+                "beats": [
+                    {"kind": "action", "text": "The team tries it."},
+                    {"kind": "signal", "text": "The review log shows the result."},
+                ],
+                "finding": "Reviews need to come before edits.",
+                "next_move": "Look at when the review happens.",
+            }
+        )
+    key = {
+        **key,
+        "outcomes": outcomes,
+        "rule": "Plan first when edits need review.",
+        "answer_requirements": needs,
+        "win": story["win"],
+        "fail": story["fail"],
+        "resolution_flow": compose.game_flow(flow.model_dump()).model_dump(),
+        **({"highlights": list(highlights)} if highlights else {}),
+    }
+    return {**composed, "key": key, "public": {**composed["public"], "requirements": needs}}
+
+
+def v2_cards() -> list[dict]:
+    composed, lacks = compose.compose(EXAM[0], TAGS[0], STORY[0], V2_DECOMPOSITION, V2_ENTITY_CATALOG)
     assert lacks == []
+    # The keywords (`/rounds/{id}/highlights/{question_id}`): all of them after answering,
+    # the ones that only add context before.
+    composed = with_answer_texts(composed, STORY[0], TAGS[0], ["API key", "request header"], partial=[2])
     return [{**composed, "_id": ObjectId("65f0000000000000000000f1"), "question_id": str(Q1), "held": False}]
 
 
 @pytest.fixture
 def client_v2():
     rounds = FakeRounds()
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(v2_cards())
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection(EXAM)
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
+    DB[collections.GAME_QUESTION] = FakeCollection(v2_cards())
+    DB[collections.EXAMINATION] = FakeCollection(EXAM)
+    DB[collections.ROUNDS] = rounds
     # The vault's pushed findings; the game sees only a problem's key, title, order and
     # colour and a question's tags.
-    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection([
-        {"key": "api-keys-leak", "title": "API keys leak into requests", "order": 0,
-         "summary": "s", "question_ids": [str(Q1)], "see": ["Isolation comes from scoping"], "synthesis": "s"},
-        {"key": "empty-problem", "title": "A problem with no served question", "order": 1,
-         "summary": "", "question_ids": [str(Q2)], "see": [], "synthesis": ""},
-    ])
+    DB[collections.PROBLEMS] = FakeCollection(
+        [
+            {
+                "key": "api-keys-leak",
+                "title": "API keys leak into requests",
+                "order": 0,
+                "summary": "s",
+                "question_ids": [str(Q1)],
+                "see": ["Isolation comes from scoping"],
+                "synthesis": "s",
+            },
+            {
+                "key": "empty-problem",
+                "title": "A problem with no served question",
+                "order": 1,
+                "summary": "",
+                "question_ids": [str(Q2)],
+                "see": [],
+                "synthesis": "",
+            },
+        ]
+    )
     # Each problem's crate colour: a slot of its own, not its order.
-    app.dependency_overrides[get_async_problem_colours_collection] = lambda: FakeCollection([
-        {"key": "api-keys-leak", "colour": 3},
-        {"key": "empty-problem", "colour": 30},
-    ])
+    DB[collections.PROBLEM_COLOURS] = FakeCollection(
+        [
+            {"key": "api-keys-leak", "colour": 3},
+            {"key": "empty-problem", "colour": 30},
+        ]
+    )
     # The capability map: problems by key under capabilities and domains.
-    app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection([{
-        "key": "claude", "root": "Claude",
-        "domains": [
-            {"key": "security", "title": "Security and data", "summary": "Control outside the model.",
-             "order": 0, "capabilities": [
-                 {"title": "API keys, workspaces and federation", "problem_keys": ["api-keys-leak"]}]},
-            {"key": "api", "title": "Messages API", "summary": "One endpoint.", "order": 1,
-             "capabilities": [{"title": "Request contract", "problem_keys": ["empty-problem"]}]},
-        ],
-        "relations": [{"source": "api", "target": "security", "label": "keys authenticate requests"}],
-    }])
+    DB[collections.CAPABILITY_MAP] = FakeCollection(
+        [
+            {
+                "key": "claude",
+                "root": "Claude",
+                "domains": [
+                    {
+                        "key": "security",
+                        "title": "Security and data",
+                        "summary": "Control outside the model.",
+                        "order": 0,
+                        "capabilities": [
+                            {
+                                "title": "API keys, workspaces and federation",
+                                "problem_keys": ["api-keys-leak"],
+                            }
+                        ],
+                    },
+                    {
+                        "key": "api",
+                        "title": "Messages API",
+                        "summary": "One endpoint.",
+                        "order": 1,
+                        "capabilities": [{"title": "Request contract", "problem_keys": ["empty-problem"]}],
+                    },
+                ],
+                "relations": [{"source": "api", "target": "security", "label": "keys authenticate requests"}],
+            }
+        ]
+    )
     # The curated relations: the reviewed one joins a problem with no question in Q1's
     # chapter, so the chapter's route has no link.
-    app.dependency_overrides[get_async_knowledge_relations_collection] = lambda: FakeCollection([{
-        "key": "claude", "objectives": [],
-        "hubs": [{"source": "api-keys-leak", "target": "empty-problem", "type": "CONTRASTS_WITH",
-                  "why": "w", "evidence": [], "status": "reviewed"}],
-    }])
-    app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection([
-        {"question_id": str(Q1), "title": "Send the key in a header", "tags": ["tools-and-mcps", "domain-2", "pattern/partial", "pattern/near-twin"]},
-    ])
+    DB[collections.KNOWLEDGE_RELATIONS] = FakeCollection(
+        [
+            {
+                "key": "claude",
+                "objectives": [],
+                "hubs": [
+                    {
+                        "source": "api-keys-leak",
+                        "target": "empty-problem",
+                        "type": "CONTRASTS_WITH",
+                        "why": "w",
+                        "evidence": [],
+                        "status": "reviewed",
+                    }
+                ],
+            }
+        ]
+    )
+    DB[collections.QUESTION_FINDINGS] = FakeCollection(
+        [
+            {
+                "question_id": str(Q1),
+                "title": "Send the key in a header",
+                "tags": ["tools-and-mcps", "domain-2", "pattern/partial", "pattern/near-twin"],
+            },
+        ]
+    )
     return TestClient(app)
 
 
@@ -304,24 +430,29 @@ def test_game_v2_flow_responses(client_v2):
     # Before answering, only the keywords that add context: "request header" is shown
     # nowhere before answering.
     check("v2_highlights_context.json", client.get(f"{base}/highlights/{Q1}").json())
-    check("v2_answer.json", client.post(
-        f"{base}/answers", json={"question_id": str(Q1), "answer_index": 1}
-    ).json())
+    check(
+        "v2_answer.json",
+        client.post(f"{base}/answers", json={"question_id": str(Q1), "answer_index": 1}).json(),
+    )
     check("v2_highlights.json", client.get(f"{base}/highlights/{Q1}").json())
     conflict = client.post(f"{base}/answers", json={"question_id": str(Q1), "answer_index": 2})
     assert conflict.status_code == 409
     check("error_already_answered.json", conflict.json())
     other = client.post("/v2/game/rounds", json={"count": 1}).json()["round_id"]
-    check("v2_answer_wrong.json", client.post(
-        f"/v2/game/rounds/{other}/answers", json={"question_id": str(Q1), "answer_index": 2}
-    ).json())
+    check(
+        "v2_answer_wrong.json",
+        client.post(
+            f"/v2/game/rounds/{other}/answers", json={"question_id": str(Q1), "answer_index": 2}
+        ).json(),
+    )
     # A Reveal, with a charge as if a secret crate had earned it.
     revealing = client.post("/v2/game/rounds", json={"count": 1}).json()["round_id"]
-    rounds = app.dependency_overrides[get_async_rounds_collection]()
+    rounds = DB[collections.ROUNDS]
     rounds.docs[ObjectId(revealing)]["reveal_remaining"] = 1
-    check("v2_reveal.json", client.post(
-        f"/v2/game/rounds/{revealing}/reveal", json={"question_id": str(Q1)}
-    ).json())
+    check(
+        "v2_reveal.json",
+        client.post(f"/v2/game/rounds/{revealing}/reveal", json={"question_id": str(Q1)}).json(),
+    )
     check("v2_round_state.json", {**client.get(base).json(), "round_id": ROUND_ID})
     gone = client.get(f"/v2/game/rounds/{'0' * 24}")
     assert gone.status_code == 404
@@ -337,58 +468,119 @@ def test_game_v2_flow_responses(client_v2):
     check("v2_route.json", client.get("/v2/game/routes/support").json())
     check("v2_tags.json", client.get("/v2/game/tags").json())
     check("v2_objectives.json", client.get("/v2/game/objectives").json())
-    check("v2_round_problem.json", {
-        **client.post("/v2/game/rounds", json={"count": 50, "problem": "api-keys-leak"}).json(),
-        "round_id": ROUND_ID,
-    })
+    check(
+        "v2_round_problem.json",
+        {
+            **client.post("/v2/game/rounds", json={"count": 50, "problem": "api-keys-leak"}).json(),
+            "round_id": ROUND_ID,
+        },
+    )
     # A selection of several problems on the capability map, and a whole map domain, as the
     # game sends them (every field, the unused ones empty).
     picked = {"count": 50, "problem": "", "domain": "", "tag": ""}
-    check("v2_round_problems.json", {
-        **client.post("/v2/game/rounds", json={
-            **picked, "problems": ["api-keys-leak", "empty-problem", "unknown-problem"]}).json(),
-        "round_id": ROUND_ID,
-    })
-    check("v2_round_domain.json", {
-        **client.post("/v2/game/rounds", json={**picked, "problems": [], "domain": "security"}).json(),
-        "round_id": ROUND_ID,
-    })
+    check(
+        "v2_round_problems.json",
+        {
+            **client.post(
+                "/v2/game/rounds",
+                json={**picked, "problems": ["api-keys-leak", "empty-problem", "unknown-problem"]},
+            ).json(),
+            "round_id": ROUND_ID,
+        },
+    )
+    check(
+        "v2_round_domain.json",
+        {
+            **client.post("/v2/game/rounds", json={**picked, "problems": [], "domain": "security"}).json(),
+            "round_id": ROUND_ID,
+        },
+    )
     assert client.post("/v2/game/rounds", json={**picked, "problems": [], "domain": "api"}).status_code == 404
     # The same selection as a story walk: in story order, each card with its chapter and
     # station; its read-back carries the walk too.
-    walked = client.post("/v2/game/rounds", json={
-        **picked, "problems": ["api-keys-leak", "empty-problem"], "ordered": True, "walk": "route"}).json()
+    walked = client.post(
+        "/v2/game/rounds",
+        json={**picked, "problems": ["api-keys-leak", "empty-problem"], "ordered": True, "walk": "route"},
+    ).json()
     check("v2_round_walk.json", {**walked, "round_id": ROUND_ID})
-    check("v2_round_state_walk.json", {
-        **client.get(f"/v2/game/rounds/{walked['round_id']}").json(), "round_id": ROUND_ID})
+    check(
+        "v2_round_state_walk.json",
+        {**client.get(f"/v2/game/rounds/{walked['round_id']}").json(), "round_id": ROUND_ID},
+    )
 
 
 def test_game_v2_campaign_responses(client_v2):
     """A map domain's campaign: the round, a scored answer with its doors, the campaign
     once its only act is finished, and the round read back."""
     client = client_v2
-    app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection([{
-        "domain": "security", "kind": "architect", "title": "The Locked Door",
-        "goal": "Get the support agent through the door.", "opening": "Nothing answers this morning.",
-        "meter": {"name": "Trust", "levels": ["Full", "Good", "Shaky", "Low", "Gone"]},
-        "acts": [{"hub": "api-keys-leak", "title": "Knocking", "intro": "The first call fails.",
-                  "outro": "The door opens for the right header.", "question_ids": [str(Q1)]}],
-        "bridges": [],
-        "endings": {"good": "Every call is let in.", "mixed": "Most calls are let in.", "bad": "The door stays shut."},
-        "doors": {str(Q1): [
-            {"target": str(Q2), "type": "LEADS_TO", "answer": None, "line": "With the door open, the next queue forms."},
-            {"target": "65f0000000000000000000a3", "type": "REPAIRS", "answer": 0, "line": "The refused calls pile up somewhere else."},
-            {"target": str(Q2), "type": "REPAIRS", "answer": 2, "line": "Never sent for answer 0."},
-        ]},
-    }])
-    body = {"count": 50, "problem": "", "problems": [], "domain": "security", "tag": "", "kind": "architect",
-            "ordered": True, "walk": "route", "campaign": True}
+    DB[collections.CAMPAIGNS] = FakeCollection(
+        [
+            {
+                "domain": "security",
+                "kind": "architect",
+                "title": "The Locked Door",
+                "goal": "Get the support agent through the door.",
+                "opening": "Nothing answers this morning.",
+                "meter": {"name": "Trust", "levels": ["Full", "Good", "Shaky", "Low", "Gone"]},
+                "acts": [
+                    {
+                        "hub": "api-keys-leak",
+                        "title": "Knocking",
+                        "intro": "The first call fails.",
+                        "outro": "The door opens for the right header.",
+                        "question_ids": [str(Q1)],
+                    }
+                ],
+                "bridges": [],
+                "endings": {
+                    "good": "Every call is let in.",
+                    "mixed": "Most calls are let in.",
+                    "bad": "The door stays shut.",
+                },
+                "doors": {
+                    str(Q1): [
+                        {
+                            "target": str(Q2),
+                            "type": "LEADS_TO",
+                            "answer": None,
+                            "line": "With the door open, the next queue forms.",
+                        },
+                        {
+                            "target": "65f0000000000000000000a3",
+                            "type": "REPAIRS",
+                            "answer": 0,
+                            "line": "The refused calls pile up somewhere else.",
+                        },
+                        {
+                            "target": str(Q2),
+                            "type": "REPAIRS",
+                            "answer": 2,
+                            "line": "Never sent for answer 0.",
+                        },
+                    ]
+                },
+            }
+        ]
+    )
+    body = {
+        "count": 50,
+        "problem": "",
+        "problems": [],
+        "domain": "security",
+        "tag": "",
+        "kind": "architect",
+        "ordered": True,
+        "walk": "route",
+        "campaign": True,
+    }
     started = client.post("/v2/game/rounds", json=body).json()
     base = f"/v2/game/rounds/{started['round_id']}"
     check("v2_round_campaign.json", {**started, "round_id": ROUND_ID})
     assert "The door opens" not in json.dumps(started) and "queue" not in json.dumps(started)
-    check("v2_answer_campaign.json", client.post(
-        f"{base}/answers", json={"question_id": str(Q1), "answer_index": 0}).json())
+    check(
+        "v2_answer_campaign.json",
+        client.post(f"{base}/answers", json={"question_id": str(Q1), "answer_index": 0}).json(),
+    )
     check("v2_campaign.json", client.get(f"{base}/campaign").json())
     check("v2_round_state_campaign.json", {**client.get(base).json(), "round_id": ROUND_ID})
 
@@ -405,15 +597,23 @@ MULTI = {
     "assessment_type": "multi-select",
     "correct_response": ["a", "c"],
 }
-MULTI_STORY = {**STORY[0], "_id": ObjectId("65f0000000000000000000d4"), "question_id": str(Q4),
-               "text_hash": text_hash(MULTI)}
+MULTI_STORY = {
+    **STORY[0],
+    "_id": ObjectId("65f0000000000000000000d4"),
+    "question_id": str(Q4),
+    "text_hash": text_hash(MULTI),
+}
 MULTI_TAGS = {
     "_id": ObjectId("65f0000000000000000000c4"),
     "question_id": str(Q4),
     "objectives": ["tools-mcp-config"],
     "difficulty": 2,
-    "distractors": [None, {"confused_with": None, "misconception": "Logs are private."}, None,
-                    {"confused_with": None, "misconception": "Printing is harmless."}],
+    "distractors": [
+        None,
+        {"confused_with": None, "misconception": "Logs are private."},
+        None,
+        {"confused_with": None, "misconception": "Printing is harmless."},
+    ],
 }
 MULTI_DECOMPOSITION = {
     "_id": ObjectId("65f0000000000000000000e4"),
@@ -422,11 +622,13 @@ MULTI_DECOMPOSITION = {
     "parts": [{"role": "ask", "text": "Which TWO settings keep the key out of logs?", "entity_ids": []}],
     "entities": {"question_icon": "credential", "question": [], "answers": []},
     "semantic": decomposition_reply(4),
-    "icons": {"question": "credential", "answers": ["permission", "file", "credential", "terminal"],
-              "entities": {"e1": "credential", "e2": "idea"}, "actions": {}},
+    "icons": {
+        "question": "credential",
+        "answers": ["permission", "file", "credential", "terminal"],
+        "entities": {"e1": "credential", "e2": "idea"},
+        "actions": {},
+    },
     "flow": flow_reply(),
-    "resolution": resolution_reply(4, (0, 2)),
-    "playout": playout_reply(4),
 }
 
 
@@ -434,13 +636,14 @@ MULTI_DECOMPOSITION = {
 def client_multi():
     composed, lacks = compose.compose(MULTI, MULTI_TAGS, MULTI_STORY, MULTI_DECOMPOSITION)
     assert lacks == []
+    composed = with_answer_texts(composed, MULTI_STORY, MULTI_TAGS)
     cards = [{**composed, "_id": ObjectId("65f0000000000000000000f4"), "question_id": str(Q4), "held": False}]
     rounds = FakeRounds()
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(cards)
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection([MULTI])
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
-    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection([])
-    app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection([])
+    DB[collections.GAME_QUESTION] = FakeCollection(cards)
+    DB[collections.EXAMINATION] = FakeCollection([MULTI])
+    DB[collections.ROUNDS] = rounds
+    DB[collections.PROBLEMS] = FakeCollection([])
+    DB[collections.QUESTION_FINDINGS] = FakeCollection([])
     return TestClient(app)
 
 
@@ -450,10 +653,17 @@ def test_game_v2_multi_select_responses(client_multi):
     assert game_round["items"][0]["pick_count"] == 2
     base = f"/v2/game/rounds/{game_round['round_id']}"
     pick = {"question_id": str(Q4)}
-    check("v2_answer_multi_first_pick.json", client.post(f"{base}/answers", json={**pick, "answer_index": 2}).json())
+    check(
+        "v2_answer_multi_first_pick.json",
+        client.post(f"{base}/answers", json={**pick, "answer_index": 2}).json(),
+    )
     check("v2_round_state_multi_picking.json", {**client.get(base).json(), "round_id": ROUND_ID})
-    check("v2_answer_multi_scored.json", client.post(f"{base}/answers", json={**pick, "answer_index": 1}).json())
-    check("v2_answer_multi_solved.json", client.post(f"{base}/answers", json={**pick, "answer_index": 0}).json())
+    check(
+        "v2_answer_multi_scored.json", client.post(f"{base}/answers", json={**pick, "answer_index": 1}).json()
+    )
+    check(
+        "v2_answer_multi_solved.json", client.post(f"{base}/answers", json={**pick, "answer_index": 0}).json()
+    )
 
 
 # Q5: a developer question (no chapter, a stage only) with five answers, "Select TWO"
@@ -491,22 +701,30 @@ DEVELOPER_TAGS = {
     "question_id": str(Q5),
     "objectives": ["dev-apps-requirements"],
     "difficulty": 2,
-    "distractors": [None, None, {"confused_with": None, "misconception": "A strong model is a requirement."},
-                    {"confused_with": None, "misconception": "Reviewers agree by themselves."},
-                    {"confused_with": None, "misconception": "A narrow set still measures the workload."}],
+    "distractors": [
+        None,
+        None,
+        {"confused_with": None, "misconception": "A strong model is a requirement."},
+        {"confused_with": None, "misconception": "Reviewers agree by themselves."},
+        {"confused_with": None, "misconception": "A narrow set still measures the workload."},
+    ],
 }
 DEVELOPER_DECOMPOSITION = {
     "_id": ObjectId("65f0000000000000000000e5"),
     "question_id": str(Q5),
     "text_hash": text_hash(DEVELOPER),
-    "parts": [{"role": "ask", "text": "Which TWO additions make the requirement testable?", "entity_ids": []}],
+    "parts": [
+        {"role": "ask", "text": "Which TWO additions make the requirement testable?", "entity_ids": []}
+    ],
     "entities": {"question_icon": "test", "question": [], "answers": []},
     "semantic": decomposition_reply(5),
-    "icons": {"question": "test", "answers": ["test", "clock", "model", "user", "file"],
-              "entities": {"e1": "test", "e2": "idea"}, "actions": {}},
+    "icons": {
+        "question": "test",
+        "answers": ["test", "clock", "model", "user", "file"],
+        "entities": {"e1": "test", "e2": "idea"},
+        "actions": {},
+    },
     "flow": flow_reply(),
-    "resolution": resolution_reply(5, (0, 1)),
-    "playout": playout_reply(5),
 }
 
 
@@ -527,13 +745,15 @@ DEVELOPER_EXPLAINER = {
     "tests": ["Does it set a number the system can miss?", "Does it cover the real workload?"],
     "options": [
         {"index": i, "results": [{"passes": a, "result": x}, {"passes": b, "result": y}]}
-        for i, (a, x, b, y) in enumerate([
-            (True, "A minimum score", True, "Labeled examples of it"),
-            (True, "A time at a percentile", True, "Measured at a stated load"),
-            (False, "A model is no limit", False, "Nothing is measured"),
-            (False, "An opinion each time", True, "Reviewers see real output"),
-            (True, "A score on one layout", False, "The rest is left out"),
-        ])
+        for i, (a, x, b, y) in enumerate(
+            [
+                (True, "A minimum score", True, "Labeled examples of it"),
+                (True, "A time at a percentile", True, "Measured at a stated load"),
+                (False, "A model is no limit", False, "Nothing is measured"),
+                (False, "An opinion each time", True, "Reviewers see real output"),
+                (True, "A score on one layout", False, "The rest is left out"),
+            ]
+        )
     ],
     "trap": {
         "index": 4,
@@ -549,20 +769,25 @@ DEVELOPER_EXPLAINER = {
 @pytest.fixture
 def client_developer():
     composed, lacks = compose.compose(
-        DEVELOPER, DEVELOPER_TAGS, DEVELOPER_STORY, DEVELOPER_DECOMPOSITION,
-        case=DEVELOPER_CASE, explainer=DEVELOPER_EXPLAINER,
+        DEVELOPER,
+        DEVELOPER_TAGS,
+        DEVELOPER_STORY,
+        DEVELOPER_DECOMPOSITION,
+        case=DEVELOPER_CASE,
+        explainer=DEVELOPER_EXPLAINER,
     )
     assert lacks == []
+    composed = with_answer_texts(composed, DEVELOPER_STORY, DEVELOPER_TAGS)
     cards = [
         {**composed, "_id": ObjectId("65f0000000000000000000f5"), "question_id": str(Q5), "held": False},
         *v2_cards(),
     ]
     rounds = FakeRounds()
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(cards)
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection([DEVELOPER, *EXAM])
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
-    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection([])
-    app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection([])
+    DB[collections.GAME_QUESTION] = FakeCollection(cards)
+    DB[collections.EXAMINATION] = FakeCollection([DEVELOPER, *EXAM])
+    DB[collections.ROUNDS] = rounds
+    DB[collections.PROBLEMS] = FakeCollection([])
+    DB[collections.QUESTION_FINDINGS] = FakeCollection([])
     return TestClient(app)
 
 
@@ -579,7 +804,10 @@ def test_game_v2_developer_responses(client_developer):
     base = f"/v2/game/rounds/{game_round['round_id']}"
     pick = {"question_id": str(Q5)}
     client.post(f"{base}/answers", json={**pick, "answer_index": 0})
-    check("v2_answer_developer_scored.json", client.post(f"{base}/answers", json={**pick, "answer_index": 1}).json())
+    check(
+        "v2_answer_developer_scored.json",
+        client.post(f"{base}/answers", json={**pick, "answer_index": 1}).json(),
+    )
     architect = client.post(
         "/v2/game/rounds", json={"count": 5, "assessment_type": "any", "kind": "architect", "max_answers": 6}
     ).json()
@@ -614,7 +842,10 @@ def test_game_v2_empty_round_responses(client_developer):
     check("v2_round_empty.json", {**started, "round_id": ROUND_ID})
     base = f"/v2/game/rounds/{started['round_id']}"
     assert client.post(f"{base}/batches", json={"batch_index": 1}).json() == {
-        "batch_index": 1, "items": [], "remaining": 0, "walk": []
+        "batch_index": 1,
+        "items": [],
+        "remaining": 0,
+        "walk": [],
     }
     for added in (Q5, Q1):
         assert client.post(f"{base}/questions", json={"question_id": str(added)}).status_code == 200
@@ -634,7 +865,7 @@ def test_game_v2_learned_responses(client_v2):
     """A player's correct answer is learned: their counts, a search that marks it, "new
     only" rounds and counts without it, and the reset."""
     learned = FakeStore()
-    app.dependency_overrides[get_async_learned_collection] = lambda: learned
+    DB[collections.LEARNED] = learned
     client = client_v2
     rid = client.post("/v2/game/rounds", json={"count": 2, "player_id": PLAYER}).json()["round_id"]
     client.post(f"/v2/game/rounds/{rid}/answers", json={"question_id": str(Q1), "answer_index": 1})
@@ -647,9 +878,10 @@ def test_game_v2_learned_responses(client_v2):
     assert (fresh.status_code, fresh.json()["code"]) == (404, "no_questions")
     counts = client.get("/v2/game/story", params={"player_id": PLAYER, "new_only": True}).json()
     assert sum(c["count"] for c in counts["chapters"]) == 0
-    check("v2_learned_reset.json", client.post(
-        f"/v2/game/players/{PLAYER}/learned/reset", json={"kind": ""}
-    ).json())
+    check(
+        "v2_learned_reset.json",
+        client.post(f"/v2/game/players/{PLAYER}/learned/reset", json={"kind": ""}).json(),
+    )
 
 
 def test_game_v2_device_save_responses(client_v2):
@@ -657,15 +889,20 @@ def test_game_v2_device_save_responses(client_v2):
     after a reinstall (the round id and the time are fixed for the snapshot)."""
     client = client_v2
     rid = client.post("/v2/game/rounds", json={"count": 2, "player_id": PLAYER}).json()["round_id"]
-    progress = '{"roundId":"%s","request":"board","questionIds":["%s"],"done":false}' % (ROUND_ID, Q1)
+    progress = f'{{"roundId":"{ROUND_ID}","request":"board","questionIds":["{Q1}"],"done":false}}'
     saved = client.put(f"/v2/game/rounds/{rid}/device", json={"progress": progress}).json()
     assert saved["round_id"] == rid and saved["saved_at"].endswith("Z")
     check("v2_round_device_saved.json", {"round_id": ROUND_ID, "saved_at": "2026-12-18T10:00:00.000Z"})
     listed = client.get(f"/v2/game/players/{PLAYER}/rounds").json()
     assert [(i["round_id"], i["progress"]) for i in listed["items"]] == [(rid, progress)]
-    check("v2_saved_rounds.json", {
-        "items": [{**i, "round_id": ROUND_ID, "saved_at": "2026-12-18T10:00:00.000Z"} for i in listed["items"]]
-    })
+    check(
+        "v2_saved_rounds.json",
+        {
+            "items": [
+                {**i, "round_id": ROUND_ID, "saved_at": "2026-12-18T10:00:00.000Z"} for i in listed["items"]
+            ]
+        },
+    )
 
 
 def test_validation_error_response(client_v2):

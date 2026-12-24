@@ -16,7 +16,8 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import qlib  # noqa: E402
+from qlib.entities import ENTITIES_REL, write_entities_file
+from qlib.vault import resolve_vault
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -24,26 +25,36 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("seed")
     parser.add_argument("--vault")
     args = parser.parse_args(argv)
-    vault = qlib.resolve_vault(args.vault)
-    path = os.path.join(vault, qlib.ENTITIES_REL)
+    vault = resolve_vault(args.vault)
+    path = os.path.join(vault, ENTITIES_REL)
     if os.path.exists(path):
-        print(f"refused: {qlib.ENTITIES_REL} exists")
+        print(f"refused: {ENTITIES_REL} exists")
         return 1
     with open(args.seed, encoding="utf8") as fh:
         seed = json.load(fh)
     entities = [
         {
-            "key": e["key"], "name": e["name"], "kind": "claude", "type": e["type"],
-            "icons": [e["icon"]], "aliases": list(e["aliases"]), "summary": "",
+            "key": e["key"],
+            "name": e["name"],
+            "kind": "claude",
+            "type": e["type"],
+            "icons": [e["icon"]],
+            "aliases": list(e["aliases"]),
+            "summary": "",
         }
         for e in seed
     ]
-    qlib.write_entities_file(path, {
-        "entities": entities,
-        "extra": {"updated": datetime.date.today().isoformat(),
-                  "method": "seeded from entity_registry.py (af9bce3); curated with the entity-linker skill"},
-    })
-    print(f"wrote {len(entities)} entities into {qlib.ENTITIES_REL}")
+    write_entities_file(
+        path,
+        {
+            "entities": entities,
+            "extra": {
+                "updated": datetime.date.today().isoformat(),
+                "method": "seeded from entity_registry.py (af9bce3); curated with the entity-linker skill",
+            },
+        },
+    )
+    print(f"wrote {len(entities)} entities into {ENTITIES_REL}")
     return 0
 
 

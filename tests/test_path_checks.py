@@ -22,8 +22,12 @@ def door(target, type="LEADS_TO", answer=None):
 
 def campaign(**changes):
     return {
-        "domain": "cost", "kind": "developer",
-        "acts": [{"hub": "x", "question_ids": ["1", "2"]}, {"hub": "y", "hubs": ["y", "z"], "question_ids": ["3"]}],
+        "domain": "cost",
+        "kind": "developer",
+        "acts": [
+            {"hub": "x", "question_ids": ["1", "2"]},
+            {"hub": "y", "hubs": ["y", "z"], "question_ids": ["3"]},
+        ],
         "doors": {"1": [door("2")], "2": [door("3", "REPAIRS", 0)], "3": []},
         "hashes": {"1": "h1", "2": "h2", "3": "h3"},
         **changes,
@@ -39,7 +43,11 @@ def codes(findings):
 
 def test_a_leads_to_that_closes_a_loop_is_a_warning():
     """The loop found in the live relations on 2026-12-22."""
-    hubs = [edge("verbose", "subagent", "LEADS_TO"), edge("coordinator", "subagent"), edge("verbose", "coordinator")]
+    hubs = [
+        edge("verbose", "subagent", "LEADS_TO"),
+        edge("coordinator", "subagent"),
+        edge("verbose", "coordinator"),
+    ]
     found = pc.relation_findings({"hubs": hubs})
     assert codes(found) == {("warn", "ORDER_LOOP"): 1}
     assert "coordinator, subagent, verbose" in found[0].message
@@ -54,7 +62,9 @@ def test_a_leads_to_that_closes_a_loop_is_a_warning():
 def test_a_station_before_one_it_needs_is_a_fault(kind):
     relations = {"hubs": [edge("late", "early", kind)]}
     assert pc.route_findings(route("early", "late"), relations) == []
-    assert codes(pc.route_findings(route("late", "early"), relations)) == {("fault", "WALK_BREAKS_REQUIRES"): 1}
+    assert codes(pc.route_findings(route("late", "early"), relations)) == {
+        ("fault", "WALK_BREAKS_REQUIRES"): 1
+    }
     assert pc.route_findings(route("late"), relations) == []
 
 
@@ -79,18 +89,27 @@ def test_a_sound_campaign_has_no_finding():
 @pytest.mark.parametrize(
     ("changes", "expected"),
     [
-        ({"acts": [{"hub": "x", "question_ids": ["1", "2"]}, {"hub": "y", "question_ids": ["3", "1"]}],
-          "doors": {"1": [door("2")], "3": [door("1", "NEXT")]}}, {("fault", "QUESTION_TWICE"): 1}),
+        (
+            {
+                "acts": [{"hub": "x", "question_ids": ["1", "2"]}, {"hub": "y", "question_ids": ["3", "1"]}],
+                "doors": {"1": [door("2")], "3": [door("1", "NEXT")]},
+            },
+            {("fault", "QUESTION_TWICE"): 1},
+        ),
         ({"hashes": {"1": "old", "2": "h2"}}, {("fault", "QUESTION_OUTDATED"): 1}),
         ({"doors": {"1": [door("2"), door("9"), door("1")]}}, {("fault", "DOOR_OUTSIDE"): 2}),
         ({"joins": {"1": [{"target": "9", "line": "l"}]}}, {("fault", "DOOR_OUTSIDE"): 1}),
         # A repair takes only those who made the mistake.
         ({"doors": {"1": [door("2", "REPAIRS", 1)]}}, {("fault", "STEP_WITHOUT_DOOR"): 1}),
         ({"doors": {"1": [door("2"), door("3", "REPAIRS")]}}, {("fault", "REPAIRS_WITHOUT_ANSWER"): 1}),
-        ({"doors": {"1": [door("2")], "2": [door("1")]}},
-         {("fault", "LINKS_CONTRADICT"): 1, ("warn", "DOORS_BACKWARDS"): 1}),
-        ({"doors": {"1": [door("2")], "3": [door("1", "DEEPENS"), door("2", "CONTRASTS_WITH")]}},
-         {("warn", "DOORS_BACKWARDS"): 1}),
+        (
+            {"doors": {"1": [door("2")], "2": [door("1")]}},
+            {("fault", "LINKS_CONTRADICT"): 1, ("warn", "DOORS_BACKWARDS"): 1},
+        ),
+        (
+            {"doors": {"1": [door("2")], "3": [door("1", "DEEPENS"), door("2", "CONTRASTS_WITH")]}},
+            {("warn", "DOORS_BACKWARDS"): 1},
+        ),
     ],
 )
 def test_what_is_wrong_with_a_campaign(changes, expected):

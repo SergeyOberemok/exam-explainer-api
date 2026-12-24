@@ -9,7 +9,7 @@ The `pattern/*` tags (`scripts/classify_patterns.py`) were chosen by a model tha
 key, but they name the question's shape, not its fix ("near-twin": a wrong option nearly
 copies a correct one). By the user's decision the card shows them before answering, as the
 player's context (like the Reveal): `enrich` moves them out of `tags` into `patterns`, with
-the title, icon and generic summary of `pattern_catalog.py`. The classifier ledger's
+the title, icon and generic summary of `catalogs/patterns.py`. The classifier ledger's
 per-question `options` (wrong letters) and `why` are key and never reach this module.
 `patterns` also gives them to the round entry, and the scored answer result repeats them.
 
@@ -28,23 +28,17 @@ station's tier.
 
 from dataclasses import dataclass, field
 
+from claude_exam.api.catalogs.patterns import BY_KEY, is_pattern, key_of, sort_key, title_of
 from claude_exam.api.findings.repository import (
     CampaignRepository,
-    ThemeRepository,
     CapabilityMapRepository,
     KnowledgeRelationRepository,
     ProblemColourRepository,
     ProblemRepository,
     QuestionFindingsRepository,
+    ThemeRepository,
 )
-from claude_exam.api.pattern_catalog import (
-    BY_KEY,
-    is_pattern,
-    key_of,
-    sort_key,
-    title_of,
-)
-from claude_exam.api.schemas.game import GameCard, GamePattern, GameProblemRef
+from claude_exam.api.game.schemas import GameCard, GamePattern, GameProblemRef
 from claude_exam.knowledge.tiers import objective_tiers
 
 
@@ -82,9 +76,7 @@ class FindingsIndex:
         patterns = [game_pattern(t) for t in self.patterns(card.id)]
         if not problems and not tags and not patterns:
             return card
-        return card.model_copy(
-            update={"problems": list(problems), "tags": tags, "patterns": patterns}
-        )
+        return card.model_copy(update={"problems": list(problems), "tags": tags, "patterns": patterns})
 
     def patterns(self, question_id: str) -> list[str]:
         """The question's `pattern/*` tags, once each, in the catalog's display order."""
@@ -126,7 +118,7 @@ class CardFindings:
 
     async def load_campaign(self, domain: str, kind: str) -> dict | None:
         """The approved campaign of a map domain in one exam (`CampaignRepository`), None
-        without one. It holds after-answer texts: `card_service.campaign_view` decides
+        without one. It holds after-answer texts: `campaigns.campaign_view` decides
         what a round may see of it."""
         return await self.campaigns.get(domain, kind) if self.campaigns is not None else None
 

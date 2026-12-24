@@ -20,7 +20,7 @@ right home is missing is not quietly placed in the nearest wrong one.
 
 The groupings come from the vault's own files: `Wiki/problems.json` (questions by raw id,
 which is the index's `note_id`) and `Wiki/capability_map.json` (problems by key, else by
-title in any case, as `scripts/qlib.resolve_problem_ref` and `findings.rules.resolve_ref`
+title in any case, as `scripts/qlib.problems.resolve_problem_ref` and `findings.rules.resolve_ref`
 resolve them; `tests/test_rag_distances.py` pins the agreement)."""
 
 import json
@@ -283,14 +283,11 @@ def compare(
     return DistanceReport(by, reports, misfits[:limit], pairs[:limit], placements, stats)
 
 
-def _question_items(index: VaultIndex, section_kind: str | None, wrong_only: bool) -> tuple[dict[str, _Item], list[dict]]:
-    rows = index.rows(
-        where_of("question", section_kind=section_kind, wrong_only=wrong_only), vectors=True
-    )
-    items = {
-        it.key: _Item(it.key, it.row["title"], it.row["path"], it.vector)
-        for it in _items(rows, "note")
-    }
+def _question_items(
+    index: VaultIndex, section_kind: str | None, wrong_only: bool
+) -> tuple[dict[str, _Item], list[dict]]:
+    rows = index.rows(where_of("question", section_kind=section_kind, wrong_only=wrong_only), vectors=True)
+    items = {it.key: _Item(it.key, it.row["title"], it.row["path"], it.vector) for it in _items(rows, "note")}
     return items, rows
 
 
@@ -313,12 +310,13 @@ def drawn_entities(vault: Path) -> dict[str, str]:
     return out
 
 
-def entity_items(index: VaultIndex, vault: Path, section_kind: str) -> tuple[dict[str, _Item], dict[str, list[str]]]:
+def entity_items(
+    index: VaultIndex, vault: Path, section_kind: str
+) -> tuple[dict[str, _Item], dict[str, list[str]]]:
     """The cast members (or actions) as items, by row id, and the catalog keys as groups."""
     rows = index.rows(where_of("entity", section_kind=section_kind), vectors=True)
     items = {
-        it.key: _Item(it.key, it.row["section"], it.row["path"], it.vector)
-        for it in _items(rows, "chunk")
+        it.key: _Item(it.key, it.row["section"], it.row["path"], it.vector) for it in _items(rows, "chunk")
     }
     groups: dict[str, list[str]] = {}
     for row_id, key in drawn_entities(vault).items():
@@ -374,9 +372,7 @@ def distances(
     for p in problems:
         vs = [notes[q].vector for q in p.questions if q in notes]
         if vs:
-            hubs[p.title] = _Item(
-                p.title, p.title, f"Wiki/Problems/{p.title}.md", _unit(np.mean(vs, axis=0))
-            )
+            hubs[p.title] = _Item(p.title, p.title, f"Wiki/Problems/{p.title}.md", _unit(np.mean(vs, axis=0)))
     domains, capabilities = map_placement(vault, problems)
     groups = domains if by == "domain" else capabilities
     report = compare(hubs, groups, by=by, group=group, nearest=nearest, limit=limit)

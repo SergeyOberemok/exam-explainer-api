@@ -163,9 +163,7 @@ def question_note(fields: dict, **changes) -> str:
 
 def make_vault(root: Path) -> Path:
     files = {
-        "Questions/Agents and Workflows/" + SUBAGENT["title"] + ".md": question_note(
-            SUBAGENT
-        ),
+        "Questions/Agents and Workflows/" + SUBAGENT["title"] + ".md": question_note(SUBAGENT),
         "Questions/Claude/" + TOKEN["title"] + ".md": question_note(TOKEN),
         "Wiki/Objectives/Subagent context.md": OBJECTIVE,
         "Wiki/Synthesis/Subagents start with nothing.md": SYNTHESIS,

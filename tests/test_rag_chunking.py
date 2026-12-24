@@ -2,10 +2,9 @@ import pytest
 
 pytest.importorskip("lancedb")
 
-from rag_fixtures import OBJECTIVE, SUBAGENT, SYNTHESIS, question_note
-
 from claude_exam.rag.chunking import chunk_note, clean, split_text
 from claude_exam.rag.notes import in_scope, link_target, parse_note
+from rag_fixtures import OBJECTIVE, SUBAGENT, SYNTHESIS, question_note
 
 QPATH = "Questions/Agents and Workflows/Subagent gets PR specifics through the delegation prompt.md"
 
@@ -66,10 +65,7 @@ def test_question_chunks():
     a, b = [c for c in chunks if c.section_kind == "option"]
     assert (a.option, a.is_correct, b.option, b.is_correct) == ("a", False, "b", True)
     assert "Option a (wrong)" in a.text and SUBAGENT["why_a"] in a.text
-    assert (
-        SUBAGENT["misconception"] in a.text
-        and a.text.count(SUBAGENT["misconception"]) == 1
-    )
+    assert SUBAGENT["misconception"] in a.text and a.text.count(SUBAGENT["misconception"]) == 1
     assert "Option b (correct)" in b.text and "Why correct" in b.text
 
     play = by_kind["playthrough"].text
@@ -118,19 +114,14 @@ def test_wiki_page_chunks():
     assert all("generated" not in c.text for c in chunks)
     assert "Subagents start with nothing" in chunks[-1].links
 
-    synthesis = chunk_note(
-        parse_note("Wiki/Synthesis/Subagents start with nothing.md", SYNTHESIS)
-    )
+    synthesis = chunk_note(parse_note("Wiki/Synthesis/Subagents start with nothing.md", SYNTHESIS))
     assert {c.section_kind for c in synthesis} == {"synthesis"}
     assert synthesis[0].text.startswith("Synthesis: Subagents start with nothing")
     assert synthesis[0].text.count("A subagent knows only its delegation prompt.") == 1
 
 
 def test_clean_and_split():
-    assert (
-        clean("> [!tip]- Title\n> body [[A|b]] and [[C]]\n<!-- x -->")
-        == "Title\nbody b and C"
-    )
+    assert clean("> [!tip]- Title\n> body [[A|b]] and [[C]]\n<!-- x -->") == "Title\nbody b and C"
     long = "\n\n".join(f"Paragraph {i} " + "word " * 60 for i in range(20))
     pieces = split_text(long, 800)
     assert len(pieces) > 1 and all(len(p) <= 800 for p in pieces)

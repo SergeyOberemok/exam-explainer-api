@@ -4,9 +4,9 @@ The files land in the study vault's `raw/` folder (`VAULT_PATH`, else
 `../claude-exam-questions`),
 from where they are turned into Obsidian cards. Each file carries the question with its
 answer key and what the pipeline derived: learning objectives (with the misconception
-behind each wrong answer), the place in the game's story (with its win / fail lines) and
-the play-through of the composed game document (briefing, maps as Mermaid, the outcome
-and play-out of every answer), and what the vault's last pushed improvement pass found
+behind each wrong answer), the place in the game's story and
+the play-through of the composed game document (briefing, map as Mermaid, the outcome
+of every answer), and what the vault's last pushed improvement pass found
 (`title`, `tags`, `problems`; `scripts/push_findings.py`). A record written for an older text of the question, or a
 held game document, is left out (null). `_catalog.json` holds the story and objective
 catalogs, `_problems.json` the problem groups (with each hub's synthesis and its crate
@@ -17,16 +17,16 @@ question's links as Wiki/entities.json and Wiki/entity_links.json hold them (whe
 `_relations.json` the curated relations as Wiki/relations.json holds them (when pushed),
 `_question_links.json` the links between questions with their reason, line and audit (and
 those the audit dropped) and `_campaigns.json` the campaigns the game plays (when there are
-any). A question with a case (`pipeline/case.py`, its inputs and outputs) carries it as `case`,
-one explained in simple words (`pipeline/explainer.py`) carries that as `explainer`.
+any). A question with a case (`pipeline/steps/case.py`, its inputs and outputs) carries it as `case`,
+one explained in simple words (`pipeline/steps/explainer.py`) carries that as `explainer`.
 `game.cast` and `game.actions` are the card's cast and actions with the catalog entity each
-was drawn as (`entity_catalog.py`): what `link_entities.py` and the search index's
+was drawn as (`content/entity_catalog.py`): what `link_entities.py` and the search index's
 `entity` rows read. Read-only on the database; a file is rewritten only when its content changed,
 so a second run writes nothing.
 
 Usage: uv run python scripts/export_raw.py [DATABASE_URL] [--out DIR] [--section TEXT]
                                            [--source NAME] [--include-held] [--limit N] [--clean]
-  --out DIR        target folder (default: <vault>/raw; see qlib.default_vault)
+  --out DIR        target folder (default: <vault>/raw; see default_vault)
   --section TEXT   only questions whose section contains TEXT
   --source NAME    only questions imported from NAME
   --include-held   also export questions held for manual processing
@@ -42,23 +42,14 @@ import sys
 from pathlib import Path
 
 from pydantic import ValidationError
-from pymongo import MongoClient
 
-from claude_exam.api import collections, themes
-from claude_exam.api.config import database_url
-from claude_exam.api.findings.repository import (
-    CapabilityMapRepository,
-    EntityCatalogRepository,
-    KnowledgeRelationRepository,
-)
-from claude_exam.api.game.domain import chapter_of, correct_indices, usable_story
-from claude_exam.api.kinds import kind_of
-from claude_exam.api.objective_catalog import BY_KEY as OBJECTIVE_BY_KEY, OBJECTIVES
-from claude_exam.api.pipeline.flow import mermaid
-from claude_exam.api.problem_palette import hex_of
-from claude_exam.api.schemas.findings import MAP_ROOT
-from claude_exam.api.scenario_catalog import (
-    BY_KEY as SCENARIO_BY_KEY,
+from claude_exam.api.catalogs import themes
+from claude_exam.api.catalogs.kinds import kind_of
+from claude_exam.api.catalogs.objectives import BY_KEY as OBJECTIVE_BY_KEY
+from claude_exam.api.catalogs.objectives import OBJECTIVES
+from claude_exam.api.catalogs.palette import hex_of
+from claude_exam.api.catalogs.scenarios import BY_KEY as SCENARIO_BY_KEY
+from claude_exam.api.catalogs.scenarios import (
     COMPANY,
     COMPANY_INTRO,
     SCENARIOS,
@@ -66,13 +57,24 @@ from claude_exam.api.scenario_catalog import (
     split_scenario,
     text_hash,
 )
-from claude_exam.api.schemas.game import GameFlow
+from claude_exam.api.content.records import chapter_of, usable_story
+from claude_exam.api.core import collections
+from claude_exam.api.findings.repository import (
+    CapabilityMapRepository,
+    EntityCatalogRepository,
+    KnowledgeRelationRepository,
+)
+from claude_exam.api.findings.schemas import MAP_ROOT
+from claude_exam.api.game.schemas import GameFlow
+from claude_exam.api.pipeline.flowchart import mermaid
+from claude_exam.api.questions.domain import correct_indices
+from claude_exam.cli.session import sync_database
 from claude_exam.knowledge import link_records
 from claude_exam.knowledge.campaign import with_texts
 from claude_exam.section_map import folder_for_section
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import qlib  # noqa: E402
+from qlib.vault import default_vault
 
 # The catalogs, next to the questions; names starting with "_" are not questions.
 CATALOG_FILE = "_catalog.json"
@@ -234,8 +236,7 @@ def _game(game: dict | None, described: dict[str, str] | None = None) -> dict | 
         "rule": _text(key.get("rule")),
         # The line that finishes the briefing's analogy part (`analogy_payoff.py`).
         "analogy": _text(key.get("analogy")),
-        # The keywords to highlight after answering (`highlights.py`); the vault's notes
-        # carry them as `==...==` (`scripts/apply_highlights.py`).
+        # The keywords to highlight after answering (no step picks them any more).
         "highlights": _strings(key.get("highlights")),
         "answer_requirements": _strings(key.get("answer_requirements")),
         "resolution_mermaid": _mermaid(key.get("resolution_flow")),
@@ -290,7 +291,7 @@ def _story(usable: dict | None) -> dict | None:
 
 def build_problems(problems: list[dict], colours: dict[str, int] | None = None) -> dict:
     """The problem groups as raw/_problems.json holds them: Wiki/problems.json's shape
-    (`qlib.load_problems`), with each hub's synthesis and crate colour (`colour`, the slot
+    (`qlib.problems.load_problems`), with each hub's synthesis and crate colour (`colour`, the slot
     in `problem_colours`, -1 without one; `hex`, its colour in the game, "" without)."""
     colours = colours or {}
     return {
@@ -312,7 +313,7 @@ def build_problems(problems: list[dict], colours: dict[str, int] | None = None) 
 
 def build_capability_map(doc: dict | None) -> dict | None:
     """The stored capability map in Wiki/capability_map.json's shape
-    (`qlib.load_capability_map`), refs by key; None when none was pushed."""
+    (`qlib.capability_map.load_capability_map`), refs by key; None when none was pushed."""
     if not doc:
         return None
     return {
@@ -337,37 +338,49 @@ def build_capability_map(doc: dict | None) -> dict | None:
 
 
 def build_relations(doc: dict | None) -> dict | None:
-    """The stored relations in Wiki/relations.json's shape (`qlib.load_relations`); None
+    """The stored relations in Wiki/relations.json's shape (`qlib.relations.load_relations`); None
     when none were pushed."""
     if not doc:
         return None
     fields = ("source", "target", "type", "why", "evidence", "status")
     return {
-        side: [{f: e.get(f, [] if f == "evidence" else "") for f in fields}
-               for e in doc.get(side) or [] if isinstance(e, dict)]
+        side: [
+            {f: e.get(f, [] if f == "evidence" else "") for f in fields}
+            for e in doc.get(side) or []
+            if isinstance(e, dict)
+        ]
         for side in ("hubs", "objectives")
     }
 
 
 def build_entity_catalog(doc: dict | None) -> dict | None:
-    """The stored entity catalog in Wiki/entities.json's shape (`qlib.load_entities`);
+    """The stored entity catalog in Wiki/entities.json's shape (`qlib.entities.load_entities`);
     None when none was pushed."""
     if not doc:
         return None
     fields = ("key", "name", "kind", "type", "icons", "aliases", "summary")
-    return {"entities": [{f: e.get(f, [] if f in ("icons", "aliases") else "") for f in fields}
-                         for e in doc.get("entities") or [] if isinstance(e, dict)]}
+    return {
+        "entities": [
+            {f: e.get(f, [] if f in ("icons", "aliases") else "") for f in fields}
+            for e in doc.get("entities") or []
+            if isinstance(e, dict)
+        ]
+    }
 
 
 def build_entity_links(findings) -> dict:
     """Every question's pushed entity links in Wiki/entity_links.json's shape
-    (`qlib.load_entity_links`)."""
-    return {"questions": {
-        r["question_id"]: [{"ref": x.get("ref", ""), "name": x.get("name", ""), "key": x.get("key", "")}
-                           for x in r["entities"]]
-        for r in sorted(findings, key=lambda r: r["question_id"])
-        if r.get("entities")
-    }}
+    (`qlib.entities.load_entity_links`)."""
+    return {
+        "questions": {
+            r["question_id"]: [
+                {"ref": x.get("ref", ""), "name": x.get("name", ""), "key": x.get("key", "")}
+                for x in r["entities"]
+            ]
+            for r in sorted(findings, key=lambda r: r["question_id"])
+            if r.get("entities")
+        }
+    }
 
 
 def build_export(
@@ -423,7 +436,8 @@ def build_export(
         **({"case": link_records.case_of(case)} if case and case.get("text_hash") == text_hash(doc) else {}),
         **(
             {"explainer": link_records.explainer_of(explainer)}
-            if explainer and explainer.get("text_hash") == text_hash(doc) else {}
+            if explainer and explainer.get("text_hash") == text_hash(doc)
+            else {}
         ),
     }
 
@@ -440,8 +454,16 @@ def write_if_changed(path: Path, content: str) -> bool:
     return True
 
 
-def export(db, out: Path, *, section: str = "", source: str = "", include_held: bool = False,
-           limit: int = 0, clean: bool = False) -> dict[str, int]:
+def export(
+    db,
+    out: Path,
+    *,
+    section: str = "",
+    source: str = "",
+    include_held: bool = False,
+    limit: int = 0,
+    clean: bool = False,
+) -> dict[str, int]:
     out.mkdir(parents=True, exist_ok=True)
     query: dict = {}
     if source:
@@ -456,13 +478,16 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
     findings = {r["question_id"]: r for r in db[collections.QUESTION_FINDINGS].find()}
     decompositions = {
         r["question_id"]: r
-        for r in db[collections.DECOMPOSITION].find({}, {"question_id": 1, "text_hash": 1, "semantic.entities": 1})
+        for r in db[collections.DECOMPOSITION].find(
+            {}, {"question_id": 1, "text_hash": 1, "semantic.entities": 1}
+        )
     }
     cases = {r["question_id"]: r for r in db[collections.CASE].find()}
     explainers = {r["question_id"]: r for r in db[collections.EXPLAINER].find()}
     current: set[str] = set()  # the questions exported with their case
     colours = {
-        d["key"]: d["colour"] for d in db[collections.PROBLEM_COLOURS].find()
+        d["key"]: d["colour"]
+        for d in db[collections.PROBLEM_COLOURS].find()
         if isinstance(d.get("key"), str) and isinstance(d.get("colour"), int)
     }
     problems = build_problems(list(db[collections.PROBLEMS].find()), colours)["problems"]
@@ -480,9 +505,15 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
             break
         qid = str(doc["_id"])
         item = build_export(
-            doc, objectives.get(qid), stories.get(qid), games.get(qid),
-            findings.get(qid), by_question.get(qid, []), decompositions.get(qid),
-            cases.get(qid), explainers.get(qid),
+            doc,
+            objectives.get(qid),
+            stories.get(qid),
+            games.get(qid),
+            findings.get(qid),
+            by_question.get(qid, []),
+            decompositions.get(qid),
+            cases.get(qid),
+            explainers.get(qid),
         )
         if "case" in item:
             current.add(qid)
@@ -491,14 +522,20 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
         counts["written"] += write_if_changed(out / f"{qid}.json", render(item))
     write_if_changed(out / CATALOG_FILE, render(build_catalog()))
     write_if_changed(out / PROBLEMS_FILE, render({"problems": problems}))
-    capability_map = build_capability_map(db[collections.CAPABILITY_MAP].find_one({"key": CapabilityMapRepository.KEY}))
+    capability_map = build_capability_map(
+        db[collections.CAPABILITY_MAP].find_one({"key": CapabilityMapRepository.KEY})
+    )
     if capability_map is not None:
         write_if_changed(out / CAPABILITY_MAP_FILE, render(capability_map))
-    entity_catalog = build_entity_catalog(db[collections.ENTITY_CATALOG].find_one({"key": EntityCatalogRepository.KEY}))
+    entity_catalog = build_entity_catalog(
+        db[collections.ENTITY_CATALOG].find_one({"key": EntityCatalogRepository.KEY})
+    )
     if entity_catalog is not None:
         write_if_changed(out / ENTITIES_FILE, render(entity_catalog))
         write_if_changed(out / ENTITY_LINKS_FILE, render(build_entity_links(findings.values())))
-    relations = build_relations(db[collections.KNOWLEDGE_RELATIONS].find_one({"key": KnowledgeRelationRepository.KEY}))
+    relations = build_relations(
+        db[collections.KNOWLEDGE_RELATIONS].find_one({"key": KnowledgeRelationRepository.KEY})
+    )
     if relations is not None:
         write_if_changed(out / RELATIONS_FILE, render(relations))
     if not (section or source or limit):  # a part of the bank would leave links out
@@ -508,7 +545,8 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
         campaigns = [
             with_texts(c, told[key].model_dump())
             if (key := themes.campaign_key(c["domain"], c["kind"])) in told
-            and {a["hub"] for a in c["acts"]} == set(told[key].acts) else c
+            and {a["hub"] for a in c["acts"]} == set(told[key].acts)
+            else c
             for c in db[collections.CAMPAIGNS].find()
         ]
         links = link_records.links_of(db[collections.QUESTION_LINKS].find(), campaigns, current)
@@ -516,7 +554,9 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
             write_if_changed(out / QUESTION_LINKS_FILE, render(links))
         if campaigns or (out / CAMPAIGNS_FILE).exists():
             campaigns.sort(key=lambda c: (c["domain"], c["kind"]))
-            write_if_changed(out / CAMPAIGNS_FILE, render({"campaigns": [link_records.campaign_of(c) for c in campaigns]}))
+            write_if_changed(
+                out / CAMPAIGNS_FILE, render({"campaigns": [link_records.campaign_of(c) for c in campaigns]})
+            )
 
     if clean:
         for path in out.glob("*.json"):
@@ -539,11 +579,16 @@ def main(argv: list[str] | None = None) -> int:
     if args.clean and (args.section or args.source or args.limit):
         parser.error("--clean cannot be combined with --section, --source or --limit")
 
-    out = args.out or Path(qlib.default_vault()) / "raw"
-    db = MongoClient(database_url(args.database_url)).get_default_database()
+    out = args.out or Path(default_vault()) / "raw"
+    db = sync_database(args.database_url)
     counts = export(
-        db, out, section=args.section, source=args.source,
-        include_held=args.include_held, limit=args.limit, clean=args.clean,
+        db,
+        out,
+        section=args.section,
+        source=args.source,
+        include_held=args.include_held,
+        limit=args.limit,
+        clean=args.clean,
     )
     print(
         f"{counts['exported']} questions exported to {out}: "

@@ -1,22 +1,25 @@
 import asyncio
 import logging
 import time
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 from bson import ObjectId
+from pymongo.errors import PyMongoError
 
-from claude_exam.api.clock import utc_now
-from claude_exam.api.errors import ApiError
+from claude_exam.api.core.clock import utc_now
+from claude_exam.api.core.errors import ApiError, MissingInput
+from claude_exam.api.core.logging_config import bind, clip
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import ModelId
-from claude_exam.api.logging_config import bind, clip
-from claude_exam.api.pipeline import hold
-from claude_exam.api.pipeline.errors import MissingInput
+from claude_exam.api.pipeline import switches
 from claude_exam.api.pipeline.hold_service import HoldService
 from claude_exam.api.pipeline.jobs import JobRepository
+from claude_exam.api.pipeline.schemas.jobs import JobMode, JobStage
 from claude_exam.api.pipeline.stages import STAGES, is_current
-from claude_exam.api.pipeline.steps import STEPS, StepCall, step
+from claude_exam.api.pipeline.step import StepCall
+from claude_exam.api.pipeline.step_table import STEPS, step
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas.jobs import JobMode, JobStage
 
 logger = logging.getLogger(__name__)
 
@@ -27,9 +30,9 @@ RETRIES_BY_STATUS = {429: 3, 502: 2, 504: 2}
 BACKOFF_SECONDS = 5.0
 # How much of a failed reply is kept on the job's error (a job document holds many).
 MAX_REPLY_CHARS = 8000
-# A running job refreshes `heartbeat_at` before every model attempt. Must exceed
-# the model call timeout plus the longest backoff sleep.
-STALE_JOB_SECONDS = 15 * 60
+# How often a job says it is alive, from the moment it is queued to its end, whatever its
+# steps are waiting for (well below `jobs.STALE_JOB_SECONDS`).
+HEARTBEAT_SECONDS = 30.0
 # Questions a job works on at the same time, unless the caller says otherwise
 # (`PIPELINE_CONCURRENCY` in the settings). The steps of one question stay in order.
 DEFAULT_CONCURRENCY = 3
@@ -43,11 +46,29 @@ _NEEDS: dict[JobStage, JobStage] = {name: s.needs for name, s in STEPS.items() i
 _LEGACY_COUNTER: dict[str, str] = {}
 
 
-async def _with_retry(operation, jobs: JobRepository, job_id: ObjectId) -> None:
+@asynccontextmanager
+async def _heartbeat(jobs: JobRepository, job_id: ObjectId) -> AsyncGenerator[None]:
+    """Refreshes the job's heartbeat every `HEARTBEAT_SECONDS` while the body runs."""
+
+    async def beat() -> None:
+        while True:
+            await asyncio.sleep(HEARTBEAT_SECONDS)
+            try:
+                await jobs.heartbeat(job_id)
+            except PyMongoError:  # the next one may get through
+                logger.warning("could not refresh the heartbeat of job %s", job_id, exc_info=True)
+
+    task = asyncio.create_task(beat())
+    try:
+        yield
+    finally:
+        task.cancel()
+
+
+async def _with_retry(operation) -> None:
     """Run `operation()`, retrying transient model failures with backoff."""
     attempt = 0
     while True:
-        await jobs.heartbeat(job_id)
         try:
             with bind(attempt=attempt + 1):
                 await operation()
@@ -105,8 +126,8 @@ async def _process(
     """Run the steps of `mode` for one question and record the outcome on the job.
     Never raises. Returns whether anything was stored or was already there."""
     question_id = str(object_id)
-    # A step switched off (`hold.DISABLED`) is not run, even when named.
-    stages = hold.enabled(stages or STAGES[mode])
+    # A step switched off (`switches.DISABLED`) is not run, even when named.
+    stages = switches.enabled(stages or STAGES[mode])
     stored = skipped = 0
     blocked: set[JobStage] = set()
     errors: list[dict] = []
@@ -146,9 +167,7 @@ async def _process(
             raise MissingInput("question not found")
         for stage in stages:
             if _NEEDS.get(stage) in blocked:
-                logger.warning(
-                    "step %s not tried: %s did not finish", stage, _NEEDS[stage]
-                )
+                logger.warning("step %s not tried: %s did not finish", stage, _NEEDS[stage])
                 blocked.add(stage)
                 continue
             try:
@@ -158,11 +177,7 @@ async def _process(
                         skipped += 1
                         continue
                     started = time.monotonic()
-                    await _with_retry(
-                        lambda stage=stage: run_step(stage, llm, stores, doc, model_id),
-                        jobs,
-                        job_id,
-                    )
+                    await _with_retry(lambda stage=stage: run_step(stage, llm, stores, doc, model_id))
                     logger.info("step %s stored in %.1fs", stage, time.monotonic() - started)
                 stored += 1
             except ApiError as exc:
@@ -246,9 +261,9 @@ async def run_simplification_job(
                 model_id,
                 only_missing,
                 concurrency,
-                ",".join(hold.enabled(stages or STAGES[mode])),
+                ",".join(switches.enabled(stages or STAGES[mode])),
             )
-        async with lock:
+        async with _heartbeat(jobs, job_id), lock:
             with bind(job_id=job_id):
                 logger.info("job running")
             await jobs.mark_running(job_id)
@@ -274,6 +289,10 @@ async def run_simplification_job(
         # Every question failing (bad key, provider down) is a failed job, not a completed one.
         if question_ids and not any(results):
             status = "failed"
+    except asyncio.CancelledError:  # the server is shutting down
+        logger.warning("job %s cancelled", job_id)
+        await _finish(jobs, job_id, "failed")
+        raise
     except Exception:
         logger.exception("simplification job %s crashed", job_id)
         status = "failed"
@@ -285,6 +304,10 @@ async def run_simplification_job(
         len(question_ids),
         time.monotonic() - job_started,
     )
+    await _finish(jobs, job_id, status)
+
+
+async def _finish(jobs: JobRepository, job_id: ObjectId, status: str) -> None:
     try:
         await jobs.finish(job_id, status)
     except Exception:

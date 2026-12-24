@@ -1,9 +1,17 @@
 """The visual entities as their own step (`entities.py`): built in code from the
 decomposition, stored with an input key, cleared by a new decomposition, rebuilt by a
 backfill without a model call. They carry no icons: shown, they take the icons compose
-draws (`entity_catalog.py`)."""
+draws (`content/entity_catalog.py`)."""
 
 import pytest
+
+from claude_exam.api.evaluation.preview import DRY_STAGES, run_dry
+from claude_exam.api.pipeline import batch
+from claude_exam.api.pipeline.draft import Draft
+from claude_exam.api.pipeline.stages import STAGES, is_current
+from claude_exam.api.pipeline.steps import entities
+from claude_exam.api.pipeline.stores import Stores
+from claude_exam.api.pipeline.switches import OPTIONAL_STAGES
 from test_jobs import (
     TAGGABLE,
     FakeMongo,
@@ -13,12 +21,6 @@ from test_jobs import (
     question,
     run_job,
 )
-
-from claude_exam.api.pipeline import batch, entities
-from claude_exam.api.pipeline.hold import OPTIONAL_STAGES
-from claude_exam.api.pipeline.preview import DRY_STAGES, Result, run_dry
-from claude_exam.api.pipeline.stages import STAGES, is_current
-from claude_exam.api.pipeline.stores import Stores
 
 pytestmark = pytest.mark.anyio
 MODEL = "claude-sonnet-5-5"
@@ -109,7 +111,7 @@ async def test_the_backfill_route_starts_an_entities_job():
 async def test_a_dry_run_builds_the_entities_shows_them_with_the_game_icons_and_writes_nothing():
     q, mongo, _ = await done()
     stored = record_of(mongo)
-    result = Result.from_records(q, stored)
+    result = Draft.from_records(q, stored)
     result.entities = None
     steps = [s async for s in run_dry(ScriptedIca(), q, result, None, ["entities"], MODEL)]
     assert steps[0]["status"] == "ok"

@@ -2,9 +2,9 @@ import importlib.util
 import sys
 from pathlib import Path
 
-from claude_exam.api import pattern_catalog as pc
+from claude_exam.api.catalogs import patterns as pc
+from claude_exam.api.catalogs.icons import ICONS, PICKABLE
 from claude_exam.api.game.card_findings import FindingsIndex, game_pattern
-from claude_exam.api.icon_catalog import ICONS, PICKABLE
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -32,9 +32,7 @@ def test_pattern_icons_are_in_the_icon_catalog_but_never_offered_to_a_model():
 
 def test_an_unknown_label_gets_a_title_from_its_key_and_no_icon():
     pattern = game_pattern("pattern/new-shape")
-    assert (pattern.key, pattern.title, pattern.icon, pattern.summary) == (
-        "new-shape", "New shape", "", ""
-    )
+    assert (pattern.key, pattern.title, pattern.icon, pattern.summary) == ("new-shape", "New shape", "", "")
     assert game_pattern("pattern/near-twin").title == "Near twin"
 
 

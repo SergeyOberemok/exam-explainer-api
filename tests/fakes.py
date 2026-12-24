@@ -13,6 +13,7 @@ import re
 from bson import ObjectId
 from pymongo.errors import DuplicateKeyError
 
+from claude_exam.api.core import collections
 from claude_exam.api.llm.providers.ica.service import IcaInterrogationService
 from claude_exam.api.pipeline.batch import run_simplification_job
 from claude_exam.api.pipeline.jobs import JobRepository
@@ -20,15 +21,24 @@ from claude_exam.api.pipeline.stores import Stores
 
 
 async def run_job(
-    db, llm, ids, mode="full", only_missing=False, concurrency=1, model="claude-sonnet-5-5"
+    db, llm, ids, mode="full", only_missing=False, concurrency=1, model="claude-sonnet-5-5", stages=None
 ):
     """Queue and run a pipeline job over `db`'s collections (fake or real), as the
     backfill does; returns the job as stored (`SimplificationJob`)."""
     jobs = JobRepository.from_db(db)
     job_id = await jobs.create("t", model, len(ids), mode, only_missing)
     await run_simplification_job(
-        Stores.from_db(db), jobs, llm, asyncio.Semaphore(1), job_id, ids, model, mode,
-        only_missing, concurrency,
+        Stores.from_db(db),
+        jobs,
+        llm,
+        asyncio.Semaphore(1),
+        job_id,
+        ids,
+        model,
+        mode,
+        only_missing,
+        concurrency,
+        stages,
     )
     return await jobs.read(job_id)
 
@@ -50,6 +60,7 @@ class OverIca:
 
     async def aclose(self) -> None:
         pass
+
 
 MISSING = object()
 
@@ -292,7 +303,11 @@ class FakeStore:
             if not isinstance(value, str):
                 continue
             for other in self.docs:
-                if other is not doc and isinstance(other.get(field), str) and other[field].lower() == value.lower():
+                if (
+                    other is not doc
+                    and isinstance(other.get(field), str)
+                    and other[field].lower() == value.lower()
+                ):
                     raise DuplicateKeyError(f"E11000 duplicate key: {field} {value!r}")
         return new
 
@@ -336,3 +351,16 @@ class FakeStore:
         before = len(self.docs)
         self.docs = [d for d in self.docs if not matches(d, query)]
         self.writes += before != len(self.docs)
+
+
+class FakeDatabase(dict):
+    """The app's database, by collection name (`collections.X`): what a test does not set
+    is empty. `DB` is the one the routes of a test use (`conftest.fresh_app_state`)."""
+
+    def __missing__(self, name):
+        players = (collections.LEARNED, collections.LEARNED_RESETS)
+        self[name] = FakeStore() if name in players else FakeCollection([])
+        return self[name]
+
+
+DB = FakeDatabase()

@@ -9,6 +9,21 @@ import json
 
 import pytest
 from bson import ObjectId
+
+from claude_exam.api.content.records import ICA_ORDER, difficulty_of
+from claude_exam.api.core.clock import utc_now
+from claude_exam.api.evaluation.service import EvaluationRunRequest, EvaluationService
+from claude_exam.api.ingest.service import IngestService
+from claude_exam.api.llm.providers.ica.client import IcaClient
+from claude_exam.api.pipeline.errors import JobNotFound
+from claude_exam.api.pipeline.hold_service import HoldService
+from claude_exam.api.pipeline.jobs import JobRepository
+from claude_exam.api.pipeline.service import PipelineService
+from claude_exam.api.pipeline.stores import Stores
+from claude_exam.api.questions import hold
+from claude_exam.api.questions.errors import InvalidImport
+from claude_exam.api.questions.repository import QuestionRepository
+from claude_exam.api.questions.service import QuestionService
 from test_jobs import (
     MODEL,
     TAGGABLE,
@@ -17,25 +32,6 @@ from test_jobs import (
     in_chapter,
     question,
 )
-
-from claude_exam.api.clock import utc_now
-from claude_exam.api.game.domain import difficulty_of
-from claude_exam.api.llm.providers.ica.client import IcaClient
-from claude_exam.api.pipeline import hold
-from claude_exam.api.pipeline.errors import JobNotFound
-from claude_exam.api.pipeline.evaluation_service import (
-    EvaluationRunRequest,
-    EvaluationService,
-)
-from claude_exam.api.pipeline.hold_service import HoldService
-from claude_exam.api.pipeline.jobs import JobRepository
-from claude_exam.api.pipeline.service import PipelineService
-from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.pipeline.story import ICA_ORDER
-from claude_exam.api.questions.errors import InvalidImport
-from claude_exam.api.questions.ingest_service import IngestService
-from claude_exam.api.questions.repository import QuestionRepository
-from claude_exam.api.questions.service import QuestionService
 
 pytestmark = pytest.mark.anyio
 
@@ -67,13 +63,13 @@ def service(mongo, ica=None, tasks=None) -> PipelineService:
 
 
 async def test_a_single_step_reads_the_same_inputs_as_the_job():
-    # The story route used to write without the question's difficulty (order 1000 for
-    # every question); it now runs the job's step, which orders by it.
+    # The frame of a new question is ordered by the difficulty the job's step reads.
     q = in_chapter(section=TAGGABLE)
     mongo = FakeMongo([q])
     pipeline = service(mongo)
     tags = await pipeline.run_step("objectives", q, MODEL)
-    story = await pipeline.run_step("story", q, MODEL)
+    await pipeline.run_step("decompose", q, MODEL)
+    story = await pipeline.run_step("frame", q, MODEL)
     assert story.order == ICA_ORDER + difficulty_of(tags.model_dump())
     assert difficulty_of(tags.model_dump()) > 0
 
@@ -188,9 +184,7 @@ async def test_an_evaluation_dry_run_writes_nothing_and_a_persisted_one_writes()
     assert [e.stage for e in dry] == ["decompose", "done"] and dry[0].status == "ok"
     assert dry[-1].result["decomposition"] is not None and written(mongo) == {}
 
-    saved = [
-        e async for e in evaluate.run(q, EvaluationRunRequest(stages=["decompose"], persist=True))
-    ]
+    saved = [e async for e in evaluate.run(q, EvaluationRunRequest(stages=["decompose"], persist=True))]
     assert [(e.stage, e.status) for e in saved] == [("decompose", "ok or current"), ("done", "done")]
     assert written(mongo)["question_decomposition"] == 1
     view = await evaluate.view(q)
@@ -217,8 +211,8 @@ class Ica(IcaClient):
 def test_the_ica_chat_route_asks_the_assistant_or_refuses_without_one():
     from fastapi.testclient import TestClient
 
-    from claude_exam.api.config import get_settings
-    from claude_exam.api.dependencies import get_ica_client
+    from claude_exam.api.core.config import get_settings
+    from claude_exam.api.llm.providers.ica.dependencies import get_ica_client
     from claude_exam.api.main import app
 
     client = TestClient(app)
@@ -229,9 +223,7 @@ def test_the_ica_chat_route_asks_the_assistant_or_refuses_without_one():
     refused = client.post("/ica/chat", json={"prompt": "hello"})
     assert (refused.status_code, refused.json()["code"]) == (400, "no_assistant")
     reply = client.post("/ica/chat", json={"prompt": "hello", "assistant": "tutor"}).json()
-    assert reply == {
-        "reply": "hi", "finish_reason": "stop", "total_tokens": 7, "assistant_id": "id-of-tutor"
-    }
+    assert reply == {"reply": "hi", "finish_reason": "stop", "total_tokens": 7, "assistant_id": "id-of-tutor"}
     assert ica.asked == [("id-of-tutor", "hello")]
 
 
@@ -245,9 +237,7 @@ def _ica_answering(status, body="", exc=None):
         return httpx.Response(status, text=body)
 
     ica = IcaClient("https://ica.test", "key")
-    ica._http = httpx.AsyncClient(
-        base_url="https://ica.test", transport=httpx.MockTransport(handler)
-    )
+    ica._http = httpx.AsyncClient(base_url="https://ica.test", transport=httpx.MockTransport(handler))
     return ica
 
 
@@ -268,7 +258,7 @@ def test_ica_health_sorts_what_ica_answers(status, body, exc, expected):
     import httpx
     from fastapi.testclient import TestClient
 
-    from claude_exam.api.dependencies import get_ica_client
+    from claude_exam.api.llm.providers.ica.dependencies import get_ica_client
     from claude_exam.api.main import app
 
     error = {
@@ -298,7 +288,7 @@ def test_ica_health_needs_the_ica_provider():
 def test_text_hash_is_pinned():
     # Stored on every question (unique index), and what the story seed finds questions
     # by: a refactor of the text helpers must not change it.
-    from claude_exam.api.scenario_catalog import text_hash
+    from claude_exam.api.catalogs.scenarios import text_hash
 
     doc = {
         "prompt": {
@@ -310,7 +300,7 @@ def test_text_hash_is_pinned():
 
 
 def test_object_ids_from_text():
-    from claude_exam.api.ids import object_id, object_id_or_none
+    from claude_exam.api.core.ids import object_id, object_id_or_none
 
     oid = ObjectId()
     assert object_id_or_none(str(oid)) == oid and object_id_or_none(oid) == oid
@@ -321,7 +311,7 @@ def test_object_ids_from_text():
 
 
 def test_truncate_cuts_to_the_limit():
-    from claude_exam.api.text import truncate
+    from claude_exam.api.core.text import truncate
 
     assert truncate("short", 10) == "short"
     assert truncate("one two three", 8) == "one two..."

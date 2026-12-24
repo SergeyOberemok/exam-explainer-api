@@ -22,10 +22,9 @@ Without DATABASE_URL the one from the environment or `.env` is used.
 import re
 import sys
 
-from pymongo import MongoClient
-
-from claude_exam.api import collections
-from claude_exam.api.schemas.game import PLAYER_ID_PATTERN
+from claude_exam.api.core import collections
+from claude_exam.api.game.schemas import PLAYER_ID_PATTERN
+from claude_exam.cli.session import sync_database
 
 
 def parse(argv: list[str]) -> tuple[list[str], str, list[str], bool]:
@@ -83,8 +82,11 @@ def report(db, into: str, sources: list[str]) -> dict:
             "rounds": db[collections.ROUNDS].count_documents({"filters.player": player}),
         }
         target |= set(marks)
-    return {"target": len({d["question_id"] for d in learned.find({"player_id": into}, {"question_id": 1})}),
-            "after": len(target), "sources": rows}
+    return {
+        "target": len({d["question_id"] for d in learned.find({"player_id": into}, {"question_id": 1})}),
+        "after": len(target),
+        "sources": rows,
+    }
 
 
 def merge(db, into: str, sources: list[str]) -> None:
@@ -121,9 +123,8 @@ def main() -> int:
     if found:
         print("\n".join(found))
         return 2
-    from claude_exam.api.config import database_url
 
-    db = MongoClient(database_url(args[0] if args else None)).get_default_database()
+    db = sync_database(args[0] if args else None)
     before = report(db, into, sources)
     print(f"database {db.name!r}: into {into} ({before['target']} learned)")
     for player, row in before["sources"].items():

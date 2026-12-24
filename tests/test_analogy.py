@@ -5,6 +5,17 @@ correct mechanism (`analogy_payoff.py`), which only the answer result carries.""
 import json
 
 import pytest
+
+from claude_exam.api.content.question_view import key_free
+from claude_exam.api.content.schemas import Analogy, Background, QuestionDecomposition
+from claude_exam.api.evaluation.preview import DRY_STAGES
+from claude_exam.api.game.results import card_answer_result
+from claude_exam.api.game.schemas import GameCard, GameCardKey, GameOutcome, GameReview
+from claude_exam.api.pipeline import batch
+from claude_exam.api.pipeline.stages import STAGES, is_current
+from claude_exam.api.pipeline.steps import analogy, analogy_payoff, briefing, compose, decompose
+from claude_exam.api.pipeline.stores import Stores
+from claude_exam.api.pipeline.switches import OPTIONAL_STAGES
 from test_jobs import (
     TAGGABLE,
     FakeMongo,
@@ -16,16 +27,6 @@ from test_jobs import (
     reply,
     run_job,
 )
-
-from claude_exam.api.game.card_service import card_answer_result
-from claude_exam.api.pipeline import analogy, analogy_payoff, batch, briefing, compose, decompose
-from claude_exam.api.pipeline.hold import OPTIONAL_STAGES
-from claude_exam.api.pipeline.preview import DRY_STAGES
-from claude_exam.api.pipeline.question_view import key_free
-from claude_exam.api.pipeline.stages import STAGES, is_current
-from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas.decomposition import Analogy, Background, QuestionDecomposition
-from claude_exam.api.schemas.game import GameCard, GameCardKey, GameOutcome, GameReview
 
 pytestmark = pytest.mark.anyio
 
@@ -73,8 +74,13 @@ DOC = {
 
 def _entity(id, name, type="system", aliases=()):
     return {
-        "id": id, "name": name, "type": type, "aliases": list(aliases),
-        "description": name, "source_status": "inferred", "evidence": "",
+        "id": id,
+        "name": name,
+        "type": type,
+        "aliases": list(aliases),
+        "description": name,
+        "source_status": "inferred",
+        "evidence": "",
     }
 
 
@@ -160,7 +166,7 @@ def test_the_gate_names_what_is_wrong(parsed, fault):
 
 def test_an_actor_name_is_an_everyday_word():
     # "Team" is the scenario's actor: an analogy may have a team too.
-    assert errors(setup("A team keeps " + SETUP[len("An assistant keeps "):])) == ""
+    assert errors(setup("A team keeps " + SETUP[len("An assistant keeps ") :])) == ""
 
 
 def test_the_messages_carry_no_key_and_only_scenario_entities():

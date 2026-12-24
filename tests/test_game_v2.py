@@ -6,11 +6,17 @@ over the job fakes, then served from the in-memory collections of `fakes.py`."""
 import asyncio
 import copy
 import json
+from datetime import UTC
 
 import pytest
 from bson import ObjectId
-from fakes import FakeCollection, FakeRounds, run_job
 from fastapi.testclient import TestClient
+
+from claude_exam.api.catalogs import patterns as pc
+from claude_exam.api.core import collections
+from claude_exam.api.main import app
+from claude_exam.api.pipeline import batch
+from fakes import DB, FakeCollection, FakeRounds, run_job
 from test_jobs import (
     MODEL,
     TAGGABLE,
@@ -20,19 +26,6 @@ from test_jobs import (
     objectives_reply,
     reply,
 )
-
-from claude_exam.api.dependencies import (
-    get_async_capability_map_collection,
-    get_async_collection,
-    get_async_game_question_collection,
-    get_async_problem_colours_collection,
-    get_async_problems_collection,
-    get_async_question_findings_collection,
-    get_async_rounds_collection,
-)
-from claude_exam.api.main import app
-from claude_exam.api import pattern_catalog as pc
-from claude_exam.api.pipeline import batch
 
 FOUR = ["acceptEdits mode", "plan mode", "auto mode", "bypass mode"]
 
@@ -52,9 +45,7 @@ def _bank():
     ]
     mongo = FakeMongo(questions)
     ica = ScriptedIca(objectives=[reply(tagged)])
-    asyncio.run(
-        run_job(mongo.get_default_database(), ica, [q["_id"] for q in questions], model=MODEL)
-    )
+    asyncio.run(run_job(mongo.get_default_database(), ica, [q["_id"] for q in questions], model=MODEL))
     db = mongo.get_default_database()
     # The last one is held afterwards by hand (`POST /evaluate/questions/{id}/hold`
     # mirrors the hold on its game document): composed, but not served.
@@ -74,9 +65,9 @@ def bank():
     assert [d["question_id"] for d in db["game_question"].docs] == [str(q["_id"]) for q in questions]
     cards = FakeCollection(db["game_question"].docs)
     rounds = FakeRounds()
-    app.dependency_overrides[get_async_game_question_collection] = lambda: cards
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection(db["examination"].docs)
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
+    DB[collections.GAME_QUESTION] = cards
+    DB[collections.EXAMINATION] = FakeCollection(db["examination"].docs)
+    DB[collections.ROUNDS] = rounds
     return questions, TestClient(app)
 
 
@@ -108,13 +99,11 @@ def test_answering_returns_the_outcome_of_that_answer_once(bank):
     result = wrong.json()
     assert (result["is_correct"], result["correct_index"]) == (False, 1)
     assert result["outcome"]["index"] == 2 and result["outcome"]["impact"] == "failure"
-    assert result["outcome"]["consequence"] == "The edits land unreviewed."
-    assert result["outcome"]["misconception"] == "Auto mode asks before each edit."
     assert [o["index"] for o in result["outcomes"]] == list(range(len(result["outcomes"])))
     assert result["outcomes"][2] == result["outcome"]
-    assert result["story_line"] == "Edits land unreviewed."
     assert result["review"]["explanation"] == "Plan mode blocks edits."
-    assert result["rule"] and result["resolution_flow"]["nodes"]
+    # Fields of the contract no step writes any more.
+    assert (result["story_line"], result["rule"], result["resolution_flow"]["nodes"]) == ("", "", [])
 
     assert client.post(url, json={"question_id": qid, "answer_index": 2}).json() == result
     other = client.post(url, json={"question_id": qid, "answer_index": 1})
@@ -176,7 +165,7 @@ def test_browse_counts_and_search_serve_only_what_the_game_serves(bank):
     assert "outcomes" not in json.dumps(found)
 
 
-# --- the round rules (`game.service.RoundRules`): errors, retries and limits ------------
+# --- the round rules (`game.round_rules.RoundRules`): errors, retries and limits ------------
 
 NO_ID = "0" * 24
 
@@ -201,9 +190,9 @@ def many():
     cards = clones(db, 5)
     exam = [{"_id": ObjectId(c["question_id"])} for c in cards]
     rounds = FakeRounds()
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(cards)
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection(exam)
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
+    DB[collections.GAME_QUESTION] = FakeCollection(cards)
+    DB[collections.EXAMINATION] = FakeCollection(exam)
+    DB[collections.ROUNDS] = rounds
     return [c["question_id"] for c in cards], TestClient(app), rounds
 
 
@@ -347,7 +336,7 @@ def test_reading_back_leaves_out_a_question_edited_or_gone(many):
     _, client, rounds = many
     base, in_round = _play(client, 3)
     client.post(f"{base}/answers", json={"question_id": in_round[0], "answer_index": 1})
-    cards = app.dependency_overrides[get_async_game_question_collection]()
+    cards = DB[collections.GAME_QUESTION]
     stored = next(iter(rounds.docs.values()))
     # The round took the card's hash; a card composed from other texts has another.
     stored["questions"][in_round[0]]["text_hash"] = "before-the-edit"
@@ -355,7 +344,7 @@ def test_reading_back_leaves_out_a_question_edited_or_gone(many):
         doc["text_hash"] = "now"
     stored["questions"][in_round[1]]["text_hash"] = "now"
     stored["questions"][in_round[2]].pop("text_hash")  # a round from before hashes
-    app.dependency_overrides[get_async_game_question_collection] = lambda: cards
+    DB[collections.GAME_QUESTION] = cards
     state = client.get(base).json()
     assert [c["id"] for c in state["items"]] == in_round[1:] and state["answers"] == []
 
@@ -366,13 +355,13 @@ def test_reading_back_leaves_out_a_question_edited_or_gone(many):
 def test_adding_a_question_edited_since_it_entered_the_round_is_refused(many):
     _, client, rounds = many
     base, in_round = _play(client, 2)
-    cards = app.dependency_overrides[get_async_game_question_collection]()
+    cards = DB[collections.GAME_QUESTION]
     stored = next(iter(rounds.docs.values()))
     for doc in cards.docs:
         doc["text_hash"] = "now"
     stored["questions"][in_round[0]]["text_hash"] = "before-the-edit"
     stored["questions"][in_round[1]]["text_hash"] = "now"
-    app.dependency_overrides[get_async_game_question_collection] = lambda: cards
+    DB[collections.GAME_QUESTION] = cards
     before = copy.deepcopy(stored)
 
     refused = client.post(f"{base}/questions", json={"question_id": in_round[0]})
@@ -386,10 +375,10 @@ def test_adding_a_question_edited_since_it_entered_the_round_is_refused(many):
 def test_a_replayed_batch_leaves_out_a_question_edited_since(many):
     _, client, rounds = many
     base, _ = _play(client, 2)
-    cards = app.dependency_overrides[get_async_game_question_collection]()
+    cards = DB[collections.GAME_QUESTION]
     for doc in cards.docs:
         doc["text_hash"] = "now"
-    app.dependency_overrides[get_async_game_question_collection] = lambda: cards
+    DB[collections.GAME_QUESTION] = cards
     stored = next(iter(rounds.docs.values()))
     for entry in stored["questions"].values():
         entry["text_hash"] = "now"
@@ -405,10 +394,10 @@ def test_a_question_held_since_it_entered_the_round_is_not_played_on(many):
     base, in_round = _play(client, 3)
     answered, held, other = in_round
     first = _answer(client, base, answered)
-    cards = app.dependency_overrides[get_async_game_question_collection]()
+    cards = DB[collections.GAME_QUESTION]
     for doc in cards.docs:
         doc["held"] = doc["question_id"] in (answered, held)
-    app.dependency_overrides[get_async_game_question_collection] = lambda: cards
+    DB[collections.GAME_QUESTION] = cards
 
     state = client.get(base).json()
     assert [c["id"] for c in state["items"]] == [other] and state["answers"] == []
@@ -428,21 +417,21 @@ def test_a_replayed_batch_leaves_out_a_held_question(many):
     base, _ = _play(client, 2)
     batch = client.post(f"{base}/batches", json={"batch_index": 1, "count": 2}).json()
     first, second = (c["id"] for c in batch["items"])
-    cards = app.dependency_overrides[get_async_game_question_collection]()
+    cards = DB[collections.GAME_QUESTION]
     for doc in cards.docs:
         doc["held"] = doc["question_id"] == first
-    app.dependency_overrides[get_async_game_question_collection] = lambda: cards
+    DB[collections.GAME_QUESTION] = cards
     again = client.post(f"{base}/batches", json={"batch_index": 1, "count": 2}).json()
     assert [c["id"] for c in again["items"]] == [second]
 
 
 def test_playing_and_reading_back_restart_the_expiry(many, monkeypatch):
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
     from claude_exam.api.game import repository
 
     ids, client, rounds = many
-    clock = [datetime(2026, 1, 1, tzinfo=timezone.utc)]
+    clock = [datetime(2026, 1, 1, tzinfo=UTC)]
     monkeypatch.setattr(repository, "utc_now", lambda: clock[0])
     base, in_round = _play(client, 2)
     stored = next(iter(rounds.docs.values()))
@@ -459,7 +448,7 @@ def test_playing_and_reading_back_restart_the_expiry(many, monkeypatch):
     last = next(i for i in ids if i not in next(iter(rounds.docs.values()))["question_ids"])
     step(lambda: client.post(f"{base}/questions", json={"question_id": last}))
     step(lambda: client.get(base))
-    assert next(iter(rounds.docs.values()))["created_at"] == datetime(2026, 1, 1, tzinfo=timezone.utc)
+    assert next(iter(rounds.docs.values()))["created_at"] == datetime(2026, 1, 1, tzinfo=UTC)
 
 
 @pytest.mark.parametrize("code", [None, "IndexNotFound", "NamespaceNotFound"])
@@ -493,10 +482,11 @@ def test_batch_errors(many):
 
 
 def test_round_is_capped(many, monkeypatch):
-    from claude_exam.api.game import card_service, repository
+    from claude_exam.api.game import repository
+    from claude_exam.api.game import rounds as rounds_module
 
     monkeypatch.setattr(repository, "MAX_ROUND_QUESTIONS", 2)
-    monkeypatch.setattr(card_service, "MAX_ROUND_QUESTIONS", 2)
+    monkeypatch.setattr(rounds_module, "MAX_ROUND_QUESTIONS", 2)
     ids, client, rounds = many
     body = client.post("/v2/game/rounds", json={"count": 1}).json()
     base = f"/v2/game/rounds/{body['round_id']}"
@@ -547,10 +537,11 @@ def test_an_empty_round_takes_no_question_with_more_answers_than_the_client_lays
 
 
 def test_an_empty_round_is_capped_too(many, monkeypatch):
-    from claude_exam.api.game import card_service, repository
+    from claude_exam.api.game import repository
+    from claude_exam.api.game import rounds as rounds_module
 
     monkeypatch.setattr(repository, "MAX_ROUND_QUESTIONS", 2)
-    monkeypatch.setattr(card_service, "MAX_ROUND_QUESTIONS", 2)
+    monkeypatch.setattr(rounds_module, "MAX_ROUND_QUESTIONS", 2)
     ids, client, _ = many
     base = _empty_round(client)
     for question_id in ids[:2]:
@@ -575,7 +566,7 @@ def test_validation_error_detail_is_a_string(many):
 
 
 def test_round_creation_is_rate_limited(many, monkeypatch):
-    from claude_exam.api.security import round_rate_limit
+    from claude_exam.api.core.security import round_rate_limit
 
     monkeypatch.setattr(round_rate_limit, "times", 2)
     _, client, _ = many
@@ -603,23 +594,41 @@ def _with_findings(bank_ids):
     must not see filled in."""
     a, b, c, held = bank_ids
     problems = [
-        {"key": "second-problem", "title": "Second problem", "order": 1, "summary": "FIX-SUMMARY",
-         "question_ids": [c, held], "see": ["FIX-PAGE"], "synthesis": "FIX-SYNTHESIS"},
-        {"key": "first-problem", "title": "First problem", "order": 0, "summary": "FIX-SUMMARY",
-         "question_ids": [a, b], "see": ["FIX-PAGE"], "synthesis": "FIX-SYNTHESIS"},
+        {
+            "key": "second-problem",
+            "title": "Second problem",
+            "order": 1,
+            "summary": "FIX-SUMMARY",
+            "question_ids": [c, held],
+            "see": ["FIX-PAGE"],
+            "synthesis": "FIX-SYNTHESIS",
+        },
+        {
+            "key": "first-problem",
+            "title": "First problem",
+            "order": 0,
+            "summary": "FIX-SUMMARY",
+            "question_ids": [a, b],
+            "see": ["FIX-PAGE"],
+            "synthesis": "FIX-SYNTHESIS",
+        },
     ]
     findings = [
-        {"question_id": a, "title": "FIX-TITLE a", "tags": ["support", "domain-1", "pattern/near-twin"],
-         # The classifier's per-question detail names wrong letters: never served.
-         "patterns": [{"label": "near-twin", "options": ["FIX-OPTION"], "why": "FIX-WHY"}]},
+        {
+            "question_id": a,
+            "title": "FIX-TITLE a",
+            "tags": ["support", "domain-1", "pattern/near-twin"],
+            # The classifier's per-question detail names wrong letters: never served.
+            "patterns": [{"label": "near-twin", "options": ["FIX-OPTION"], "why": "FIX-WHY"}],
+        },
         {"question_id": c, "title": "FIX-TITLE c", "tags": ["support"]},
         {"question_id": held, "title": "FIX-TITLE held", "tags": ["support"]},
     ]
     # A colour of its own for the first problem (not its order); none yet for the second.
     colours = [{"key": "first-problem", "colour": 7}]
-    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection(problems)
-    app.dependency_overrides[get_async_problem_colours_collection] = lambda: FakeCollection(colours)
-    app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection(findings)
+    DB[collections.PROBLEMS] = FakeCollection(problems)
+    DB[collections.PROBLEM_COLOURS] = FakeCollection(colours)
+    DB[collections.QUESTION_FINDINGS] = FakeCollection(findings)
 
 
 @pytest.fixture
@@ -681,7 +690,10 @@ def test_pattern_tags_come_on_the_cards_as_patterns_and_with_the_scored_answer(f
     assert {c["id"]: c["patterns"] for c in state["items"]}[ids[0]] == [near_twin]
     tags = {t["key"]: t for t in client.get("/v2/game/tags").json()["items"]}
     assert tags["pattern/near-twin"] == {
-        "key": "pattern/near-twin", "count": 1, "title": "Near twin", "icon": "pattern-near-twin"
+        "key": "pattern/near-twin",
+        "count": 1,
+        "title": "Near twin",
+        "icon": "pattern-near-twin",
     }
 
 
@@ -714,7 +726,14 @@ def test_problem_and_tag_lists_count_served_questions(found):
     problems = _no_leak(client.get("/v2/game/problems").json())["items"]
     assert problems == [
         {"key": "first-problem", "title": "First problem", "order": 0, "colour": 7, "count": 2, "domain": ""},
-        {"key": "second-problem", "title": "Second problem", "order": 1, "colour": -1, "count": 1, "domain": ""},
+        {
+            "key": "second-problem",
+            "title": "Second problem",
+            "order": 1,
+            "colour": -1,
+            "count": 1,
+            "domain": "",
+        },
     ]
     tags = client.get("/v2/game/tags").json()["items"]
     assert tags == [
@@ -741,26 +760,62 @@ def _with_map(ids):
     a = ids[0]
     _with_findings(ids)
     problems = [
-        {"key": "second-problem", "title": "Second problem", "order": 1, "summary": "FIX-SUMMARY",
-         "question_ids": [ids[2], ids[3]], "see": ["Principle B"], "synthesis": "FIX-SYNTHESIS"},
-        {"key": "first-problem", "title": "First problem", "order": 0, "summary": "FIX-SUMMARY",
-         "question_ids": [a, ids[1]], "see": ["Principle A", "Principle B"], "synthesis": "FIX-SYNTHESIS"},
-        {"key": "third-problem", "title": "Third problem", "order": 2, "summary": "FIX-SUMMARY",
-         "question_ids": [a], "see": [], "synthesis": "FIX-SYNTHESIS"},
+        {
+            "key": "second-problem",
+            "title": "Second problem",
+            "order": 1,
+            "summary": "FIX-SUMMARY",
+            "question_ids": [ids[2], ids[3]],
+            "see": ["Principle B"],
+            "synthesis": "FIX-SYNTHESIS",
+        },
+        {
+            "key": "first-problem",
+            "title": "First problem",
+            "order": 0,
+            "summary": "FIX-SUMMARY",
+            "question_ids": [a, ids[1]],
+            "see": ["Principle A", "Principle B"],
+            "synthesis": "FIX-SYNTHESIS",
+        },
+        {
+            "key": "third-problem",
+            "title": "Third problem",
+            "order": 2,
+            "summary": "FIX-SUMMARY",
+            "question_ids": [a],
+            "see": [],
+            "synthesis": "FIX-SYNTHESIS",
+        },
     ]
-    cmap = [{
-        "key": "claude", "root": "Claude",
-        "domains": [
-            {"key": "tools", "title": "Tool use", "summary": "The model asks.", "order": 1,
-             "capabilities": [{"title": "Errors", "problem_keys": ["second-problem", "gone-problem"]},
-                              {"title": "Loop", "problem_keys": ["third-problem"]}]},
-            {"key": "api", "title": "Messages API", "summary": "One endpoint.", "order": 0,
-             "capabilities": [{"title": "Requests", "problem_keys": ["first-problem"]}]},
-        ],
-        "relations": [{"source": "api", "target": "tools", "label": "tools ride on the request"}],
-    }]
-    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection(problems)
-    app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(cmap)
+    cmap = [
+        {
+            "key": "claude",
+            "root": "Claude",
+            "domains": [
+                {
+                    "key": "tools",
+                    "title": "Tool use",
+                    "summary": "The model asks.",
+                    "order": 1,
+                    "capabilities": [
+                        {"title": "Errors", "problem_keys": ["second-problem", "gone-problem"]},
+                        {"title": "Loop", "problem_keys": ["third-problem"]},
+                    ],
+                },
+                {
+                    "key": "api",
+                    "title": "Messages API",
+                    "summary": "One endpoint.",
+                    "order": 0,
+                    "capabilities": [{"title": "Requests", "problem_keys": ["first-problem"]}],
+                },
+            ],
+            "relations": [{"source": "api", "target": "tools", "label": "tools ride on the request"}],
+        }
+    ]
+    DB[collections.PROBLEMS] = FakeCollection(problems)
+    DB[collections.CAPABILITY_MAP] = FakeCollection(cmap)
 
 
 def test_the_capability_map_carries_crate_colours_and_served_counts(bank):
@@ -774,20 +829,40 @@ def test_the_capability_map_carries_crate_colours_and_served_counts(bank):
     assert [d["key"] for d in body["domains"]] == ["api", "tools"]
     api, tools = body["domains"]
     assert api == {
-        "key": "api", "title": "Messages API", "summary": "One endpoint.", "order": 0,
-        "problem_count": 1, "question_count": 2,
-        "capabilities": [{"title": "Requests", "problems": [
-            {"key": "first-problem", "title": "First problem", "order": 0, "colour": 7, "count": 2,
-             "principles": ["Principle A", "Principle B"]},
-        ]}],
+        "key": "api",
+        "title": "Messages API",
+        "summary": "One endpoint.",
+        "order": 0,
+        "problem_count": 1,
+        "question_count": 2,
+        "capabilities": [
+            {
+                "title": "Requests",
+                "problems": [
+                    {
+                        "key": "first-problem",
+                        "title": "First problem",
+                        "order": 0,
+                        "colour": 7,
+                        "count": 2,
+                        "principles": ["Principle A", "Principle B"],
+                    },
+                ],
+            }
+        ],
     }
     # A key no problem has any more is left out; the held question is not counted.
-    assert [[p["key"] for p in c["problems"]] for c in tools["capabilities"]] == [["second-problem"], ["third-problem"]]
+    assert [[p["key"] for p in c["problems"]] for c in tools["capabilities"]] == [
+        ["second-problem"],
+        ["third-problem"],
+    ]
     assert tools["problem_count"] == 2 and tools["question_count"] == 2
     # The colours are the crates': the same slot as /v2/game/problems gives each key.
     listed = client.get("/v2/game/problems").json()["items"]
     crates = {p["key"]: p["colour"] for p in listed}
-    on_map = {p["key"]: p["colour"] for d in body["domains"] for c in d["capabilities"] for p in c["problems"]}
+    on_map = {
+        p["key"]: p["colour"] for d in body["domains"] for c in d["capabilities"] for p in c["problems"]
+    }
     assert on_map == {k: crates[k] for k in on_map}
     # The list names each problem's domain, for a campaign round of it.
     placed = {p["key"]: d["key"] for d in body["domains"] for c in d["capabilities"] for p in c["problems"]}
@@ -811,18 +886,33 @@ def test_the_capability_map_leaves_out_what_only_gone_problems_filled(bank):
     questions, client = bank
     ids = [str(q["_id"]) for q in questions]
     _with_map(ids)
-    cmap = [{
-        "key": "claude", "root": "Claude",
-        "domains": [
-            {"key": "api", "title": "Messages API", "order": 0,
-             "capabilities": [{"title": "Requests", "problem_keys": ["first-problem"]},
-                              {"title": "Gone", "problem_keys": ["gone-problem"]}]},
-            {"key": "old", "title": "Old domain", "order": 1,
-             "capabilities": [{"title": "Gone too", "problem_keys": ["gone-problem", "first-problem"]}]},
-        ],
-        "relations": [{"source": "api", "target": "old", "label": "gone"}],
-    }]
-    app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(cmap)
+    cmap = [
+        {
+            "key": "claude",
+            "root": "Claude",
+            "domains": [
+                {
+                    "key": "api",
+                    "title": "Messages API",
+                    "order": 0,
+                    "capabilities": [
+                        {"title": "Requests", "problem_keys": ["first-problem"]},
+                        {"title": "Gone", "problem_keys": ["gone-problem"]},
+                    ],
+                },
+                {
+                    "key": "old",
+                    "title": "Old domain",
+                    "order": 1,
+                    "capabilities": [
+                        {"title": "Gone too", "problem_keys": ["gone-problem", "first-problem"]}
+                    ],
+                },
+            ],
+            "relations": [{"source": "api", "target": "old", "label": "gone"}],
+        }
+    ]
+    DB[collections.CAPABILITY_MAP] = FakeCollection(cmap)
     body = client.get("/v2/game/capability-map").json()
     # The empty capability goes; so does the domain whose only problem is already placed,
     # and the relation to it.
@@ -854,10 +944,14 @@ def test_a_round_of_several_problems_serves_their_union_in_every_batch(bank):
     ids = [str(q["_id"]) for q in questions]
     _with_map(ids)
     # first: a, b; second: c (and the held one, never served); third: a, shared with first.
-    total, served = _served(client, {"count": 1, "problems": ["first-problem", "second-problem", "third-problem"]})
+    total, served = _served(
+        client, {"count": 1, "problems": ["first-problem", "second-problem", "third-problem"]}
+    )
     assert total == 3 and served == {ids[0], ids[1], ids[2]}
     # The old single field joins the list; a key nothing knows is skipped.
-    total, served = _served(client, {"count": 1, "problem": "second-problem", "problems": ["third-problem", "nope"]})
+    total, served = _served(
+        client, {"count": 1, "problem": "second-problem", "problems": ["third-problem", "nope"]}
+    )
     assert total == 2 and served == {ids[0], ids[2]}
     # An empty list is no filter, as JsonUtility sends it.
     assert client.post("/v2/game/rounds", json={"count": 10, "problems": []}).json()["total"] == 3
@@ -867,7 +961,9 @@ def test_several_problems_meet_a_tag_and_only_unknown_keys_are_404(bank):
     questions, client = bank
     ids = [str(q["_id"]) for q in questions]
     _with_map(ids)
-    _, served = _served(client, {"count": 10, "problems": ["first-problem", "second-problem"], "tag": "support"})
+    _, served = _served(
+        client, {"count": 10, "problems": ["first-problem", "second-problem"], "tag": "support"}
+    )
     assert served == {ids[0], ids[2]}  # b has no tag
     resp = client.post("/v2/game/rounds", json={"count": 10, "problems": ["nope", "gone-problem"]})
     assert resp.status_code == 404 and resp.json()["code"] == "no_questions"
@@ -894,16 +990,27 @@ def test_a_domain_round_places_a_problem_where_the_map_does(bank):
     ids = [str(q["_id"]) for q in questions]
     _with_map(ids)
     # first-problem is listed under both domains: the first in map order has it.
-    cmap = [{
-        "key": "claude", "root": "Claude",
-        "domains": [
-            {"key": "api", "title": "Messages API", "order": 0,
-             "capabilities": [{"title": "Requests", "problem_keys": ["first-problem"]}]},
-            {"key": "tools", "title": "Tool use", "order": 1,
-             "capabilities": [{"title": "Again", "problem_keys": ["first-problem", "second-problem"]}]},
-        ],
-    }]
-    app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(cmap)
+    cmap = [
+        {
+            "key": "claude",
+            "root": "Claude",
+            "domains": [
+                {
+                    "key": "api",
+                    "title": "Messages API",
+                    "order": 0,
+                    "capabilities": [{"title": "Requests", "problem_keys": ["first-problem"]}],
+                },
+                {
+                    "key": "tools",
+                    "title": "Tool use",
+                    "order": 1,
+                    "capabilities": [{"title": "Again", "problem_keys": ["first-problem", "second-problem"]}],
+                },
+            ],
+        }
+    ]
+    DB[collections.CAPABILITY_MAP] = FakeCollection(cmap)
     _, served = _served(client, {"count": 10, "domain": "tools"})
     assert served == {ids[2]}
 
@@ -913,12 +1020,21 @@ def test_a_domain_round_nothing_fills_is_404(bank, domain):
     questions, client = bank
     ids = [str(q["_id"]) for q in questions]
     _with_map(ids)
-    cmap = [{
-        "key": "claude", "root": "Claude",
-        "domains": [{"key": "old", "title": "Old", "order": 0,
-                     "capabilities": [{"title": "Gone", "problem_keys": ["gone-problem"]}]}],
-    }]
-    app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(cmap)
+    cmap = [
+        {
+            "key": "claude",
+            "root": "Claude",
+            "domains": [
+                {
+                    "key": "old",
+                    "title": "Old",
+                    "order": 0,
+                    "capabilities": [{"title": "Gone", "problem_keys": ["gone-problem"]}],
+                }
+            ],
+        }
+    ]
+    DB[collections.CAPABILITY_MAP] = FakeCollection(cmap)
     resp = client.post("/v2/game/rounds", json={"count": 10, "domain": domain})
     assert resp.status_code == 404 and resp.json()["code"] == "no_questions"
 

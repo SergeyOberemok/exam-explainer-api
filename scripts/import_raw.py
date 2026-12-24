@@ -26,17 +26,9 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I removes it
-from qlib import (
-    load_template,
-    norm,
-    parse_flags,
-    parse_old,
-    raw_paths,
-    render_template,
-    resolve_vault,
-    safe_filename,
-    validate,
-)
+from qlib.notes import load_template, parse_old, render_template, validate
+from qlib.text import norm, safe_filename
+from qlib.vault import parse_flags, raw_paths, resolve_vault
 
 
 def read(path):

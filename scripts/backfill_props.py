@@ -15,7 +15,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I removes it
-from qlib import parse_flags, resolve_vault
+from qlib.vault import parse_flags, resolve_vault
 
 
 def main():

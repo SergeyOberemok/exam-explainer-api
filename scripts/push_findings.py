@@ -38,7 +38,7 @@ run export_raw.py, which closes the loop.
 
 Usage: uv run python scripts/push_findings.py [DATABASE_URL] [--vault DIR] [--dry-run]
 Without DATABASE_URL the one from the environment or `.env` is used; without --vault, the
-vault of qlib.default_vault(). Exits 1 when the vault or the pass is refused.
+vault of default_vault(). Exits 1 when the vault or the pass is refused.
 """
 
 import argparse
@@ -65,36 +65,42 @@ from claude_exam.api.questions.repository import QuestionRepository
 from claude_exam.cli.session import open_database
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import qlib
+from qlib.capability_map import CAPABILITY_MAP_REL, load_capability_map, replace_capability_map_refs
+from qlib.entities import ENTITY_LINKS_REL, load_entities, load_entity_links
+from qlib.notes import parse_old
+from qlib.pages import apart_titles, hub_synthesis, teaching_order
+from qlib.problems import PROBLEMS_DIR, PROBLEMS_REL, load_problems, resolve_problem_ref, write_problems_file
+from qlib.relations import RELATIONS_REL, load_relations, relations_payload
+from qlib.vault import existing_ids, raw_paths, resolve_vault
 
 
 def hub_rel(name: str) -> str:
     """A hub page's path in messages, as build_wiki.py prints it."""
-    return f"{qlib.PROBLEMS_DIR}/{name}".replace(os.sep, "/")
+    return f"{PROBLEMS_DIR}/{name}".replace(os.sep, "/")
 
 
 def read_vault(vault: str) -> tuple[dict, list[dict], list[str], list[str]]:
     """The pass as `VaultIteration` data (with `capability_map` when the vault has one), the
-    problems as `qlib.load_problems` read them, why the vault cannot be pushed (empty when
+    problems as `qlib.problems.load_problems` read them, why the vault cannot be pushed (empty when
     it can) and the notes in no problem."""
     faults: list[str] = []
-    notes = qlib.existing_ids(vault)
+    notes = existing_ids(vault)
     questions = []
     for question_id, path in sorted(notes.items(), key=lambda x: x[1]):
         with open(path, encoding="utf8") as fh:
-            tags, _ = qlib.parse_old(fh.read())
+            tags, _ = parse_old(fh.read())
         title = os.path.splitext(os.path.basename(path))[0]
         questions.append({"question_id": question_id, "title": title, "tags": tags})
 
-    problems, errors = qlib.load_problems(vault)
+    problems, errors = load_problems(vault)
     faults += errors
-    raw_ids = {Path(p).stem for p in qlib.raw_paths(vault)}
-    hub_dir = os.path.join(vault, qlib.PROBLEMS_DIR)
+    raw_ids = {Path(p).stem for p in raw_paths(vault)}
+    hub_dir = os.path.join(vault, PROBLEMS_DIR)
     pushed = []
     id_of_title = {q["title"]: q["question_id"] for q in questions}
     for p in problems:
         faults += [
-            f"{qlib.PROBLEMS_REL} '{p['title']}': no raw question {i} (held or gone from the bank? "
+            f"{PROBLEMS_REL} '{p['title']}': no raw question {i} (held or gone from the bank? "
             "remove it from the problem, or export_raw.py --include-held)"
             for i in p["questions"]
             if i not in raw_ids
@@ -103,7 +109,7 @@ def read_vault(vault: str) -> tuple[dict, list[dict], list[str], list[str]]:
         synthesis = ""
         if os.path.exists(hub):
             with open(hub, encoding="utf8") as fh:
-                synthesis = qlib.hub_synthesis(fh.read())
+                synthesis = hub_synthesis(fh.read())
         else:
             faults.append(f"MISSING  {hub_rel(p['title'] + '.md')} (run build_wiki.py)")
         pushed.append(
@@ -112,7 +118,7 @@ def read_vault(vault: str) -> tuple[dict, list[dict], list[str], list[str]]:
                 "title": p["title"],
                 "summary": p["summary"],
                 # In teaching order: the hub's "What sets each one apart" list, then the rest.
-                "question_ids": qlib.teaching_order(p["questions"], synthesis, id_of_title),
+                "question_ids": teaching_order(p["questions"], synthesis, id_of_title),
                 "see": p["see"],
                 "synthesis": synthesis,
             }
@@ -120,7 +126,7 @@ def read_vault(vault: str) -> tuple[dict, list[dict], list[str], list[str]]:
     titles = {f"{p['title']}.md" for p in problems}
     for f in sorted(os.listdir(hub_dir)) if os.path.isdir(hub_dir) else []:
         if f.endswith(".md") and f not in titles:
-            faults.append(f"STALE  {hub_rel(f)} (not in {qlib.PROBLEMS_REL})")
+            faults.append(f"STALE  {hub_rel(f)} (not in {PROBLEMS_REL})")
     ungrouped = []
     if problems:
         grouped = {i for p in problems for i in p["questions"]}
@@ -134,31 +140,31 @@ def read_vault(vault: str) -> tuple[dict, list[dict], list[str], list[str]]:
     ungrouped += [
         f'UNORDERED  {p["title"]} (no "What sets each one apart" list; problems.json order)'
         for p in pushed
-        if len(p["question_ids"]) > 1 and not qlib.apart_titles(p["synthesis"])
+        if len(p["question_ids"]) > 1 and not apart_titles(p["synthesis"])
     ]
     data = {"questions": questions, "problems": pushed}
-    cmap, errors = qlib.load_capability_map(vault)
+    cmap, errors = load_capability_map(vault)
     faults += errors
     if cmap is not None:
         data["capability_map"] = {k: cmap[k] for k in ("root", "domains", "relations")}
-    catalog, errors = qlib.load_entities(vault)
+    catalog, errors = load_entities(vault)
     faults += errors
     if catalog is not None:
         data["entity_catalog"] = {"entities": catalog["entities"]}
     keys = {e["key"] for e in catalog["entities"]} if catalog is not None else None
-    links, errors = qlib.load_entity_links(vault, keys)
+    links, errors = load_entity_links(vault, keys)
     faults += errors
     if links is not None:
         faults += [
-            f"{qlib.ENTITY_LINKS_REL} {i}: no raw question (held or gone from the bank? drop its links)"
+            f"{ENTITY_LINKS_REL} {i}: no raw question (held or gone from the bank? drop its links)"
             for i in links
             if i not in raw_ids
         ]
         data["entity_links"] = [{"question_id": i, "entities": v} for i, v in links.items()]
-    relations, errors = qlib.load_relations(vault)
+    relations, errors = load_relations(vault)
     faults += errors
     if relations is not None:
-        data["relations"] = qlib.relations_payload(relations)
+        data["relations"] = relations_payload(relations)
     return data, problems, faults, ungrouped
 
 
@@ -167,24 +173,24 @@ def write_keys(vault: str, problems: list[dict], keys: dict[str, str]) -> bool:
     file changed. Its other fields (method, updated) are kept."""
     if all(p["key"] == keys.get(p["title"]) for p in problems):
         return False
-    path = os.path.join(vault, qlib.PROBLEMS_REL)
+    path = os.path.join(vault, PROBLEMS_REL)
     with open(path, encoding="utf-8-sig") as fh:
         extra = {k: v for k, v in json.load(fh).items() if k != "problems"}
-    qlib.write_problems_file(path, [{**p, "key": keys.get(p["title"], p["key"])} for p in problems], extra)
+    write_problems_file(path, [{**p, "key": keys.get(p["title"], p["key"])} for p in problems], extra)
     return True
 
 
 def write_map_keys(vault: str, keys: dict[str, str]) -> bool:
     """Replace the title refs of Wiki/capability_map.json with the keys the push gave
     (`keys` by title), leaving the rest of the file as it is; True when the file changed."""
-    cmap, errors = qlib.load_capability_map(vault)
+    cmap, errors = load_capability_map(vault)
     if cmap is None or errors:
         return False
     by_ref = {t.lower(): k for t, k in keys.items()}
     by_ref.update({k: k for k in keys.values()})
-    return qlib.replace_capability_map_refs(
-        os.path.join(vault, qlib.CAPABILITY_MAP_REL),
-        lambda r: qlib.resolve_problem_ref(by_ref, r) or r,
+    return replace_capability_map_refs(
+        os.path.join(vault, CAPABILITY_MAP_REL),
+        lambda r: resolve_problem_ref(by_ref, r) or r,
     )
 
 
@@ -203,12 +209,12 @@ def describe(report: PushReport) -> list[str]:
     if report.relations in ("added", "changed"):
         lines.append(f"{report.relations.upper():8} relations")
     lines += [
-        f"STALE RELATIONS {k} (stored relations still name it; push with {qlib.RELATIONS_REL})"
+        f"STALE RELATIONS {k} (stored relations still name it; push with {RELATIONS_REL})"
         for k in report.relations_stale
     ]
-    lines += [f"UNMAPPED  {t} (place it in {qlib.CAPABILITY_MAP_REL})" for t in report.unmapped]
+    lines += [f"UNMAPPED  {t} (place it in {CAPABILITY_MAP_REL})" for t in report.unmapped]
     lines += [
-        f"STALE MAP {k} (the stored map still places it; push with {qlib.CAPABILITY_MAP_REL})"
+        f"STALE MAP {k} (the stored map still places it; push with {CAPABILITY_MAP_REL})"
         for k in report.map_stale
     ]
     return lines
@@ -283,9 +289,9 @@ async def push(service: FindingsService, vault: str, dry_run: bool) -> int:
     )
     if not dry_run:
         if write_keys(vault, problems, report.keys):
-            print(f"KEYS     written into {qlib.PROBLEMS_REL}")
+            print(f"KEYS     written into {PROBLEMS_REL}")
         if write_map_keys(vault, report.keys):
-            print(f"KEYS     written into {qlib.CAPABILITY_MAP_REL}")
+            print(f"KEYS     written into {CAPABILITY_MAP_REL}")
         if changed:
             log_push(vault, report)
     print(("DRY RUN: " if dry_run else "") + summary(report))
@@ -305,7 +311,7 @@ async def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--vault")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
-    vault = qlib.resolve_vault(args.vault)
+    vault = resolve_vault(args.vault)
     async with open_database(args.database_url) as db:
         return await push(service_for(db), vault, args.dry_run)
 

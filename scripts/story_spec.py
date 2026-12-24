@@ -35,7 +35,6 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import qlib
 from claude_exam.api.catalogs.scenarios import BY_KEY, STAGES
 from claude_exam.api.core import collections as names
 from claude_exam.api.findings.repository import (
@@ -53,6 +52,8 @@ from claude_exam.api.game.domain import ASSESSMENT_ANY
 from claude_exam.api.game.repository import RoundRepository
 from claude_exam.api.game.walks import Walks
 from claude_exam.cli.session import open_database, run
+from qlib.pages import APART_HEADING
+from qlib.vault import default_vault
 
 ROOT = Path(__file__).resolve().parents[1]
 SIMILAR_MIN = 0.75
@@ -83,11 +84,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 def apart_lines(synthesis: str) -> dict[str, str]:
     """The hub's "What sets each one apart" item per linked note title."""
-    start = synthesis.find(qlib.APART_HEADING)
+    start = synthesis.find(APART_HEADING)
     lines = {}
     if start == -1:
         return lines
-    for line in synthesis[start + len(qlib.APART_HEADING) :].splitlines():
+    for line in synthesis[start + len(APART_HEADING) :].splitlines():
         if line.startswith("#"):
             break
         m = re.match(r"^\s*-\s*\[\[([^\]|#]+)(?:\|[^\]]*)?\]\](.*)$", line)
@@ -210,7 +211,7 @@ def mermaid(stations, links, title) -> list[str]:
 
 
 async def build(args: argparse.Namespace) -> str:
-    vault = args.vault or qlib.default_vault()
+    vault = args.vault or default_vault()
     async with open_database(args.database_url) as db:
         findings = CardFindings(
             ProblemRepository(db[names.PROBLEMS]),
@@ -385,7 +386,7 @@ def main(argv: list[str]) -> int:
     out.write_text(text, encoding="utf-8")
     print(f"wrote {out}")
     if args.export:
-        exported = Path(args.vault or qlib.default_vault()) / "exports" / out.name
+        exported = Path(args.vault or default_vault()) / "exports" / out.name
         exported.parent.mkdir(exist_ok=True)
         exported.write_text(text, encoding="utf-8")
         print(f"wrote {exported}")

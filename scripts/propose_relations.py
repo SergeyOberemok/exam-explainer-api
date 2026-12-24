@@ -36,7 +36,9 @@ from claude_exam.knowledge import relations as kr
 from claude_exam.knowledge import vault as kv
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import qlib
+from qlib.pages import hub_synthesis
+from qlib.problems import PROBLEMS_DIR
+from qlib.vault import resolve_vault
 from relation_run import ask_each, read_relations, take_up, write_side
 
 SYSTEM = (
@@ -72,8 +74,8 @@ def clip(text, n):
 
 def hub_text(vault, hub, records):
     """The hub as the model reads it, and the ids of the questions shown."""
-    page = Path(vault, qlib.PROBLEMS_DIR, f"{hub['title']}.md")
-    synthesis = qlib.hub_synthesis(page.read_text(encoding="utf8")) if page.exists() else ""
+    page = Path(vault, PROBLEMS_DIR, f"{hub['title']}.md")
+    synthesis = hub_synthesis(page.read_text(encoding="utf8")) if page.exists() else ""
     ids = [i for i in hub["question_ids"] if i in records][:QUESTIONS_SHOWN]
     lines = [f"Title: {hub['title']}", f"Summary: {hub['summary'] or '-'}"]
     if hub["see"]:
@@ -133,7 +135,7 @@ async def ask_pair(llm, model, vault, cand, hubs, records, titles):
 
 async def main(argv):
     args = parse_args(argv)
-    vault = qlib.resolve_vault(args.vault)
+    vault = resolve_vault(args.vault)
     current = read_relations(vault)
     if current is None:
         return 1

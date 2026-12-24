@@ -33,7 +33,7 @@ from claude_exam.knowledge import relations as kr
 from claude_exam.knowledge import vault as kv
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import qlib
+from qlib.vault import resolve_vault
 from relation_run import ask_each, read_relations, take_up, write_side
 
 SYSTEM = (
@@ -99,7 +99,7 @@ def prompt(objective, others, stems, confusions):
 
 async def main(argv):
     args = parse_args(argv)
-    vault = qlib.resolve_vault(args.vault)
+    vault = resolve_vault(args.vault)
     current = read_relations(vault)
     if current is None:
         return 1

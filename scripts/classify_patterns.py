@@ -44,7 +44,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I removes it
-from qlib import existing_ids, parse_flags, raw_paths, resolve_vault
+from qlib.vault import existing_ids, parse_flags, raw_paths, resolve_vault
 
 LEDGER_REL = os.path.join("Wiki", "pattern_labels.json")
 DEFAULT_MODEL = "claude-sonnet-5-5"

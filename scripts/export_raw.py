@@ -26,7 +26,7 @@ so a second run writes nothing.
 
 Usage: uv run python scripts/export_raw.py [DATABASE_URL] [--out DIR] [--section TEXT]
                                            [--source NAME] [--include-held] [--limit N] [--clean]
-  --out DIR        target folder (default: <vault>/raw; see qlib.default_vault)
+  --out DIR        target folder (default: <vault>/raw; see default_vault)
   --section TEXT   only questions whose section contains TEXT
   --source NAME    only questions imported from NAME
   --include-held   also export questions held for manual processing
@@ -74,7 +74,7 @@ from claude_exam.knowledge.campaign import with_texts
 from claude_exam.section_map import folder_for_section
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import qlib
+from qlib.vault import default_vault
 
 # The catalogs, next to the questions; names starting with "_" are not questions.
 CATALOG_FILE = "_catalog.json"
@@ -291,7 +291,7 @@ def _story(usable: dict | None) -> dict | None:
 
 def build_problems(problems: list[dict], colours: dict[str, int] | None = None) -> dict:
     """The problem groups as raw/_problems.json holds them: Wiki/problems.json's shape
-    (`qlib.load_problems`), with each hub's synthesis and crate colour (`colour`, the slot
+    (`qlib.problems.load_problems`), with each hub's synthesis and crate colour (`colour`, the slot
     in `problem_colours`, -1 without one; `hex`, its colour in the game, "" without)."""
     colours = colours or {}
     return {
@@ -313,7 +313,7 @@ def build_problems(problems: list[dict], colours: dict[str, int] | None = None) 
 
 def build_capability_map(doc: dict | None) -> dict | None:
     """The stored capability map in Wiki/capability_map.json's shape
-    (`qlib.load_capability_map`), refs by key; None when none was pushed."""
+    (`qlib.capability_map.load_capability_map`), refs by key; None when none was pushed."""
     if not doc:
         return None
     return {
@@ -338,7 +338,7 @@ def build_capability_map(doc: dict | None) -> dict | None:
 
 
 def build_relations(doc: dict | None) -> dict | None:
-    """The stored relations in Wiki/relations.json's shape (`qlib.load_relations`); None
+    """The stored relations in Wiki/relations.json's shape (`qlib.relations.load_relations`); None
     when none were pushed."""
     if not doc:
         return None
@@ -354,7 +354,7 @@ def build_relations(doc: dict | None) -> dict | None:
 
 
 def build_entity_catalog(doc: dict | None) -> dict | None:
-    """The stored entity catalog in Wiki/entities.json's shape (`qlib.load_entities`);
+    """The stored entity catalog in Wiki/entities.json's shape (`qlib.entities.load_entities`);
     None when none was pushed."""
     if not doc:
         return None
@@ -370,7 +370,7 @@ def build_entity_catalog(doc: dict | None) -> dict | None:
 
 def build_entity_links(findings) -> dict:
     """Every question's pushed entity links in Wiki/entity_links.json's shape
-    (`qlib.load_entity_links`)."""
+    (`qlib.entities.load_entity_links`)."""
     return {
         "questions": {
             r["question_id"]: [
@@ -579,7 +579,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.clean and (args.section or args.source or args.limit):
         parser.error("--clean cannot be combined with --section, --source or --limit")
 
-    out = args.out or Path(qlib.default_vault()) / "raw"
+    out = args.out or Path(default_vault()) / "raw"
     db = sync_database(args.database_url)
     counts = export(
         db,

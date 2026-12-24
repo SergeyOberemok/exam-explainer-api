@@ -46,7 +46,14 @@ from claude_exam.api.content.entity_catalog import catalog_of
 from claude_exam.api.core.text import normalize
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import qlib
+from qlib.entities import (
+    ENTITIES_REL,
+    ENTITY_LINKS_REL,
+    load_entities,
+    load_entity_links,
+    write_entity_links_file,
+)
+from qlib.vault import raw_paths, resolve_vault
 
 KINDS = (("entity", "cast"), ("action", "actions"))
 
@@ -54,7 +61,7 @@ KINDS = (("entity", "cast"), ("action", "actions"))
 def read_raw(vault: Path) -> dict[str, dict]:
     """{question id: {"cast": [...], "actions": [...]}} of every raw export with a game."""
     out = {}
-    for path in qlib.raw_paths(str(vault)):
+    for path in raw_paths(str(vault)):
         try:
             with open(path, encoding="utf8") as fh:
                 data = json.load(fh)
@@ -174,13 +181,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-vectors", action="store_true")
     parser.add_argument("--min-score", type=float, default=0.0)
     args = parser.parse_args(argv)
-    vault = Path(qlib.resolve_vault(args.vault))
+    vault = Path(resolve_vault(args.vault))
 
-    catalog, errors = qlib.load_entities(str(vault))
+    catalog, errors = load_entities(str(vault))
     if catalog is None:
-        print("\n".join(f"ERROR  {e}" for e in errors) or f"ERROR  no {qlib.ENTITIES_REL}")
+        print("\n".join(f"ERROR  {e}" for e in errors) or f"ERROR  no {ENTITIES_REL}")
         return 1
-    links, errors = qlib.load_entity_links(str(vault), {e["key"] for e in catalog["entities"]})
+    links, errors = load_entity_links(str(vault), {e["key"] for e in catalog["entities"]})
     if errors:
         print("\n".join(f"ERROR  {e}" for e in errors))
         return 1
@@ -217,14 +224,14 @@ def main(argv: list[str] | None = None) -> int:
         f"collision={len(drawn['collision'])} clash={len(drawn['clash'])} split={len(drawn['split'])}"
     )
     if args.write:
-        path = vault / qlib.ENTITY_LINKS_REL
+        path = vault / ENTITY_LINKS_REL
         if result["links"] != links:
-            qlib.write_entity_links_file(
+            write_entity_links_file(
                 str(path), result["links"], {"updated": datetime.date.today().isoformat()}
             )
-            print(f"WROTE    {qlib.ENTITY_LINKS_REL} ({sum(map(len, result['links'].values()))} links)")
+            print(f"WROTE    {ENTITY_LINKS_REL} ({sum(map(len, result['links'].values()))} links)")
         else:
-            print(f"UNCHANGED {qlib.ENTITY_LINKS_REL}")
+            print(f"UNCHANGED {ENTITY_LINKS_REL}")
     if args.check and (drawn["collision"] or result["stale"]):
         return 1
     return 0

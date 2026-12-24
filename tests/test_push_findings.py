@@ -18,6 +18,7 @@ from claude_exam.api.findings.repository import (
 from claude_exam.api.findings.service import FindingsService
 from claude_exam.api.questions.repository import QuestionRepository
 from fakes import FakeCollection, FakeStore
+from qlib.vault import existing_ids
 from test_vault_scripts import CATALOG, record, run, write_raw
 
 pytestmark = pytest.mark.anyio
@@ -533,7 +534,7 @@ async def test_a_hub_s_questions_are_pushed_in_its_teaching_order(vault, capsys)
     """The order of the hub's "What sets each one apart" list is the order the game walks
     the hub in (`walk: "route"`); questions it does not name follow in problems.json order."""
     built(vault)
-    titles = {i: Path(p).stem for i, p in script().qlib.existing_ids(str(vault)).items()}
+    titles = {i: Path(p).stem for i, p in existing_ids(str(vault)).items()}
     hub = vault / "Wiki" / "Problems" / f"{HUB}.md"
     text = hub.read_text(encoding="utf-8").split("## Synthesis")[0]
     hub.write_text(

@@ -59,7 +59,7 @@ _MERMAID = re.compile(r"^```mermaid\n.*?^```\s*$", re.DOTALL | re.MULTILINE)
 _CALLOUT_HEAD = re.compile(r"^\[!(\w+)\][-+]?\s*(.*)$")
 _OPTION_LINE = re.compile(r"^-\s+\*\*([a-z])\.\*\*\s+(.*)$", re.MULTILINE)
 _STRATEGY_HEAD = re.compile(r"^([a-z])\.\s+(.*?)(?:\s+\((?:success|partial|failure)\))?$")
-# The callout `scripts/qlib.py` `_explainer_block` fills, up to its last quoted line.
+# The callout `scripts/qlib/notes.py` `_explainer_block` fills, up to its last quoted line.
 _EXPLAINER = re.compile(r"^> \[!\w+\][-+]? In simple words.*\n?(?:^>.*\n?)*", re.MULTILINE)
 _WHY_HEAD = re.compile(r"^([a-z])\s+[—-]\s+why")
 _MISCONCEPTION_ITEM = re.compile(r"^-\s+\*\*([a-z])\*\*:\s+(.*)$", re.MULTILINE)

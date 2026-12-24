@@ -20,7 +20,7 @@ right home is missing is not quietly placed in the nearest wrong one.
 
 The groupings come from the vault's own files: `Wiki/problems.json` (questions by raw id,
 which is the index's `note_id`) and `Wiki/capability_map.json` (problems by key, else by
-title in any case, as `scripts/qlib.resolve_problem_ref` and `findings.rules.resolve_ref`
+title in any case, as `scripts/qlib.problems.resolve_problem_ref` and `findings.rules.resolve_ref`
 resolve them; `tests/test_rag_distances.py` pins the agreement)."""
 
 import json

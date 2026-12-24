@@ -3,7 +3,6 @@ form the pipeline's checks compare, and previews cut to a length. Catalogs, the 
 bank and the pipeline share it, so it lives above all of them."""
 
 import re
-from collections.abc import Iterable
 
 _QUOTES = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "`": ""})
 
@@ -32,33 +31,11 @@ def content_words(text: str) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9_'-]+", normalize(text)) if len(w) >= 4}
 
 
-# The keywords' matching rule (the game and `scripts/qlib.py`
-# apply the same): case-insensitive, a phrase's words match with any whitespace between
-# them, a match starts and ends at a word boundary, longer phrases first, a match
-# overlapping one already taken skipped.
-
-
 def phrase_pattern(phrase: str) -> re.Pattern | None:
-    """The pattern of one phrase by the matching rule (None for an empty phrase)."""
+    """Finds a phrase whatever its case and the whitespace between its words, from word
+    boundary to word boundary (None for an empty phrase)."""
     words = phrase.split()
     if not words:
         return None
     body = r"\s+".join(re.escape(w) for w in words)
     return re.compile(rf"(?<!\w){body}(?!\w)", re.IGNORECASE)
-
-
-def find_spans(text: str, phrases: Iterable[str]) -> list[tuple[int, int]]:
-    """The (start, end) of every match of `phrases` in `text`, in text order: longer
-    phrases first, a match overlapping one already taken skipped."""
-    ordered = sorted({p.strip() for p in phrases if p and p.strip()}, key=lambda p: (-len(p), p.lower()))
-    taken: list[tuple[int, int]] = []
-    for phrase in ordered:
-        pattern = phrase_pattern(phrase)
-        if pattern is None:
-            continue
-        for match in pattern.finditer(text):
-            start, end = match.span()
-            if any(start < t_end and t_start < end for t_start, t_end in taken):
-                continue
-            taken.append((start, end))
-    return sorted(taken)

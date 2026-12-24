@@ -1,6 +1,5 @@
 """The vault's findings: the rules, the push (`FindingsService.push`) and the read routes."""
 
-import importlib.util
 from pathlib import Path
 
 import pytest
@@ -25,6 +24,7 @@ from claude_exam.api.findings.service import FindingsService
 from claude_exam.api.main import app
 from claude_exam.api.questions.repository import QuestionRepository
 from fakes import DB, FakeCollection, FakeStore
+from qlib.text import page_name
 
 pytestmark = pytest.mark.anyio
 
@@ -36,13 +36,6 @@ A, B, C = (f"65f0000000000000000000{n}" for n in ("aa", "bb", "cc"))
 @pytest.fixture
 def anyio_backend():
     return "asyncio"
-
-
-def qlib():
-    spec = importlib.util.spec_from_file_location("qlib", ROOT / "scripts" / "qlib.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 class Db:
@@ -121,12 +114,12 @@ def test_titles_qlib_would_change_are_refused(title):
     # The vault's own rule agrees: page_name changes the title, or (".md", which page_name
     # keeps) load_problems and new_from_raw refuse or extend it.
     if title.strip() and not title.endswith(".md"):
-        assert qlib().page_name(title) != title
+        assert page_name(title) != title
 
 
 def test_a_plain_title_passes_and_qlib_keeps_it():
     title = "Pass subagent definitions to claude -p with --agents"
-    assert rules.title_faults(title) == [] and qlib().page_name(title) == title
+    assert rules.title_faults(title) == [] and page_name(title) == title
 
 
 def test_tags_are_kebab_case_and_listed_once():

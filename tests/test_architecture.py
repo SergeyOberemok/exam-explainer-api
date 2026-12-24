@@ -26,6 +26,7 @@ ORDER = [
     "claude_exam.api.evaluation",
     "claude_exam.api.indexes",
     "claude_exam.api.main",
+    "claude_exam.cli",
 ]
 
 

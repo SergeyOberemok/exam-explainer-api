@@ -1,5 +1,5 @@
 """The rules a finding follows (pure). Titles are Obsidian page names in the vault, so they
-follow `scripts/qlib.py` `safe_filename`/`page_name` (`tests/test_findings.py` pins the two
+follow `scripts/qlib/text.py` `safe_filename`/`page_name` (`tests/test_findings.py` pins the two
 together), and a question title may not be the name of a page the vault builds."""
 
 import re
@@ -15,11 +15,11 @@ from claude_exam.api.findings.schemas import (
     ObjectiveRelationType,
 )
 
-# Characters `qlib.safe_filename` removes: illegal on Windows or awkward in wikilinks.
+# Characters `qlib.text.safe_filename` removes: illegal on Windows or awkward in wikilinks.
 _FORBIDDEN = re.compile(r'[\\/:*?"<>|\[\]#^\x00-\x1f]')
 # A tag as the vault writes them: kebab-case, optionally nested with "/".
 _TAG = re.compile(r"[a-z0-9]+(?:[-/][a-z0-9]+)*")
-# Pages `build_wiki.py` always writes (`qlib.WIKI_FIXED_PAGES`).
+# Pages `build_wiki.py` always writes (`qlib.pages.WIKI_FIXED_PAGES`).
 FIXED_PAGES = ("index", "log", "Misconceptions", "CLAUDE")
 
 

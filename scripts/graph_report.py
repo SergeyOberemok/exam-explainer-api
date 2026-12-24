@@ -50,7 +50,7 @@ from claude_exam.knowledge import vault as kv
 from claude_exam.knowledge.routes import Route, chapter_routes
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import qlib
+from qlib.vault import default_vault
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -62,7 +62,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--check", action="store_true")
     p.add_argument("--reviewed", action="store_true", help="only reviewed relations (what the game may use)")
     p.add_argument(
-        "--vault", nargs="?", const="", help="compare with the vault's graph (default: qlib.default_vault())"
+        "--vault", nargs="?", const="", help="compare with the vault's graph (default: default_vault())"
     )
     return p.parse_args(argv)
 
@@ -345,7 +345,7 @@ def main(argv: list[str]) -> int:
     texts = {str(d["_id"]): text_hash(d) for d in db["examination"].find()}
     faults += paths_section(routes, list(db["campaigns"].find()), texts, inputs.relations)
     if args.vault is not None:
-        vault_section(g, args.vault or qlib.default_vault(), args.reviewed)
+        vault_section(g, args.vault or default_vault(), args.reviewed)
 
     print("\nmost frequent objective confusions (main objective <- a wrong answer right for)")
     for (main, other), n in kg.confusion_pairs(g).most_common(args.top):

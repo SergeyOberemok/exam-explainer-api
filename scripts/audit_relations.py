@@ -45,7 +45,8 @@ from claude_exam.knowledge import vault as kv
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import propose_relations as pr
-import qlib
+from qlib.relations import RELATIONS_REL, load_relations
+from qlib.vault import resolve_vault
 
 GROUNDING_SYSTEM = (
     "You check a study wiki for a Claude certification exam (Claude Code, the Claude API, "
@@ -322,13 +323,13 @@ async def main(argv):
     if unknown:
         print(f"unknown probe(s): {', '.join(sorted(unknown))}")
         return 2
-    vault = qlib.resolve_vault(args.vault)
-    current, errors = qlib.load_relations(vault)
+    vault = resolve_vault(args.vault)
+    current, errors = load_relations(vault)
     if errors:
         print("\n".join(errors))
         return 1
     if not current:
-        print(f"no {qlib.RELATIONS_REL} in the vault")
+        print(f"no {RELATIONS_REL} in the vault")
         return 1
 
     inputs = kv.graph_inputs(vault)

@@ -1,5 +1,5 @@
 """The curated relations (Wiki/relations.json → `knowledge_relations`): the rules, the
-push, the vault file (`qlib.load_relations`), the wiki lines and the graph's edges."""
+push, the vault file (`qlib.relations.load_relations`), the wiki lines and the graph's edges."""
 
 import json
 
@@ -9,7 +9,8 @@ from claude_exam.api.findings import rules
 from claude_exam.api.findings.errors import FindingInvalid
 from claude_exam.api.findings.schemas import KnowledgeRelations
 from claude_exam.knowledge import graph as kg
-from test_findings import A, B, C, Db, iteration, qlib
+from qlib.relations import load_relations, relations_payload, write_relations_file
+from test_findings import A, B, C, Db, iteration
 
 pytestmark = pytest.mark.anyio
 
@@ -153,20 +154,19 @@ def write(tmp_path, data):
 
 
 def test_the_vault_file_reads_keeps_extra_keys_and_writes_back(tmp_path):
-    q = qlib()
-    assert q.load_relations(str(tmp_path)) == (None, [])
+    assert load_relations(str(tmp_path)) == (None, [])
     data = {"updated": "2026-12-21", "hubs": [{**edge(), "note": "from ICA"}], "objectives": []}
     write(tmp_path, data)
-    loaded, errors = q.load_relations(str(tmp_path))
+    loaded, errors = load_relations(str(tmp_path))
     assert errors == []
     assert loaded["hubs"][0]["status"] == "proposed" and loaded["hubs"][0]["extra"] == {"note": "from ICA"}
-    assert q.relations_payload(loaded) == {
+    assert relations_payload(loaded) == {
         "hubs": [{**edge(), "evidence": [], "status": "proposed"}],
         "objectives": [],
     }
-    KnowledgeRelations.model_validate(q.relations_payload(loaded))
-    q.write_relations_file(str(tmp_path / "Wiki" / "relations.json"), loaded)
-    again, _ = q.load_relations(str(tmp_path))
+    KnowledgeRelations.model_validate(relations_payload(loaded))
+    write_relations_file(str(tmp_path / "Wiki" / "relations.json"), loaded)
+    again, _ = load_relations(str(tmp_path))
     assert again == loaded
 
 
@@ -182,7 +182,7 @@ def test_the_vault_file_reads_keeps_extra_keys_and_writes_back(tmp_path):
 )
 def test_a_malformed_vault_file_is_refused(tmp_path, item, fault):
     write(tmp_path, {"hubs": [item]})
-    loaded, errors = qlib().load_relations(str(tmp_path))
+    loaded, errors = load_relations(str(tmp_path))
     assert loaded is None and any(fault in e for e in errors), errors
 
 

@@ -7,16 +7,16 @@ import datetime
 import os
 from collections.abc import Awaitable, Callable, Sequence
 
-import qlib
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.cli.session import open_llm
 from claude_exam.knowledge import relations as kr
+from qlib.relations import RELATIONS_REL, load_relations, write_relations_file
 
 
 def read_relations(vault: str) -> dict | None:
     """The vault's relations (empty ones without a file); None, with the reasons printed,
     for a file that does not read."""
-    current, errors = qlib.load_relations(vault)
+    current, errors = load_relations(vault)
     if errors:
         print("\n".join(errors))
         return None
@@ -59,7 +59,5 @@ def write_side(vault: str, current: dict, side: str, merged: list[dict], write: 
         return
     current[side] = [{**e, "extra": e.get("extra", {})} for e in merged]
     current["extra"] = {**current["extra"], "updated": datetime.date.today().isoformat(), **extra}
-    qlib.write_relations_file(os.path.join(vault, qlib.RELATIONS_REL), current)
-    print(
-        f"written: {qlib.RELATIONS_REL} (review the proposed ones, then build_wiki.py and push_findings.py)"
-    )
+    write_relations_file(os.path.join(vault, RELATIONS_REL), current)
+    print(f"written: {RELATIONS_REL} (review the proposed ones, then build_wiki.py and push_findings.py)")

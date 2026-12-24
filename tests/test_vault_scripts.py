@@ -1,6 +1,5 @@
-"""The stdlib vault scripts (scripts/qlib.py and the scripts on it), on a temporary vault."""
+"""The stdlib vault scripts (scripts/qlib and the scripts on it), on a temporary vault."""
 
-import importlib.util
 import json
 import re
 import subprocess
@@ -9,16 +8,16 @@ from pathlib import Path
 
 import pytest
 
+from qlib import vault as vault_files
+from qlib.capability_map import load_capability_map
+from qlib.notes import default_tags, parse_old, render_template, validate
+from qlib.pages import replace_generated
+from qlib.text import md
+from qlib.vault import DEFAULT_VAULT, REPO_ROOT, default_vault
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
 TEMPLATE = SCRIPTS / "vault_skeleton" / "Templates" / "Question_Template.md"
-
-
-def qlib():
-    spec = importlib.util.spec_from_file_location("qlib", SCRIPTS / "qlib.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 def run(script, *args):
@@ -157,24 +156,23 @@ def write_raw(vault, *records):
 
 
 def test_vault_path_comes_from_the_environment_then_env_file(tmp_path, monkeypatch):
-    q = qlib()
     monkeypatch.delenv("VAULT_PATH", raising=False)
-    q.ENV_FILE = str(tmp_path / ".env")
-    assert q.default_vault() == q.DEFAULT_VAULT  # no .env
+    monkeypatch.setattr(vault_files, "ENV_FILE", str(tmp_path / ".env"))
+    assert default_vault() == DEFAULT_VAULT  # no .env
 
     env = tmp_path / ".env"
     env.write_text("DATABASE_URL=x\nVAULT_PATH=\n", encoding="utf-8-sig")
-    assert q.default_vault() == q.DEFAULT_VAULT  # empty counts as unset
+    assert default_vault() == DEFAULT_VAULT  # empty counts as unset
 
     spaced = tmp_path / "my vault #1"
     env.write_text(f'VAULT_PATH="{spaced}"  # mine\n', encoding="utf-8")
-    assert q.default_vault() == str(spaced)
+    assert default_vault() == str(spaced)
 
     env.write_text("# VAULT_PATH=no\nVAULT_PATH=../elsewhere # note\n", encoding="utf-8")
-    assert q.default_vault() == str(Path(q.REPO_ROOT).parent / "elsewhere")
+    assert default_vault() == str(Path(REPO_ROOT).parent / "elsewhere")
 
     monkeypatch.setenv("VAULT_PATH", str(tmp_path / "from-env"))
-    assert q.default_vault() == str(tmp_path / "from-env")
+    assert default_vault() == str(tmp_path / "from-env")
 
 
 def test_scripts_use_vault_path_without_an_argument(tmp_path, monkeypatch):
@@ -188,10 +186,9 @@ def test_scripts_use_vault_path_without_an_argument(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("minimal", [False, True])
 def test_template_renders_without_leftover_placeholders(minimal):
-    q = qlib()
     d = record(minimal=minimal)
-    assert q.validate(d) is None
-    out = q.render_template(TEMPLATE.read_text(encoding="utf-8"), d, "Title", q.default_tags(d), None)
+    assert validate(d) is None
+    out = render_template(TEMPLATE.read_text(encoding="utf-8"), d, "Title", default_tags(d), None)
     assert "{{" not in out and "<!--" not in out
     if minimal:
         assert "## Play-through" not in out and 'chapter: ""' in out
@@ -213,20 +210,18 @@ def test_template_renders_without_leftover_placeholders(minimal):
 
 
 def test_parse_old_reads_tags_and_rating():
-    q = qlib()
     text = (
         "---\ntags:\n  - x\nrating: 70\n---\n# T\nSee [[Elsewhere]]\n##### References\n"
         "https://docs\n\n##### Notes\n- **2026-12-01**: compare with [[Other card]]\n"
     )
-    assert q.parse_old(text) == (["x"], 70)
-    assert q.parse_old("# no frontmatter\n") == ([], None)
+    assert parse_old(text) == (["x"], 70)
+    assert parse_old("# no frontmatter\n") == ([], None)
 
 
 def test_replace_generated_keeps_text_around_the_region():
-    q = qlib()
-    page = q.replace_generated("# T\n\nintro\n", "v1")
+    page = replace_generated("# T\n\nintro\n", "v1")
     page = page + "\n## Synthesis\nmine\n"
-    again = q.replace_generated(page, "v2")
+    again = replace_generated(page, "v2")
     assert "v2" in again and "v1" not in again and again.endswith("## Synthesis\nmine\n") and "intro" in again
 
 
@@ -461,7 +456,6 @@ def test_problem_named_like_a_question_note_is_refused(vault):
     ],
 )
 def test_a_malformed_capability_map_is_reported_not_raised(tmp_path, domains, relations, error):
-    q = qlib()
     two = [
         {"key": "a", "title": "A", "capabilities": [{"title": "c", "problems": ["p"]}]},
         {"key": "b", "title": "B", "capabilities": [{"title": "c", "problems": ["q"]}]},
@@ -470,15 +464,14 @@ def test_a_malformed_capability_map_is_reported_not_raised(tmp_path, domains, re
     (tmp_path / "Wiki" / "capability_map.json").write_text(
         json.dumps({"domains": domains or two, "relations": relations}), encoding="utf-8"
     )
-    cmap, errors = q.load_capability_map(str(tmp_path))
+    cmap, errors = load_capability_map(str(tmp_path))
     assert cmap is None and any(error in e for e in errors), errors
 
 
 def test_md_escapes_tags_but_not_comparisons_or_code():
-    q = qlib()
-    assert q.md("Promise<Response> in </a> and a < b") == r"Promise\<Response> in \</a> and a < b"
-    assert q.md("`<x>` and\n```\n<y>\n```\n<z>") == "`<x>` and\n```\n<y>\n```\n\\<z>"
-    assert q.md(q.md("<example>")) == r"\<example>"
+    assert md("Promise<Response> in </a> and a < b") == r"Promise\<Response> in \</a> and a < b"
+    assert md("`<x>` and\n```\n<y>\n```\n<z>") == "`<x>` and\n```\n<y>\n```\n\\<z>"
+    assert md(md("<example>")) == r"\<example>"
 
 
 def test_notes_and_wiki_show_tags_in_prose_and_keep_mermaid(vault):
@@ -597,13 +590,12 @@ EXPLAINER = {
 
 
 def test_a_note_explains_the_question_in_a_folded_callout_when_it_has_an_explainer(vault):
-    q = qlib()
     tpl = TEMPLATE.read_text(encoding="utf-8")
     case = {
         "cause": "The agent reads its own reasons.",
         "if_wrong": [{"answer": "a", "then": "Refunds still pass."}],
     }
-    note = q.render_template(tpl, {**record(), "explainer": EXPLAINER, "case": case}, "T", [], None)
+    note = render_template(tpl, {**record(), "explainer": EXPLAINER, "case": case}, "T", [], None)
     start = note.index("> [!tip]- In simple words")
     block = note[start : note.index("### Answer")].rstrip()
     assert note.index("### Question") < start
@@ -613,13 +605,13 @@ def test_a_note_explains_the_question_in_a_folded_callout_when_it_has_an_explain
     assert "> - **a**: Refunds still pass." in block and "> - **session**: One conversation." in block
     assert "Does not matter here" not in block and "{{" not in note
 
-    assert "In simple words" not in q.render_template(tpl, record(), "T", [], None)
+    assert "In simple words" not in render_template(tpl, record(), "T", [], None)
 
 
 def test_an_empty_rule_leaves_no_line():
-    q, tpl = qlib(), TEMPLATE.read_text(encoding="utf-8")
-    assert "**Rule:** Review needs independence." in q.render_template(tpl, record(), "T", [], None)
+    tpl = TEMPLATE.read_text(encoding="utf-8")
+    assert "**Rule:** Review needs independence." in render_template(tpl, record(), "T", [], None)
     d = record()
     d["game"]["rule"] = ""
-    note = q.render_template(tpl, d, "T", [], None)
+    note = render_template(tpl, d, "T", [], None)
     assert "**Rule:**" not in note and "### Resolution" in note

@@ -145,7 +145,7 @@ Order of checks: <the questions to ask, in order>.
 
 One bullet per member, **in teaching order**: the basic case first, then the cases that add one
 twist each, edge cases and near-duplicates last. The order is data, not style: the push stores the
-hub's questions in the order this list links them (`qlib.teaching_order`; members it does not link
+hub's questions in the order this list links them (`qlib.pages.teaching_order`; members it does not link
 follow in `problems.json` order), and the game's route round (`walk: "route"`) and the story spec
 walk each hub in that order. When an ingest adds a member, put its bullet where a learner should
 meet it, not at the end. The bullet names the fact in the scenario, not a paraphrase of the answer.

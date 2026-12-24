@@ -45,23 +45,25 @@ from claude_exam.api.content.schemas import (
     BackgroundCheckReply,
     BackgroundVerdict,
     DecompositionRecord,
+    QuestionDecomposition,
 )
+from claude_exam.api.content.source import key_block
+from claude_exam.api.content.stored import read_background
 from claude_exam.api.content.version_facts import version_fault
 from claude_exam.api.core.errors import MissingInput
-from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
-from claude_exam.api.pipeline.records import DecompositionRepository
+from claude_exam.api.pipeline.decomposed import decomposed_record, store_result
+from claude_exam.api.pipeline.draft import DryCall, need
+from claude_exam.api.pipeline.model_step import ask_step, parsed_model
+from claude_exam.api.pipeline.records import DecompositionRepository, Records
+from claude_exam.api.pipeline.step import Step, model_step, on_decomposition, on_record
 from claude_exam.api.pipeline.step_key import step_key
-from claude_exam.api.pipeline.steps.briefing import read_background
-from claude_exam.api.pipeline.steps.decompose import read_decomposition
-from claude_exam.api.pipeline.steps.flow import key_block, parsed_model
 
 # Bump when the code rule, the gate or the parsing changes what is stored from the same
 # reply.
 CODE_VERSION = "1"
-MAX_ATTEMPTS = 3
 MAX_REASON_WORDS = 30
 
 # The model a question names: "Claude Opus 5.5", "claude-sonnet-4-5", "Sonnet 4.6".
@@ -184,20 +186,17 @@ async def check_item(
     asked = _asked(background)
     if not asked:
         return BackgroundCheck(verdicts=verdicts), None
-    system, user = messages(doc, background)
-    parsed, meta = await ask_validated(
+    reply, meta = await ask_step(
         llm,
+        doc,
+        messages(doc, background),
+        BackgroundCheckReply,
         model_id,
-        user,
-        system=system,
+        max_tokens,
         what="background check",
-        validate=lambda parsed: check_errors(len(asked), parsed),
-        max_attempts=MAX_ATTEMPTS,
-        max_tokens=max_tokens,
-        schema=BackgroundCheckReply,
-        label=doc.get("_id"),
+        errors=lambda parsed: check_errors(len(asked), parsed),
     )
-    for item in BackgroundCheckReply.model_validate(parsed).verdicts:
+    for item in reply.verdicts:
         verdict = verdicts[asked[item.fact - 1]]
         verdict.keep = item.keep
         verdict.reason = "" if item.keep else f"model: {item.reason.strip()}"
@@ -219,26 +218,56 @@ async def check_and_store(
     """Check the background of a decomposed question (404 without a current
     decomposition or before the background step ran), conditional on the record not
     having been rewritten meanwhile."""
-    record = await store.current(doc)
-    if read_decomposition(record, doc) is None:
-        raise MissingInput("question has no current decomposition")
+    record, _decomposition = await decomposed_record(store, doc)
     background = read_background(record, checked=False)
     if background is None or not (record or {}).get("background_ica"):
         raise MissingInput("question has no background yet: run the background step first")
     check, meta = await check_item(llm, doc, background, model_id, max_tokens)
-    stored = await store.set_if_unchanged(
+    return await store_result(
+        store,
         record,
-        {
-            "background_check": check.model_dump(),
-            # None without a call: the stored check marks the step as run.
-            "background_check_ica": meta.model_dump() if meta is not None else None,
-            "background_check_input_key": input_key(doc, background),
-        },
-        conflict="decomposition changed while the background was checked; retry",
+        "background_check",
+        check,
+        meta,
+        input_key(doc, background),
+        what="the background was checked",
     )
-    return DecompositionRecord(**stored)
 
 
 def dump(check: BackgroundCheck) -> str:
     """A compact JSON of a check (for logs and the report)."""
     return json.dumps(check.model_dump(), ensure_ascii=False)
+
+
+def _expected(doc: dict, records: Records, found: QuestionDecomposition) -> str | None:
+    if not (records.decomposition or {}).get("background_ica"):
+        return None
+    written = read_background(records.decomposition, checked=False)
+    return None if written is None else input_key(doc, written)
+
+
+async def _dry(c: DryCall):
+    # This run's background (else the stored one, already checked) loses the facts the
+    # check drops; the dropped ones are listed as warnings.
+    r = c.result
+    need(r.decomposition, "a decomposition")
+    if r.background is None:
+        return None
+    check, meta = await check_item(c.llm, c.doc, r.background, c.model)
+    c.warnings.extend(check_warnings(check))
+    r.background = type(r.background)(facts=[f for f, v in zip(r.background.facts, check.verdicts) if v.keep])
+    return meta
+
+
+STEP = Step(
+    "background_check",
+    "decomposition",
+    "background_check_input_key",
+    # Stored with every fact's verdict, also without a call (no facts to ask about).
+    result=on_record("background_check"),
+    expected=on_decomposition(_expected),
+    run=model_step(check_and_store),
+    needs="background",
+    optional=True,
+    dry=_dry,
+)

@@ -24,9 +24,9 @@ from pymongo import AsyncMongoClient
 
 from claude_exam.api.catalogs.scenarios import scenario_of, text_hash
 from claude_exam.api.content.leaks import answer_only, leak
+from claude_exam.api.content.stored import read_decomposition
 from claude_exam.api.core.config import database_url
 from claude_exam.api.core.errors import ApiError
-from claude_exam.api.pipeline.steps.decompose import read_decomposition
 from claude_exam.api.pipeline.steps.story_record import parse_seed, record_fields
 from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.questions.domain import answers_of

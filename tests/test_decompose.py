@@ -6,6 +6,7 @@ import pytest
 
 from claude_exam.api.content.question_view import key_free
 from claude_exam.api.content.schemas import DecisionFlow, QuestionDecomposition
+from claude_exam.api.content.source import scenario_view
 from claude_exam.api.core.errors import ApiError
 from claude_exam.api.core.text import normalize
 from claude_exam.api.llm import ask
@@ -13,14 +14,14 @@ from claude_exam.api.llm.ask import ask_json
 from claude_exam.api.llm.errors import LlmUnavailable
 from claude_exam.api.llm.providers.ica.service import strict_schema
 from claude_exam.api.pipeline import batch
+from claude_exam.api.pipeline.flowchart import mermaid
 from claude_exam.api.pipeline.stages import is_current
 from claude_exam.api.pipeline.steps import decompose
-from claude_exam.api.pipeline.steps.decompose import decomposition_errors, scenario_view
+from claude_exam.api.pipeline.steps.decompose import decomposition_errors
 from claude_exam.api.pipeline.steps.entities import derive_entities
 from claude_exam.api.pipeline.steps.flow import (
     flow_errors,
     leak_warning,
-    mermaid,
     prune_after_question,
     the_ask,
     with_question_label,
@@ -725,7 +726,7 @@ def test_single_question_routes_answer_404_for_an_unknown_question():
 
 
 def test_an_unknown_flow_icon_is_blanked_instead_of_refusing_the_reply():
-    from claude_exam.api.pipeline.steps.flow import blank_unknown_icons
+    from claude_exam.api.pipeline.flowchart import blank_unknown_icons
 
     flow = {
         "nodes": [

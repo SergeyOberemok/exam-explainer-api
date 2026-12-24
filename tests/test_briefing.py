@@ -6,9 +6,10 @@ import pytest
 
 from claude_exam.api.content.question_view import key_free
 from claude_exam.api.content.schemas import QuestionDecomposition
-from claude_exam.api.evaluation.preview import DRY_STAGES, Result, run_dry
+from claude_exam.api.evaluation.preview import DRY_STAGES, run_dry
 from claude_exam.api.game.schemas import GameCard
 from claude_exam.api.pipeline import batch
+from claude_exam.api.pipeline.draft import Draft
 from claude_exam.api.pipeline.stages import STAGES, is_current
 from claude_exam.api.pipeline.steps import briefing
 from claude_exam.api.pipeline.steps.briefing import (
@@ -554,7 +555,7 @@ async def test_a_dry_run_builds_the_briefing_and_writes_nothing():
     q, mongo, _ = await done()
     db = mongo.get_default_database()
     stored = db["question_decomposition"].docs[0]
-    result = Result.from_records(q, stored)
+    result = Draft.from_records(q, stored)
     result.parts = []
     steps = [s async for s in run_dry(ScriptedIca(), q, result, None, ["briefing"], MODEL)]
     assert steps[0]["status"] == "ok"

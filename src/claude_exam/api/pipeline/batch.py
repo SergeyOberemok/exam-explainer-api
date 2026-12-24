@@ -17,7 +17,8 @@ from claude_exam.api.pipeline.hold_service import HoldService
 from claude_exam.api.pipeline.jobs import JobRepository
 from claude_exam.api.pipeline.schemas.jobs import JobMode, JobStage
 from claude_exam.api.pipeline.stages import STAGES, is_current
-from claude_exam.api.pipeline.step_table import STEPS, StepCall, step
+from claude_exam.api.pipeline.step import StepCall
+from claude_exam.api.pipeline.step_table import STEPS, step
 from claude_exam.api.pipeline.stores import Stores
 
 logger = logging.getLogger(__name__)

@@ -33,26 +33,39 @@ import logging
 from pydantic import ValidationError
 
 from claude_exam.api.catalogs.scenarios import text_hash
-from claude_exam.api.content.leaks import answer_only, answer_only_entities, leak, leak_errors, names_entity
+from claude_exam.api.content.leaks import answer_only, leak, leak_errors
 from claude_exam.api.content.numbers import invented_numbers
 from claude_exam.api.content.question_view import (
     KeyFreeQuestion,
-    as_view,
     key_free,
     names_value,
     stated_values,
     the_ask,
 )
-from claude_exam.api.content.records import matches
-from claude_exam.api.content.schemas import DecompositionRecord, QuestionDecomposition
+from claude_exam.api.content.schemas import DecompositionRecord, PromptEntities, QuestionDecomposition
+from claude_exam.api.content.source import source_parts
 from claude_exam.api.core.text import normalize
-from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
+from claude_exam.api.pipeline.decomposed import (
+    NO_ANALOGY,
+    NO_ANALOGY_PAYOFF,
+    NO_BACKGROUND,
+    NO_BACKGROUND_CHECK,
+    NO_BRIEFING,
+    NO_ENTITIES,
+    NO_FLOW,
+    NO_ICONS,
+    NO_OPTION_FLOWS,
+)
+from claude_exam.api.pipeline.draft import DryCall
 from claude_exam.api.pipeline.errors import NotProcessable
+from claude_exam.api.pipeline.model_step import ask_step
 from claude_exam.api.pipeline.records import DecompositionRepository
+from claude_exam.api.pipeline.step import Step
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
+from claude_exam.api.questions.domain import letter
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +74,6 @@ logger = logging.getLogger(__name__)
 # for every decomposition again. Every step built on the decomposition has its own
 # version in its own module (`entities.py`, `briefing.py`, `flow.py`, ...).
 CODE_VERSION = "3"
-MAX_ATTEMPTS = 3
 # A question is a short scenario; more means the model is listing nouns.
 MAX_ENTITIES = 12
 _SYSTEM_MESSAGE = """\
@@ -172,13 +184,6 @@ def _build_system_message() -> str:
     )
 
 
-def source_parts(question: KeyFreeQuestion | dict) -> tuple[str, str, list[str]]:
-    """The scenario paragraph, the question itself and the answers, cleaned (from the
-    key-free view, so a record passed here is reduced to one first)."""
-    q = as_view(question)
-    return q.paragraph, q.stem, list(q.answers)
-
-
 def _build_user_message(q: KeyFreeQuestion) -> str:
     paragraph, stem, answers = source_parts(q)
     parts = [f"Section: {q.section}"]
@@ -190,7 +195,7 @@ def _build_user_message(q: KeyFreeQuestion) -> str:
             else ""
         )
         parts.append(f"SCENARIO{note}:\n{paragraph}")
-    choices = "\n".join(f"  {chr(65 + i)}. {a}" for i, a in enumerate(answers))
+    choices = "\n".join(f"  {letter(i)}. {a}" for i, a in enumerate(answers))
     parts += [
         f"QUESTION:\n{stem}",
         f"ANSWER OPTIONS (candidates, not facts - do not judge them):\n{choices}",
@@ -454,96 +459,18 @@ async def decompose_item(
     """Decompose one examination document (needs `prompt.question` and `prompt.answers`;
     the key is never read). 422 for a question without answers, 502 when the last reply
     still fails `decomposition_errors`."""
-    system, user = messages(key_free(doc))
-    parsed, meta = await ask_validated(
+    decomposition, meta = await ask_step(
         llm,
+        doc,
+        messages(key_free(doc)),
+        QuestionDecomposition,
         model_id,
-        user,
-        system=system,
+        max_tokens,
         what="decomposition",
-        validate=lambda parsed: decomposition_errors(doc, parsed),
-        max_attempts=MAX_ATTEMPTS,
-        max_tokens=max_tokens,
-        schema=QuestionDecomposition,
-        label=doc.get("_id"),
+        errors=lambda parsed: decomposition_errors(doc, parsed),
         transform=lambda parsed: drop_leaking_inferred(doc, parsed),
     )
-    return QuestionDecomposition.model_validate(parsed), meta
-
-
-def scenario_view(decomposition: QuestionDecomposition, doc: KeyFreeQuestion | dict) -> QuestionDecomposition:
-    """The decomposition as the pre-answer flow may use it: without the answer options,
-    the entities only they name (and the references to those), and the open questions
-    and success criteria that name such an entity."""
-    only = answer_only_entities(decomposition, doc)
-    gone = {e.id for e in only}
-    view = decomposition.model_copy(deep=True)
-    view.answer_options = []
-    view.entities = [e for e in view.entities if e.id not in gone]
-    for event in view.events:
-        event.actor_id = None if event.actor_id in gone else event.actor_id
-        event.target_id = None if event.target_id in gone else event.target_id
-        event.input_ids = [i for i in event.input_ids if i not in gone]
-        event.output_ids = [i for i in event.output_ids if i not in gone]
-    view.relationships = [
-        r for r in view.relationships if r.source_id not in gone and r.target_id not in gone
-    ]
-    view.problem.affected_entities = [i for i in view.problem.affected_entities if i not in gone]
-    view.ambiguities_and_unknowns = [a for a in view.ambiguities_and_unknowns if not names_entity(a, only)]
-    view.question_intent.success_criteria = [
-        s for s in view.question_intent.success_criteria if not names_entity(s, only)
-    ]
-    return view
-
-
-def listed_actions(decomposition: QuestionDecomposition, q: KeyFreeQuestion | dict) -> list:
-    """The actions a question is drawn with: the events of the scenario as the pre-answer
-    flow may use them (`scenario_view`: no reference to an entity only an answer names)
-    that happened (with a `sequence`; one without is what should happen, left out), in
-    order."""
-    events = [e for e in scenario_view(decomposition, q).events if e.sequence is not None]
-    return sorted(events, key=lambda e: e.sequence)
-
-
-# What a record holds of each step built on the decomposition once what it was built
-# from is gone. Every one is written with each decomposition.
-# The icons the old icon step picked for the decomposition's ids (the step is gone; its
-# stored picks are only read, by `content/entity_catalog.py`, and go with the ids they name).
-NO_ICONS: dict = {"icons": None, "icons_ica": None, "icons_input_key": None}
-# The pre-answer flow (`flow.py`).
-NO_FLOW: dict = {"flow": None, "flow_ica": None, "flow_input_key": None}
-# What a record holds of the briefing (`briefing.py`) once the decomposition it was
-# built from is gone: written with every decomposition.
-NO_BRIEFING: dict = {"parts": [], "briefing_input_key": None}
-# The same for the visual entities (`entities.py`). An empty `entities` is "not built":
-# built ones always carry their lists.
-NO_ENTITIES: dict = {"entities": {}, "entities_input_key": None}
-# What a record holds of the answer steps (`option_flows.py`) once the decomposition
-# they were drawn from is gone: written with every decomposition (only).
-NO_OPTION_FLOWS: dict = {
-    "option_flows": None,
-    "option_flows_ica": None,
-    "option_flows_input_key": None,
-}
-
-
-# What a record holds of the background (`background.py`) once the decomposition it was
-# written from is gone: written with every decomposition (only).
-NO_BACKGROUND: dict = {"background": None, "background_ica": None, "background_input_key": None}
-# The check of the background (`background_check.py`): writing a background clears it.
-NO_BACKGROUND_CHECK: dict = {
-    "background_check": None,
-    "background_check_ica": None,
-    "background_check_input_key": None,
-}
-# The same for the analogy (`analogy.py`) and its payoff (`analogy_payoff.py`); writing an
-# analogy clears its payoff too.
-NO_ANALOGY: dict = {"analogy": None, "analogy_ica": None, "analogy_input_key": None}
-NO_ANALOGY_PAYOFF: dict = {
-    "analogy_payoff": None,
-    "analogy_payoff_ica": None,
-    "analogy_payoff_input_key": None,
-}
+    return decomposition, meta
 
 
 async def store_decomposition(
@@ -589,12 +516,28 @@ async def decompose_and_store(
     return await store_decomposition(store, doc, decomposition, meta)
 
 
-def read_decomposition(record: dict | None, doc: dict) -> QuestionDecomposition | None:
-    """The stored decomposition of a question when it is current, else None (a
-    malformed one reads as None too)."""
-    if not matches(record, doc):
-        return None
-    try:
-        return QuestionDecomposition.model_validate(record.get("semantic"))
-    except ValidationError:
-        return None
+async def _dry(c: DryCall):
+    r = c.result
+    r.decomposition, meta = await decompose_item(c.llm, c.doc, c.model)
+    r.parts = []
+    r.background = None
+    r.analogy = None
+    r.analogy_payoff = ""
+    r.entities = PromptEntities()
+    r.icons = None
+    r.flow = None
+    r.option_flows = None
+    return meta
+
+
+STEP = Step(
+    "decompose",
+    "decomposition",
+    "input_key",
+    result=lambda r: r.decomposition,
+    expected=lambda doc, r: input_key(doc),
+    run=lambda call: decompose_and_store(
+        call.llm, call.stores.decomposition, call.doc, call.model_id, call.max_tokens
+    ),
+    dry=_dry,
+)

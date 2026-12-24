@@ -56,6 +56,13 @@ from claude_exam.api.content import entity_catalog
 from claude_exam.api.content.leaks import answer_only_entities
 from claude_exam.api.content.question_view import key_free, the_ask
 from claude_exam.api.content.records import difficulty_of, has_flow, objectives_of, story_of, usable_story
+from claude_exam.api.content.source import listed_actions
+from claude_exam.api.content.stored import (
+    read_analogy,
+    read_decomposition,
+    read_option_flows,
+    read_payoff,
+)
 from claude_exam.api.core.clock import utc_now
 from claude_exam.api.game.document import flow_of, game_flow, parts_of, to_review
 from claude_exam.api.game.schemas import (
@@ -70,13 +77,12 @@ from claude_exam.api.game.schemas import (
     GameOutcome,
     GameTool,
 )
+from claude_exam.api.pipeline.draft import DryCall
 from claude_exam.api.pipeline.errors import NotProcessable
+from claude_exam.api.pipeline.flowchart import as_flow
 from claude_exam.api.pipeline.records import GameQuestionRepository
+from claude_exam.api.pipeline.step import Step, StepCall
 from claude_exam.api.pipeline.step_key import step_key
-from claude_exam.api.pipeline.steps.analogy_payoff import read_payoff
-from claude_exam.api.pipeline.steps.briefing import read_analogy
-from claude_exam.api.pipeline.steps.decompose import listed_actions, read_decomposition
-from claude_exam.api.pipeline.steps.option_flows import as_flow, read_option_flows
 from claude_exam.api.questions import hold
 from claude_exam.api.questions.domain import MAX_STORED_ANSWERS, answers_of, correct_indices, has_valid_key
 
@@ -387,3 +393,54 @@ async def compose_and_store(
     }
     await store.replace(question_id, fields)
     return fields
+
+
+async def _run_compose(call: StepCall):
+    records = await call.stores.records.load(call.question_id)
+    return await compose_and_store(
+        call.stores.game_question,
+        call.doc,
+        records.objectives,
+        records.story,
+        records.decomposition,
+        records.entity_catalog,
+        records.entity_links,
+        records.case,
+        records.explainer,
+    )
+
+
+async def _dry(c: DryCall):
+    # From the pieces of this run and the stored objectives and story (with the beat
+    # this run wrote, if it wrote one).
+    r = c.result
+    story_for = c.story_record or c.story.get("framed_record")
+    if c.story_record is not None and r.beat is not None:
+        story_for = {**c.story_record, "beat": r.beat}
+    game, r.game_missing = compose(
+        c.doc,
+        c.objectives_record,
+        story_for,
+        r.decomposition_record(c.doc),
+        r.entity_catalog,
+        r.entity_links,
+        r.case,
+        r.explainer,
+    )
+    r.game = {k: game[k] for k in ("public", "key")} if game else None
+    if game is None:
+        raise NotProcessable(f"not ready for the game, missing: {', '.join(r.game_missing)}")
+    return
+
+
+STEP = Step(
+    "compose",
+    "game_question",
+    "input_key",
+    result=lambda r: r.game_question,
+    expected=lambda doc, r: input_key(
+        doc, r.objectives, r.story, r.decomposition, r.entity_catalog, r.entity_links, r.case, r.explainer
+    ),
+    run=_run_compose,
+    dry=_dry,
+)

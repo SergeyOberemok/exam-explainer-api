@@ -48,7 +48,7 @@ from claude_exam.api.catalogs.icons import (
 )
 from claude_exam.api.content.entity_models import CatalogEntity, EntityCatalog, EntityLink
 from claude_exam.api.content.leaks import answer_only_entities
-from claude_exam.api.content.schemas import QuestionIcons
+from claude_exam.api.content.schemas import PromptEntities, QuestionIcons
 from claude_exam.api.core.text import normalize
 
 # What the question icon falls back to when nothing else fits.
@@ -295,3 +295,19 @@ def draw(
         answers,
         question_icon(picks, scene, resolved, cast, answers),
     )
+
+
+def with_picks(entities: PromptEntities, icons: QuestionIcons | None) -> PromptEntities:
+    """`entities` drawn with icons by id (`QuestionIcons`: the ones `content/entity_catalog.py`
+    draws), for display only (nothing stores the result): each entity its icon by `ref`,
+    else its kind's fallback; the question and the answers theirs. Without icons a copy
+    without icons."""
+    result = entities.model_copy(deep=True)
+    if icons is None:
+        return result
+    for entity in [*result.question, *(e for a in result.answers for e in a.entities)]:
+        entity.icon = known(icons.entities.get(entity.ref or "")) or KIND_FALLBACK[entity.kind]
+    result.question_icon = known(icons.question)
+    for i, answer in enumerate(result.answers):
+        answer.icon = known(icons.answers[i]) if i < len(icons.answers) else None
+    return result

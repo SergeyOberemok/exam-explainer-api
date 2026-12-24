@@ -383,7 +383,8 @@ async def test_the_job_the_dry_run_and_the_report_draw_the_same_card():
     # Compose reads the catalog, the question's links, its case and its explainer; every
     # caller has to pass them, or a card is called outdated (or current) when the job
     # would say otherwise, or is composed with other icons than the job's.
-    from claude_exam.api.evaluation.preview import Result, run_dry
+    from claude_exam.api.evaluation.preview import run_dry
+    from claude_exam.api.pipeline.draft import Draft
     from fakes import matches
 
     q = in_chapter(section=TAGGABLE)
@@ -405,7 +406,7 @@ async def test_the_job_the_dry_run_and_the_report_draw_the_same_card():
     assert (cast["e2"]["entity"], cast["e2"]["icon"]) == ("plan-mode", "plan")  # the job read both
 
     records = await Stores.from_db(db).records.load(str(q["_id"]))
-    result = Result.from_records(
+    result = Draft.from_records(
         q,
         records.decomposition,
         None,

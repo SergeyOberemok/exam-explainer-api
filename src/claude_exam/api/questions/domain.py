@@ -29,6 +29,11 @@ def letter_to_index(letter: object) -> int:
     return ord(s) - ord("a") if len(s) == 1 else -1
 
 
+def letter(index: int) -> str:
+    """0 -> 'A', 1 -> 'B', ...: how an answer is named in a prompt."""
+    return chr(65 + index)
+
+
 def answers_of(doc: dict) -> list:
     return (doc.get("prompt") or {}).get("answers") or []
 

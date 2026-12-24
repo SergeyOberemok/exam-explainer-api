@@ -62,17 +62,18 @@ from claude_exam.api.content.question_view import (
 from claude_exam.api.content.schemas import (
     Analogy,
     Background,
-    BackgroundCheck,
     DecompositionRecord,
     QuestionDecomposition,
     SemanticPart,
 )
-from claude_exam.api.content.version_facts import version_fault
+from claude_exam.api.content.source import scenario_view
+from claude_exam.api.content.stored import read_analogy, read_background, read_decomposition
 from claude_exam.api.core.errors import MissingInput
 from claude_exam.api.core.text import content_words, normalize
+from claude_exam.api.pipeline.draft import DryCall, need
 from claude_exam.api.pipeline.records import DecompositionRepository
+from claude_exam.api.pipeline.step import Step, code_step, on_decomposition, on_record
 from claude_exam.api.pipeline.step_key import step_key
-from claude_exam.api.pipeline.steps.decompose import read_decomposition, scenario_view
 
 # Bump when the rules change what is built from the same decomposition.
 CODE_VERSION = "6"
@@ -382,44 +383,6 @@ def _select(
     return chosen, ask, values, left_out
 
 
-def read_background(record: dict | None, checked: bool = True) -> Background | None:
-    """The stored background of a decomposition record (`background.py`; None without
-    one, or a malformed one). With `checked` (what the briefing and the analogy read),
-    the facts its stored check dropped are left out (`background_check.py`); without a
-    check of these facts (none, a malformed one, or one made of other facts) the facts
-    the check's code rule drops are left out (`version_facts.version_fault`)."""
-    stored = (record or {}).get("background")
-    if not stored:
-        return None
-    try:
-        background = Background.model_validate(stored)
-    except ValueError:
-        return None
-    if not checked:
-        return background
-    unchecked = Background(facts=[f for f in background.facts if not version_fault(f.text)])
-    try:
-        check = BackgroundCheck.model_validate((record or {}).get("background_check") or {"verdicts": []})
-    except ValueError:
-        return unchecked
-    if [v.text for v in check.verdicts] != [f.text for f in background.facts]:
-        return unchecked
-    return Background(facts=[f for f, v in zip(background.facts, check.verdicts) if v.keep])
-
-
-def read_analogy(record: dict | None) -> Analogy | None:
-    """The stored analogy of a decomposition record (`analogy.py`; None without one, a
-    malformed one, or an empty setup: there is nothing to show)."""
-    stored = (record or {}).get("analogy")
-    if not stored:
-        return None
-    try:
-        analogy = Analogy.model_validate(stored)
-    except ValueError:
-        return None
-    return analogy if analogy.setup.strip() else None
-
-
 def _analogy_part(
     analogy: Analogy | None,
     decomposition: QuestionDecomposition,
@@ -550,3 +513,29 @@ async def briefing_and_store(store: DecompositionRepository, doc: dict) -> Decom
         conflict="decomposition changed while the briefing was built; retry",
     )
     return DecompositionRecord(**stored)
+
+
+async def _dry(c: DryCall):
+    need(c.result.decomposition, "a decomposition")
+    c.result.parts = parts_from(c.result.decomposition, c.q, c.result.background, c.result.analogy)
+    c.warnings.extend(briefing_warnings(c.result.decomposition, c.q))
+    return
+
+
+STEP = Step(
+    "briefing",
+    "decomposition",
+    "briefing_input_key",
+    result=on_record("parts"),
+    expected=on_decomposition(
+        lambda doc, r, found: input_key(
+            doc,
+            found,
+            read_background(r.decomposition),
+            read_analogy(r.decomposition),
+        )
+    ),
+    run=code_step(briefing_and_store),
+    needs="decompose",
+    dry=_dry,
+)

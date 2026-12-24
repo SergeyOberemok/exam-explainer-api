@@ -3,23 +3,11 @@
 import logging
 
 from claude_exam.api.core.config import PipelineSettings
+from claude_exam.api.pipeline.step_table import STEPS
 
 logger = logging.getLogger(__name__)
 
-# Steps the game document (`compose.py`, the last step of the "full" job) can do without: a
-# held question may still lack them when it is released, and they can be switched off.
-OPTIONAL_STAGES: frozenset[str] = frozenset(
-    {
-        "option_flows",
-        "background",
-        "background_check",
-        "analogy",
-        "analogy_payoff",
-        "entities",
-        "case",
-        "explainer",
-    }
-)
+OPTIONAL_STAGES: frozenset[str] = frozenset(name for name, step in STEPS.items() if step.optional)
 # Steps that no longer exist. A setting written while they could be switched off may still
 # name them: that is what the setting asks for, so it is no fault.
 REMOVED_STAGES: frozenset[str] = frozenset({"story", "beat", "resolve", "playout", "highlights"})

@@ -40,25 +40,24 @@ import re
 from claude_exam.api.catalogs.scenarios import text_hash
 from claude_exam.api.content.numbers import invented_numbers
 from claude_exam.api.content.records import misconceptions_of
+from claude_exam.api.content.source import key_block, source_parts
 from claude_exam.api.core.errors import MissingInput
 from claude_exam.api.core.text import content_words, normalize
-from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
 from claude_exam.api.pipeline.errors import NotProcessable
+from claude_exam.api.pipeline.model_step import ask_step, parsed_model
 from claude_exam.api.pipeline.records import ExplainerRepository
 from claude_exam.api.pipeline.schemas.explainer import ExplainerReply, QuestionExplainer
+from claude_exam.api.pipeline.step import Step, StepCall
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
-from claude_exam.api.pipeline.steps.decompose import source_parts
-from claude_exam.api.pipeline.steps.flow import key_block, parsed_model
-from claude_exam.api.questions.domain import correct_indices
+from claude_exam.api.questions.domain import correct_indices, letter
 
 logger = logging.getLogger(__name__)
 
 # Bump when the gate or the parsing changes what is stored from the same reply.
 CODE_VERSION = "1"
-MAX_ATTEMPTS = 3
 MAX_TESTS = 4
 MAX_TERMS = 3
 MAX_IGNORE = 2
@@ -200,10 +199,6 @@ OUTPUT FORMAT - respond with ONLY one JSON object of exactly this shape, every f
 present, no markdown fences, no prose:
 {{SKELETON}}\
 """
-
-
-def letter(index: int) -> str:
-    return chr(65 + index)
 
 
 def current_case(doc: dict, record: dict | None) -> dict | None:
@@ -428,20 +423,17 @@ async def explainer_item(
     max_tokens: int | None = None,
 ) -> tuple[ExplainerReply, CallMeta]:
     """The explainer of one question, not stored."""
-    system, user = messages(doc, tags, case)
-    parsed, meta = await ask_validated(
+    reply, meta = await ask_step(
         llm,
+        doc,
+        messages(doc, tags, case),
+        ExplainerReply,
         model_id,
-        user,
-        system=system,
+        max_tokens,
         what="explainer",
-        validate=lambda parsed: explainer_errors(doc, tags, parsed),
-        max_attempts=MAX_ATTEMPTS,
-        max_tokens=max_tokens,
-        schema=ExplainerReply,
-        label=doc.get("_id"),
+        errors=lambda parsed: explainer_errors(doc, tags, parsed),
     )
-    return ExplainerReply.model_validate(parsed), meta
+    return reply, meta
 
 
 async def explainer_and_store(
@@ -461,3 +453,29 @@ async def explainer_and_store(
     reply, meta = await explainer_item(llm, doc, tags, found, model_id, max_tokens)
     fields = record_fields(doc, tags, found, reply, meta)
     return QuestionExplainer(**await store.upsert(str(doc["_id"]), fields))
+
+
+async def _run_explainer(call: StepCall) -> QuestionExplainer:
+    return await explainer_and_store(
+        call.llm,
+        call.stores.explainer,
+        call.doc,
+        await call.stores.objectives.get(call.question_id),
+        await call.stores.case.get(call.question_id),
+        call.model_id,
+        call.max_tokens,
+    )
+
+
+STEP = Step(
+    # The question in simple words (with the key), from its case and misconceptions.
+    # No `needs`: neither step is part of the "full" job, and it refuses to run
+    # without a current case itself.
+    "explainer",
+    "explainer",
+    "input_key",
+    result=lambda r: r.explainer,
+    expected=lambda doc, r: input_key(doc, r.objectives, r.case),
+    run=_run_explainer,
+    optional=True,
+)

@@ -11,9 +11,9 @@ from claude_exam.api.catalogs.icons import (
     TYPE_FALLBACK,
     known,
 )
+from claude_exam.api.pipeline.flowchart import icon_keys
 from claude_exam.api.pipeline.stages import STAGES
 from claude_exam.api.pipeline.step_table import STEPS
-from claude_exam.api.pipeline.steps.flow import icon_keys
 
 
 def test_catalog_is_consistent():

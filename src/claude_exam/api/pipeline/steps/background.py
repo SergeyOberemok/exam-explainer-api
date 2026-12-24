@@ -51,31 +51,31 @@ import re
 from claude_exam.api.content.leaks import answer_only, answer_words, leak, points_at_correct
 from claude_exam.api.content.numbers import invented_numbers
 from claude_exam.api.content.question_view import KeyFreeQuestion, key_free
-from claude_exam.api.content.schemas import Background, DecompositionRecord, QuestionDecomposition
-from claude_exam.api.core.errors import MissingInput
+from claude_exam.api.content.schemas import (
+    Background,
+    DecompositionRecord,
+    QuestionDecomposition,
+)
+from claude_exam.api.content.source import scenario_view, source_parts
 from claude_exam.api.core.text import normalize
-from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
+from claude_exam.api.pipeline.decomposed import NO_BACKGROUND_CHECK, decomposed_record, store_result
+from claude_exam.api.pipeline.draft import DryCall, need
+from claude_exam.api.pipeline.model_step import ask_step, parsed_model
 from claude_exam.api.pipeline.records import DecompositionRepository
+from claude_exam.api.pipeline.step import Step, model_step, on_decomposition, on_record
 from claude_exam.api.pipeline.step_key import step_key
 from claude_exam.api.pipeline.steps.briefing import restates
-from claude_exam.api.pipeline.steps.decompose import (
-    NO_BACKGROUND_CHECK,
-    read_decomposition,
-    scenario_view,
-    source_parts,
-)
-from claude_exam.api.pipeline.steps.flow import parsed_model
 from claude_exam.api.pipeline.steps.option_flows import verdict_words
+from claude_exam.api.questions.domain import correct_indices, letter
 
 logger = logging.getLogger(__name__)
 
 # Bump when the gate or the parsing changes what is stored from the same reply (the
 # prompt is in the input key, `step_key.py`).
 CODE_VERSION = "1"
-MAX_ATTEMPTS = 3
 MAX_FACTS = 3
 # The prompt asks for 20.
 MAX_WORDS = 25
@@ -142,7 +142,7 @@ def messages(q: KeyFreeQuestion, decomposition: QuestionDecomposition) -> tuple[
     blocks.append(f"QUESTION:\n{stem}")
     blocks.append(
         "ANSWERS (candidates, not facts - never write about them):\n"
-        + "\n".join(f"  {chr(65 + i)}. {a}" for i, a in enumerate(answers))
+        + "\n".join(f"  {letter(i)}. {a}" for i, a in enumerate(answers))
     )
     entities = [
         {"id": e.id, "name": e.name, "type": e.type, "aliases": list(e.aliases)}
@@ -239,20 +239,16 @@ async def background_item(
     max_tokens: int | None = None,
 ) -> tuple[Background, CallMeta]:
     """The background of one question, written key-free."""
-    system, user = messages(key_free(doc), decomposition)
-    parsed, meta = await ask_validated(
+    background, meta = await ask_step(
         llm,
+        doc,
+        messages(key_free(doc), decomposition),
+        Background,
         model_id,
-        user,
-        system=system,
+        max_tokens,
         what="background",
-        validate=lambda parsed: background_errors(doc, decomposition, parsed),
-        max_attempts=MAX_ATTEMPTS,
-        max_tokens=max_tokens,
-        schema=Background,
-        label=doc.get("_id"),
+        errors=lambda parsed: background_errors(doc, decomposition, parsed),
     )
-    background = Background.model_validate(parsed)
     for fact in background.facts:
         fact.text = fact.text.strip()
     return background, meta
@@ -267,20 +263,36 @@ async def background_and_store(
 ) -> DecompositionRecord:
     """Write the background of a decomposed question (404 without a current
     decomposition), conditional on the record not having been rewritten meanwhile."""
-    record = await store.current(doc)
-    decomposition = read_decomposition(record, doc)
-    if decomposition is None:
-        raise MissingInput("question has no current decomposition")
+    record, decomposition = await decomposed_record(store, doc)
     background, meta = await background_item(llm, doc, decomposition, model_id, max_tokens)
-    stored = await store.set_if_unchanged(
+    return await store_result(
+        store,
         record,
-        {
-            "background": background.model_dump(),
-            "background_ica": meta.model_dump(),
-            "background_input_key": input_key(doc, decomposition),
-            # The check was made of the facts this replaces.
-            **NO_BACKGROUND_CHECK,
-        },
-        conflict="decomposition changed while the background was written; retry",
+        "background",
+        background,
+        meta,
+        input_key(doc, decomposition),
+        what="the background was written",
+        clears=NO_BACKGROUND_CHECK,
     )
-    return DecompositionRecord(**stored)
+
+
+async def _dry(c: DryCall):
+    need(c.result.decomposition, "a decomposition")
+    c.result.background, meta = await background_item(c.llm, c.doc, c.result.decomposition, c.model)
+    c.warnings.extend(background_warnings(c.doc, c.result.background, correct_indices(c.doc)))
+    return meta
+
+
+STEP = Step(
+    "background",
+    "decomposition",
+    "background_input_key",
+    # A background with no facts is a result too: the step ran.
+    result=on_record("background_ica"),
+    expected=on_decomposition(lambda doc, r, found: input_key(doc, found)),
+    run=model_step(background_and_store),
+    needs="decompose",
+    optional=True,
+    dry=_dry,
+)

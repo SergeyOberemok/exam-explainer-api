@@ -376,8 +376,8 @@ def test_answer_keeps_its_options_entities_without_the_text_naming_them():
 
 
 def test_rebuilt_entities_take_the_options_entities_and_are_drawn_with_the_picks():
+    from claude_exam.api.content.entity_catalog import with_picks
     from claude_exam.api.content.schemas import QuestionIcons
-    from claude_exam.api.pipeline.steps.entities import with_picks
 
     d = _decomposition(e1=("Shared Runner", "system"), e2=("--continue Flag", "concept"))
     d.answer_options[0].entity_ids = ["e2"]

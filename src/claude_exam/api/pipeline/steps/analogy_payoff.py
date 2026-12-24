@@ -25,24 +25,30 @@ import logging
 import re
 
 from claude_exam.api.content.numbers import invented_numbers
-from claude_exam.api.content.schemas import Analogy, AnalogyPayoff, DecompositionRecord, QuestionDecomposition
+from claude_exam.api.content.schemas import (
+    Analogy,
+    AnalogyPayoff,
+    DecompositionRecord,
+    QuestionDecomposition,
+)
+from claude_exam.api.content.source import key_block, source_text
+from claude_exam.api.content.stored import read_analogy
 from claude_exam.api.core.errors import MissingInput
 from claude_exam.api.core.text import normalize
-from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
+from claude_exam.api.pipeline.decomposed import decomposed_record, store_result
+from claude_exam.api.pipeline.draft import DryCall, need
+from claude_exam.api.pipeline.model_step import ask_step, parsed_model
 from claude_exam.api.pipeline.records import DecompositionRepository
+from claude_exam.api.pipeline.step import Step, model_step, on_decomposition, on_record
 from claude_exam.api.pipeline.step_key import step_key
-from claude_exam.api.pipeline.steps.briefing import read_analogy
-from claude_exam.api.pipeline.steps.decompose import read_decomposition
-from claude_exam.api.pipeline.steps.flow import key_block, parsed_model, source_text
 
 logger = logging.getLogger(__name__)
 
 # Bump when the gate or the parsing changes what is stored from the same reply.
 CODE_VERSION = "1"
-MAX_ATTEMPTS = 3
 # The prompt asks for 25.
 MAX_WORDS = 32
 PROMPT_WORDS = 25
@@ -153,32 +159,19 @@ async def payoff_item(
     """The payoff of one question's analogy (empty, with no call, without a setup)."""
     if analogy is None:
         return AnalogyPayoff(text=""), None
-    system, user = messages(doc, decomposition, analogy)
-    parsed, meta = await ask_validated(
+    payoff, meta = await ask_step(
         llm,
+        doc,
+        messages(doc, decomposition, analogy),
+        AnalogyPayoff,
         model_id,
-        user,
-        system=system,
+        max_tokens,
         what="analogy payoff",
-        validate=lambda parsed: payoff_errors(doc, analogy, parsed),
+        errors=lambda parsed: payoff_errors(doc, analogy, parsed),
         transform=unwrap_text,
-        max_attempts=MAX_ATTEMPTS,
-        max_tokens=max_tokens,
-        schema=AnalogyPayoff,
-        label=doc.get("_id"),
     )
-    payoff = AnalogyPayoff.model_validate(parsed)
     payoff.text = payoff.text.strip()
     return payoff, meta
-
-
-def read_payoff(record: dict | None) -> str:
-    """The stored payoff text of a decomposition record ("" without one)."""
-    stored = (record or {}).get("analogy_payoff")
-    try:
-        return AnalogyPayoff.model_validate(stored).text.strip() if stored else ""
-    except ValueError:
-        return ""
 
 
 async def payoff_and_store(
@@ -191,22 +184,40 @@ async def payoff_and_store(
     """Write the payoff of a decomposed question's analogy (404 without a current
     decomposition or before the analogy step ran), conditional on the record not
     having been rewritten meanwhile."""
-    record = await store.current(doc)
-    decomposition = read_decomposition(record, doc)
-    if decomposition is None:
-        raise MissingInput("question has no current decomposition")
+    record, decomposition = await decomposed_record(store, doc)
     if not (record or {}).get("analogy_ica"):
         raise MissingInput("question has no analogy yet: run the analogy step first")
     analogy = read_analogy(record)
     payoff, meta = await payoff_item(llm, doc, decomposition, analogy, model_id, max_tokens)
-    stored = await store.set_if_unchanged(
+    return await store_result(
+        store,
         record,
-        {
-            "analogy_payoff": payoff.model_dump(),
-            # None without a call: the stored `{"text": ""}` marks the step as run.
-            "analogy_payoff_ica": meta.model_dump() if meta is not None else None,
-            "analogy_payoff_input_key": input_key(doc, decomposition, analogy),
-        },
-        conflict="decomposition changed while the analogy payoff was written; retry",
+        "analogy_payoff",
+        payoff,
+        meta,
+        input_key(doc, decomposition, analogy),
+        what="the analogy payoff was written",
     )
-    return DecompositionRecord(**stored)
+
+
+async def _dry(c: DryCall):
+    r = c.result
+    need(r.decomposition, "a decomposition")
+    payoff, meta = await payoff_item(c.llm, c.doc, r.decomposition, r.analogy, c.model)
+    r.analogy_payoff = payoff.text
+    return meta
+
+
+STEP = Step(
+    "analogy_payoff",
+    "decomposition",
+    "analogy_payoff_input_key",
+    # Stored as {"text": ""} without a setup (no call), so a dict marks it run.
+    result=on_record("analogy_payoff"),
+    expected=on_decomposition(lambda doc, r, found: input_key(doc, found, read_analogy(r.decomposition))),
+    run=model_step(payoff_and_store),
+    needs="analogy",
+    chained=True,
+    optional=True,
+    dry=_dry,
+)

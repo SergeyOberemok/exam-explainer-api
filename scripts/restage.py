@@ -41,8 +41,8 @@ from claude_exam.api.core.logging_config import configure_logging
 from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.types import DEFAULT_MODEL
 from claude_exam.api.pipeline.batch import run_step
-from claude_exam.api.pipeline.step_table import frame_inputs
 from claude_exam.api.pipeline.steps import frame
+from claude_exam.api.pipeline.steps.frame import frame_inputs
 from claude_exam.api.pipeline.stores import Stores
 
 MODEL_ORIGINS = ("ica", frame.ORIGIN)

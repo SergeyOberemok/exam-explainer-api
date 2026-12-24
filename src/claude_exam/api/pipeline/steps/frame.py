@@ -33,6 +33,7 @@ from claude_exam.api.catalogs.scenarios import (
     DOMAIN_SCENARIOS,
     PARAGRAPH_SCENARIOS,
     STAGES,
+    domain_chapter,
     known_scenario,
     known_stage,
     unknown_paragraph,
@@ -40,15 +41,19 @@ from claude_exam.api.catalogs.scenarios import (
 from claude_exam.api.content.exam_terms import widened
 from claude_exam.api.content.leaks import answer_only, leak_errors, terms_key
 from claude_exam.api.content.question_view import KeyFreeQuestion, key_free
-from claude_exam.api.content.records import ICA_ORDER, usable_story
+from claude_exam.api.content.records import ICA_ORDER, difficulty_of, usable_story
 from claude_exam.api.content.schemas import QuestionDecomposition
+from claude_exam.api.content.stored import read_decomposition
 from claude_exam.api.core.text import squash
 from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
+from claude_exam.api.pipeline.draft import DryCall
 from claude_exam.api.pipeline.errors import NotProcessable
-from claude_exam.api.pipeline.records import StoryRepository
+from claude_exam.api.pipeline.model_step import MAX_ATTEMPTS
+from claude_exam.api.pipeline.records import Records, StoryRepository
 from claude_exam.api.pipeline.schemas.records import QuestionStory
+from claude_exam.api.pipeline.step import Step, StepCall
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
 from claude_exam.api.pipeline.steps.story_record import (
     MAX_LINE_CHARS,
@@ -58,13 +63,14 @@ from claude_exam.api.pipeline.steps.story_record import (
     needs_chapter_pick,
     record_fields,
 )
+from claude_exam.api.pipeline.stores import Stores
+from claude_exam.api.questions.domain import letter
 
 logger = logging.getLogger(__name__)
 
 # Bump when `frame_errors` or `placement` change what is stored from the same reply
 # (the prompt is in the input key, `step_key.py`).
 CODE_VERSION = "1"
-MAX_ATTEMPTS = 3
 ORIGIN = "frame"
 # Hand-placed records (`data/story_seed.json`): never re-staged.
 SEED_ORIGIN = "seed"
@@ -194,7 +200,7 @@ def messages(q: KeyFreeQuestion, pick: ChapterPick | None = None) -> tuple[str, 
         .replace("{{STAGE_KEYS}}", " | ".join(f'"{s.key}"' for s in STAGES))
         .replace("{{LINE_WORDS}}", str(PROMPT_LINE_WORDS))
     )
-    choices = "\n".join(f"  {chr(65 + i)}. {a}" for i, a in enumerate(q.answers))
+    choices = "\n".join(f"  {letter(i)}. {a}" for i, a in enumerate(q.answers))
     user = (
         f"QUESTION:\n{q.stem or q.question}\n\n"
         "ANSWERS THE PLAYER WILL SEE AFTER THE LINE (name or hint none of them):\n"
@@ -393,3 +399,74 @@ async def frame_and_store(
     else:
         stored = await story.upsert(question_id, {**fields, "win": "", "fail": ""})
     return QuestionStory(**stored)
+
+
+def _story_chapter(doc: dict, records: Records) -> str:
+    """The chapter placed by domain the frame step gives a question of such a kind
+    (developer questions), from its hubs and the capability map; "" for another kind."""
+    if not has_domain_chapters(doc):
+        return ""
+    return domain_chapter(records.problems, records.capability_map)
+
+
+def _frame_key(doc: dict, records: Records) -> str | None:
+    return input_key(
+        doc,
+        read_decomposition(records.decomposition, doc),
+        _story_chapter(doc, records),
+        records.capability_map,
+    )
+
+
+async def frame_inputs(stores: Stores, doc: dict) -> dict:
+    """What the frame reads besides the question (`frame_item` / `frame_and_store`
+    keywords): its decomposition, chapter placed by domain, difficulty and the map."""
+    records = await stores.records.load(str(doc["_id"]))
+    return {
+        "decomposition": read_decomposition(records.decomposition, doc),
+        "chapter": _story_chapter(doc, records),
+        "difficulty": difficulty_of(records.objectives),
+        "capability_map": records.capability_map,
+    }
+
+
+async def _run_frame(call: StepCall):
+    return await frame_and_store(
+        call.llm,
+        call.stores.story,
+        call.doc,
+        call.model_id,
+        call.max_tokens,
+        **await frame_inputs(call.stores, call.doc),
+        restage=call.restage,
+    )
+
+
+async def _dry(c: DryCall):
+    # The beat and, without a stored story record, the place this run gives the question
+    # (`frame.placement`; a chapter placed by domain is left out: the dry run does not
+    # read the hubs), which a dry compose then uses.
+    framed, meta = await frame_item(c.llm, c.doc, c.model, decomposition=c.result.decomposition)
+    c.result.beat = framed["beat"]
+    c.story["beat"] = framed["beat"]
+    if c.story_record is None:
+        c.story["stage"] = framed["stage"]
+        c.story["framed_record"] = {
+            **placement(c.doc, None, framed, difficulty=difficulty_of(c.objectives_record)),
+            "beat": framed["beat"],
+        }
+    return meta
+
+
+STEP = Step(
+    # The beat and the place in the story (key-free), on the story record; see
+    # `story_record.py`.
+    "frame",
+    "story",
+    "frame_input_key",
+    result=lambda r: (r.story or {}).get("frame_input_key"),
+    expected=_frame_key,
+    run=_run_frame,
+    needs="decompose",
+    dry=_dry,
+)

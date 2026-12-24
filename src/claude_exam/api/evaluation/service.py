@@ -13,9 +13,10 @@ from typing import Any, get_args
 
 from pydantic import BaseModel, Field
 
-from claude_exam.api.evaluation.preview import DRY_STAGES, Result, original_view, run_dry
+from claude_exam.api.evaluation.preview import DRY_STAGES, original_view, run_dry
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
+from claude_exam.api.pipeline.draft import Draft
 from claude_exam.api.pipeline.hold_service import HoldService
 from claude_exam.api.pipeline.records_service import QuestionRecords
 from claude_exam.api.pipeline.schemas.jobs import JobStage
@@ -85,7 +86,7 @@ class EvaluationService:
         """The original question (with its key, whether it is held and the steps it
         still needs) and what the pipeline stored for it."""
         stored = await self.records.load(str(doc["_id"]))
-        result = Result.from_records(
+        result = Draft.from_records(
             doc,
             stored.decomposition,
             stored.game_question,
@@ -110,7 +111,7 @@ class EvaluationService:
 
     async def _dry(self, doc: dict, request: EvaluationRunRequest) -> AsyncIterator[EvaluationEvent]:
         stored = await self.records.load(str(doc["_id"]))
-        result = Result.from_records(
+        result = Draft.from_records(
             doc,
             stored.decomposition,
             entity_catalog=stored.entity_catalog,
@@ -148,9 +149,9 @@ class EvaluationService:
             )
         yield EvaluationEvent(stage="done", status="done", result=(await self._stored(doc)).as_json(doc))
 
-    async def _stored(self, doc: dict) -> Result:
+    async def _stored(self, doc: dict) -> Draft:
         stored = await self.records.load(str(doc["_id"]))
-        result = Result.from_records(
+        result = Draft.from_records(
             doc,
             stored.decomposition,
             stored.game_question,

@@ -11,7 +11,8 @@ from claude_exam.api.core.errors import MissingInput
 from claude_exam.api.llm.types import ChatReply
 from claude_exam.api.pipeline.errors import NotProcessable
 from claude_exam.api.pipeline.stages import STAGES, is_current
-from claude_exam.api.pipeline.step_table import STEPS, StepCall
+from claude_exam.api.pipeline.step import StepCall
+from claude_exam.api.pipeline.step_table import STEPS
 from claude_exam.api.pipeline.steps import explainer
 from claude_exam.api.pipeline.stores import Stores
 from test_jobs import FakeMongo

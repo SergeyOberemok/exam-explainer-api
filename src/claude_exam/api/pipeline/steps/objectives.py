@@ -26,8 +26,9 @@ from claude_exam.api.llm.types import CallMeta, ModelId
 from claude_exam.api.pipeline.errors import NotProcessable
 from claude_exam.api.pipeline.records import ObjectivesRepository
 from claude_exam.api.pipeline.schemas.records import QuestionObjectives
+from claude_exam.api.pipeline.step import Step
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
-from claude_exam.api.questions.domain import answers_of, correct_indices, letter_to_index
+from claude_exam.api.questions.domain import answers_of, correct_indices, letter, letter_to_index
 
 logger = logging.getLogger(__name__)
 
@@ -120,10 +121,9 @@ def _listing(objectives) -> str:
 def _build_system_message(section: str, n_answers: int, correct: list[int], kind: str = ARCHITECT) -> str:
     own = for_section(section)
     others = [o for o in catalog_for(kind) if o not in own]
-    wrong = [chr(65 + i) for i in range(n_answers) if i not in correct]
+    wrong = [letter(i) for i in range(n_answers) if i not in correct]
     items = ", ".join(
-        f'"{letter}": {{"misconception": "<for {letter}>", "confused_with": "<key>" | null}}'
-        for letter in wrong
+        f'"{x}": {{"misconception": "<for {x}>", "confused_with": "<key>" | null}}' for x in wrong
     )
     return (
         _SYSTEM_MESSAGE.replace("{{SECTION_OBJECTIVES}}", _listing(own))
@@ -138,15 +138,15 @@ def _build_user_message(doc: dict, correct: list[int]) -> str:
     prompt = doc.get("prompt") or {}
     answers = answers_of(doc)
     feedbacks = prompt.get("feedbacks") or []
-    lines = "\n".join(f"  {chr(65 + i)}. {a}" for i, a in enumerate(answers))
+    lines = "\n".join(f"  {letter(i)}. {a}" for i, a in enumerate(answers))
     notes = "\n".join(
-        f"  {chr(65 + i)}. {feedbacks[i]}" for i in range(len(answers)) if i < len(feedbacks) and feedbacks[i]
+        f"  {letter(i)}. {feedbacks[i]}" for i in range(len(answers)) if i < len(feedbacks) and feedbacks[i]
     )
     return (
         f"Section: {normalize_section(doc.get('section'))}\n\n"
         f"QUESTION:\n{prompt.get('question') or ''}\n\n"
         f"ANSWERS:\n{lines}\n\n"
-        f"CORRECT ANSWER: {', '.join(chr(65 + i) for i in correct)}\n\n"
+        f"CORRECT ANSWER: {', '.join(letter(i) for i in correct)}\n\n"
         f"FEEDBACK PER ANSWER:\n{notes or '(none)'}\n\n"
         f"EXPLANATION:\n{prompt.get('explanation') or '(none)'}"
     )
@@ -200,28 +200,28 @@ def parse_objectives(parsed: dict, section: str, n_answers: int, correct: list[i
     if isinstance(raw, dict):
         # Keyed by answer letter (what the prompt asks for: a position in a list proved
         # easy to get wrong). An entry for a letter that is no answer is an error.
-        letters = [chr(65 + i) for i in range(n_answers)]
+        letters = [letter(i) for i in range(n_answers)]
         unknown = sorted(set(raw) - set(letters))
         if unknown:
             raise bad(f"'distractors' has entries for {', '.join(map(str, unknown))}, which are no answers")
-        raw = [raw.get(letter) for letter in letters]
+        raw = [raw.get(x) for x in letters]
     if not isinstance(raw, list) or len(raw) != n_answers:
         got = len(raw) if isinstance(raw, list) else type(raw).__name__
         raise bad(f"'distractors' must be a list of {n_answers} items, got {got}")
     distractors: list[dict | None] = []
     for i, item in enumerate(raw):
-        letter = chr(65 + i)
+        name = letter(i)
         if i in correct:
             # The key decides this one; an entry the model wrote for it anyway (Sonnet
             # did, the same way on every retry) says nothing and is dropped, like a
             # correct answer in `tempting`.
             if item is not None:
-                logger.info("dropping the distractor of %s: it is the correct answer", letter)
+                logger.info("dropping the distractor of %s: it is the correct answer", name)
             distractors.append(None)
             continue
         text = item.get("misconception") if isinstance(item, dict) else None
         if not isinstance(text, str) or not text.strip():
-            raise bad(f"distractor {letter} needs a 'misconception' sentence")
+            raise bad(f"distractor {name} needs a 'misconception' sentence")
         confused = known(item.get("confused_with"))
         distractors.append(
             {
@@ -247,7 +247,7 @@ def reply_schema(doc: dict) -> type[BaseModel]:
     parser stays the gate, since a provider may follow the schema only as best effort."""
     keys = Literal[tuple(o.key for o in catalog_for(kind_of(doc)))]
     correct = correct_indices(doc)
-    wrong = [chr(65 + i) for i in range(len(answers_of(doc))) if i not in correct]
+    wrong = [letter(i) for i in range(len(answers_of(doc))) if i not in correct]
     distractor = create_model("Distractor", misconception=(str, ...), confused_with=(keys | None, ...))
     return create_model(
         "ObjectivesReply",
@@ -320,3 +320,15 @@ async def tag_and_store(
         },
     )
     return QuestionObjectives(**stored)
+
+
+STEP = Step(
+    "objectives",
+    "objectives",
+    "input_key",
+    result=lambda r: r.objectives,
+    expected=lambda doc, r: input_key(doc),
+    run=lambda call: tag_and_store(
+        call.llm, call.stores.objectives, call.doc, call.model_id, call.max_tokens
+    ),
+)

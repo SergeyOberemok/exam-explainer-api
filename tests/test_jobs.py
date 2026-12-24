@@ -865,7 +865,7 @@ def test_a_held_question_is_released_once_composed():
 
 
 def test_malformed_stored_entities_read_as_none():
-    from claude_exam.api.pipeline.steps.entities import stored_entities
+    from claude_exam.api.content.stored import stored_entities
 
     for bad in ({"entities": [{"name": "no id"}]}, {"entities": [], "answers": "x"}, {"question": 5}):
         assert stored_entities({"entities": bad}) == PromptEntities()

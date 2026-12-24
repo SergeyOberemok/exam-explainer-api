@@ -7,7 +7,8 @@ import pytest
 from claude_exam.api.llm.types import ChatReply
 from claude_exam.api.pipeline.errors import NotProcessable
 from claude_exam.api.pipeline.stages import STAGES, is_current
-from claude_exam.api.pipeline.step_table import STEPS, StepCall
+from claude_exam.api.pipeline.step import StepCall
+from claude_exam.api.pipeline.step_table import STEPS
 from claude_exam.api.pipeline.steps import case
 from claude_exam.api.pipeline.stores import Stores
 from test_jobs import Coll, FakeMongo  # noqa: F401  (the shared in-memory database)

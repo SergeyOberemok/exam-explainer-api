@@ -43,16 +43,16 @@ from pymongo import AsyncMongoClient
 from claude_exam.api.core.config import get_settings
 from claude_exam.api.core.ids import object_id_or_none
 from claude_exam.api.core.logging_config import configure_logging
-from claude_exam.api.evaluation.preview import Result, run_dry
+from claude_exam.api.evaluation.preview import run_dry
 from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
+from claude_exam.api.pipeline.draft import Draft
+from claude_exam.api.pipeline.flowchart import as_flow, mermaid
 from claude_exam.api.pipeline.jobs import JobRepository
 from claude_exam.api.pipeline.schemas.jobs import JobMode, JobStage
 from claude_exam.api.pipeline.service import PipelineService
 from claude_exam.api.pipeline.stages import STAGES, stages_of
-from claude_exam.api.pipeline.steps.flow import mermaid
-from claude_exam.api.pipeline.steps.option_flows import as_flow
 from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.questions.domain import answers_of, correct_indices
 from claude_exam.api.questions.normalization import clean_plain, clean_question
@@ -85,10 +85,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 # --- a dry run (claude_exam.api.pipeline.preview) or a real job ----------------------
 
 
-async def dry_run(args, llm: InterrogationService, db, doc: dict) -> Result:
+async def dry_run(args, llm: InterrogationService, db, doc: dict) -> Draft:
     records = await Stores.from_db(db).records.load(str(doc["_id"]))
     story = records.story
-    result = Result.from_records(
+    result = Draft.from_records(
         doc,
         records.decomposition,
         entity_catalog=records.entity_catalog,
@@ -105,7 +105,7 @@ async def dry_run(args, llm: InterrogationService, db, doc: dict) -> Result:
     return result
 
 
-async def real_run(args, llm: InterrogationService, db, doc: dict) -> Result:
+async def real_run(args, llm: InterrogationService, db, doc: dict) -> Draft:
     mode: JobMode = args.mode
     stores = Stores.from_db(db)
     pipeline = PipelineService(stores, JobRepository.from_db(db), llm, asyncio.Semaphore(1))
@@ -115,7 +115,7 @@ async def real_run(args, llm: InterrogationService, db, doc: dict) -> Result:
     )
     print(f"  job {job.id}: {job.status}")
     records = await stores.records.load(str(doc["_id"]))
-    result = Result.from_records(
+    result = Draft.from_records(
         doc,
         records.decomposition,
         records.game_question,
@@ -151,7 +151,7 @@ def print_step(step: dict) -> None:
         print(f"      {step['detail'][:600]}")
 
 
-def show(doc: dict, result: Result) -> None:
+def show(doc: dict, result: Draft) -> None:
     correct = correct_indices(doc)
     prompt = doc.get("prompt") or {}
     print("\nORIGINAL")

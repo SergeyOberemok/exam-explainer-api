@@ -31,24 +31,23 @@ import re
 from claude_exam.api.catalogs.scenarios import text_hash
 from claude_exam.api.content.numbers import invented_numbers
 from claude_exam.api.content.settings import setting_names
+from claude_exam.api.content.source import key_block, source_parts
 from claude_exam.api.core.text import normalize
-from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
 from claude_exam.api.pipeline.errors import NotProcessable
+from claude_exam.api.pipeline.model_step import ask_step, parsed_model
 from claude_exam.api.pipeline.records import CaseRepository
 from claude_exam.api.pipeline.schemas.case import CaseReply, QuestionCase
+from claude_exam.api.pipeline.step import Step
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
-from claude_exam.api.pipeline.steps.decompose import source_parts
-from claude_exam.api.pipeline.steps.flow import key_block, parsed_model
-from claude_exam.api.questions.domain import correct_indices
+from claude_exam.api.questions.domain import correct_indices, letter
 
 logger = logging.getLogger(__name__)
 
 # Bump when the gate or the parsing changes what is stored from the same reply.
 CODE_VERSION = "1"
-MAX_ATTEMPTS = 3
 # The prompt asks for 25.
 MAX_WORDS = 32
 PROMPT_WORDS = 25
@@ -113,7 +112,7 @@ def messages(doc: dict) -> tuple[str, str]:
     system = _SYSTEM.replace("{{WORDS}}", str(PROMPT_WORDS)).replace(
         "{{SKELETON}}", schema_skeleton(CaseReply)
     )
-    wrong = ", ".join(chr(65 + i) for i in range(len(answers)) if i not in correct)
+    wrong = ", ".join(letter(i) for i in range(len(answers)) if i not in correct)
     return system, f'{key_block(doc)}\n\nWRONG ANSWERS, one "if_wrong" item each: {wrong}'
 
 
@@ -155,7 +154,7 @@ def case_errors(doc: dict, parsed: dict) -> list[str]:
             errors.append(f"{name} refers to an answer by letter: name what it does instead")
     _paragraph, _stem, answers = source_parts(doc)
     correct = set(correct_indices(doc))
-    wanted = [chr(65 + i) for i in range(len(answers)) if i not in correct]
+    wanted = [letter(i) for i in range(len(answers)) if i not in correct]
     given = [w.answer.strip().upper() for w in case.if_wrong]
     if sorted(given) != wanted:
         errors.append(
@@ -201,20 +200,17 @@ async def case_item(
     llm: InterrogationService, doc: dict, model_id: ModelId, max_tokens: int | None = None
 ) -> tuple[CaseReply, CallMeta]:
     """The case of one question, not stored."""
-    system, user = messages(doc)
-    parsed, meta = await ask_validated(
+    reply, meta = await ask_step(
         llm,
+        doc,
+        messages(doc),
+        CaseReply,
         model_id,
-        user,
-        system=system,
+        max_tokens,
         what="case",
-        validate=lambda parsed: case_errors(doc, parsed),
-        max_attempts=MAX_ATTEMPTS,
-        max_tokens=max_tokens,
-        schema=CaseReply,
-        label=doc.get("_id"),
+        errors=lambda parsed: case_errors(doc, parsed),
     )
-    return CaseReply.model_validate(parsed), meta
+    return reply, meta
 
 
 async def case_and_store(
@@ -227,3 +223,16 @@ async def case_and_store(
     """Write the case of a question on its `question_case` record, replacing it."""
     reply, meta = await case_item(llm, doc, model_id, max_tokens)
     return QuestionCase(**await store.upsert(str(doc["_id"]), record_fields(doc, reply, meta)))
+
+
+STEP = Step(
+    # The question's inputs and outputs (with the key), what the question links are
+    # found from. It reads only the question, so it needs no other step.
+    "case",
+    "case",
+    "input_key",
+    result=lambda r: r.case,
+    expected=lambda doc, r: input_key(doc),
+    run=lambda call: case_and_store(call.llm, call.stores.case, call.doc, call.model_id, call.max_tokens),
+    optional=True,
+)

@@ -27,6 +27,7 @@ from claude_exam.api.catalogs.scenarios import (
 from claude_exam.api.content.leaks import MIN_ANSWER_CHARS
 from claude_exam.api.core.text import squash
 from claude_exam.api.llm.errors import ReplyRejected
+from claude_exam.api.questions.domain import letter
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +89,7 @@ def parse_seed(parsed: dict, answers: list, correct: list[int] = ()) -> dict:
             if name != "beat" and i not in correct:
                 continue
             if len(answer) >= MIN_LEAK_CHARS and answer in line:
-                raise bad(f"'{name}' repeats answer {chr(65 + i)}")
+                raise bad(f"'{name}' repeats answer {letter(i)}")
     return fields
 
 

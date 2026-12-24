@@ -22,22 +22,22 @@ and applied by bumping `CODE_VERSION` and running `POST /examination/entities/ba
 import json
 import logging
 
-from claude_exam.api.catalogs.icons import KIND_FALLBACK, known
 from claude_exam.api.content.question_view import KeyFreeQuestion, key_free
 from claude_exam.api.content.schemas import (
     AnswerEntities,
     DecompositionRecord,
     PromptEntities,
     QuestionDecomposition,
-    QuestionIcons,
     VisualEntity,
 )
+from claude_exam.api.content.stored import read_decomposition
 from claude_exam.api.core.errors import MissingInput
 from claude_exam.api.core.text import normalize
 from claude_exam.api.llm.errors import ReplyRejected
+from claude_exam.api.pipeline.draft import DryCall, need
 from claude_exam.api.pipeline.records import DecompositionRepository
+from claude_exam.api.pipeline.step import Step, code_step, on_decomposition, on_record
 from claude_exam.api.pipeline.step_key import step_key
-from claude_exam.api.pipeline.steps.decompose import read_decomposition
 
 logger = logging.getLogger(__name__)
 
@@ -247,30 +247,6 @@ def input_key(doc: dict, decomposition: QuestionDecomposition) -> str:
     )
 
 
-def with_picks(entities: PromptEntities, icons: QuestionIcons | None) -> PromptEntities:
-    """`entities` drawn with icons by id (`QuestionIcons`: the ones `content/entity_catalog.py`
-    draws), for display only (nothing stores the result): each entity its icon by `ref`,
-    else its kind's fallback; the question and the answers theirs. Without icons a copy
-    without icons."""
-    result = entities.model_copy(deep=True)
-    if icons is None:
-        return result
-    for entity in [*result.question, *(e for a in result.answers for e in a.entities)]:
-        entity.icon = known(icons.entities.get(entity.ref or "")) or KIND_FALLBACK[entity.kind]
-    result.question_icon = known(icons.question)
-    for i, answer in enumerate(result.answers):
-        answer.icon = known(icons.answers[i]) if i < len(icons.answers) else None
-    return result
-
-
-def stored_entities(record: dict | None) -> PromptEntities:
-    """The entities of a `question_decomposition` record (none when malformed)."""
-    try:
-        return PromptEntities.model_validate((record or {}).get("entities") or {})
-    except ValueError:
-        return PromptEntities()
-
-
 async def entities_and_store(store: DecompositionRepository, doc: dict) -> DecompositionRecord:
     """Write the visual entities of a decomposed question (404 without a current
     decomposition), conditional on the record not having been rewritten meanwhile."""
@@ -285,3 +261,23 @@ async def entities_and_store(store: DecompositionRepository, doc: dict) -> Decom
         conflict="decomposition changed while the entities were built; retry",
     )
     return DecompositionRecord(**stored)
+
+
+async def _dry(c: DryCall):
+    need(c.result.decomposition, "a decomposition")
+    c.result.entities = derive_entities(c.result.decomposition, c.q)
+    return
+
+
+STEP = Step(
+    "entities",
+    "decomposition",
+    "entities_input_key",
+    # Built entities always carry their lists; `decompose.NO_ENTITIES` is {}.
+    result=on_record("entities"),
+    expected=on_decomposition(lambda doc, r, found: input_key(doc, found)),
+    run=code_step(entities_and_store),
+    needs="decompose",
+    optional=True,
+    dry=_dry,
+)

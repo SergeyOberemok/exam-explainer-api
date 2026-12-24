@@ -39,30 +39,31 @@ import re
 
 from claude_exam.api.content.leaks import MIN_TERM_CHARS
 from claude_exam.api.content.question_view import KeyFreeQuestion, key_free
-from claude_exam.api.content.schemas import Analogy, Background, DecompositionRecord, QuestionDecomposition
-from claude_exam.api.core.errors import MissingInput
+from claude_exam.api.content.schemas import (
+    Analogy,
+    Background,
+    DecompositionRecord,
+    QuestionDecomposition,
+)
+from claude_exam.api.content.source import scenario_view, source_parts
+from claude_exam.api.content.stored import read_background
 from claude_exam.api.core.text import normalize
-from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
+from claude_exam.api.pipeline.decomposed import NO_ANALOGY_PAYOFF, decomposed_record, store_result
+from claude_exam.api.pipeline.draft import DryCall, need
+from claude_exam.api.pipeline.model_step import ask_step, parsed_model
 from claude_exam.api.pipeline.records import DecompositionRepository
+from claude_exam.api.pipeline.step import Step, model_step, on_decomposition, on_record
 from claude_exam.api.pipeline.step_key import step_key
 from claude_exam.api.pipeline.steps.background import fact_errors
-from claude_exam.api.pipeline.steps.briefing import read_background
-from claude_exam.api.pipeline.steps.decompose import (
-    NO_ANALOGY_PAYOFF,
-    read_decomposition,
-    scenario_view,
-    source_parts,
-)
-from claude_exam.api.pipeline.steps.flow import parsed_model
+from claude_exam.api.questions.domain import letter
 
 logger = logging.getLogger(__name__)
 
 # Bump when the gate or the parsing changes what is stored from the same reply.
 CODE_VERSION = "1"
-MAX_ATTEMPTS = 3
 # The prompt asks for 35.
 MAX_WORDS = 45
 PROMPT_WORDS = 35
@@ -140,7 +141,7 @@ def messages(
     blocks.append(f"QUESTION:\n{stem}")
     blocks.append(
         "ANSWERS (candidates, not facts - never mirror them):\n"
-        + "\n".join(f"  {chr(65 + i)}. {a}" for i, a in enumerate(answers))
+        + "\n".join(f"  {letter(i)}. {a}" for i, a in enumerate(answers))
     )
     entities = [
         {"id": e.id, "name": e.name, "type": e.type, "aliases": list(e.aliases)}
@@ -229,20 +230,16 @@ async def analogy_item(
     background: Background | None = None,
 ) -> tuple[Analogy, CallMeta]:
     """The analogy of one question, written key-free."""
-    system, user = messages(key_free(doc), decomposition, background)
-    parsed, meta = await ask_validated(
+    analogy, meta = await ask_step(
         llm,
+        doc,
+        messages(key_free(doc), decomposition, background),
+        Analogy,
         model_id,
-        user,
-        system=system,
+        max_tokens,
         what="analogy",
-        validate=lambda parsed: analogy_errors(doc, decomposition, parsed),
-        max_attempts=MAX_ATTEMPTS,
-        max_tokens=max_tokens,
-        schema=Analogy,
-        label=doc.get("_id"),
+        errors=lambda parsed: analogy_errors(doc, decomposition, parsed),
     )
-    analogy = Analogy.model_validate(parsed)
     analogy.setup = analogy.setup.strip()
     return analogy, meta
 
@@ -257,20 +254,39 @@ async def analogy_and_store(
     """Write the analogy of a decomposed question (404 without a current
     decomposition), conditional on the record not having been rewritten meanwhile. Its
     payoff, written for the old setup, goes with it."""
-    record = await store.current(doc)
-    decomposition = read_decomposition(record, doc)
-    if decomposition is None:
-        raise MissingInput("question has no current decomposition")
+    record, decomposition = await decomposed_record(store, doc)
     background = read_background(record)
     analogy, meta = await analogy_item(llm, doc, decomposition, model_id, max_tokens, background)
-    stored = await store.set_if_unchanged(
+    return await store_result(
+        store,
         record,
-        {
-            "analogy": analogy.model_dump(),
-            "analogy_ica": meta.model_dump(),
-            "analogy_input_key": input_key(doc, decomposition, background),
-            **NO_ANALOGY_PAYOFF,
-        },
-        conflict="decomposition changed while the analogy was written; retry",
+        "analogy",
+        analogy,
+        meta,
+        input_key(doc, decomposition, background),
+        what="the analogy was written",
+        clears=NO_ANALOGY_PAYOFF,
     )
-    return DecompositionRecord(**stored)
+
+
+async def _dry(c: DryCall):
+    r = c.result
+    need(r.decomposition, "a decomposition")
+    analogy, meta = await analogy_item(c.llm, c.doc, r.decomposition, c.model, background=r.background)
+    r.analogy = analogy if analogy.setup else None
+    r.analogy_payoff = ""
+    return meta
+
+
+STEP = Step(
+    "analogy",
+    "decomposition",
+    "analogy_input_key",
+    # An empty setup is a result too: the step ran.
+    result=on_record("analogy_ica"),
+    expected=on_decomposition(lambda doc, r, found: input_key(doc, found, read_background(r.decomposition))),
+    run=model_step(analogy_and_store),
+    needs="decompose",
+    optional=True,
+    dry=_dry,
+)

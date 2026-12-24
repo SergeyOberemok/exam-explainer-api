@@ -32,7 +32,9 @@ from pymongo import MongoClient
 from claude_exam.api.catalogs.objectives import for_section, normalize_section
 from claude_exam.api.catalogs.scenarios import unknown_paragraph
 from claude_exam.api.content.question_view import key_free
+from claude_exam.api.content.records import has_flow, matches
 from claude_exam.api.content.schemas import BackgroundCheck, DecisionFlow, OptionFlows
+from claude_exam.api.content.stored import read_analogy, read_background, read_decomposition
 from claude_exam.api.core import collections
 from claude_exam.api.core.config import database_url
 from claude_exam.api.findings.repository import EntityCatalogRepository
@@ -40,10 +42,10 @@ from claude_exam.api.pipeline import keys as pipeline_keys
 from claude_exam.api.pipeline import switches
 from claude_exam.api.pipeline.records import Records
 from claude_exam.api.pipeline.stages import STAGES, stages_of
-from claude_exam.api.pipeline.steps import compose, decompose
+from claude_exam.api.pipeline.steps import compose
 from claude_exam.api.pipeline.steps.background import background_warnings
 from claude_exam.api.pipeline.steps.background_check import check_warnings
-from claude_exam.api.pipeline.steps.briefing import briefing_warnings, read_analogy, read_background
+from claude_exam.api.pipeline.steps.briefing import briefing_warnings
 from claude_exam.api.pipeline.steps.flow import leak_warning
 from claude_exam.api.pipeline.steps.option_flows import option_flows_warnings
 from claude_exam.api.questions import hold
@@ -156,7 +158,7 @@ def main() -> int:
         )
         for stage, state in question_states.items():
             states[stage][state] += 1
-        if decompose.matches(record, doc) and decompose.has_flow(record):
+        if matches(record, doc) and has_flow(record):
             try:
                 flow = DecisionFlow.model_validate(record["flow"])
             except ValueError:
@@ -166,14 +168,14 @@ def main() -> int:
                 warning = leak_warning(doc, flow)
                 if warning:
                     leaks.append((question_id, warning))
-        if decompose.matches(record, doc) and record.get("option_flows") and has_valid_key(doc):
+        if matches(record, doc) and record.get("option_flows") and has_valid_key(doc):
             try:
                 steps = OptionFlows.model_validate(record["option_flows"])
             except ValueError:
                 steps = None
             if steps is not None:
                 telling += [(question_id, w) for w in option_flows_warnings(steps, correct_indices(doc))]
-        found = decompose.read_decomposition(record, doc)
+        found = read_decomposition(record, doc)
         stored = read_background(record) if found is not None else None
         if found is not None and record.get("background_check"):
             try:

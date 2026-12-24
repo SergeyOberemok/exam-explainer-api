@@ -68,7 +68,7 @@ from claude_exam.api.findings.repository import (
 )
 from claude_exam.api.findings.schemas import MAP_ROOT
 from claude_exam.api.game.schemas import GameFlow
-from claude_exam.api.pipeline.steps.flow import mermaid
+from claude_exam.api.pipeline.flowchart import mermaid
 from claude_exam.api.questions.domain import correct_indices
 from claude_exam.knowledge import link_records
 from claude_exam.knowledge.campaign import with_texts

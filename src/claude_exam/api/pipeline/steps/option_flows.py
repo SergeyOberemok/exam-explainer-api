@@ -45,30 +45,30 @@ import re
 from claude_exam.api.content.leaks import MIN_ANSWER_CHARS, answer_only_entities, names_entity, names_in
 from claude_exam.api.content.question_view import KeyFreeQuestion, key_free
 from claude_exam.api.content.schemas import (
-    DecisionFlow,
     DecompositionRecord,
     OptionFlow,
     OptionFlows,
     QuestionDecomposition,
-    Visualization,
 )
-from claude_exam.api.core.errors import MissingInput
+from claude_exam.api.content.source import source_parts
 from claude_exam.api.core.text import normalize
-from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
+from claude_exam.api.pipeline.decomposed import decomposed_record, store_result
+from claude_exam.api.pipeline.draft import DryCall, need
+from claude_exam.api.pipeline.flowchart import as_flow, blank_unknown_icons, graph_errors, icon_keys
+from claude_exam.api.pipeline.model_step import ask_step, parsed_model
 from claude_exam.api.pipeline.records import DecompositionRepository
+from claude_exam.api.pipeline.step import Step, model_step, on_decomposition, on_record
 from claude_exam.api.pipeline.step_key import step_key
-from claude_exam.api.pipeline.steps.decompose import read_decomposition, source_parts
-from claude_exam.api.pipeline.steps.flow import blank_unknown_icons, graph_errors, icon_keys, parsed_model
+from claude_exam.api.questions.domain import correct_indices, letter
 
 logger = logging.getLogger(__name__)
 
 # Bump when the gate or the parsing changes what is stored from the same reply (the
 # prompt is in the input key, `step_key.py`).
 CODE_VERSION = "2"
-MAX_ATTEMPTS = 3
 MIN_NODES = 3
 MAX_NODES = 7
 # The largest diagram of a question has at most this many nodes more than its smallest.
@@ -217,7 +217,7 @@ def messages(q: KeyFreeQuestion, decomposition: QuestionDecomposition) -> tuple[
     if paragraph:
         blocks.append(f"SCENARIO (background):\n{paragraph}")
     blocks.append(f"QUESTION:\n{stem}")
-    blocks.append("ANSWERS:\n" + "\n".join(f"  {chr(65 + i)}. {a}" for i, a in enumerate(answers)))
+    blocks.append("ANSWERS:\n" + "\n".join(f"  {letter(i)}. {a}" for i, a in enumerate(answers)))
     proposals = "\n".join(
         f"  {chr(65 + o.index)}: {o.mechanism}"
         + (f" (entities: {', '.join(o.entity_ids)})" if o.entity_ids else "")
@@ -235,23 +235,6 @@ def messages(q: KeyFreeQuestion, decomposition: QuestionDecomposition) -> tuple[
 def input_key(doc: dict, decomposition: QuestionDecomposition) -> str:
     """The input key of the answer steps drawn from `decomposition` (`step_key.py`)."""
     return step_key(CODE_VERSION, *messages(key_free(doc), decomposition))
-
-
-def as_flow(option: OptionFlow) -> DecisionFlow:
-    """One answer's steps as a `DecisionFlow` (what `flow.graph_errors`, `flow.mermaid`
-    and the game's `game_flow` read): a `decision_flow` view when it branches, else a
-    `process_flow`."""
-    branches = any(n.type == "decision" for n in option.nodes)
-    return DecisionFlow(
-        visualization=Visualization(
-            primary="decision_flow" if branches else "process_flow",
-            secondary=[],
-            reason="",
-        ),
-        trigger=option.trigger,
-        nodes=option.nodes,
-        edges=option.edges,
-    )
 
 
 def _texts(option: OptionFlow) -> list[tuple[str, str]]:
@@ -438,34 +421,19 @@ async def option_flows_item(
     max_tokens: int | None = None,
 ) -> tuple[OptionFlows, CallMeta]:
     """The steps of every answer of one question, drawn key-free."""
-    system, user = messages(key_free(doc), decomposition)
-    parsed, meta = await ask_validated(
+    flows, meta = await ask_step(
         llm,
+        doc,
+        messages(key_free(doc), decomposition),
+        OptionFlows,
         model_id,
-        user,
-        system=system,
+        max_tokens,
         what="answer steps",
-        validate=lambda parsed: option_flows_errors(doc, decomposition, parsed),
-        max_attempts=MAX_ATTEMPTS,
-        max_tokens=max_tokens,
-        schema=OptionFlows,
-        label=doc.get("_id"),
+        errors=lambda parsed: option_flows_errors(doc, decomposition, parsed),
         transform=_repaired,
     )
-    flows = OptionFlows.model_validate(parsed)
     flows.options.sort(key=lambda o: o.index)
     return flows, meta
-
-
-def read_option_flows(record: dict | None, count: int) -> dict[int, OptionFlow]:
-    """The stored answer steps by answer index, {} without ones that fit `count`
-    answers."""
-    try:
-        flows = OptionFlows.model_validate((record or {})["option_flows"])
-    except (ValueError, KeyError, TypeError):
-        return {}
-    options = {o.index: o for o in flows.options}
-    return options if sorted(options) == list(range(count)) else {}
 
 
 async def option_flows_and_store(
@@ -477,18 +445,34 @@ async def option_flows_and_store(
 ) -> DecompositionRecord:
     """Write the answer steps of a decomposed question (404 without a current
     decomposition), conditional on the record not having been rewritten meanwhile."""
-    record = await store.current(doc)
-    decomposition = read_decomposition(record, doc)
-    if decomposition is None:
-        raise MissingInput("question has no current decomposition")
+    record, decomposition = await decomposed_record(store, doc)
     flows, meta = await option_flows_item(llm, doc, decomposition, model_id, max_tokens)
-    stored = await store.set_if_unchanged(
+    return await store_result(
+        store,
         record,
-        {
-            "option_flows": flows.model_dump(),
-            "option_flows_ica": meta.model_dump(),
-            "option_flows_input_key": input_key(doc, decomposition),
-        },
-        conflict="decomposition changed while the answer steps were drawn; retry",
+        "option_flows",
+        flows,
+        meta,
+        input_key(doc, decomposition),
+        what="the answer steps were drawn",
     )
-    return DecompositionRecord(**stored)
+
+
+async def _dry(c: DryCall):
+    need(c.result.decomposition, "a decomposition")
+    c.result.option_flows, meta = await option_flows_item(c.llm, c.doc, c.result.decomposition, c.model)
+    c.warnings.extend(option_flows_warnings(c.result.option_flows, correct_indices(c.doc)))
+    return meta
+
+
+STEP = Step(
+    "option_flows",
+    "decomposition",
+    "option_flows_input_key",
+    result=on_record("option_flows"),
+    expected=on_decomposition(lambda doc, r, found: input_key(doc, found)),
+    run=model_step(option_flows_and_store),
+    needs="decompose",
+    optional=True,
+    dry=_dry,
+)

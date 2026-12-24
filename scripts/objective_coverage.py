@@ -15,13 +15,11 @@ Without DATABASE_URL the one from the environment or `.env` is used.
 import sys
 from collections import Counter
 
-from pymongo import MongoClient
-
 from claude_exam.api.catalogs.objectives import BY_KEY, OBJECTIVES, for_section, normalize_section
-from claude_exam.api.core.config import database_url
 from claude_exam.api.pipeline import keys as pipeline_keys
 from claude_exam.api.pipeline.records import Records
 from claude_exam.api.questions.domain import is_playable
+from claude_exam.cli.session import sync_database
 
 
 def main() -> int:
@@ -29,7 +27,7 @@ def main() -> int:
     minimum = int(argv[argv.index("--min") + 1]) if "--min" in argv else 2
     skip = {argv.index("--min") + 1} if "--min" in argv else set()
     args = [a for i, a in enumerate(argv) if not a.startswith("--") and i not in skip]
-    db = MongoClient(database_url(args[0] if args else None)).get_default_database()
+    db = sync_database(args[0] if args else None)
 
     questions = {str(d["_id"]): d for d in db["examination"].find() if is_playable(d)}
     tags = {t["question_id"]: t for t in db["question_objectives"].find()}

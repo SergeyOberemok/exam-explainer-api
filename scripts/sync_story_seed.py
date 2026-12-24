@@ -21,11 +21,9 @@ import json
 import sys
 from pathlib import Path
 
-from pymongo import AsyncMongoClient
-
 from claude_exam.api.catalogs.scenarios import STAGE_KEYS, text_hash
-from claude_exam.api.core.config import database_url
 from claude_exam.api.pipeline.stores import Stores
+from claude_exam.cli.session import open_database
 
 SEED = Path(__file__).resolve().parents[1] / "data" / "story_seed.json"
 LINES = ("stage", "beat", "win", "fail")
@@ -127,11 +125,8 @@ async def sync(stores: Stores, path: Path, dry_run: bool) -> int:
 async def main() -> int:
     argv = sys.argv[1:]
     args = [a for a in argv if not a.startswith("--")]
-    mongo: AsyncMongoClient = AsyncMongoClient(database_url(args[0] if args else None))
-    try:
-        return await sync(Stores.from_db(mongo.get_default_database()), SEED, "--dry-run" in argv)
-    finally:
-        await mongo.close()
+    async with open_database(args[0] if args else None) as db:
+        return await sync(Stores.from_db(db), SEED, "--dry-run" in argv)
 
 
 if __name__ == "__main__":

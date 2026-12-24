@@ -49,10 +49,7 @@ import os
 import sys
 from pathlib import Path
 
-from pymongo import AsyncMongoClient
-
 from claude_exam.api.core import collections
-from claude_exam.api.core.config import database_url
 from claude_exam.api.findings.errors import FindingInvalid, TitleTaken
 from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
@@ -65,6 +62,7 @@ from claude_exam.api.findings.repository import (
 from claude_exam.api.findings.schemas import PushReport, VaultIteration
 from claude_exam.api.findings.service import FindingsService
 from claude_exam.api.questions.repository import QuestionRepository
+from claude_exam.cli.session import open_database
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qlib
@@ -308,11 +306,8 @@ async def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     vault = qlib.resolve_vault(args.vault)
-    mongo: AsyncMongoClient = AsyncMongoClient(database_url(args.database_url))
-    try:
-        return await push(service_for(mongo.get_default_database()), vault, args.dry_run)
-    finally:
-        await mongo.close()
+    async with open_database(args.database_url) as db:
+        return await push(service_for(db), vault, args.dry_run)
 
 
 if __name__ == "__main__":

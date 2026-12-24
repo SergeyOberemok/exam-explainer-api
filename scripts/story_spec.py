@@ -34,13 +34,10 @@ from collections import Counter
 from datetime import date
 from pathlib import Path
 
-from pymongo import AsyncMongoClient
-
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qlib
 from claude_exam.api.catalogs.scenarios import BY_KEY, STAGES
 from claude_exam.api.core import collections as names
-from claude_exam.api.core.config import database_url
 from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
     KnowledgeRelationRepository,
@@ -55,6 +52,7 @@ from claude_exam.api.game.cards import GameData
 from claude_exam.api.game.domain import ASSESSMENT_ANY
 from claude_exam.api.game.repository import RoundRepository
 from claude_exam.api.game.walks import Walks
+from claude_exam.cli.session import open_database, run
 
 ROOT = Path(__file__).resolve().parents[1]
 SIMILAR_MIN = 0.75
@@ -213,9 +211,7 @@ def mermaid(stations, links, title) -> list[str]:
 
 async def build(args: argparse.Namespace) -> str:
     vault = args.vault or qlib.default_vault()
-    mongo = AsyncMongoClient(database_url(args.database_url))
-    try:
-        db = mongo.get_default_database()
+    async with open_database(args.database_url) as db:
         findings = CardFindings(
             ProblemRepository(db[names.PROBLEMS]),
             QuestionFindingsRepository(db[names.QUESTION_FINDINGS]),
@@ -230,8 +226,6 @@ async def build(args: argparse.Namespace) -> str:
         stations, docs = await Walks(data).route_walk(args.chapter, scope)
         route = await BrowseService(data).route(args.chapter, scope)
         problems = {p["key"]: p async for p in db[names.PROBLEMS].find({}, {"_id": 0})}
-    finally:
-        await mongo.close()
 
     raw_of = {}
     for d in docs:
@@ -399,4 +393,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    run(main)

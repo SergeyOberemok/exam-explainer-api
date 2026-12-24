@@ -36,10 +36,9 @@ import sys
 from collections import Counter
 
 from claude_exam.api.catalogs.objectives import BY_KEY as OBJECTIVE_BY_KEY
-from claude_exam.api.core.config import get_settings
 from claude_exam.api.llm.ask import ask_validated
-from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.types import DEFAULT_MODEL
+from claude_exam.cli.session import open_llm, run
 from claude_exam.knowledge import graph as kg
 from claude_exam.knowledge import relations as kr
 from claude_exam.knowledge import vault as kv
@@ -387,14 +386,11 @@ async def main(argv):
             )
         return 0
 
-    llm = build_llm(get_settings())
     sem = asyncio.Semaphore(args.concurrency)
-    try:
+    async with open_llm() as llm:
         results = await asyncio.gather(
             *(audit_edge(llm, args.model, sem, probes, s, e, ctx) for s, e in todo)
         )
-    finally:
-        await llm.aclose()
     report(results)
     if args.json_path:
         with open(args.json_path, "w", encoding="utf-8") as fh:
@@ -410,4 +406,4 @@ async def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main(sys.argv[1:])))
+    run(main)

@@ -243,10 +243,10 @@ def test_a_refresh_keeps_acts_and_lines_and_writes_no_theme(monkeypatch, tmp_pat
     after = cp.main_path(questions, edges, ["x"])
     assert not script.unchanged(campaign, after, questions)
 
-    def no_model(_settings):
+    def no_model(*_args):
         raise AssertionError("every step has a line already")
 
-    monkeypatch.setattr(script, "build_llm", no_model)
+    monkeypatch.setattr(script, "open_llm", no_model)
     monkeypatch.setattr(script.themes, "save_theme", no_model)
     args = argparse.Namespace(domain="cost", kind="developer", out=tmp_path / "c.json", model="m")
     draft = {**campaign, "path": [{"hub": "x", "question_ids": after.ids}]}

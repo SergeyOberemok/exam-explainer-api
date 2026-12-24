@@ -19,24 +19,22 @@ Usage: uv run python scripts/propose_prerequisites.py [--vault DIR] [--only KEY[
 """
 
 import argparse
-import asyncio
-import datetime
 import os
 import re
 import sys
 from collections import Counter
 
 from claude_exam.api.catalogs.objectives import OBJECTIVES
-from claude_exam.api.core.config import get_settings
 from claude_exam.api.llm.ask import ask_validated
-from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.types import DEFAULT_MODEL
+from claude_exam.cli.session import run
 from claude_exam.knowledge import graph as kg
 from claude_exam.knowledge import relations as kr
 from claude_exam.knowledge import vault as kv
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qlib
+from relation_run import ask_each, read_relations, take_up, write_side
 
 SYSTEM = (
     "You order the learning objectives of a Claude certification exam (Claude Code, the "
@@ -102,11 +100,9 @@ def prompt(objective, others, stems, confusions):
 async def main(argv):
     args = parse_args(argv)
     vault = qlib.resolve_vault(args.vault)
-    current, errors = qlib.load_relations(vault)
-    if errors:
-        print("\n".join(errors))
+    current = read_relations(vault)
+    if current is None:
         return 1
-    current = current or {"hubs": [], "objectives": [], "extra": {}}
     done = {e["source"] for e in current["objectives"] if e["type"] == "REQUIRES"}
 
     g = kg.build_graph(kv.graph_inputs(vault))
@@ -140,22 +136,18 @@ async def main(argv):
             print("\n--- prompt ---\n" + ask_parts(todo[0])[1])
         return 0
 
-    llm = build_llm(get_settings())
-    sem = asyncio.Semaphore(args.concurrency)
-
-    async def ask(o):
+    async def ask(llm, o):
         others, user = ask_parts(o)
         allowed = {x.key for x in others}
-        async with sem:
-            parsed, _ = await ask_validated(
-                llm,
-                args.model,
-                user,
-                system=SYSTEM,
-                what="prerequisites",
-                validate=lambda p: kr.objective_reply_errors(p, allowed),
-                label=o.key,
-            )
+        parsed, _ = await ask_validated(
+            llm,
+            args.model,
+            user,
+            system=SYSTEM,
+            what="prerequisites",
+            validate=lambda p: kr.objective_reply_errors(p, allowed),
+            label=o.key,
+        )
         return [
             {
                 "source": o.key,
@@ -168,10 +160,7 @@ async def main(argv):
             for i in parsed["requires"]
         ]
 
-    try:
-        results = await asyncio.gather(*(ask(o) for o in todo), return_exceptions=True)
-    finally:
-        await llm.aclose()
+    results = await ask_each(todo, ask, args.concurrency)
 
     title = {o.key: o.title for o in OBJECTIVES}
     proposed, failed = [], 0
@@ -189,30 +178,19 @@ async def main(argv):
     contested = {p for p in pairs if (p[1], p[0]) in pairs}
     for a, b in sorted(p for p in contested if p[0] < p[1]):
         print(f"CONTESTED {title[a]} <-> {title[b]} (each named the other first; left out, decide by hand)")
-    merged, dropped = kr.merge(
-        current["objectives"], [e for e in proposed if (e["source"], e["target"]) not in contested]
-    )
-    for e, why in dropped:
-        print(f"DROPPED  {title[e['source']]} -> {title[e['target']]}: {why}")
-    for e in kr.redundant_requires(merged):
-        print(
-            f"REDUNDANT {title[e['source']]} -> {title[e['target']]} (a longer path implies it; consider deleting it)"
-        )
+
+    def name(e):
+        return f"{title[e['source']]} -> {title[e['target']]}"
+
+    clear = [e for e in proposed if (e["source"], e["target"]) not in contested]
+    merged = take_up(current["objectives"], clear, name, name)
     added = len(merged) - len(current["objectives"])
     print(
         f"\n{len(todo)} asked: {added} prerequisite(s) proposed, {len(contested) // 2} contested pair(s), {failed} failed"
     )
-    if args.write:
-        current["objectives"] = [{**e, "extra": e.get("extra", {})} for e in merged]
-        current["extra"] = {**current["extra"], "updated": datetime.date.today().isoformat()}
-        qlib.write_relations_file(os.path.join(vault, qlib.RELATIONS_REL), current)
-        print(
-            f"written: {qlib.RELATIONS_REL} (review the proposed ones, then build_wiki.py and push_findings.py)"
-        )
-    else:
-        print("nothing written (add --write)")
+    write_side(vault, current, "objectives", merged, args.write)
     return 1 if failed and not added else 0
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main(sys.argv[1:])))
+    run(main)

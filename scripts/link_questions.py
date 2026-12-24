@@ -29,6 +29,7 @@ Candidates need Ollama (`rag/settings.py`). Check `scripts/ica_health.py` first.
 
 import argparse
 import asyncio
+import contextlib
 import json
 import os
 import sys
@@ -36,26 +37,19 @@ from collections import Counter
 from pathlib import Path
 from typing import get_args
 
-from pymongo import AsyncMongoClient
-
-from claude_exam.api.catalogs.kinds import kind_of
-from claude_exam.api.content.records import matches
-from claude_exam.api.content.schemas import QuestionDecomposition
 from claude_exam.api.core import collections
 from claude_exam.api.core.clock import utc_now
-from claude_exam.api.core.config import database_url, get_settings
-from claude_exam.api.core.ids import object_id_or_none
 from claude_exam.api.llm.ask import ask_validated
-from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
 from claude_exam.api.pipeline.step_key import step_key
 from claude_exam.api.questions.domain import answers_of
+from claude_exam.cli.questions import load_questions
+from claude_exam.cli.session import open_database, open_llm, run
 from claude_exam.knowledge import question_links as ql
 from claude_exam.rag.embed import OllamaEmbedder
 from claude_exam.rag.settings import get_rag_settings
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from write_cases import section_ids
 
 AUDIT_VERSION = "1"
 
@@ -80,45 +74,6 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--check", action="store_true")
     p.add_argument("--out", type=Path)
     return p.parse_args(argv)
-
-
-async def load_questions(db, args) -> tuple[list[ql.LinkQuestion], list[str]]:
-    """The section's questions with a current case, in teaching order, and the ids
-    without one."""
-    found, missing = [], []
-    hubs: dict[str, list[str]] = {}
-    async for p in db[collections.PROBLEMS].find({}):
-        for i in p.get("question_ids") or []:
-            hubs.setdefault(i, []).append(p["key"])
-    for i in await section_ids(db, args):
-        doc = await db[collections.EXAMINATION].find_one({"_id": object_id_or_none(i)})
-        if doc is None or (not args.ids and kind_of(doc) != args.kind):
-            continue
-        case = await db[collections.CASE].find_one({"question_id": i})
-        if not matches(case, doc):
-            missing.append(i)
-            continue
-        objectives = await db[collections.OBJECTIVES].find_one({"question_id": i}) or {}
-        stored = await db[collections.DECOMPOSITION].find_one({"question_id": i})
-        found.append(
-            ql.LinkQuestion(
-                id=i,
-                doc=doc,
-                case=case,
-                hubs=tuple(hubs.get(i, ())),
-                objectives=tuple(objectives.get("objectives") or ()),
-                difficulty=objectives.get("difficulty") or 0,
-                confused={
-                    n: d["confused_with"]
-                    for n, d in enumerate(objectives.get("distractors") or [])
-                    if d and d.get("confused_with")
-                },
-                decomposition=QuestionDecomposition.model_validate(stored["semantic"])
-                if matches(stored, doc) and stored.get("semantic")
-                else None,
-            )
-        )
-    return found, missing
 
 
 def embed_all(questions: list[ql.LinkQuestion]) -> ql.Vectors:
@@ -451,10 +406,11 @@ def as_markdown(questions, edges) -> str:
 
 async def main(argv: list[str]) -> int:
     args = parse_args(argv)
-    client = AsyncMongoClient(database_url(args.database_url))
-    llm = None
-    try:
-        db = client.get_default_database()
+    asks = not (args.dry_run or args.check or args.settle)
+    async with (
+        open_database(args.database_url) as db,
+        open_llm() if asks else contextlib.nullcontext() as llm,
+    ):
         questions, missing = await load_questions(db, args)
         print(f"{len(questions)} questions with a case, {len(missing)} without")
         if not questions:
@@ -473,8 +429,6 @@ async def main(argv: list[str]) -> int:
             asked = [by_id[i] for i in ql.candidates(q, questions, vectors)]
             print("\n--- first prompt ---\n" + "\n\n".join(ql.messages(q, asked)))
             return 0
-        if not (args.check or args.settle):
-            llm = build_llm(get_settings())
         linker = Linker(db, llm, questions, args)
         if args.settle:
             await linker.settle()
@@ -494,12 +448,7 @@ async def main(argv: list[str]) -> int:
             args.out.write_text(as_markdown(questions, edges), encoding="utf-8")
             print(f"wrote {args.out}")
         return 1 if linker.failed or (args.check and open_ends) else 0
-    finally:
-        if llm is not None:
-            await llm.aclose()
-        await client.close()
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
-    sys.exit(asyncio.run(main(sys.argv[1:])))
+    run(main)

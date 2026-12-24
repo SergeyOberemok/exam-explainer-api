@@ -21,19 +21,16 @@ Usage: uv run python scripts/propose_dev_chapters.py [DATABASE_URL]
 """
 
 import argparse
-import asyncio
+import contextlib
 import re
 import sys
 from collections import Counter
 
-from pymongo import MongoClient
-
 from claude_exam.api.catalogs.kinds import DEVELOPER, kind_of
 from claude_exam.api.catalogs.scenarios import COMPANY, COMPANY_INTRO, SCENARIOS
-from claude_exam.api.core.config import database_url, get_settings
 from claude_exam.api.llm.ask import ask_validated
-from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.types import DEFAULT_MODEL
+from claude_exam.cli.session import open_llm, run, sync_database
 from claude_exam.knowledge import graph as kg
 
 sys.path.insert(0, __file__.rsplit("scripts", 1)[0] + "scripts")
@@ -113,7 +110,7 @@ def stem(doc: dict) -> str:
 
 async def main(argv: list[str]) -> int:
     args = parse_args(argv)
-    db = MongoClient(database_url(args.database_url)).get_default_database()
+    db = sync_database(args.database_url)
     g = kg.build_graph(graph_report.load(db))
     cmap = db["capability_map"].find_one({"key": "claude"}) or {}
     domains = {d["key"]: d for d in cmap.get("domains") or []}
@@ -137,12 +134,11 @@ async def main(argv: list[str]) -> int:
                 by_domain.setdefault(g.nodes[dom]["key"], []).append(qid)
 
     taken = {v.lower() for s in SCENARIOS for v in (s.key, s.title, s.district)}
-    llm = None if args.dry_run else build_llm(get_settings())
     print(
         f"{len(docs)} developer questions; groups: {len(groups)}"
         + (f"; domains in no group: {', '.join(missing)}" if missing else "")
     )
-    try:
+    async with contextlib.nullcontext() if args.dry_run else open_llm() as llm:
         for number, grp in enumerate(groups, 1):
             qids = [q for k in grp for q in by_domain.get(k, [])]
             hubs = Counter(g.nodes[h]["title"] for q in qids for h in kg.targets(g, kg.node("q", q), "POSES"))
@@ -180,11 +176,8 @@ async def main(argv: list[str]) -> int:
                 f"        domains=({', '.join(repr(k) for k in grp)},),\n"
                 "    ),"
             )
-    finally:
-        if llm is not None:
-            await llm.aclose()
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main(sys.argv[1:])))
+    run(main)

@@ -15,15 +15,12 @@ The snapshot belongs to the bank as it was: take a new one after the records cha
 import argparse
 import asyncio
 import json
-import sys
 from pathlib import Path
 
-from pymongo import AsyncMongoClient
-
-from claude_exam.api.core.config import database_url
 from claude_exam.api.pipeline import keys
 from claude_exam.api.pipeline.stages import stages_of
 from claude_exam.api.pipeline.stores import Stores
+from claude_exam.cli.session import open_database, run
 
 # Steps outside the "full" job whose results the game document holds.
 EXTRA = ("case", "explainer")
@@ -75,11 +72,8 @@ async def main(argv: list[str]) -> int:
     action.add_argument("--save", type=Path)
     action.add_argument("--compare", type=Path)
     args = parser.parse_args(argv)
-    client = AsyncMongoClient(database_url(args.database_url))
-    try:
-        now = await snapshot(Stores.from_db(client.get_default_database()))
-    finally:
-        await client.close()
+    async with open_database(args.database_url) as db:
+        now = await snapshot(Stores.from_db(db))
     keyed = sum(key is not None for steps in now.values() for key, _ in steps.values())
     print(f"{len(now)} questions, {keyed} keys, steps: {', '.join(next(iter(now.values()), {}))}")
     if args.save:
@@ -94,4 +88,4 @@ async def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main(sys.argv[1:])))
+    run(main)

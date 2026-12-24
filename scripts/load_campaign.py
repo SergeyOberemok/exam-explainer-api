@@ -22,14 +22,14 @@ import json
 import sys
 from pathlib import Path
 
-from pymongo import MongoClient, ReplaceOne
+from pymongo import ReplaceOne
 
 from claude_exam.api.catalogs import themes
 from claude_exam.api.catalogs.scenarios import BY_KEY, text_hash
 from claude_exam.api.core import collections
 from claude_exam.api.core.clock import utc_now
-from claude_exam.api.core.config import database_url
 from claude_exam.api.findings.repository import ThemeRepository
+from claude_exam.cli.session import run, sync_database
 from claude_exam.knowledge import campaign as cp
 
 FILES = Path(__file__).resolve().parents[1] / "data" / "campaigns"
@@ -115,25 +115,20 @@ def main(argv: list[str]) -> int:
     p.add_argument("--theme")
     p.add_argument("--dry-run", action="store_true")
     args = p.parse_args(argv)
-    client = MongoClient(database_url(args.database_url))
-    try:
-        db = client.get_default_database()
-        active = (db[collections.GAME_THEME].find_one({"_id": ThemeRepository.KEY}) or {}).get("key")
-        key = args.theme or active or themes.DEFAULT
-        if key not in themes.theme_keys():
-            sys.exit(f"no theme {key!r}; there are: {', '.join(themes.theme_keys())}")
-        theme = themes.load_theme(key)
-        print(f"theme {key} ({theme.company}); the game shows {active or themes.DEFAULT + ' (built in)'}")
-        found = load(db, theme, campaign_files(), args.dry_run)
-        for fault in found:
-            print(f"FAULT {fault}")
-        if found:
-            print("nothing was written")
-        return 1 if found else 0
-    finally:
-        client.close()
+    db = sync_database(args.database_url)
+    active = (db[collections.GAME_THEME].find_one({"_id": ThemeRepository.KEY}) or {}).get("key")
+    key = args.theme or active or themes.DEFAULT
+    if key not in themes.theme_keys():
+        sys.exit(f"no theme {key!r}; there are: {', '.join(themes.theme_keys())}")
+    theme = themes.load_theme(key)
+    print(f"theme {key} ({theme.company}); the game shows {active or themes.DEFAULT + ' (built in)'}")
+    found = load(db, theme, campaign_files(), args.dry_run)
+    for fault in found:
+        print(f"FAULT {fault}")
+    if found:
+        print("nothing was written")
+    return 1 if found else 0
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
-    sys.exit(main(sys.argv[1:]))
+    run(main)

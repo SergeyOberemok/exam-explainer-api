@@ -27,23 +27,20 @@ job touches the same question meanwhile (run it again).
 import argparse
 import asyncio
 import json
-import sys
 from collections import Counter
-
-from pymongo import AsyncMongoClient
 
 from claude_exam.api.catalogs.kinds import kind_of
 from claude_exam.api.catalogs.scenarios import STAGES
 from claude_exam.api.content.records import usable_story
-from claude_exam.api.core.config import database_url, get_settings
+from claude_exam.api.core.config import get_settings
 from claude_exam.api.core.ids import object_id_or_none
 from claude_exam.api.core.logging_config import configure_logging
-from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.types import DEFAULT_MODEL
 from claude_exam.api.pipeline.batch import run_step
 from claude_exam.api.pipeline.steps import frame
 from claude_exam.api.pipeline.steps.frame import frame_inputs
 from claude_exam.api.pipeline.stores import Stores
+from claude_exam.cli.session import open_database, open_llm, run
 
 MODEL_ORIGINS = ("ica", frame.ORIGIN)
 
@@ -139,10 +136,8 @@ async def main(argv: list[str]) -> int:
     args = parse_args(argv)
     settings = get_settings()
     configure_logging(settings.log_level, settings.log_format)
-    mongo = AsyncMongoClient(database_url(args.database_url))
-    llm = build_llm(settings)
-    try:
-        stores = Stores.from_db(mongo.get_default_database())
+    async with open_database(args.database_url) as db, open_llm() as llm:
+        stores = Stores.from_db(db)
         found = await candidates(stores, args)
         print(f"{len(found)} model-placed {args.kind} questions")
         gate = asyncio.Semaphore(max(1, args.concurrency))
@@ -159,10 +154,7 @@ async def main(argv: list[str]) -> int:
             with open(args.out, "w", encoding="utf-8") as fh:
                 json.dump(rows, fh, indent=1)
         return 1 if any("error" in r for r in rows) else 0
-    finally:
-        await llm.aclose()
-        await mongo.close()
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main(sys.argv[1:])))
+    run(main)

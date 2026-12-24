@@ -23,23 +23,21 @@ Usage: uv run python scripts/propose_relations.py [--vault DIR] [--per-hub 4]
 """
 
 import argparse
-import asyncio
-import datetime
 import os
 import re
 import sys
 from pathlib import Path
 
-from claude_exam.api.core.config import get_settings
 from claude_exam.api.llm.ask import ask_validated
-from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.types import DEFAULT_MODEL
+from claude_exam.cli.session import run
 from claude_exam.knowledge import graph as kg
 from claude_exam.knowledge import relations as kr
 from claude_exam.knowledge import vault as kv
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import qlib
+from relation_run import ask_each, read_relations, take_up, write_side
 
 SYSTEM = (
     "You curate a study wiki for a Claude certification exam (Claude Code, the Claude API, "
@@ -118,30 +116,27 @@ def prompt(cand, a_text, b_text, titles):
     )
 
 
-async def ask_pair(llm, model, sem, vault, cand, hubs, records, titles):
+async def ask_pair(llm, model, vault, cand, hubs, records, titles):
     a_text, a_ids = hub_text(vault, hubs[cand.a], records)
     b_text, b_ids = hub_text(vault, hubs[cand.b], records)
-    async with sem:
-        parsed, _ = await ask_validated(
-            llm,
-            model,
-            prompt(cand, a_text, b_text, titles),
-            system=SYSTEM,
-            what="relation",
-            validate=lambda p: kr.hub_reply_errors(p, a_ids, b_ids),
-            label=kr.pair_key(cand.a, cand.b),
-        )
+    parsed, _ = await ask_validated(
+        llm,
+        model,
+        prompt(cand, a_text, b_text, titles),
+        system=SYSTEM,
+        what="relation",
+        validate=lambda p: kr.hub_reply_errors(p, a_ids, b_ids),
+        label=kr.pair_key(cand.a, cand.b),
+    )
     return kr.edges_of_reply(parsed, cand.a, cand.b)
 
 
 async def main(argv):
     args = parse_args(argv)
     vault = qlib.resolve_vault(args.vault)
-    current, errors = qlib.load_relations(vault)
-    if errors:
-        print("\n".join(errors))
+    current = read_relations(vault)
+    if current is None:
         return 1
-    current = current or {"hubs": [], "objectives": [], "extra": {}}
     unrelated = set(current["extra"].get("unrelated") or [])
     related = {kr.pair_key(e["source"], e["target"]) for e in current["hubs"]}
 
@@ -183,15 +178,10 @@ async def main(argv):
             )
         return 0
 
-    llm = build_llm(get_settings())
-    sem = asyncio.Semaphore(args.concurrency)
-    try:
-        results = await asyncio.gather(
-            *(ask_pair(llm, args.model, sem, vault, c, hubs, records, inputs.objective_titles) for c in todo),
-            return_exceptions=True,
-        )
-    finally:
-        await llm.aclose()
+    async def ask(llm, c):
+        return await ask_pair(llm, args.model, vault, c, hubs, records, inputs.objective_titles)
+
+    results = await ask_each(todo, ask, args.concurrency)
 
     proposed, failed = [], 0
     for c, result in zip(todo, results):
@@ -209,32 +199,19 @@ async def main(argv):
                 print(
                     f"{e['type']:<15} {hubs[e['source']]['title']} -> {hubs[e['target']]['title']}: {e['why']}"
                 )
-    merged, dropped = kr.merge(current["hubs"], proposed)
-    for e, why in dropped:
-        print(f"DROPPED  {e['type']} {e['source']} -> {e['target']}: {why}")
-    for e in kr.redundant_requires(merged):
-        print(
-            f"REDUNDANT {e['source']} REQUIRES {e['target']} (a longer path implies it; consider deleting it)"
-        )
+    merged = take_up(
+        current["hubs"],
+        proposed,
+        lambda e: f"{e['type']} {e['source']} -> {e['target']}",
+        lambda e: f"{e['source']} REQUIRES {e['target']}",
+    )
     added = len(merged) - len(current["hubs"])
     print(
         f"\n{len(todo)} asked: {added} relation(s) proposed, {len(todo) - failed - len({kr.pair_key(e['source'], e['target']) for e in proposed})} none, {failed} failed"
     )
-    if args.write:
-        current["hubs"] = [{**e, "extra": e.get("extra", {})} for e in merged]
-        current["extra"] = {
-            **current["extra"],
-            "updated": datetime.date.today().isoformat(),
-            "unrelated": sorted(unrelated),
-        }
-        qlib.write_relations_file(os.path.join(vault, qlib.RELATIONS_REL), current)
-        print(
-            f"written: {qlib.RELATIONS_REL} (review the proposed ones, then build_wiki.py and push_findings.py)"
-        )
-    else:
-        print("nothing written (add --write)")
+    write_side(vault, current, "hubs", merged, args.write, unrelated=sorted(unrelated))
     return 1 if failed and not added else 0
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main(sys.argv[1:])))
+    run(main)

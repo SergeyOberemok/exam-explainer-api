@@ -20,16 +20,14 @@ import json
 import sys
 from pathlib import Path
 
-from pymongo import AsyncMongoClient
-
 from claude_exam.api.catalogs.scenarios import scenario_of, text_hash
 from claude_exam.api.content.leaks import answer_only, leak
 from claude_exam.api.content.stored import read_decomposition
-from claude_exam.api.core.config import database_url
 from claude_exam.api.core.errors import ApiError
 from claude_exam.api.pipeline.steps.story_record import parse_seed, record_fields
 from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.questions.domain import answers_of
+from claude_exam.cli.session import open_database
 
 SEED = Path(__file__).resolve().parents[1] / "data" / "story_seed.json"
 
@@ -110,14 +108,9 @@ async def load(stores: Stores, items: list[dict], dry_run: bool, force: bool = F
 async def main() -> int:
     argv = sys.argv[1:]
     args = [a for a in argv if not a.startswith("--")]
-    mongo: AsyncMongoClient = AsyncMongoClient(database_url(args[0] if args else None))
-    try:
+    async with open_database(args[0] if args else None) as db:
         items = json.loads(SEED.read_text(encoding="utf-8"))["items"]
-        return await load(
-            Stores.from_db(mongo.get_default_database()), items, "--dry-run" in argv, "--force" in argv
-        )
-    finally:
-        await mongo.close()
+        return await load(Stores.from_db(db), items, "--dry-run" in argv, "--force" in argv)
 
 
 if __name__ == "__main__":

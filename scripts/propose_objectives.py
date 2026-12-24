@@ -11,16 +11,12 @@ Usage: uv run python scripts/propose_objectives.py "<section>" [--model MODEL] [
 Needs DATABASE_URL, ICA_URL and ICA_API_KEY (environment or `.env`).
 """
 
-import asyncio
 import sys
 
-from pymongo import MongoClient
-
 from claude_exam.api.catalogs.objectives import KEY_PATTERN, for_section, normalize_section
-from claude_exam.api.core.config import get_settings
 from claude_exam.api.llm.ask import ask_json
-from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.questions.domain import answers_of, correct_indices
+from claude_exam.cli.session import open_llm, run, sync_database
 
 SYSTEM = """\
 You design the learning objectives of one section of a certification exam about Claude \
@@ -47,13 +43,12 @@ def option(name: str, default: str) -> str:
     return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
 
 
-async def main() -> int:
-    if len(sys.argv) < 2 or sys.argv[1].startswith("--"):
+async def main(argv: list[str]) -> int:
+    if not argv or argv[0].startswith("--"):
         print(__doc__)
         return 2
-    section = normalize_section(sys.argv[1])
-    settings = get_settings()
-    db = MongoClient(settings.database_url).get_default_database()
+    section = normalize_section(argv[0])
+    db = sync_database()
     docs = [d for d in db["examination"].find() if normalize_section(d.get("section")) == section][
         : int(option("--limit", "60"))
     ]
@@ -75,8 +70,7 @@ async def main() -> int:
             f"CORRECT: {right}\nWHY: {prompt.get('explanation') or ''}"
         )
 
-    llm = build_llm(settings)
-    try:
+    async with open_llm() as llm:
         reply, _meta = await ask_json(
             llm,
             option("--model", "claude-sonnet-5-5"),
@@ -84,8 +78,6 @@ async def main() -> int:
             system=SYSTEM,
             what="the objective proposal",
         )
-    finally:
-        await llm.aclose()
 
     print(f"# {section}: {len(docs)} questions, {len(existing)} objectives today\n")
     for item in reply.get("objectives") or []:
@@ -101,4 +93,4 @@ async def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main()))
+    run(main)

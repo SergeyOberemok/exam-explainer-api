@@ -40,7 +40,6 @@ Usage: uv run python scripts/draft_campaign.py [DATABASE_URL] --domain KEY
 """
 
 import argparse
-import asyncio
 import json
 import os
 import sys
@@ -48,21 +47,19 @@ from collections import Counter
 from pathlib import Path
 from typing import get_args
 
-from pymongo import AsyncMongoClient
-
 from claude_exam.api.catalogs import themes
 from claude_exam.api.catalogs.scenarios import CHAPTERS, text_hash
 from claude_exam.api.core import collections
-from claude_exam.api.core.config import database_url, get_settings
 from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.prompting import schema_skeleton
-from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
+from claude_exam.cli.questions import load_questions
+from claude_exam.cli.session import open_database, open_llm, run
 from claude_exam.knowledge import campaign as cp
 from claude_exam.knowledge.path_checks import act_needs
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from link_questions import Linker, load_questions
+from link_questions import Linker
 from load_campaign import FILES
 
 # Act orders --compare builds a path for: one path of a large section takes seconds.
@@ -216,8 +213,7 @@ def lines_of(campaign: dict, questions) -> dict[tuple[str, str], str]:
 async def ask_lines(args, pairs: list[tuple]) -> tuple[dict[tuple[str, str], str], object]:
     """A line for each step between two unrelated questions, asked of ICA."""
     system, user = cp.passage_messages(pairs)
-    llm = build_llm(get_settings())
-    try:
+    async with open_llm() as llm:
         parsed, meta = await ask_validated(
             llm,
             args.model,
@@ -229,8 +225,6 @@ async def ask_lines(args, pairs: list[tuple]) -> tuple[dict[tuple[str, str], str
             schema=cp.PassagesReply,
             label=args.domain,
         )
-    finally:
-        await llm.aclose()
     lines = cp.PassagesReply.model_validate(parsed).lines
     return {(a.id, b.id): line.strip() for (a, b), line in zip(pairs, lines)}, meta
 
@@ -338,9 +332,7 @@ async def main(argv: list[str]) -> int:
     if args.refresh or args.joins:
         campaign = json.loads(file.read_text(encoding="utf-8"))
         args.acts = ",".join("+".join(a.get("hubs") or [a["hub"]]) for a in campaign["path"])
-    client = AsyncMongoClient(database_url(args.database_url))
-    try:
-        db = client.get_default_database()
+    async with open_database(args.database_url) as db:
         questions, missing = await load_questions(db, args)
         if missing:
             print(f"{len(missing)} questions have no current case")
@@ -406,8 +398,7 @@ async def main(argv: list[str]) -> int:
         if args.out:
             # Before the call: its reply must not be lost to a missing folder.
             args.out.parent.mkdir(parents=True, exist_ok=True)
-        llm = build_llm(get_settings())
-        try:
+        async with open_llm() as llm:
             texts = await write_texts(
                 llm,
                 args.model,
@@ -421,8 +412,6 @@ async def main(argv: list[str]) -> int:
                 args.dry_run,
                 args.attempts,
             )
-        finally:
-            await llm.aclose()
         if texts is None:
             return 0
         draft = {
@@ -439,10 +428,7 @@ async def main(argv: list[str]) -> int:
             print(f"wrote {args.out}")
         print(json.dumps(texts.model_dump(exclude={"ica", "status"}), ensure_ascii=False, indent=2))
         return 0
-    finally:
-        await client.close()
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
-    sys.exit(asyncio.run(main(sys.argv[1:])))
+    run(main)

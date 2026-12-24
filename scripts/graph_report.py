@@ -39,13 +39,11 @@ import os
 import sys
 from collections import Counter
 
-from pymongo import MongoClient
-
 from claude_exam.api.catalogs.objectives import BY_KEY, known
 from claude_exam.api.catalogs.scenarios import SCENARIOS, STAGES, text_hash
 from claude_exam.api.content.records import chapter_of, objectives_of, usable_story
-from claude_exam.api.core.config import database_url
 from claude_exam.api.questions.domain import correct_indices, is_playable
+from claude_exam.cli.session import run, sync_database
 from claude_exam.knowledge import checks, link_records, path_checks
 from claude_exam.knowledge import graph as kg
 from claude_exam.knowledge import vault as kv
@@ -280,7 +278,7 @@ def vault_section(g, vault: str, reviewed_only: bool) -> None:
 
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
-    db = MongoClient(database_url(args.database_url)).get_default_database()
+    db = sync_database(args.database_url)
     inputs = load(db, args.reviewed)
     g = kg.build_graph(inputs)
     faults = 0
@@ -363,4 +361,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    run(main)

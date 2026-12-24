@@ -42,7 +42,6 @@ import sys
 from pathlib import Path
 
 from pydantic import ValidationError
-from pymongo import MongoClient
 
 from claude_exam.api.catalogs import themes
 from claude_exam.api.catalogs.kinds import kind_of
@@ -60,7 +59,6 @@ from claude_exam.api.catalogs.scenarios import (
 )
 from claude_exam.api.content.records import chapter_of, usable_story
 from claude_exam.api.core import collections
-from claude_exam.api.core.config import database_url
 from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
     EntityCatalogRepository,
@@ -70,6 +68,7 @@ from claude_exam.api.findings.schemas import MAP_ROOT
 from claude_exam.api.game.schemas import GameFlow
 from claude_exam.api.pipeline.flowchart import mermaid
 from claude_exam.api.questions.domain import correct_indices
+from claude_exam.cli.session import sync_database
 from claude_exam.knowledge import link_records
 from claude_exam.knowledge.campaign import with_texts
 from claude_exam.section_map import folder_for_section
@@ -581,7 +580,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--clean cannot be combined with --section, --source or --limit")
 
     out = args.out or Path(qlib.default_vault()) / "raw"
-    db = MongoClient(database_url(args.database_url)).get_default_database()
+    db = sync_database(args.database_url)
     counts = export(
         db,
         out,

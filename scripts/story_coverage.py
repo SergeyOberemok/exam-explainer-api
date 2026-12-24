@@ -16,15 +16,13 @@ import sys
 from collections import Counter
 from types import SimpleNamespace
 
-from pymongo import MongoClient
-
 from claude_exam.api.catalogs.kinds import has_chapters
 from claude_exam.api.catalogs.scenarios import SCENARIOS, STAGES, unknown_paragraph
 from claude_exam.api.content.records import chapter_of, objectives_of, usable_story
-from claude_exam.api.core.config import database_url
 from claude_exam.api.pipeline import keys as pipeline_keys
 from claude_exam.api.pipeline.records import Records
 from claude_exam.api.questions.domain import is_playable
+from claude_exam.cli.session import sync_database
 
 # The row of the questions of a kind without chapters (`kinds.py`: developer questions).
 NO_CHAPTER = SimpleNamespace(key="(none)")
@@ -35,7 +33,7 @@ def main() -> int:
     minimum = int(argv[argv.index("--min") + 1]) if "--min" in argv else 2
     skip = {argv.index("--min") + 1} if "--min" in argv else set()
     args = [a for i, a in enumerate(argv) if not a.startswith("--") and i not in skip]
-    db = MongoClient(database_url(args[0] if args else None)).get_default_database()
+    db = sync_database(args[0] if args else None)
 
     questions = {str(d["_id"]): d for d in db["examination"].find() if is_playable(d)}
     records = {r["question_id"]: r for r in db["question_story"].find()}

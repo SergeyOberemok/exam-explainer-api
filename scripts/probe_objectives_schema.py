@@ -16,15 +16,14 @@ import argparse
 import asyncio
 import json
 
-from pymongo import MongoClient
-
-from claude_exam.api.core.config import database_url, get_settings
+from claude_exam.api.core.config import get_settings
 from claude_exam.api.llm.errors import LlmError
 from claude_exam.api.llm.json_reply import extract_json
 from claude_exam.api.llm.providers import ica_client
 from claude_exam.api.llm.providers.ica.service import _format_refused, response_format
 from claude_exam.api.pipeline.steps.objectives import messages, parse_objectives, reply_schema
 from claude_exam.api.questions.domain import answers_of, correct_indices
+from claude_exam.cli.session import sync_database
 
 
 def content_of(data: dict) -> str:
@@ -68,7 +67,7 @@ async def main() -> None:
     parser.add_argument("--n", type=int, default=6)
     parser.add_argument("--models", default="claude-sonnet-5-5,claude-opus-5-5")
     args = parser.parse_args()
-    db = MongoClient(database_url(args.database_url)).get_default_database()
+    db = sync_database(args.database_url)
     docs, seen = [], {}
     for d in db.examination.find({}):
         seen.setdefault(d.get("section"), []).append(d)

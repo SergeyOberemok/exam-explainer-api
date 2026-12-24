@@ -22,11 +22,9 @@ Without DATABASE_URL the one from the environment or `.env` is used.
 
 import sys
 
-from pymongo import MongoClient
-
 from claude_exam.api.core import collections
-from claude_exam.api.core.config import database_url
 from claude_exam.api.questions import hold
+from claude_exam.cli.session import sync_database
 
 KEPT = collections.EXAMINATION
 # Kept too: what the vault's improvement passes pushed (`scripts/push_findings.py`).
@@ -65,7 +63,7 @@ def parse(argv: list[str]) -> tuple[list[str], set[str]]:
 def main() -> int:
     argv = sys.argv[1:]
     args, keep = parse(argv)
-    db = MongoClient(database_url(args[0] if args else None)).get_default_database()
+    db = sync_database(args[0] if args else None)
     kept = {KEPT, *CURATED, *PLAYERS, *keep}
 
     names = sorted(n for n in db.list_collection_names() if not n.startswith("system.") and n not in kept)

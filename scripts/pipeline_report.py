@@ -27,8 +27,6 @@ Without DATABASE_URL the one from the environment or `.env` is used.
 import sys
 from collections import Counter
 
-from pymongo import MongoClient
-
 from claude_exam.api.catalogs.objectives import for_section, normalize_section
 from claude_exam.api.catalogs.scenarios import unknown_paragraph
 from claude_exam.api.content.question_view import key_free
@@ -36,7 +34,6 @@ from claude_exam.api.content.records import has_flow, matches
 from claude_exam.api.content.schemas import BackgroundCheck, DecisionFlow, OptionFlows
 from claude_exam.api.content.stored import read_analogy, read_background, read_decomposition
 from claude_exam.api.core import collections
-from claude_exam.api.core.config import database_url
 from claude_exam.api.findings.repository import EntityCatalogRepository
 from claude_exam.api.pipeline import keys as pipeline_keys
 from claude_exam.api.pipeline import switches
@@ -50,6 +47,7 @@ from claude_exam.api.pipeline.steps.flow import leak_warning
 from claude_exam.api.pipeline.steps.option_flows import option_flows_warnings
 from claude_exam.api.questions import hold
 from claude_exam.api.questions.domain import correct_indices, has_valid_key, is_playable
+from claude_exam.cli.session import sync_database
 
 
 def stage_states(
@@ -103,7 +101,7 @@ def main() -> int:
     source = argv[argv.index("--source") + 1] if "--source" in argv else None
     skip = {argv.index("--source") + 1} if "--source" in argv else set()
     args = [a for i, a in enumerate(argv) if not a.startswith("--") and i not in skip]
-    db = MongoClient(database_url(args[0] if args else None)).get_default_database()
+    db = sync_database(args[0] if args else None)
 
     docs = list(db["examination"].find({"source": source} if source else {}))
     tags = {r["question_id"]: r for r in db["question_objectives"].find()}

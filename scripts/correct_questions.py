@@ -41,16 +41,15 @@ import sys
 from pathlib import Path
 
 from pydantic import ValidationError
-from pymongo import AsyncMongoClient
 
 from claude_exam.api.catalogs.scenarios import text_hash
 from claude_exam.api.core import collections
-from claude_exam.api.core.config import database_url
 from claude_exam.api.core.ids import object_id_or_none
 from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.questions.mappers import import_kind, to_documents
 from claude_exam.api.questions.normalization import strip_html
 from claude_exam.api.questions.schemas import EXAM_QUESTION
+from claude_exam.cli.session import open_database
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_FILE = ROOT / "data" / "question_corrections_2026-12.json"
@@ -289,9 +288,8 @@ async def main() -> int:
     args = [a for i, a in enumerate(argv) if not a.startswith("--") and (i == 0 or argv[i - 1] != "--file")]
     items = json.loads(path.read_text(encoding="utf-8"))["items"]
 
-    mongo: AsyncMongoClient = AsyncMongoClient(database_url(args[0] if args else None))
-    try:
-        stores = Stores.from_db(mongo.get_default_database())
+    async with open_database(args[0] if args else None) as db:
+        stores = Stores.from_db(db)
         olds = {
             str(d["_id"]): d["prompt"]
             async for d in stores.examination.find(
@@ -331,9 +329,7 @@ async def main() -> int:
             f"{len(renamed)} with new text (new hash), {len(changes) - len(renamed)} explanation/feedback only; "
             f"seed items repointed {seeded}; source items {sum(n for _, n in sources.values())}"
         )
-        outdated = await outdated_marks(
-            mongo.get_default_database(), [c["id"] for c in changes if c["old_hash"] in renamed]
-        )
+        outdated = await outdated_marks(db, [c["id"] for c in changes if c["old_hash"] in renamed])
         if outdated:
             print(
                 f"learned marks outdated: {outdated['marks']} of {outdated['players']} player(s): once the "
@@ -365,8 +361,6 @@ async def main() -> int:
             print(f"seed items repointed: {seeded} (do not reload the seed; the pipeline writes their story)")
         print("next: run the pipeline for these ids (scripts/run_pipeline.py ID), then the vault export")
         return 0
-    finally:
-        await mongo.close()
 
 
 if __name__ == "__main__":

@@ -29,23 +29,20 @@ import sys
 from pathlib import Path
 from typing import get_args
 
-from pymongo import AsyncMongoClient
-
 from claude_exam.api.catalogs import themes
 from claude_exam.api.catalogs.scenarios import text_hash
 from claude_exam.api.core import collections
-from claude_exam.api.core.config import database_url, get_settings
 from claude_exam.api.core.errors import ApiError
 from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.prompting import schema_skeleton
-from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
+from claude_exam.cli.questions import load_questions
+from claude_exam.cli.session import open_database, open_llm, run
 from claude_exam.knowledge import campaign as cp
 from claude_exam.knowledge import theme_draft as td
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from draft_campaign import write_texts
-from link_questions import load_questions
 from load_campaign import campaign_files
 
 
@@ -198,9 +195,7 @@ async def main(argv: list[str]) -> int:
     theme = themes.Theme.model_validate_json(out.read_text(encoding="utf-8")) if out.exists() else None
     if theme is None and not args.brief:
         p.error("a new theme needs --brief")
-    llm = build_llm(get_settings())
-    client = AsyncMongoClient(database_url(args.database_url))
-    try:
+    async with open_database(args.database_url) as db, open_llm() as llm:
         if theme is None:
             system, user = td.messages(model, args.brief, schema_skeleton(td.ThemeReply))
             if args.dry_run:
@@ -229,7 +224,7 @@ async def main(argv: list[str]) -> int:
         for key, campaign in campaigns.items():
             if key in theme.campaigns and not (args.dry_run and theme is model):
                 continue
-            texts = await campaign_texts(client.get_default_database(), llm, args, theme, campaign)
+            texts = await campaign_texts(db, llm, args, theme, campaign)
             if texts is not None:
                 theme.campaigns[key] = texts
                 # The theme has something new to read.
@@ -238,7 +233,7 @@ async def main(argv: list[str]) -> int:
         at_once, failed = asyncio.Semaphore(4), []
 
         async def shorten(key: str, campaign: dict) -> None:
-            db, own = client.get_default_database(), theme.campaigns[key]
+            own = theme.campaigns[key]
             async with at_once:
                 try:
                     if own.short is None and (
@@ -270,11 +265,7 @@ async def main(argv: list[str]) -> int:
             )
         )
         return 1 if failed else 0
-    finally:
-        await llm.aclose()
-        await client.close()
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
-    sys.exit(asyncio.run(main(sys.argv[1:])))
+    run(main)

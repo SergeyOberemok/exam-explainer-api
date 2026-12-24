@@ -35,16 +35,12 @@ and the step fails (run it again). Do not run it while `fastapi dev` reloads.
 import argparse
 import asyncio
 import json
-import sys
 from typing import get_args
-
-from pymongo import AsyncMongoClient
 
 from claude_exam.api.core.config import get_settings
 from claude_exam.api.core.ids import object_id_or_none
 from claude_exam.api.core.logging_config import configure_logging
 from claude_exam.api.evaluation.preview import run_dry
-from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
 from claude_exam.api.pipeline.draft import Draft
@@ -56,6 +52,7 @@ from claude_exam.api.pipeline.stages import STAGES, stages_of
 from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.questions.domain import answers_of, correct_indices
 from claude_exam.api.questions.normalization import clean_plain, clean_question
+from claude_exam.cli.session import open_database, open_llm, run
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -82,7 +79,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return args
 
 
-# --- a dry run (claude_exam.api.pipeline.preview) or a real job ----------------------
+# --- a dry run (claude_exam.api.evaluation.preview) or a real job ----------------------
 
 
 async def dry_run(args, llm: InterrogationService, db, doc: dict) -> Draft:
@@ -250,10 +247,7 @@ async def main(argv: list[str]) -> int:
     # Same setup as the API (`LOG_LEVEL`, `LOG_FORMAT`); the gate rejections and repair
     # notes of the steps are what to read first.
     configure_logging(settings.log_level, settings.log_format)
-    mongo = AsyncMongoClient(args.database_url or settings.database_url)
-    llm = build_llm(settings)
-    try:
-        db = mongo.get_default_database()
+    async with open_database(args.database_url) as db, open_llm() as llm:
         doc = await Stores.from_db(db).examination.get(args.object_id)
         if doc is None:
             print(f"no question {args.question_id}")
@@ -279,10 +273,7 @@ async def main(argv: list[str]) -> int:
                 json.dump(result.as_json(doc), handle, ensure_ascii=False, indent=1, default=str)
             print(f"\nwritten to {args.out}")
         return 1 if any(s["status"].startswith("failed") for s in result.steps) else 0
-    finally:
-        await llm.aclose()
-        await mongo.close()
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main(sys.argv[1:])))
+    run(main)

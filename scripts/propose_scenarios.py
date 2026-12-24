@@ -19,10 +19,8 @@ Without DATABASE_URL the one from the environment or `.env` is used. Exits with 
 import sys
 from collections import defaultdict
 
-from pymongo import MongoClient
-
 from claude_exam.api.catalogs.scenarios import SCENARIOS, split_scenario, unknown_paragraph
-from claude_exam.api.core.config import database_url
+from claude_exam.cli.session import sync_database
 
 
 def unclaimed(docs: list[dict]) -> dict[str, list[dict]]:
@@ -41,7 +39,7 @@ def main() -> int:
     samples = int(argv[argv.index("--samples") + 1]) if "--samples" in argv else 3
     skip = {argv.index("--samples") + 1} if "--samples" in argv else set()
     args = [a for i, a in enumerate(argv) if not a.startswith("--") and i not in skip]
-    db = MongoClient(database_url(args[0] if args else None)).get_default_database()
+    db = sync_database(args[0] if args else None)
 
     groups = unclaimed(list(db["examination"].find()))
     if not groups:

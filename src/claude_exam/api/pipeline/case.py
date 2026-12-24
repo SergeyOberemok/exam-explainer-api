@@ -15,7 +15,7 @@ another's `symptom` and `starts_from`. So every text describes a situation in ge
 terms, never by the question's company or product name, or two cases of the same
 problem in two settings would not meet.
 
-It names the fix, so like the resolution it is part of the answer key: nothing here is
+It names the fix, so it is part of the answer key: nothing here is
 in a game document, and no game response sends it before the question is scored.
 
 Gate (`case_errors`): the texts' lengths, one `if_wrong` item per wrong answer and none

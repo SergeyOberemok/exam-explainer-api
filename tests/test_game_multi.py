@@ -22,7 +22,16 @@ from claude_exam.api.game.repository import RoundRepository
 from claude_exam.api.main import app
 from claude_exam.api.pipeline import compose
 from fakes import FakeCollection, FakeRounds
-from test_contract import EXAM, MULTI, MULTI_DECOMPOSITION, MULTI_STORY, MULTI_TAGS, Q4, v2_cards
+from test_contract import (
+    EXAM,
+    MULTI,
+    MULTI_DECOMPOSITION,
+    MULTI_STORY,
+    MULTI_TAGS,
+    Q4,
+    v2_cards,
+    with_answer_texts,
+)
 
 QID = str(Q4)
 # What only the key may tell before the scoring pick.
@@ -47,6 +56,7 @@ def multi_card() -> dict:
         MULTI, MULTI_TAGS, MULTI_STORY, MULTI_DECOMPOSITION, case=case, explainer=explainer
     )
     assert lacks == []
+    composed = with_answer_texts(composed, MULTI_STORY, MULTI_TAGS)
     return {**composed, "_id": ObjectId(), "question_id": QID, "held": False}
 
 
@@ -85,9 +95,7 @@ def test_multi_select_is_playable_and_composed():
     card = multi_card()
     assert card["public"]["pick_count"] == 2
     assert card["key"]["correct"] == 0 and card["key"]["correct_indices"] == [0, 2]
-    misconceptions = [o["misconception"] for o in card["key"]["outcomes"]]
-    assert misconceptions[0] == misconceptions[2] == ""
-    assert misconceptions[1] and misconceptions[3]
+    assert [o["verdict"] for o in card["key"]["outcomes"]] == ["correct", "incorrect"] * 2
 
 
 def test_the_explainer_comes_with_the_scoring_pick_only(client):

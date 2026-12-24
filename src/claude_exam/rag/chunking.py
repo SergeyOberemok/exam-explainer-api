@@ -66,7 +66,7 @@ _MISCONCEPTION_ITEM = re.compile(r"^-\s+\*\*([a-z])\*\*:\s+(.*)$", re.MULTILINE)
 _STRATEGY_BELIEF = re.compile(r"\*\*Misconception:\*\*\s*(.+)")
 _CONFUSED_WITH = re.compile(r"\s*·\s*confused with .*$")
 _BLANKS = re.compile(r"\n{3,}")
-# A keyword highlight (`==text==`, `scripts/apply_highlights.py`): only its text is kept,
+# A keyword highlight (`==text==`): only its text is kept,
 # so highlighting a note changes no chunk's text and embeds nothing. Never Mermaid's `==>`.
 _HIGHLIGHT = re.compile(r"==(?=[^\s=>])(.+?)(?<=[^\s=])==(?!>)")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")

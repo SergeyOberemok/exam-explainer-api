@@ -3,26 +3,22 @@ decomposition, the flow and the beat, and the semantic parts."""
 
 import pytest
 
-from claude_exam.api.errors import ApiError
 from claude_exam.api.pipeline import batch
-from claude_exam.api.pipeline.beat import beat_and_store, beat_errors, beat_item
 from claude_exam.api.pipeline.decompose import decomposition_errors
 from claude_exam.api.pipeline.flow import flow_errors
-from claude_exam.api.pipeline.keys import is_current
+from claude_exam.api.pipeline.frame import beat_errors, frame_item
+from claude_exam.api.pipeline.frame import input_key as frame_key
 from claude_exam.api.pipeline.leaks import AnswerOnly, answer_only, leak, leak_errors
 from claude_exam.api.pipeline.question_view import key_free
-from claude_exam.api.pipeline.records import Records, StoryRepository
 from claude_exam.api.scenario_catalog import text_hash
 from claude_exam.api.schemas.decomposition import QuestionDecomposition
 from test_jobs import (
-    FakeMongo,
     ScriptedIca,
     decomposition_reply,
     decomposition_with_plan_mode,
     flow_reply,
     question,
     reply,
-    run_job,
 )
 
 pytestmark = pytest.mark.anyio
@@ -133,77 +129,25 @@ def test_the_models_own_word_is_no_leak_in_texts_written_from_the_question():
 
 
 async def test_a_leaking_beat_is_sent_back_and_repaired():
-    ica = ScriptedIca(beat=[reply({"beat": "Kim wants plan mode."})])
-    place = {"scenario": "support", "stage": "build"}
-    text, meta = await beat_item(ica, question(), place, MODEL, decomposition=plan_mode())
-    assert text == "The team cannot agree on a working mode." and ica.calls == ["beat", "beat"]
-    assert meta.total_tokens == 14
-
-
-async def test_a_beat_needs_a_stage():
-    with pytest.raises(ApiError) as exc:
-        await beat_item(ScriptedIca(), question(), {"scenario": "", "stage": ""}, MODEL)
-    assert exc.value.status_code == 422
-
-
-# --- the beat step in jobs ----------------------------------------------------------
-
-
-async def test_the_beat_is_written_on_the_story_record_and_a_seed_beat_is_current():
-    q = question()
-    q["prompt"]["question"] = (
-        "SCENARIO: You are integrating Claude Code into your Continuous Integration pipeline. "
-        "QUESTION: Which mode?"
+    ica = ScriptedIca(
+        frame=[reply({"stage": "build", "scenario": "support", "beat": "Kim wants plan mode."})]
     )
-    mongo, ica = FakeMongo([q]), ScriptedIca()
-    stories = mongo.get_default_database()["question_story"]
-    # No story record: nothing to set the beat in.
-    with pytest.raises(ApiError) as exc:
-        await beat_and_store(ica, StoryRepository(stories), q, MODEL)
-    assert exc.value.status_code == 404 and ica.calls == []
-
-    await run_job(mongo, ica, [q["_id"]], "full")
-    record = await stories.find_one({"question_id": str(q["_id"])})
-    assert record["beat"] == "The team cannot agree on a working mode."
-    assert is_current("beat", q, Records(story=record))
-
-    seed = {**record, "origin": "seed", "beat": "Hand-written.", "beat_input_key": None}
-    assert is_current("beat", q, Records(story=seed))
-    # A seed record without a beat still gets one written.
-    assert not is_current("beat", q, Records(story={**seed, "beat": ""}))
+    framed, meta = await frame_item(ica, question(), MODEL, decomposition=plan_mode())
+    assert "plan mode" not in framed["beat"] and ica.calls == ["frame", "frame"]
+    assert meta.attempts == 2
 
 
 # --- what the leak gate read is in the input keys ------------------------------------
 
 
-def test_the_beat_key_covers_the_answer_only_entities_its_gate_tested():
-    from claude_exam.api.pipeline import beat
-
-    q = question()
-    q["prompt"]["question"] = (
-        "SCENARIO: You are integrating Claude Code into your Continuous Integration pipeline. "
-        "QUESTION: Which mode?"
-    )
-    story = {
-        "question_id": str(q["_id"]),
-        "scenario": "pipeline",
-        "stage": "design",
-        "text_hash": text_hash(q),
-    }
-    d = plan_mode()
-    # Written before the decomposition existed, the gate knew no entity: a later
-    # decomposition that names one outdates it.
-    assert beat.input_key(q, story) != beat.input_key(q, story, d)
+def test_the_frame_key_covers_the_answer_only_entities_its_gate_tested():
+    q, d = question(), plan_mode()
+    assert frame_key(q) != frame_key(q, d)
     # A decomposition whose entities no answer names leaves the key as it was.
     plain = d.model_copy(deep=True)
     plain.entities = [e for e in plain.entities if e.name != "plan mode"]
     assert answer_only(q, plain).narrow().entities == ()
-    assert beat.input_key(q, story) == beat.input_key(q, story, plain)
-
-    record = {"question_id": str(q["_id"]), "text_hash": text_hash(q), "semantic": d.model_dump()}
-    stored = {**story, "origin": "ica", "beat": "A line.", "beat_input_key": beat.input_key(q, story)}
-    assert is_current("beat", q, Records(story=stored))
-    assert not is_current("beat", q, Records(story=stored, decomposition=record))
+    assert frame_key(q) == frame_key(q, plain)
 
 
 def test_the_seed_loader_refuses_a_beat_that_names_what_only_an_answer_proposes():
@@ -232,10 +176,9 @@ def test_the_seed_loader_refuses_a_beat_that_names_what_only_an_answer_proposes(
     updates, problems = loader.seed_updates([item], [q], {str(q["_id"]): record})
     assert updates == [] and "names 'plan mode'" in problems[0]
 
-    # Without the entity the beat loads, and drops a beat the model wrote earlier.
+    # Without the entity the beat loads.
     updates, problems = loader.seed_updates([{**item, "beat": "Runs keep editing files."}], [q])
-    assert problems == []
-    assert updates[0][1]["beat_ica"] is None and updates[0][1]["beat_input_key"] is None
+    assert problems == [] and updates[0][1]["beat"] == "Runs keep editing files."
 
 
 def test_a_name_counts_from_the_start_of_a_word():

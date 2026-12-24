@@ -14,7 +14,7 @@ from claude_exam.api.dependencies import (
 )
 from claude_exam.api.game.card_repository import story_order
 from claude_exam.api.main import app
-from claude_exam.api.pipeline.story import ICA_ORDER
+from claude_exam.api.pipeline.story_record import ICA_ORDER
 from claude_exam.knowledge.tiers import objective_tiers, tier_of
 from fakes import FakeCollection, FakeRounds
 from test_contract import MULTI

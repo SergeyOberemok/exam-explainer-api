@@ -28,11 +28,7 @@ from claude_exam.api.game.domain import answers_of
 from claude_exam.api.pipeline.decompose import read_decomposition
 from claude_exam.api.pipeline.leaks import answer_only, leak
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.pipeline.story import (
-    SEED_LINE_WORDS,
-    parse_story,
-    record_fields,
-)
+from claude_exam.api.pipeline.story_record import parse_seed, record_fields
 from claude_exam.api.scenario_catalog import scenario_of, text_hash
 
 SEED = Path(__file__).resolve().parents[1] / "data" / "story_seed.json"
@@ -42,7 +38,7 @@ def seed_updates(
     items: list[dict], docs: list[dict], decompositions: dict[str, dict] | None = None
 ) -> tuple[list[tuple[str, dict]], list[str]]:
     """`(question_id, record fields)` for every seed item, and what is wrong with the
-    seed (empty when it can be loaded). A beat is also tested as the beat step tests its
+    seed (empty when it can be loaded). A beat is also tested as the frame step tests its
     own (`leaks.leak`, with the question's decomposition from `decompositions`, by
     question id, when it has a current one)."""
     decompositions = decompositions or {}
@@ -69,7 +65,7 @@ def seed_updates(
             )
             continue
         try:
-            fields = parse_story(item, answers_of(doc), max_words=SEED_LINE_WORDS, with_beat=True)
+            fields = parse_seed(item, answers_of(doc))
         except ApiError as exc:
             problems.append(f"{name}: {exc.detail}")
             continue
@@ -78,8 +74,6 @@ def seed_updates(
         if reason:
             problems.append(f"{name}: the beat {reason}")
             continue
-        # A beat the model wrote earlier leaves its metadata behind otherwise.
-        fields = {**fields, "beat_ica": None, "beat_input_key": None}
         node = (scenario.key, fields["stage"])
         position[node] = position.get(node, 0) + 1
         updates.append((str(doc["_id"]), record_fields(doc, fields, "seed", position[node])))
@@ -88,7 +82,7 @@ def seed_updates(
 
 async def load(stores: Stores, items: list[dict], dry_run: bool, force: bool = False) -> int:
     """Check the seed against the stored questions and, unless `dry_run`, write it
-    (`StoryRepository.upsert`, as the story step writes its records) for the questions
+    (`StoryRepository.upsert`, as the frame step writes its records) for the questions
     that have no story record yet, or for all of them with `force`."""
     docs = [doc async for doc in stores.examination.find({})]
     decompositions = {d["question_id"]: d async for d in stores.decomposition.find()}

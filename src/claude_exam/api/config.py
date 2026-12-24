@@ -14,11 +14,8 @@ class PipelineSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=REPO_ROOT / ".env", extra="ignore")
 
     # Optional pipeline steps switched off (comma list; `pipeline.hold.OPTIONAL_STAGES`
-    # only): no job runs them, the reports show them "off" and compose leaves out what
-    # they stored. Their stored results stay. "" turns every step on. Default: the
-    # steps whose results were barely read (2026-12-20; the frame step replaces the story
-    # and the beat).
-    pipeline_disabled_steps: str = "highlights,story,beat,resolve,playout"
+    # only): no job runs them and the reports show them "off". What they stored stays.
+    pipeline_disabled_steps: str = ""
 
 
 class Settings(PipelineSettings):

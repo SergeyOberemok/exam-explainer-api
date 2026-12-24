@@ -12,6 +12,7 @@ import logging
 import os
 import re
 import secrets
+from functools import partial
 from types import SimpleNamespace
 
 import pytest
@@ -37,7 +38,7 @@ from claude_exam.api.llm.errors import LlmRateLimited
 from claude_exam.api.main import app
 from claude_exam.api.pipeline import batch
 from claude_exam.api.pipeline.question_view import KeyFreeQuestion, stated_values
-from claude_exam.api.pipeline.story import ICA_ORDER as STORY_ORDER
+from claude_exam.api.pipeline.story_record import ICA_ORDER as STORY_ORDER
 from claude_exam.api.scenario_catalog import text_hash
 from claude_exam.api.schemas.decomposition import DecompositionRecord, PromptEntities
 from fakes import MISSING, OverIca, get_path, matches, set_path
@@ -192,25 +193,13 @@ def objectives_reply():
     }
 
 
-def story_reply():
-    return {
-        "stage": "build",
-        "win": "Reviews happen before edits.",
-        "fail": "Edits land unreviewed.",
-    }
-
-
 _LETTER_LINE = re.compile(r"^  ([A-Z])\. (.*)$", re.MULTILINE)
 
 
 def answer_letters(prompt):
-    """The answer letters of the first answer list in a user message, and which of them
-    is marked [CORRECT] (the resolution step's input)."""
-    block = prompt.split("ANSWER", 1)[-1]
-    lines = _LETTER_LINE.findall(block)
-    letters = list(dict.fromkeys(letter for letter, _ in lines))
-    correct = [ord(letter) - 65 for letter, text in lines if "[CORRECT]" in text]
-    return letters, correct
+    """The answer letters of the first answer list in a user message."""
+    lines = _LETTER_LINE.findall(prompt.split("ANSWER", 1)[-1])
+    return list(dict.fromkeys(letter for letter, _ in lines))
 
 
 def _fact(text):
@@ -356,54 +345,6 @@ def flow_reply():
     }
 
 
-def resolution_reply(n_answers=2, correct=(1,)):
-    return {
-        "answer_requirements": ["No edit before review"],
-        "flow": {
-            "visualization": VIEW,
-            "trigger": "Work starts",
-            "nodes": [
-                _node("n1", "start", "Work starts"),
-                _node("n2", "process", "Edits happen"),
-                _node("n4", "process", "Plan before editing", added=True),
-                _node("n5", "end", "Reviewed changes", added=True),
-            ],
-            "edges": [_edge("n1", "n2"), _edge("n2", "n4", added=True), _edge("n4", "n5", added=True)],
-        },
-        "options": [
-            {
-                "index": i,
-                "verdict": "correct" if i in correct else "incorrect",
-                "supported_requirements": ["No edit before review"] if i in correct else [],
-                "gaps": [] if i in correct else ["Edits before review"],
-                "reason": "Because.",
-                "consequence": "The review goes well." if i in correct else "The edits land unreviewed.",
-                "impact": "success" if i in correct else "failure",
-            }
-            for i in range(n_answers)
-        ],
-        "rule": "Plan first when edits need review.",
-    }
-
-
-def playout_reply(n_answers=2):
-    """A play-out that passes `playout_errors` for any question."""
-    return {
-        "options": [
-            {
-                "index": i,
-                "beats": [
-                    {"kind": "action", "text": "The team tries it."},
-                    {"kind": "signal", "text": "The review log shows the result."},
-                ],
-                "finding": "Reviews need to come before edits.",
-                "next_move": "Look at when the review happens.",
-            }
-            for i in range(n_answers)
-        ]
-    }
-
-
 def option_flows_reply(n_answers=2):
     """Answer steps that pass `option_flows_errors` for any question."""
     return {
@@ -423,80 +364,6 @@ def option_flows_reply(n_answers=2):
     }
 
 
-def highlights_reply(prompt):
-    """Phrases that pass the highlights gate for the question in `prompt`: a word the
-    question shares with its correct answer, explanation or resolution, and one more."""
-    import re as _re
-
-    blocks = {}
-    for chunk in prompt.split("\n\n"):
-        title, _, body = chunk.partition(":\n")
-        blocks[title.split(" (")[0].strip()] = body
-    briefing = "\n".join(line.partition(": ")[2] for line in blocks.get("BRIEFING", "").splitlines())
-    question = "\n".join([blocks.get("SCENARIO", ""), blocks.get("QUESTION", ""), briefing])
-    correct = " ".join(line for line in blocks.get("ANSWERS", "").splitlines() if "[CORRECT]" in line)
-    resolving = " ".join(
-        [
-            correct.replace("[CORRECT]", ""),
-            blocks.get("OFFICIAL EXPLANATION", ""),
-            blocks.get("RESOLUTION", ""),
-        ]
-    )
-
-    small = {
-        "which",
-        "what",
-        "this",
-        "that",
-        "with",
-        "from",
-        "rule",
-        "requirement",
-        "consequence",
-        "correct",
-        "incorrect",
-        "feedback",
-        "the",
-        "a",
-        "an",
-        "of",
-        "to",
-        "in",
-        "on",
-        "and",
-        "is",
-        "its",
-    }
-
-    def runs(text):
-        # Per line, so a run never straddles two texts the prompt lists apart.
-        out = []
-        for line in text.splitlines():
-            for piece in _re.split(r"[.;:!?\"()]", line):
-                words = _re.findall(r"[A-Za-z][A-Za-z_]+", piece)
-                out += [
-                    f"{a} {b}"
-                    for a, b in zip(words, words[1:])
-                    if a.lower() not in small and b.lower() not in small
-                ]
-        return out
-
-    def has(text, phrase):
-        return _re.search(r"(?<!\w)" + r"\s+".join(map(_re.escape, phrase.split())) + r"(?!\w)", text, _re.I)
-
-    shared = [r for r in runs(question) if has(resolving, r)]
-    first = shared[0] if shared else (runs(question) or ["the question"])[0]
-    second = next(
-        (
-            r
-            for r in runs(question) + runs(resolving)
-            if r.lower() != first.lower() and not has(first, r) and not has(r, first)
-        ),
-        first,
-    )
-    return {"phrases": [first, second]}
-
-
 def background_check_reply(prompt):
     """Keeps every fact the check is asked about (the numbered lines after FACTS TO CHECK)."""
     listed = prompt.split("FACTS TO CHECK:", 1)[-1]
@@ -512,8 +379,6 @@ class ScriptedIca(OverIca):
     DEFAULTS = {
         "icons": icons_reply,
         "objectives": objectives_reply,
-        "story": lambda: story_reply(),
-        "beat": lambda: {"beat": "The team cannot agree on a working mode."},
         # No facts: always passes the gate, and leaves the briefing as it was.
         "background": lambda: {"facts": []},
         # No analogy: passes the gate, the payoff then makes no call.
@@ -521,42 +386,32 @@ class ScriptedIca(OverIca):
         "analogy_payoff": lambda: {"text": ""},
     }
     # Kinds whose default reply is built from the prompt.
-    FROM_PROMPT = {"highlights": highlights_reply, "background_check": background_check_reply}
+    FROM_PROMPT = {"background_check": background_check_reply}
 
     def __init__(
         self,
         icons=(),
         objectives=(),
-        story=(),
-        beat=(),
         frame=(),
         decompose=(),
         flow=(),
-        resolve=(),
-        playout=(),
         option_flows=(),
         background=(),
         analogy=(),
         analogy_payoff=(),
-        highlights=(),
         background_check=(),
     ):
         self.queues = {
             "icons": list(icons),
             "objectives": list(objectives),
-            "story": list(story),
-            "beat": list(beat),
             "frame": list(frame),
             "decompose": list(decompose),
             "flow": list(flow),
-            "resolve": list(resolve),
-            "playout": list(playout),
             "option_flows": list(option_flows),
             "background": list(background),
             "background_check": list(background_check),
             "analogy": list(analogy),
             "analogy_payoff": list(analogy_payoff),
-            "highlights": list(highlights),
         }
         self.calls = []
         self.prompts = []
@@ -564,7 +419,7 @@ class ScriptedIca(OverIca):
         self.formats = []
 
     def default(self, kind, prompt, system):
-        letters, correct = answer_letters(prompt)
+        letters = answer_letters(prompt)
         if kind == "frame":
             # The chapter only when the prompt asks for one (no scenario paragraph: the
             # paragraph chapters, "support" among them; a developer question in no hub:
@@ -579,10 +434,6 @@ class ScriptedIca(OverIca):
             return decomposition_reply(len(letters), states=prompt_values(prompt))
         if kind == "flow":
             return flow_reply()
-        if kind == "resolve":
-            return resolution_reply(len(letters), correct)
-        if kind == "playout":
-            return playout_reply(len(letters))
         if kind == "option_flows":
             return option_flows_reply(len(letters))
         if kind in self.FROM_PROMPT:
@@ -603,10 +454,6 @@ class ScriptedIca(OverIca):
             if "question decomposition engine" in system
             else "flow"
             if "You draw the flow" in system
-            else "resolve"
-            if "You explain the resolution" in system
-            else "playout"
-            if "You play out the strategies" in system
             else "option_flows"
             if "You draw the steps of each answer" in system
             else "background"
@@ -617,18 +464,12 @@ class ScriptedIca(OverIca):
             if "You write one everyday analogy" in system
             else "analogy_payoff"
             if "You write its payoff" in system
-            else "highlights"
-            if "You mark the keywords" in system
             else "icons"
             if "icon catalog" in system
             else "objectives"
             if "learning objective" in system
-            else "story"
-            if "story of a quiz game" in system
             else "frame"
             if "You frame one multiple-choice" in system
-            else "beat"
-            if "the line shown just BEFORE" in system
             else None
         )
         assert kind is not None, f"unexpected ICA call: {system[:80]!r}"
@@ -672,7 +513,7 @@ async def decomposed(mongo, doc):
 # --- job modes ---------------------------------------------------------------------
 
 
-async def test_decompose_mode_stores_parts_entities_flow_and_resolution():
+async def test_decompose_mode_stores_parts_entities_and_flow():
     q = question()
     mongo, ica = FakeMongo([q]), ScriptedIca(decompose=[reply(decomposition_with_plan_mode())])
     job = await run_job(mongo, ica, [q["_id"]], "decompose")
@@ -684,9 +525,6 @@ async def test_decompose_mode_stores_parts_entities_flow_and_resolution():
         "frame",
         "flow",
         "option_flows",
-        "resolve",
-        "playout",
-        "highlights",
     ]
     assert (job.mode, job.status, job.succeeded, job.failed) == ("decompose", "completed", 1, 0)
     record = await decomposed(mongo, q)
@@ -698,17 +536,17 @@ async def test_decompose_mode_stores_parts_entities_flow_and_resolution():
         "icon": None,
     }
     assert record["icons"] is None
-    assert record["flow"] and record["resolution"]
+    assert record["flow"] and record["option_flows"]
 
 
 async def test_a_failed_step_is_reported_with_its_stage_and_what_needs_it_is_not_tried():
     q = in_chapter(section=TAGGABLE)
     mongo = FakeMongo([q])
-    ica = ScriptedIca(story=[ApiError("bad key")])
-    job = await run_job(mongo, ica, [q["_id"]], "story")
-    assert ica.calls == ["story"]  # no beat without a story
+    ica = ScriptedIca(decompose=[ApiError("bad key")])
+    job = await run_job(mongo, ica, [q["_id"]], "decompose")
+    assert ica.calls == ["decompose"]  # nothing is built without a decomposition
     assert (job.status, job.failed) == ("failed", 1)
-    assert job.errors[0].stage == "story"
+    assert job.errors[0].stage == "decompose"
 
 
 async def test_a_step_retries_transient_errors():
@@ -875,67 +713,38 @@ async def story_record(mongo, doc):
     return await mongo.get_default_database()["question_story"].find_one({"question_id": str(doc["_id"])})
 
 
-async def test_story_job_writes_a_record_and_skips_what_is_done(monkeypatch):
+async def test_frame_job_writes_a_record_and_skips_what_is_done(monkeypatch):
+    from claude_exam.api.pipeline import frame
+
     q, plain = in_chapter(), outsider()
     mongo, ica = FakeMongo([q, plain]), ScriptedIca()
-    job = await run_job(mongo, ica, [q["_id"], plain["_id"]], "story")
-    # The story, then its key-free beat; none for the question of an unknown scenario.
-    assert ica.calls == ["story", "beat"]
-    assert (job.mode, job.succeeded, job.failed) == ("story", 1, 1)
-    assert (job.errors[0].stage, job.errors[0].status_code) == ("story", 422)
+    # The game document needs more than a frame, so only the step itself is run.
+    run = partial(fakes.run_job, mongo.get_default_database(), ica, mode="full", stages=("frame",))
+    await run_job(mongo, ica, [q["_id"]], "decompose")
+    ica.calls.clear()
+    await mongo.get_default_database()["question_story"].delete_one({"question_id": str(q["_id"])})
+    job = await run([q["_id"], plain["_id"]])
+    # None for the question of an unknown scenario.
+    assert ica.calls == ["frame"] and (job.succeeded, job.failed) == (1, 1)
+    assert (job.errors[0].stage, job.errors[0].status_code) == ("frame", 422)
     record = await story_record(mongo, q)
-    assert (record["scenario"], record["stage"], record["origin"]) == ("pipeline", "build", "ica")
+    assert (record["scenario"], record["stage"], record["origin"]) == ("pipeline", "build", "frame")
     assert (record["order"], record["text_hash"]) == (STORY_ORDER, text_hash(q))
-    assert record["beat"] and record["ica"]["total_tokens"] == 7
-    assert record["beat_ica"]["total_tokens"] == 7 and record["beat_input_key"]
+    assert record["beat"] and record["frame_ica"]["total_tokens"] == 7 and record["frame_input_key"]
     assert await story_record(mongo, plain) is None
 
-    job = await run_job(mongo, ica, [q["_id"]], "story", only_missing=True)
-    assert (job.skipped, job.succeeded) == (1, 0) and ica.calls == ["story", "beat"]
+    job = await run([q["_id"]], only_missing=True)
+    assert job.skipped == 1 and ica.calls == ["frame"]
 
     # A changed prompt: redone, unless the record is a hand-written seed one.
-    from claude_exam.api.pipeline import story
-
+    monkeypatch.setattr(frame, "_SYSTEM_MESSAGE", frame._SYSTEM_MESSAGE + "\nNew rule.")
+    job = await run([q["_id"]], only_missing=True)
+    assert (job.skipped, job.succeeded) == (0, 1) and ica.calls == ["frame"] * 2
+    monkeypatch.setattr(frame, "_SYSTEM_MESSAGE", frame._SYSTEM_MESSAGE + "\nAnother rule.")
     db = mongo.get_default_database()
-    monkeypatch.setattr(story, "_SYSTEM_MESSAGE", story._SYSTEM_MESSAGE + "\nNew rule.")
-    job = await run_job(mongo, ica, [q["_id"]], "story", only_missing=True)
-    # The new story clears the beat, written for the old one: it is written again.
-    assert (job.skipped, job.succeeded) == (0, 1) and ica.calls == ["story", "beat"] * 2
-    monkeypatch.setattr(story, "_SYSTEM_MESSAGE", story._SYSTEM_MESSAGE + "\nAnother rule.")
     await db["question_story"].update_one({"question_id": str(q["_id"])}, {"$set": {"origin": "seed"}})
-    job = await run_job(mongo, ica, [q["_id"]], "story", only_missing=True)
-    assert job.skipped == 1 and ica.calls == ["story", "beat"] * 2
-
-
-async def test_story_job_retries_a_rejected_reply():
-    q = in_chapter()
-    bad = reply({**story_reply(), "stage": "finale"})
-    mongo, ica = FakeMongo([q]), ScriptedIca(story=[bad])
-    job = await run_job(mongo, ica, [q["_id"]], "story")
-    assert ica.calls == ["story", "story", "beat"] and job.succeeded == 1
-
-
-def test_story_backfill_and_single_question_route():
-    a, b = in_chapter(), outsider()
-    mongo, ica = FakeMongo([a, b]), ScriptedIca()
-    client = client_for(mongo, ica)
-
-    first = client.post("/examination/story/backfill")
-    assert first.status_code == 202 and first.json()["total"] == 2
-    job = client.get(f"/examination/jobs/{first.json()['job_id']}").json()
-    assert (job["mode"], job["succeeded"], job["failed"]) == ("story", 1, 1)
-    assert client.post("/examination/story/backfill").json()["total"] == 1  # only `b` is left
-    assert (
-        client.post("/examination/story/backfill", params={"only_missing": "false", "limit": 1}).json()[
-            "total"
-        ]
-        == 1
-    )
-
-    single = client.post(f"/examination/{a['_id']}/story")
-    assert single.status_code == 200 and single.json()["stage"] == "build"
-    assert client.post(f"/examination/{b['_id']}/story").status_code == 422
-    assert client.post(f"/examination/{ObjectId()}/story").status_code == 404
+    job = await run([q["_id"]], only_missing=True)
+    assert job.skipped == 1 and ica.calls == ["frame"] * 2
 
 
 # --- routes ------------------------------------------------------------------------
@@ -985,17 +794,12 @@ def test_an_import_takes_its_kind_from_the_uploader_or_the_file_name():
             {},
             [
                 "objectives",
-                "story",
                 "decompose",
                 "background",
                 "analogy",
                 "frame",
-                "beat",
                 "flow",
                 "option_flows",
-                "resolve",
-                "playout",
-                "highlights",
             ],
         ),
         ({"simplify": "false"}, []),
@@ -1037,7 +841,7 @@ def test_backfills_skip_held_questions_unless_asked():
     held = in_chapter(section=TAGGABLE, pipeline_mode="manual")
     mongo, ica = FakeMongo([held]), ScriptedIca()
     client = client_for(mongo, ica)
-    for route in ("pipeline", "objectives", "story"):
+    for route in ("pipeline", "objectives", "frame"):
         assert client.post(f"/examination/{route}/backfill").json()["total"] == 0, route
     assert ica.calls == []
     resp = client.post("/examination/pipeline/backfill", params={"include_manual": "true"})
@@ -1053,18 +857,6 @@ def test_a_held_question_stays_held_while_a_required_step_is_missing():
     client = client_for(mongo, ica)
     client.post("/examination/pipeline/backfill", params={"include_manual": "true"})
     assert mongo.get_default_database()["examination"].docs[0]["pipeline_mode"] == "manual"
-
-
-def test_a_held_question_waits_for_its_resolution():
-    # Without a resolution there is no game document, so releasing it would serve nothing.
-    held = in_chapter(section=TAGGABLE, pipeline_mode="manual")
-    ica = ScriptedIca(resolve=[ApiError("x")])
-    mongo = FakeMongo([held])
-    client = client_for(mongo, ica)
-    client.post("/examination/pipeline/backfill", params={"include_manual": "true"})
-    db = mongo.get_default_database()
-    assert db["examination"].docs[0]["pipeline_mode"] == "manual"
-    assert db["game_question"].docs == []
 
 
 def test_a_held_question_is_released_once_composed():
@@ -1116,7 +908,7 @@ async def test_pipeline_against_mongodb():
         before = await db["question_decomposition"].find_one({"question_id": str(q["_id"])})
         assert (await job("flow", True))["succeeded"] == 1
         after = await db["question_decomposition"].find_one({"question_id": str(q["_id"])})
-        assert after["flow"] and after["resolution"]
+        assert after["flow"]
         assert (after["semantic"], after["parts"], after["created_at"]) == (
             before["semantic"],
             before["parts"],
@@ -1127,26 +919,6 @@ async def test_pipeline_against_mongodb():
     finally:
         await mongo.drop_database(name)
         await mongo.close()
-
-
-async def test_beat_and_story_send_their_reply_schema_and_keep_their_input_keys():
-    from claude_exam.api.pipeline import beat, story
-
-    q = question(section=TAGGABLE)
-    mongo, ica = FakeMongo([q]), ScriptedIca()
-    await run_job(mongo, ica, [q["_id"]], "story")
-    assert ica.formats.count("json_schema") >= 2  # the story and the beat
-    # The schema is flat (no $defs) and not part of the input key: the key is the hash of
-    # the messages alone, so a record written before the schema existed stays current.
-    from claude_exam.api.llm.providers.ica.service import strict_schema
-    from claude_exam.api.pipeline.step_key import step_key
-
-    assert "$defs" not in strict_schema(story.StoryReply)
-    assert story.input_key(q) == step_key(story.CODE_VERSION, *story.messages(q))
-    names = {m.__name__ for m in (story.StoryReply, story.StoryPickReply, beat.BeatReply)}
-    assert names == {"StoryReply", "StoryPickReply", "BeatReply"}
-    assert set(story.StoryReply.model_json_schema()["properties"]) == {"stage", "win", "fail"}
-    assert "scenario" in story.StoryPickReply.model_json_schema()["properties"]
 
 
 # --- logging ----------------------------------------------------------------------

@@ -3,7 +3,7 @@
 Everything a player can see before answering (the decomposition, its parts and
 entities, the icons, the flow, the beat) is written from a `KeyFreeQuestion`. It has no field for the correct
 answer, the feedback or the explanation, so a prompt builder that takes it cannot leak
-them: only objectives, the story and the resolution read the examination record itself.
+them: only the objectives and the steps that see the key read the examination record itself.
 """
 
 import re

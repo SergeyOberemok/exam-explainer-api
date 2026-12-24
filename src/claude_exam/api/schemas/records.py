@@ -43,7 +43,7 @@ class QuestionObjectives(BaseModel):
 
 class QuestionStory(BaseModel):
     """Record stored in `question_story`, keyed by the examination `_id` (as a string).
-    Written by `story.story_and_store` or loaded from `data/story_seed.json`."""
+    Written by `frame.frame_and_store` or loaded from `data/story_seed.json`."""
 
     question_id: str
     # `scenario_catalog.text_hash` of the question the record was written for.
@@ -58,21 +58,15 @@ class QuestionStory(BaseModel):
     # Position inside the stage, lowest first.
     order: int
     # Shown before the question: hand-written in a seed record, else written by the
-    # key-free beat step (`beat.py`); "" until then (writing the story clears it).
+    # key-free frame step (`frame.py`); "" until then.
     beat: str = ""
-    # Shown after a correct / wrong answer; written by the story step, switched off and
-    # pruned since 2026-12-20 ("" then).
+    # Shown after a correct / wrong answer; only a hand-written seed
+    # record has them ("" otherwise).
     win: str = ""
     fail: str = ""
     # "frame": created by the frame step (`frame.py`) for a question without a record.
+    # "ica": placed by the story step the frame replaced; it keeps its place.
     origin: Literal["seed", "ica", "frame"]
-    # `step_key.py`: what a model-written record was written from (None for a seed).
-    input_key: str | None = None
-    # None for a seed record.
-    ica: CallMeta | None = None
-    # The beat step's call and input key (None for a seed beat and before it ran).
-    beat_ica: CallMeta | None = None
-    beat_input_key: str | None = None
     # The frame step's call and input key (`frame.py`: the beat and, for a new record,
     # the stage), None before it ran.
     frame_ica: CallMeta | None = None

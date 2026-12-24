@@ -19,7 +19,9 @@ from claude_exam.api.pipeline.jobs import JobRepository
 from claude_exam.api.pipeline.stores import Stores
 
 
-async def run_job(db, llm, ids, mode="full", only_missing=False, concurrency=1, model="claude-sonnet-5-5"):
+async def run_job(
+    db, llm, ids, mode="full", only_missing=False, concurrency=1, model="claude-sonnet-5-5", stages=None
+):
     """Queue and run a pipeline job over `db`'s collections (fake or real), as the
     backfill does; returns the job as stored (`SimplificationJob`)."""
     jobs = JobRepository.from_db(db)
@@ -35,6 +37,7 @@ async def run_job(db, llm, ids, mode="full", only_missing=False, concurrency=1, 
         mode,
         only_missing,
         concurrency,
+        stages,
     )
     return await jobs.read(job_id)
 

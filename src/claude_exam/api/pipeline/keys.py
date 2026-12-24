@@ -40,7 +40,7 @@ def stored_key(stage: JobStage, records: Records) -> str | None:
 def expected_key(stage: JobStage, doc: dict, records: Records) -> str | None:
     """The input key `stage` would have if it ran today (None when it can't run: an
     input it needs is missing, or its builder refuses the question). A chained step
-    (the resolution, the play-out) has none while the step it continues is not current."""
+    (the analogy's payoff) has none while the step it continues is not current."""
     found = step(stage)
     if found.chained and not is_current(found.needs, doc, records):
         return None
@@ -48,13 +48,12 @@ def expected_key(stage: JobStage, doc: dict, records: Records) -> str | None:
 
 
 def is_current(stage: JobStage, doc: dict, records: Records) -> bool:
-    """Whether `stage`'s stored result was written from today's inputs. A seed story
-    record and its beat are current as they are (they were written by hand), and so is
-    the frame of a seed record with a beat."""
-    seed = (records.story or {}).get("origin") == "seed"
-    seed_beat = seed and bool((records.story or {}).get("beat"))
-    if (stage == "story" and seed) or (stage in ("beat", "frame") and seed_beat):
-        return True
+    """Whether `stage`'s stored result was written from today's inputs. A hand-written
+    story record (a seed) with its beat is framed as it is."""
+    if stage == "frame":
+        story = records.story or {}
+        if story.get("origin") == "seed" and story.get("beat"):
+            return True
     stored = stored_key(stage, records)
     return stored is not None and stored == expected_key(stage, doc, records)
 

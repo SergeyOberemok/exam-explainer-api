@@ -13,9 +13,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, NamedTuple
 
-from pydantic import ValidationError
-
-from claude_exam.api.game.domain import difficulty_of, story_of
+from claude_exam.api.game.domain import difficulty_of
 from claude_exam.api.kinds import has_domain_chapters
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import ModelId
@@ -24,7 +22,6 @@ from claude_exam.api.pipeline import (
     analogy_payoff,
     background,
     background_check,
-    beat,
     briefing,
     case,
     compose,
@@ -33,17 +30,13 @@ from claude_exam.api.pipeline import (
     explainer,
     flow,
     frame,
-    highlights,
     objectives,
     option_flows,
-    playout,
-    resolve,
-    story,
 )
 from claude_exam.api.pipeline.records import Records
 from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.scenario_catalog import domain_chapter
-from claude_exam.api.schemas.decomposition import DecisionFlow, QuestionDecomposition
+from claude_exam.api.schemas.decomposition import QuestionDecomposition
 from claude_exam.api.schemas.explainer import QuestionExplainer
 from claude_exam.api.schemas.jobs import JobStage
 
@@ -84,8 +77,8 @@ class Step:
     # could not run), this one is not tried (`batch._process`). None: it runs whatever
     # happened before it.
     needs: JobStage | None = None
-    # Its key is compared only while `needs` is current: a resolution continues the
-    # flow it was written for, a play-out the resolution.
+    # Its key is compared only while `needs` is current: the payoff finishes
+    # the analogy it was written for.
     chained: bool = False
 
 
@@ -105,28 +98,6 @@ def on_decomposition(
     return expected
 
 
-def _flow(records: Records) -> DecisionFlow | None:
-    stored = _decomposition(records).get("flow")
-    try:
-        return DecisionFlow.model_validate(stored) if stored else None
-    except ValidationError:
-        return None
-
-
-def _resolve_key(doc: dict, records: Records, found: QuestionDecomposition) -> str | None:
-    drawn = _flow(records)
-    if drawn is None:
-        return None
-    return resolve.resolve_input_key(doc, found, drawn, story_of(doc, records.story))
-
-
-def _playout_key(doc: dict, records: Records, found: QuestionDecomposition) -> str | None:
-    resolution = playout.read_resolution(records.decomposition)
-    if resolution is None:
-        return None
-    return playout.playout_input_key(doc, found, resolution, story_of(doc, records.story))
-
-
 def _background_check_key(doc: dict, records: Records, found: QuestionDecomposition) -> str | None:
     if not _decomposition(records).get("background_ica"):
         return None
@@ -134,60 +105,12 @@ def _background_check_key(doc: dict, records: Records, found: QuestionDecomposit
     return None if written is None else background_check.input_key(doc, written)
 
 
-async def _place(call: StepCall) -> dict:
-    """Where the question stands in the story today (chapter, stage, beat)."""
-    return story_of(call.doc, await call.stores.story.get(call.question_id))
-
-
 def _story_chapter(doc: dict, records: Records) -> str:
-    """The chapter placed by domain the story step gives a question of such a kind
+    """The chapter placed by domain the frame step gives a question of such a kind
     (developer questions), from its hubs and the capability map; "" for another kind."""
     if not has_domain_chapters(doc):
         return ""
     return domain_chapter(records.problems, records.capability_map)
-
-
-async def _run_story(call: StepCall):
-    records = await call.stores.records.load(call.question_id)
-    return await story.story_and_store(
-        call.llm,
-        call.stores.story,
-        call.doc,
-        call.model_id,
-        call.max_tokens,
-        difficulty=difficulty_of(records.objectives),
-        chapter=_story_chapter(call.doc, records),
-    )
-
-
-async def _run_beat(call: StepCall):
-    # The decomposition, for the beat's leak check (None without one).
-    found = decompose.read_decomposition(await call.stores.decomposition.get(call.question_id), call.doc)
-    return await beat.beat_and_store(
-        call.llm, call.stores.story, call.doc, call.model_id, call.max_tokens, found
-    )
-
-
-async def _run_resolve(call: StepCall):
-    return await resolve.resolve_and_store(
-        call.llm,
-        call.stores.decomposition,
-        call.doc,
-        call.model_id,
-        call.max_tokens,
-        place=await _place(call),
-    )
-
-
-async def _run_playout(call: StepCall):
-    return await playout.playout_and_store(
-        call.llm,
-        call.stores.decomposition,
-        call.doc,
-        call.model_id,
-        call.max_tokens,
-        place=await _place(call),
-    )
 
 
 def _frame_key(doc: dict, records: Records) -> str | None:
@@ -220,28 +143,6 @@ async def _run_frame(call: StepCall):
         call.max_tokens,
         **await frame_inputs(call.stores, call.doc),
         restage=call.restage,
-    )
-
-
-def _highlights_key(doc: dict, records: Records, found: QuestionDecomposition) -> str | None:
-    return highlights.input_key(
-        doc,
-        records.decomposition,
-        records.objectives,
-        highlights.contrast_of(records.problems, records.title),
-    )
-
-
-async def _run_highlights(call: StepCall):
-    records = await call.stores.records.load(call.question_id)
-    return await highlights.highlights_and_store(
-        call.llm,
-        call.stores.decomposition,
-        call.doc,
-        call.model_id,
-        call.max_tokens,
-        objectives=records.objectives,
-        contrast=highlights.contrast_of(records.problems, records.title),
     )
 
 
@@ -296,27 +197,8 @@ _STEPS = (
         ),
     ),
     Step(
-        "story",
-        "story",
-        "input_key",
-        result=lambda r: r.story,
-        expected=lambda doc, r: story.input_key(doc, _story_chapter(doc, r)),
-        run=_run_story,
-    ),
-    Step(
-        "beat",
-        "story",
-        "beat_input_key",
-        result=lambda r: (r.story or {}).get("beat"),
-        expected=lambda doc, r: beat.input_key(
-            doc, r.story, decompose.read_decomposition(r.decomposition, doc)
-        ),
-        run=_run_beat,
-        needs="story",
-    ),
-    Step(
-        # The beat and the place in the story (key-free), on the story record; it
-        # replaces the story and beat steps (switched off since 2026-12-20).
+        # The beat and the place in the story (key-free), on the story record; see
+        # `story_record.py`.
         "frame",
         "story",
         "frame_input_key",
@@ -423,36 +305,6 @@ _STEPS = (
         expected=on_decomposition(lambda doc, r, found: option_flows.input_key(doc, found)),
         run=_model_step(option_flows.option_flows_and_store),
         needs="decompose",
-    ),
-    Step(
-        "resolve",
-        "decomposition",
-        "resolution_input_key",
-        result=lambda r: _decomposition(r).get("resolution"),
-        expected=on_decomposition(_resolve_key),
-        run=_run_resolve,
-        needs="flow",
-        chained=True,
-    ),
-    Step(
-        "playout",
-        "decomposition",
-        "playout_input_key",
-        result=lambda r: _decomposition(r).get("playout"),
-        expected=on_decomposition(_playout_key),
-        run=_run_playout,
-        needs="resolve",
-        chained=True,
-    ),
-    Step(
-        "highlights",
-        "decomposition",
-        "highlights_input_key",
-        result=lambda r: _decomposition(r).get("highlights"),
-        expected=on_decomposition(_highlights_key),
-        run=_run_highlights,
-        needs="resolve",
-        chained=True,
     ),
     Step(
         # The question's inputs and outputs (with the key), what the question links are

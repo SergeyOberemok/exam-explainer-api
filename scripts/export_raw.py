@@ -235,8 +235,7 @@ def _game(game: dict | None, described: dict[str, str] | None = None) -> dict | 
         "rule": _text(key.get("rule")),
         # The line that finishes the briefing's analogy part (`analogy_payoff.py`).
         "analogy": _text(key.get("analogy")),
-        # The keywords to highlight after answering (`highlights.py`); the vault's notes
-        # carry them as `==...==` (`scripts/apply_highlights.py`).
+        # The keywords to highlight after answering (no step picks them any more).
         "highlights": _strings(key.get("highlights")),
         "answer_requirements": _strings(key.get("answer_requirements")),
         "resolution_mermaid": _mermaid(key.get("resolution_flow")),

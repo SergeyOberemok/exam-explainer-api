@@ -574,8 +574,8 @@ class GameOutcome(BaseModel):
     gaps: list[str] = []
     # The `answer_requirements` this answer meets, by their text.
     supported_requirements: list[str] = []
-    # The strategy played out when the player tries this answer (`playout.py`): its
-    # steps, what the attempt taught and what to look for next. Empty before that step.
+    # The strategy played out when the player tries this answer: its
+    # steps, what the attempt taught and what to look for next. Empty: the step that wrote them was removed.
     beats: list[PlayoutBeat] = []
     finding: str = ""
     next_move: str = ""

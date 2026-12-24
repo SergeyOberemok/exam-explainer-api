@@ -1,6 +1,6 @@
 """The steps of each answer, drawn as a small flow (one model call, key-free).
 
-Next to the pre-answer flow (the situation, `flow.py`) and the resolution (the fix,
+Next to the pre-answer flow (the situation, `flow.py`) and the review (the fix,
 after answering), the game shows on each answer card what that answer would have the
 team do: its steps as nodes and edges, from the first action to what the steps
 produce. The player reads them BEFORE answering, so they must describe, never judge:
@@ -60,7 +60,6 @@ from claude_exam.api.pipeline.leaks import (
     names_entity,
     names_in,
 )
-from claude_exam.api.pipeline.playout import decode_options
 from claude_exam.api.pipeline.question_view import KeyFreeQuestion, key_free
 from claude_exam.api.pipeline.records import DecompositionRepository
 from claude_exam.api.pipeline.step_key import step_key
@@ -191,6 +190,20 @@ WRITE one item per answer, same order (A is index 0).
 
 {{OUTPUT}}\
 """
+
+
+def decode_options(parsed: dict) -> dict:
+    """A reply whose "options" came as a JSON-encoded string, with the list decoded: a
+    model asked to repair its reply tends to send it that way (seen with ICA), and the
+    content is fine. Anything else is returned as it is (the gate names the fault)."""
+    options = parsed.get("options")
+    if not isinstance(options, str):
+        return parsed
+    try:
+        decoded = json.loads(options)
+    except ValueError:
+        return parsed
+    return {**parsed, "options": decoded} if isinstance(decoded, list) else parsed
 
 
 def messages(q: KeyFreeQuestion, decomposition: QuestionDecomposition) -> tuple[str, str]:
@@ -409,7 +422,7 @@ def option_flows_warnings(flows: OptionFlows, correct: list[int]) -> list[str]:
 
 def _repaired(parsed: dict) -> dict:
     """A reply repaired in code, so the model is not asked again for what means nothing
-    here: "options" sent as a JSON string decoded (`playout.decode_options`), unknown
+    here: "options" sent as a JSON string decoded (`decode_options`), unknown
     icons blanked (`flow.blank_unknown_icons`), and `is_question` / `added` set to
     false (they belong to the pre-answer and resolved flows; models tend to mark a
     decision as the question)."""

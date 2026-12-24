@@ -1,11 +1,8 @@
 """The frame of a question (a model call, key-free): the line shown BEFORE it (the beat)
 and its place in the story (the stage, and the chapter when its text names none).
 
-It replaces the story step (`story.py`, which saw the key to write the win / fail lines
-after the answer) and the beat step (`beat.py`, which read the company and the chapter's
-intro), both switched off since 2026-12-20 (`PIPELINE_DISABLED_STEPS`): the lines after
-the answer were barely read, and the chapter text in the prompts reran steps on every
-chapter move or reskin. The model sees only the `KeyFreeQuestion` (stem and the answers
+Its prompt carries no chapter text, so moving or reskinning a chapter reruns nothing. The
+model sees only the `KeyFreeQuestion` (stem and the answers
 the player will see), the stage list and, when its chapter is not known otherwise
 (`chapter_pick`), the chapters it may be set in: for a question without a scenario
 paragraph the chapters that claim one (keys and markers), for a developer question in no
@@ -13,16 +10,16 @@ problem hub the chapters placed by domain (keys and their capability-map domain 
 No skin text either way. Never the correct answer,
 the feedback or the explanation.
 
-A reply must pass `frame_errors`: the beat gate (`beat.beat_errors`: one line, no widened
+A reply must pass `frame_errors`: the beat gate (`beat_errors`: one line, no widened
 fact, no answer given away, `leaks.leak_errors` with the decomposition) plus a known
 stage and, when asked, a known chapter.
 
 Stored on the question's `question_story` record, which the knowledge graph, the round
 filters and the story order read: a usable record (written for the question's text as
 it is) keeps its stage, order and origin, and gets the beat; the chapter is set again
-from the text or the question's hub and domain (`story.record_fields`), so a hub moved
+from the text or the question's hub and domain (`story_record.record_fields`), so a hub moved
 to another domain moves the question too. Without a usable record one is created
-(`origin: "frame"`, order `story.ICA_ORDER` plus the question's difficulty).
+(`origin: "frame"`, order `story_record.ICA_ORDER` plus the question's difficulty).
 """
 
 import logging
@@ -36,14 +33,16 @@ from claude_exam.api.kinds import has_domain_chapters
 from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
-from claude_exam.api.pipeline.beat import beat_errors
 from claude_exam.api.pipeline.errors import NotProcessable
-from claude_exam.api.pipeline.leaks import answer_only, terms_key
+from claude_exam.api.pipeline.exam_terms import widened
+from claude_exam.api.pipeline.leaks import answer_only, leak_errors, terms_key
 from claude_exam.api.pipeline.question_view import KeyFreeQuestion, key_free
 from claude_exam.api.pipeline.records import StoryRepository
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
-from claude_exam.api.pipeline.story import (
+from claude_exam.api.pipeline.story_record import (
     ICA_ORDER,
+    MAX_LINE_CHARS,
+    MAX_LINE_WORDS,
     PROMPT_LINE_WORDS,
     domain_place,
     needs_chapter_pick,
@@ -238,6 +237,31 @@ def input_key(
         )
 
     return key_or_none(build)
+
+
+def beat_errors(
+    q: KeyFreeQuestion, parsed: dict, decomposition: QuestionDecomposition | None = None
+) -> list[str]:
+    """What makes a reply unusable (empty when it passes)."""
+    text = parsed.get("beat")
+    text = squash(text) if isinstance(text, str) else ""
+    if not text:
+        return ['"beat" must be one sentence']
+    errors = []
+    if len(text.split()) > MAX_LINE_WORDS or len(text) > MAX_LINE_CHARS:
+        errors.append(f"the beat is longer than {MAX_LINE_WORDS} words")
+    sweeping = widened(q.question, text)
+    if sweeping:
+        errors.append(
+            f"the beat says {', '.join(sweeping)}, which the question does not: keep "
+            "its own scope (most, some, these), never widen a fact"
+        )
+    errors += leak_errors(
+        [("the beat", text)],
+        answer_only(q, decomposition).narrow(),
+        "the line before the question must not say what any answer proposes",
+    )
+    return errors
 
 
 def frame_errors(

@@ -310,9 +310,8 @@ async def test_only_a_new_decomposition_clears_the_steps():
     def record():
         return mongo.get_default_database()["question_decomposition"].docs[0]
 
-    for step in ("flow", "resolve", "playout"):
-        assert client.post(f"/examination/{q['_id']}/{step}").status_code == 200
-        assert record()["option_flows"] is not None
+    assert client.post(f"/examination/{q['_id']}/flow").status_code == 200
+    assert record()["option_flows"] is not None
     assert client.post(f"/examination/{q['_id']}/decompose").status_code == 200
     assert record()["option_flows"] is None and record()["option_flows_input_key"] is None
 
@@ -343,3 +342,13 @@ async def test_the_backfill_asks_nothing_else_and_composes():
     assert ica.calls == ["option_flows"] and job.failed == 0
     card = GameCard.model_validate(db["game_question"].docs[0]["public"])
     assert card.tools[0].steps.nodes
+
+
+async def test_options_sent_as_a_string_are_decoded():
+    """A model asked to repair its reply tends to encode the list: the content is fine."""
+    sent = option_flows_reply()
+    encoded = reply({"options": json.dumps(sent["options"])})
+    _, mongo, job = await done(option_flows=[encoded])
+    assert job.failed == 0
+    record = mongo.get_default_database()["question_decomposition"].docs[0]
+    assert len(record["option_flows"]["options"]) == 2 and record["option_flows_ica"]["attempts"] == 1

@@ -7,19 +7,15 @@ paragraph by its `marker`, so the chapter of such a question is read from its te
 needs no model call. A question without a paragraph has no chapter of its own: the story
 step lets the model pick one of the chapters for it. Inside a chapter every question
 belongs to one stage of `STAGES`, the same list for all chapters; that part is decided
-per question (`story.py`, or the seed file `data/story_seed.json`).
+per question (`story_record.py`, or the seed file `data/story_seed.json`).
 
 Edit this file by hand and review the change. A paragraph no chapter claims leaves its
 questions without a chapter; the import's dry run and `scripts/propose_scenarios.py`
 list them.
 
-A chapter's intro and people are in the prompts written from it, so changing them
-outdates (by input key, `step_key.py`) only that chapter's questions; adding a chapter
-costs nothing for the others. Titles, districts and outros can change freely.
-
-The casts are empty for now (no named people until the characters are designed): the
-prompts then tell the model to name no person. Giving a chapter a cast puts its names
-back into the story, beat and resolution prompts and outdates that chapter's records.
+No prompt carries a chapter's texts or people, so they can change freely; adding a chapter
+costs nothing for the others. The casts are empty for now (no named people until the
+characters are designed).
 
 **Structure and skin.** A chapter's structure (`ChapterDef`: its key, the marker that
 claims a paragraph or the capability-map domains that place questions, its cast) is kept

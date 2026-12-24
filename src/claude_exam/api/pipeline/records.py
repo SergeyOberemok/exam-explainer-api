@@ -3,15 +3,15 @@ question, keyed by `question_id` (the examination `_id` as a string). Nothing el
 the pipeline or the routers talks to these collections.
 
 - `ObjectivesRepository` (`question_objectives`), `StoryRepository` (`question_story`),
-  `DecompositionRepository` (`question_decomposition`: also the icons, flow and
-  resolution built on the decomposition), `CaseRepository` (`question_case`), `ExplainerRepository` (`question_explainer`) and `GameQuestionRepository` (`game_question`,
+  `DecompositionRepository` (`question_decomposition`: also what the
+  steps after it build on the decomposition), `CaseRepository` (`question_case`), `ExplainerRepository` (`question_explainer`) and `GameQuestionRepository` (`game_question`,
   the composed documents; the game reads them through its own `CardRepository`).
 
 Two kinds of write (`RecordRepository`):
 - `upsert`: the step owns the whole record (objectives, story, decomposition) and
   replaces it, creating it the first time.
-- `set_if_unchanged`: the step adds fields to a record another step wrote (icons, flow and
-  resolution on the decomposition; the beat on the story). It is conditional on the
+- `set_if_unchanged`: the step adds fields to a record another step wrote (the flow
+  on the decomposition; the beat on the story). It is conditional on the
   record's `updated_at` as it was read, because what is written was built from that
   version: a record rewritten meanwhile answers `RecordChanged` (409), which the caller
   may retry.
@@ -42,13 +42,10 @@ class Records(NamedTuple):
     # it (`question_findings.entities`): what compose draws the icons from.
     entity_catalog: dict | None = None
     entity_links: list | None = None
-    # The problem hubs the question is in (`problems`, with their synthesis) and its
-    # vault title (`question_findings.title`): what the highlights step reads of the
-    # vault's passes (`highlights.contrast_of`).
+    # The problem hubs the question is in (`problems`) and the vault's capability map
+    # (`capability_map` document): what places a developer question in its chapter
+    # (`scenario_catalog.domain_chapter`).
     problems: list | None = None
-    title: str | None = None
-    # The vault's capability map (`capability_map` document): with `problems`, what places
-    # a developer question in its chapter (`scenario_catalog.domain_chapter`).
     capability_map: dict | None = None
     # The question as a step of a story, its inputs and outputs (`case.py`).
     case: dict | None = None
@@ -120,12 +117,12 @@ class ObjectivesRepository(RecordRepository):
 
 
 class StoryRepository(RecordRepository):
-    """`question_story`: chapter, stage, beat and story lines (`story.py`, `beat.py`)."""
+    """`question_story`: chapter, stage and beat (`frame.py`, `story_record.py`)."""
 
 
 class DecompositionRepository(RecordRepository):
     """`question_decomposition`: the decomposition and what is built on it: entities,
-    background, briefing, icons, flow, answer steps, resolution, play-out
+    background, briefing, icons, flow, answer steps
     (`decompose.py` and the step module of each)."""
 
     async def current(self, doc: dict) -> dict:

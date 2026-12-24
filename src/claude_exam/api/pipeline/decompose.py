@@ -25,7 +25,7 @@ needed.
 
 Stored in `question_decomposition` (`semantic`, `semantic_ica`, `text_hash`,
 `input_key`), one record per question. Writing it clears what was built on the previous
-one (entities, background, briefing, icons, flow, answer steps, resolution, play-out).
+one (entities, background, briefing, icons, flow, answer steps).
 """
 
 import logging
@@ -67,7 +67,7 @@ logger = logging.getLogger(__name__)
 # Bump when the gates or the parsing change what is stored from the same reply (the
 # prompts themselves are in the input keys, `step_key.py`). Bumping it asks the model
 # for every decomposition again. Every step built on the decomposition has its own
-# version in its own module (`entities.py`, `briefing.py`, `flow.py`, `resolve.py`, ...).
+# version in its own module (`entities.py`, `briefing.py`, `flow.py`, ...).
 CODE_VERSION = "3"
 MAX_ATTEMPTS = 3
 # A question is a short scenario; more means the model is listing nouns.
@@ -524,26 +524,13 @@ def has_flow(record: dict | None) -> bool:
     return bool(record) and record.get("flow") is not None
 
 
-def has_resolution(record: dict | None) -> bool:
-    """Whether the record holds a resolution (one of its flow: writing a flow clears it)."""
-    return bool(record) and record.get("resolution") is not None
-
-
 # What a record holds of each step built on the decomposition once what it was built
-# from is gone. Every one is written with each decomposition; the flow's clears go with
-# each flow too (`flow.py`), and the play-out's with each flow and resolution.
+# from is gone. Every one is written with each decomposition.
 # The icons the old icon step picked for the decomposition's ids (the step is gone; its
 # stored picks are only read, by `entity_catalog.py`, and go with the ids they name).
 NO_ICONS: dict = {"icons": None, "icons_ica": None, "icons_input_key": None}
 # The pre-answer flow (`flow.py`).
 NO_FLOW: dict = {"flow": None, "flow_ica": None, "flow_input_key": None}
-# The resolution (`resolve.py`), which continues the flow.
-NO_RESOLUTION: dict = {"resolution": None, "resolution_ica": None, "resolution_input_key": None}
-# The play-out (`playout.py`), which continues the resolution.
-NO_PLAYOUT: dict = {"playout": None, "playout_ica": None, "playout_input_key": None}
-# The keywords (`highlights.py`), which read the briefing, resolution and play-out:
-# cleared with every decomposition, flow, resolution and play-out written.
-NO_HIGHLIGHTS: dict = {"highlights": None, "highlights_ica": None, "highlights_input_key": None}
 # What a record holds of the briefing (`briefing.py`) once the decomposition it was
 # built from is gone: written with every decomposition.
 NO_BRIEFING: dict = {"parts": [], "briefing_input_key": None}
@@ -585,8 +572,8 @@ async def store_decomposition(
     meta: CallMeta,
 ) -> DecompositionRecord:
     """Upsert the decomposition of one question; the entities, background, analogy,
-    briefing, icons, flow,
-    answer steps, resolution and play-out of an earlier decomposition go with it (they
+    briefing, icons, flow and
+    answer steps of an earlier decomposition go with it (they
     reference its ids)."""
     stored = await store.upsert(
         str(doc["_id"]),
@@ -605,9 +592,6 @@ async def store_decomposition(
             **NO_ICONS,
             **NO_FLOW,
             **NO_OPTION_FLOWS,
-            **NO_RESOLUTION,
-            **NO_PLAYOUT,
-            **NO_HIGHLIGHTS,
         },
     )
     return DecompositionRecord(**stored)

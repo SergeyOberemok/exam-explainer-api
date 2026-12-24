@@ -32,7 +32,7 @@ def content_words(text: str) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9_'-]+", normalize(text)) if len(w) >= 4}
 
 
-# The keywords' matching rule (`pipeline/highlights.py`; the game and `scripts/qlib.py`
+# The keywords' matching rule (the game and `scripts/qlib.py`
 # apply the same): case-insensitive, a phrase's words match with any whitespace between
 # them, a match starts and ends at a word boundary, longer phrases first, a match
 # overlapping one already taken skipped.

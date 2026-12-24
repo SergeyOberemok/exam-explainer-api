@@ -33,7 +33,7 @@ class Stores(NamedTuple):
     # The vault's findings compose reads: each question's entity links and the catalog.
     findings: QuestionFindingsRepository
     entity_catalog: EntityCatalogRepository
-    # The vault's problem hubs, which the highlights step reads (None: none read).
+    # The vault's problem hubs, which place a developer question (None: none read).
     problems: ProblemRepository | None = None
     # The vault's capability map, which places developer questions in their chapters
     # (None: none read, so they get no chapter).

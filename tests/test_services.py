@@ -23,7 +23,7 @@ from claude_exam.api.pipeline.hold_service import HoldService
 from claude_exam.api.pipeline.jobs import JobRepository
 from claude_exam.api.pipeline.service import PipelineService
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.pipeline.story import ICA_ORDER
+from claude_exam.api.pipeline.story_record import ICA_ORDER
 from claude_exam.api.questions.errors import InvalidImport
 from claude_exam.api.questions.ingest_service import IngestService
 from claude_exam.api.questions.repository import QuestionRepository
@@ -67,13 +67,13 @@ def service(mongo, ica=None, tasks=None) -> PipelineService:
 
 
 async def test_a_single_step_reads_the_same_inputs_as_the_job():
-    # The story route used to write without the question's difficulty (order 1000 for
-    # every question); it now runs the job's step, which orders by it.
+    # The frame of a new question is ordered by the difficulty the job's step reads.
     q = in_chapter(section=TAGGABLE)
     mongo = FakeMongo([q])
     pipeline = service(mongo)
     tags = await pipeline.run_step("objectives", q, MODEL)
-    story = await pipeline.run_step("story", q, MODEL)
+    await pipeline.run_step("decompose", q, MODEL)
+    story = await pipeline.run_step("frame", q, MODEL)
     assert story.order == ICA_ORDER + difficulty_of(tags.model_dump())
     assert difficulty_of(tags.model_dump()) > 0
 

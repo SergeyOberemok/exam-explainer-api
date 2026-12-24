@@ -26,7 +26,6 @@ from claude_exam.api.game.domain import (
     usable_story,
 )
 from claude_exam.api.kinds import has_chapters
-from claude_exam.api.pipeline import hold
 from claude_exam.api.pipeline import keys as pipeline_keys
 from claude_exam.api.pipeline.records import Records
 from claude_exam.api.scenario_catalog import (
@@ -67,7 +66,6 @@ def main() -> int:
     unclaimed: Counter = Counter()
     no_story: list[str] = []
     outdated: list[str] = []
-    no_beat: list[str] = []
     picked = 0
 
     for question_id, doc in questions.items():
@@ -76,7 +74,7 @@ def main() -> int:
             unclaimed[" ".join(paragraph.split())[:70]] += 1
             continue
         # The chapter the text names, or the one the model picked for a question
-        # without a scenario paragraph (it has none until its story is written).
+        # without a scenario paragraph (it has none until it is framed).
         chapter = chapter_of(doc, records.get(question_id))
         record = usable_story(doc, records.get(question_id))
         if (not chapter and has_chapters(doc)) or record is None:
@@ -96,21 +94,14 @@ def main() -> int:
             capability_map=capability_map,
             decomposition=decompositions.get(question_id),
         )
-        if hold.is_disabled("story"):
-            # The frame step (`frame.py`) writes the beat and places new questions.
-            if not pipeline_keys.is_current("frame", doc, placing):
-                outdated.append(question_id)
-        elif not pipeline_keys.is_current("story", doc, placing):
+        # The frame step (`frame.py`) writes the beat and places new questions.
+        if not pipeline_keys.is_current("frame", doc, placing):
             outdated.append(question_id)
-        elif not pipeline_keys.is_current(
-            "beat", doc, Records(story=record, decomposition=decompositions.get(question_id))
-        ):
-            no_beat.append(question_id)
 
     print(
         f"{len(questions)} playable "
         f"questions, {sum(nodes.values())} with a story "
-        f"({origins['seed']} seed, {origins['ica']} written by the story step, "
+        f"({origins['seed']} seed, {origins['ica']} placed by the old story step, "
         f"{origins['frame']} placed by the frame step; "
         f"{picked} in a chapter the model picked)\n"
     )
@@ -136,14 +127,13 @@ def main() -> int:
     for question_id in no_story[:20]:
         print(f"    {question_id}")
     print(f"  written with an older catalog or prompt: {len(outdated)}")
-    print(f"  current story without a current beat: {len(no_beat)}")
 
     print("\nMAIN OBJECTIVES PER CHAPTER")
     for scenario in SCENARIOS:
         listed = ", ".join(f"{k} {c}" for k, c in objectives[scenario.key].most_common())
         print(f"  {scenario.key}: {listed or '(no tagged questions)'}")
 
-    needs_work = bool(unclaimed or thin or no_story or outdated or no_beat)
+    needs_work = bool(unclaimed or thin or no_story or outdated)
     return 1 if needs_work and "--check" in argv else 0
 
 

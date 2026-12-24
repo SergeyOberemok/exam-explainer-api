@@ -1,6 +1,6 @@
 """One model call that must answer with a JSON object.
 
-Every pipeline step (objectives, story, decomposition, icons, flow, resolution, beat)
+Every pipeline step (objectives, decomposition, flow, frame, ...)
 sends a system message and one user message and reads one JSON object back. This is that
 call: it rejects a reply the model did not finish and parses the rest, so a step only has
 to validate what the object says. It talks to an `InterrogationService` only, so it does

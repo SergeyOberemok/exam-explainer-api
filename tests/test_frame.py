@@ -1,19 +1,16 @@
 """The frame step (`frame.py`, key-free: the beat and the place in the story) and the
-game document while the steps whose results were barely read are switched off
-(2026-12-20: story, beat, resolve, play-out, keywords)."""
+game document a full job composes with it."""
 
 import pytest
 
 from claude_exam.api.game.domain import difficulty_of
-from claude_exam.api.pipeline import frame, hold
+from claude_exam.api.pipeline import frame
 from claude_exam.api.pipeline.keys import is_current
 from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.pipeline.records import Records
-from claude_exam.api.pipeline.story import ICA_ORDER
+from claude_exam.api.pipeline.story_record import ICA_ORDER
 from claude_exam.api.scenario_catalog import COMPANY, COMPANY_INTRO, text_hash
 from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, in_chapter, question, reply, run_job
-
-OFF = frozenset({"highlights", "story", "beat", "resolve", "playout"})
 
 
 def sentinel_question(**kw):
@@ -104,12 +101,11 @@ def test_a_seed_record_with_a_beat_needs_no_frame():
     assert not is_current("frame", q, Records(story={**seed, "beat": ""}))
 
 
-# ---------- a job with the steps switched off ----------
+# ---------- a full job ----------
 
 
 @pytest.mark.anyio
-async def test_a_full_job_frames_the_question_and_composes_verdicts_from_the_key(monkeypatch):
-    monkeypatch.setattr(hold, "DISABLED", OFF)
+async def test_a_full_job_frames_the_question_and_composes_verdicts_from_the_key():
     q = sentinel_question(section=TAGGABLE)
     mongo, ica = FakeMongo([q]), ScriptedIca()
     job = await run_job(mongo, ica, [q["_id"]], "full")
@@ -145,16 +141,15 @@ async def test_a_full_job_frames_the_question_and_composes_verdicts_from_the_key
 
 
 @pytest.mark.anyio
-async def test_a_usable_story_record_keeps_its_place_and_gets_the_beat(monkeypatch):
+async def test_a_usable_story_record_keeps_its_place_and_gets_the_beat():
     q = in_chapter(section=TAGGABLE)
     mongo = FakeMongo([q])
-    # Written with every step on: the story step placed it.
     await run_job(mongo, ScriptedIca(), [q["_id"]], "full")
     db = mongo.get_default_database()
+    # As the old story step placed it.
+    db["question_story"].docs[0]["origin"] = "ica"
     placed = dict(db["question_story"].docs[0])
-    assert placed["origin"] == "ica"
 
-    monkeypatch.setattr(hold, "DISABLED", OFF)
     ica = ScriptedIca(frame=[reply({"stage": "incident", "beat": "Runs keep editing files before review."})])
     await run_job(mongo, ica, [q["_id"]], "frame")
     story = db["question_story"].docs[0]

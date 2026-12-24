@@ -34,7 +34,7 @@ from claude_exam.api.game.domain import (
     game_max_answers,
 )
 from claude_exam.api.kinds import DEFAULT_KIND, KINDS
-from claude_exam.api.pipeline.story import ICA_ORDER
+from claude_exam.api.pipeline.story_record import ICA_ORDER
 from claude_exam.api.scenario_catalog import BY_KEY, STAGE_KEYS
 from claude_exam.knowledge.tiers import tier_of
 

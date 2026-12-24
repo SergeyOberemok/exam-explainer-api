@@ -1,32 +1,25 @@
 """The game document (`compose.py`): put together by the last step of a "full" job from
 the stored records, only when everything is there, with nothing of the answer key in
 what is sent before answering; current exactly while composing again gives the same
-document. Also the resolve gate on the per-answer consequence and impact."""
+document."""
 
-import copy
 import json
 
 import pytest
 
 from claude_exam.api.errors import ApiError
-from claude_exam.api.pipeline import batch, compose, flow, resolve
+from claude_exam.api.pipeline import batch, compose
 from claude_exam.api.pipeline.stages import is_current
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas.decomposition import QuestionDecomposition
 from claude_exam.api.schemas.game import GameCard, GameCardKey
 from test_jobs import (
     TAGGABLE,
     FakeMongo,
     ScriptedIca,
-    _edge,
-    _node,
-    decomposition_reply,
     decomposition_with_plan_mode,
-    flow_reply,
     in_chapter,
     objectives_reply,
     reply,
-    resolution_reply,
     run_job,
 )
 
@@ -79,16 +72,12 @@ async def test_a_full_job_composes_the_game_document():
     assert cast["e3"].scene is False
     # 3. The map is the pre-answer flow.
     assert [n.id for n in card.map.nodes] == ["n1", "n2", "n3"]
-    # 4. The key: an outcome per answer, from the resolution and the objectives.
+    # 4. The key: an outcome per answer, from the question's key.
     assert key.correct == 1
     assert [(o.verdict, o.impact) for o in key.outcomes] == [("incorrect", "failure"), ("correct", "success")]
-    assert key.outcomes[1].consequence == "The review goes well."
-    assert key.outcomes[0].misconception == "Auto-accepting edits keeps files unchanged."
-    assert key.outcomes[1].misconception == ""
-    assert key.outcomes[1].supported_requirements == ["No edit before review"]
-    assert (key.outcomes[0].supported_requirements, key.outcomes[0].gaps) == ([], ["Edits before review"])
-    assert (key.win, key.fail) == ("Reviews happen before edits.", "Edits land unreviewed.")
-    assert any(n.added for n in key.resolution_flow.nodes)
+    # The contract's other fields stay empty (the steps that wrote them were removed).
+    assert not any(o.consequence or o.misconception or o.beats for o in key.outcomes)
+    assert (key.win, key.fail, key.rule, key.resolution_flow.nodes) == ("", "", "", [])
 
 
 async def test_nothing_of_the_key_is_in_what_is_sent_before_answering():
@@ -97,22 +86,16 @@ async def test_nothing_of_the_key_is_in_what_is_sent_before_answering():
     q["prompt"]["feedbacks"] = ["SENTINEL-FEEDBACK-A", "SENTINEL-FEEDBACK-B"]
     tagged = objectives_reply()
     tagged["distractors"][0]["misconception"] = "SENTINEL-MISCONCEPTION"
-    resolved = resolution_reply()
-    for option in resolved["options"]:
-        option["consequence"] = f"SENTINEL-CONSEQUENCE {option['index']}"
-        option["reason"] = f"SENTINEL-REASON {option['index']}"
-    resolved["rule"] = "SENTINEL-RULE"
     mongo = FakeMongo([q])
-    ica = ScriptedIca(objectives=[reply(tagged)], resolve=[reply(resolved)])
+    ica = ScriptedIca(objectives=[reply(tagged)])
     await run_job(mongo, ica, [q["_id"]], "full")
     doc = mongo.get_default_database()["game_question"].docs[0]
     public = json.dumps(doc["public"])
     assert "SENTINEL" not in public
     assert not {"correct", "verdict", "impact", "outcomes"} & set(doc["public"])
-    # ... and all of it is in the key.
+    # ... and the question's own texts are in the key.
     key = json.dumps(doc["key"])
-    for sentinel in ("EXPLANATION", "FEEDBACK-B", "MISCONCEPTION", "CONSEQUENCE 1", "REASON 0", "RULE"):
-        assert f"SENTINEL-{sentinel}" in key
+    assert "SENTINEL-EXPLANATION" in key and "SENTINEL-FEEDBACK-B" in key
 
 
 def _explained(q, **changes):
@@ -195,26 +178,13 @@ async def test_a_question_is_composed_only_when_everything_is_there():
     q = in_chapter(section=TAGGABLE)
     assert compose.missing(q, None, None, None) == ["decomposition", "story", "objectives"]
 
-    # The resolution fails: no game document, and the job says what is missing.
+    # The flow fails: no game document, and the job says what is missing.
     mongo = FakeMongo([q])
-    ica = ScriptedIca(resolve=[ApiError("x")])
+    ica = ScriptedIca(flow=[ApiError("x")])
     job = await run_job(mongo, ica, [q["_id"]], "full")
-    assert job.stages_failed == {"resolve": 1, "compose": 1}
-    assert "resolution" in job.errors[-1].detail and job.errors[-1].status_code == 422
+    assert job.stages_failed == {"flow": 1, "compose": 1}
+    assert "flow" in job.errors[-1].detail and job.errors[-1].status_code == 422
     assert mongo.get_default_database()["game_question"].docs == []
-
-
-async def test_a_resolution_without_consequences_is_not_enough():
-    # One stored before the resolve step wrote consequences (the defaults read it).
-    q, mongo, _ = await composed()
-    db = mongo.get_default_database()
-    record = db["question_decomposition"].docs[0]
-    for option in record["resolution"]["options"]:
-        option.pop("consequence")
-        option.pop("impact")
-    assert compose.missing(
-        q, *[db[c].docs[0] for c in ("question_objectives", "question_story")], record
-    ) == ["resolution with a consequence per answer"]
 
 
 async def test_an_edited_question_loses_its_game_document():
@@ -245,74 +215,6 @@ async def test_the_document_is_current_while_composing_again_gives_the_same():
     assert await is_current("compose", stores, q)
     again = await run_job(mongo, ScriptedIca(), [q["_id"]], "compose", only_missing=True)
     assert again.skipped == 1
-
-
-# --- the resolve gate on consequences ----------------------------------------------------
-
-
-def _resolution_errors(**option_changes):
-    q = in_chapter(section=TAGGABLE)
-    parsed = resolution_reply()
-    for index, changes in option_changes.items():
-        parsed["options"][int(index[1:])].update(changes)
-    return resolve.resolution_errors(q, QuestionDecomposition.model_validate(decomposition_reply()), parsed)
-
-
-def test_the_resolution_gives_each_option_a_consequence_and_an_impact():
-    assert _resolution_errors() == []
-    assert _resolution_errors(o0={"impact": "partial"}) == []
-    assert any("impact" in e for e in _resolution_errors(o0={"impact": "success"}))
-    assert any("impact" in e for e in _resolution_errors(o1={"impact": "partial"}))
-    assert any("consequence" in e for e in _resolution_errors(o0={"consequence": " "}))
-    long_line = " ".join(["word"] * (resolve.CONSEQUENCE_WORDS_ALLOWED + 1))
-    assert any("at most" in e for e in _resolution_errors(o1={"consequence": long_line}))
-    # The prompt asks for MAX_CONSEQUENCE_WORDS; a word or two past it still passes.
-    near_line = " ".join(["word"] * (resolve.MAX_CONSEQUENCE_WORDS + 1))
-    assert _resolution_errors(o1={"consequence": near_line}) == []
-
-
-def test_supported_requirements_come_from_the_list_and_the_correct_option_has_them_all():
-    assert any(
-        "word for word" in e for e in _resolution_errors(o0={"supported_requirements": ["Something else"]})
-    )
-    assert any("supports every" in e for e in _resolution_errors(o1={"supported_requirements": []}))
-    # A wrong option may support a listed requirement.
-    assert _resolution_errors(o0={"supported_requirements": ["No edit before review"]}) == []
-
-
-def test_an_iterative_resolution_may_loop_back_through_a_labelled_decision():
-    q = in_chapter(section=TAGGABLE)
-    parsed = resolution_reply()
-    parsed["flow"]["nodes"][-1:] = [
-        _node("n5", "process", "Edit the planned part", added=True),
-        _node("n6", "decision", "Unplanned parts remain?", added=True),
-        _node("n7", "end", "Reviewed changes", added=True),
-    ]
-    parsed["flow"]["edges"][-1:] = [
-        _edge("n4", "n5", added=True),
-        _edge("n5", "n6", added=True),
-        _edge("n6", "n4", type="yes", label="plan the next part", added=True),
-        _edge("n6", "n7", type="no", label="all parts done", added=True),
-    ]
-    d = QuestionDecomposition.model_validate(decomposition_reply())
-    assert resolve.resolution_errors(q, d, parsed) == []
-    # A loop with no way out is still refused.
-    parsed["flow"]["edges"].pop()
-    assert any(
-        "no path to an end node" in e or "decision" in e for e in resolve.resolution_errors(q, d, parsed)
-    )
-
-
-def test_the_resolution_is_set_in_the_question_s_place_in_the_story():
-    q = in_chapter(section=TAGGABLE)
-    d = QuestionDecomposition.model_validate(decomposition_reply())
-    drawn = flow.DecisionFlow.model_validate(copy.deepcopy(flow_reply()))
-    _, user = resolve.resolve_messages(q, d, drawn, {"scenario": "pipeline", "stage": "build"})
-    assert "Chapter" in user and "Stage" in user
-    # Another place is another input: the stored resolution is outdated.
-    assert resolve.resolve_input_key(q, d, drawn, {"scenario": "pipeline", "stage": "build"}) != (
-        resolve.resolve_input_key(q, d, drawn, {"scenario": "pipeline", "stage": "scale"})
-    )
 
 
 def _event(id, name, sequence, **refs):

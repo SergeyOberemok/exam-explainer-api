@@ -5,7 +5,7 @@ nothing bumped by hand; retries do not change a key."""
 
 import pytest
 
-from claude_exam.api.pipeline import batch, decompose, objectives, story
+from claude_exam.api.pipeline import batch, decompose, frame, objectives
 from claude_exam.api.pipeline.stages import STAGES, is_current
 from claude_exam.api.pipeline.stores import Stores
 from test_jobs import (
@@ -57,10 +57,8 @@ async def test_a_finished_question_is_current_in_every_step():
 
 async def test_a_changed_prompt_or_frame_outdates_only_the_steps_that_read_it(monkeypatch):
     q, mongo, _ = await done()
-    # The company's intro is in the story's messages (and the resolution's, which this
-    # module does not patch).
-    monkeypatch.setattr(story, "COMPANY_INTRO", story.COMPANY_INTRO + " Now in Lisbon.")
-    assert await outdated(mongo, q) == ["story"]
+    monkeypatch.setattr(frame, "_SYSTEM_MESSAGE", frame._SYSTEM_MESSAGE + "\nNew rule.")
+    assert await outdated(mongo, q) == ["frame"]
 
 
 async def test_a_changed_upstream_result_outdates_what_was_built_from_it():
@@ -69,8 +67,8 @@ async def test_a_changed_upstream_result_outdates_what_was_built_from_it():
     question_id = {"question_id": str(q["_id"])}
 
     # Another name for an entity: the entities and the briefing were built from the old
-    # decomposition; the resolution shows the decomposition and the game document the
-    # cast, so they are outdated too.
+    # decomposition; the answer steps show it and the game document the cast, so they are
+    # outdated too.
     record = await db["question_decomposition"].find_one(question_id)
     record["semantic"]["entities"][0]["name"] = "Another thing"
     await db["question_decomposition"].update_one(question_id, {"$set": {"semantic": record["semantic"]}})
@@ -78,21 +76,18 @@ async def test_a_changed_upstream_result_outdates_what_was_built_from_it():
         "entities",
         "briefing",
         "option_flows",
-        "resolve",
-        "playout",
-        "highlights",
         "compose",
     ]
 
 
-async def test_another_decomposition_outdates_the_flow_and_its_resolution():
+async def test_another_decomposition_outdates_the_flow():
     q, mongo, _ = await done()
     record = mongo.get_default_database()["question_decomposition"].docs[0]
     record["semantic"]["context"]["description"] = "Another reading."
     # The entities and the briefing are built from the decomposition and the flow's
     # messages show it; the decomposition was asked from the same messages, so it stays
     # current.
-    assert await outdated(mongo, q) == ["entities", "briefing", "flow", "resolve", "playout", "highlights"]
+    assert await outdated(mongo, q) == ["entities", "briefing", "flow"]
 
 
 async def test_a_repaired_reply_keeps_the_key_of_the_first_messages():
@@ -106,13 +101,13 @@ async def test_a_repaired_reply_keeps_the_key_of_the_first_messages():
     assert record["input_key"] == decompose.input_key(q)
 
 
-async def test_the_objectives_and_story_backfills_pick_what_the_keys_call_outdated(monkeypatch):
+async def test_the_objectives_and_frame_backfills_pick_what_the_keys_call_outdated(monkeypatch):
     q, mongo, ica = await done()
     client = client_for(mongo, ica)
     assert client.post("/examination/objectives/backfill").json()["total"] == 0
-    assert client.post("/examination/story/backfill").json()["total"] == 0
+    assert client.post("/examination/frame/backfill").json()["total"] == 0
     # A changed prompt (nothing bumped) is found by the routes, not only by the job.
     monkeypatch.setattr(objectives, "_SYSTEM_MESSAGE", objectives._SYSTEM_MESSAGE + "\nNew rule.")
-    monkeypatch.setattr(story, "_SYSTEM_MESSAGE", story._SYSTEM_MESSAGE + "\nNew rule.")
+    monkeypatch.setattr(frame, "_SYSTEM_MESSAGE", frame._SYSTEM_MESSAGE + "\nNew rule.")
     assert client.post("/examination/objectives/backfill").json()["total"] == 1
-    assert client.post("/examination/story/backfill").json()["total"] == 1
+    assert client.post("/examination/frame/backfill").json()["total"] == 1

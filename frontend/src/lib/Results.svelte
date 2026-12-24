@@ -14,43 +14,12 @@
   let stepsValue = $derived(ui.steps.length || ui.planned.length ? ui.steps : null);
 
   const IMPACT = { success: "ok", partial: "warn", failure: "bad" };
-  const BEAT = { action: "", effect: "warn", signal: "ok" };
   // "ok" is a dry step, "ok or current" a saving one.
   const statusTone = (s) => (s.startsWith("ok") ? "ok" : s.startsWith("failed") ? "bad" : "warn");
   const sourceTone = (s) => (s === "explicit" ? "ok" : s === "inferred" ? "warn" : "");
   const list = (a) => (a || []).join(", ");
-  // The matching rule of `highlights.find_spans`: case-free, words with any whitespace
-  // between them, whole words, longest first, no overlaps.
-  const word = "[\\p{L}\\p{N}_]";
-  function segments(text, phrases) {
-    const taken = [];
-    const ordered = [...new Set(phrases.map((p) => p.trim()).filter(Boolean))].sort(
-      (x, y) => y.length - x.length || x.toLowerCase().localeCompare(y.toLowerCase()),
-    );
-    for (const phrase of ordered) {
-      const body = phrase.split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\s+");
-      const re = new RegExp(`(?<!${word})${body}(?!${word})`, "giu");
-      for (const m of (text || "").matchAll(re)) {
-        const [s, e] = [m.index, m.index + m[0].length];
-        if (!taken.some(([ts, te]) => s < te && ts < e)) taken.push([s, e]);
-      }
-    }
-    taken.sort((x, y) => x[0] - y[0]);
-    const out = [];
-    let at = 0;
-    for (const [s, e] of taken) {
-      out.push({ text: text.slice(at, s) }, { text: text.slice(s, e), mark: true });
-      at = e;
-    }
-    out.push({ text: (text || "").slice(at) });
-    return out;
-  }
   const entityHead = ["name", "kind", "ref", "icon", "aliases"];
 </script>
-
-{#snippet marked(text, phrases)}
-  {#each segments(text, phrases) as seg}{#if seg.mark}<mark>{seg.text}</mark>{:else}{seg.text}{/if}{/each}
-{/snippet}
 
 {#snippet chipCell(c)}
   {#if c && typeof c === "object" && "chip" in c}<Chip tone={c.tone ?? ""}>{c.chip}</Chip>{:else}{c ?? ""}{/if}
@@ -63,14 +32,6 @@
 
 {#snippet pairs(obj)}
   <div class="kv">{#each Object.entries(obj || {}) as [k, v]}<span>{k}</span><span>{v}</span>{/each}</div>
-{/snippet}
-
-<!-- One answer tried as a strategy: `OptionPlayout`, and the same fields of a `GameOutcome`. -->
-{#snippet strategy(o, impact)}
-  <h3>{LETTER(o.index)} {#if impact}<Chip tone={IMPACT[impact]}>{impact}</Chip>{/if}</h3>
-  <Table headers={["beat", "text"]} cell={chipCell}
-    rows={(o.beats || []).map((b) => [{ chip: b.kind, tone: BEAT[b.kind] }, b.text])} />
-  <div class="kv mt-1"><span>finding</span><span>{o.finding || "—"}</span><span>next move</span><span>{o.next_move || "—"}</span></div>
 {/snippet}
 
 {#snippet flowTables(f)}
@@ -225,50 +186,6 @@
     {/snippet}
   </Panel>
 
-  <Panel id="resolution" title="Resolution" {source} value={r.resolution}>
-    {#snippet children(x)}
-      <p><strong>Rule: </strong>{x.rule}</p>
-      <h3>Answer requirements</h3>
-      <ul class="list-disc pl-5">{#each x.answer_requirements as q}<li>{q}</li>{/each}</ul>
-      <h3>Options</h3>
-      <Table headers={["", "verdict", "impact", "consequence", "supports", "gaps", "reason"]} cell={chipCell}
-        rows={x.options.map((o) => [LETTER(o.index), { chip: o.verdict, tone: o.verdict === "correct" ? "ok" : "bad" },
-          { chip: o.impact, tone: IMPACT[o.impact] }, o.consequence || "—", (o.supported_requirements || []).join("; "),
-          (o.gaps || []).join("; "), o.reason])} />
-      <h3>Resolved flow</h3>
-      <Diagram source={m.resolution} />
-    {/snippet}
-  </Panel>
-
-  <Panel id="playout" title="Strategies (each answer played out)" {source} value={r.playout}>
-    {#snippet children(p)}
-      {#each p.options as o}
-        {@render strategy(o, r.resolution?.options.find((x) => x.index === o.index)?.impact)}
-      {/each}
-    {/snippet}
-  </Panel>
-
-  <!-- `Keywords`: the phrases the game and the vault highlight after answering
-       (`highlights.py`), found by the same rule as `highlights.find_spans`. -->
-  <Panel id="highlights" title="Keywords (highlighted after answering)" {source} value={r.highlights?.length ? r.highlights : null}>
-    {#snippet children(phrases)}
-      <p>{#each phrases as p}<Chip>{p}</Chip> {/each}</p>
-      {#if r.contrast?.length}
-        <h3>What the problem hubs say sets it apart</h3>
-        <ul>{#each r.contrast as line}<li>{line}</li>{/each}</ul>
-      {/if}
-      {const o = $derived(ui.current?.original)}
-      {#if o}
-        <h3>Marked</h3>
-        <p>{@render marked(o.stem || o.question, phrases)}</p>
-        {#each o.answers as a}
-          <p>{LETTER[a.index]}{a.correct ? " ✓" : ""}. {@render marked(a.text, phrases)}</p>
-        {/each}
-        <p>{@render marked(o.explanation, phrases)}</p>
-      {/if}
-    {/snippet}
-  </Panel>
-
   {#if r.game || !r.game_missing?.length}
     <Panel id="game" title="Game card (compose, /v2/game)" {source} value={r.game}>
       {#snippet children(g)}
@@ -300,15 +217,8 @@
         <h3>3. Map</h3>
         {#if card.map?.nodes?.length}{@render flowTables(card.map)}{:else}<p class="muted">no map</p>{/if}
         <h3>4. Outcomes (after answering)</h3>
-        <Table headers={["", "impact", "consequence", "misconception"]} cell={chipCell}
-          rows={key.outcomes.map((o) => [LETTER(o.index) + (o.index === key.correct ? " ✓" : ""), { chip: o.impact, tone: IMPACT[o.impact] },
-            o.consequence, o.misconception || "—"])} />
-        <div class="kv mt-2"><span>win</span><span>{key.win || "—"}</span><span>fail</span><span>{key.fail || "—"}</span><span>rule</span><span>{key.rule || "—"}</span></div>
-        {#if key.outcomes.some((o) => o.beats?.length)}
-          <details><summary><strong>Strategies in the key</strong></summary>
-            {#each key.outcomes as o}{@render strategy(o, o.impact)}{/each}
-          </details>
-        {/if}
+        <Table headers={["", "impact"]} cell={chipCell}
+          rows={key.outcomes.map((o) => [LETTER(o.index) + (key.correct_indices.includes(o.index) ? " ✓" : ""), { chip: o.impact, tone: IMPACT[o.impact] }])} />
       {/snippet}
     </Panel>
   {:else}

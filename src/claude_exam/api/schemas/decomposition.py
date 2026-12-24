@@ -1,5 +1,5 @@
 """What the pipeline reads out of a question: visual entities, semantic parts, the
-decomposition, the decision flow, the resolution, the play-out, the icon picks and the
+decomposition, the decision flow, the icon picks and the
 record that holds them together."""
 
 import logging
@@ -295,51 +295,12 @@ class DecisionFlow(BaseModel):
 Impact = Literal["success", "partial", "failure"]
 
 
-class OptionEvaluation(BaseModel):
-    index: int
-    verdict: Literal["correct", "incorrect"]
-    supported_requirements: list[str]
-    gaps: list[str]
-    reason: str
-    # What happens in the story if the player picks this option (one line), and how
-    # well it goes: "success" for the correct one, "partial" for a wrong one that would
-    # partly work, else "failure". Defaults read resolutions stored before they existed.
-    consequence: str = ""
-    impact: Impact = "failure"
-
-
-class Resolution(BaseModel):
-    """After answering: what a right answer has to do, how the correct mechanism
-    changes the flow, and how each option measures up. Part of the answer key."""
-
-    answer_requirements: list[str]
-    flow: DecisionFlow
-    options: list[OptionEvaluation]
-    rule: str
-
-
 class PlayoutBeat(BaseModel):
     """One step of a strategy being tried: what the team does ("action"), what changes
     ("effect") or what shows up that the player can observe ("signal")."""
 
     kind: Literal["action", "effect", "signal"]
     text: str
-
-
-class OptionPlayout(BaseModel):
-    """What the player lives through when they try one answer (`pipeline/playout.py`):
-    the steps, what the attempt taught about the problem and what to look for next."""
-
-    index: int
-    beats: list[PlayoutBeat]
-    finding: str
-    next_move: str
-
-
-class Playout(BaseModel):
-    """The play-out of every answer of a question. Part of the answer key."""
-
-    options: list[OptionPlayout]
 
 
 class OptionFlow(BaseModel):
@@ -429,14 +390,6 @@ class AnalogyPayoff(BaseModel):
     text: str
 
 
-class Highlights(BaseModel):
-    """The keywords of a question (`pipeline/highlights.py`): phrases copied word for word
-    from its texts, highlighted after answering wherever they occur. Part of the answer
-    key."""
-
-    phrases: list[str]
-
-
 class QuestionIcons(BaseModel):
     """The icon step's picks by decomposition id (`icons.py`): every entity of the
     decomposition (concepts included) and every scenario event (an action), plus the
@@ -455,8 +408,7 @@ class DecompositionRecord(BaseModel):
     """A `question_decomposition` document: the decomposition and everything built on
     it, so all of it names the same entity ids. Writing the decomposition clears every
     step built on it (entities, background, analogy and its payoff, briefing, icons,
-    flow, answer steps, resolution, play-out); writing the flow clears the resolution and the play-out, and
-    writing the resolution the play-out."""
+    flow, answer steps)."""
 
     question_id: str
     text_hash: str
@@ -474,18 +426,11 @@ class DecompositionRecord(BaseModel):
     icons: QuestionIcons | None = None
     icons_ica: CallMeta | None = None
     icons_input_key: str | None = None
-    # `step_key.py` input keys of the decomposition, the flow and the resolution.
+    # `step_key.py` input keys of the decomposition and the flow.
     input_key: str | None = None
     flow: DecisionFlow | None = None
     flow_ica: CallMeta | None = None
     flow_input_key: str | None = None
-    resolution: Resolution | None = None
-    resolution_ica: CallMeta | None = None
-    resolution_input_key: str | None = None
-    # The strategies played out (`playout.py`), continuing the resolution.
-    playout: Playout | None = None
-    playout_ica: CallMeta | None = None
-    playout_input_key: str | None = None
     # The steps of each answer drawn as a flow (`option_flows.py`; key-free, built on
     # the decomposition only).
     option_flows: OptionFlows | None = None
@@ -510,31 +455,24 @@ class DecompositionRecord(BaseModel):
     analogy_payoff: AnalogyPayoff | None = None
     analogy_payoff_ica: CallMeta | None = None
     analogy_payoff_input_key: str | None = None
-    # The keywords (`highlights.py`; sees the key, in the answer key).
-    highlights: Highlights | None = None
-    highlights_ica: CallMeta | None = None
-    highlights_input_key: str | None = None
     created_at: datetime
     updated_at: datetime
 
     @field_validator(
         "flow",
-        "resolution",
-        "playout",
         "option_flows",
         "background",
         "background_check",
         "analogy",
         "analogy_payoff",
-        "highlights",
         mode="wrap",
     )
     @classmethod
     def _outdated_part_reads_as_none(cls, value, handler):
-        # A flow or resolution of an older shape (edges once said from/to) is outdated
+        # A flow of an older shape (edges once said from/to) is outdated
         # anyway (its version differs); it must not make the whole record unreadable.
         try:
             return handler(value)
         except ValidationError as exc:
-            logger.warning("ignoring a malformed stored flow, resolution, play-out or answer steps: %s", exc)
+            logger.warning("ignoring a malformed stored flow, answer steps, background or analogy: %s", exc)
             return None

@@ -3,8 +3,7 @@ chained in memory, each step's result feeding the next, and NOTHING is written.
 
 Used by `scripts/run_pipeline.py --dry-run` and the prompt evaluation page
 (`routers/evaluate.py`). A step that is not run uses what is stored (`stages=("flow",)`
-draws the flow of the stored decomposition). The objectives and story steps have no dry
-form: their stored records are used (the beat is written on the stored story's stage).
+draws the flow of the stored decomposition). The objectives step has no dry form: its stored record is used.
 A dry decomposition clears what is built on it, as storing it would: the `entities` step
 builds the entities and the `briefing` step the briefing (no model call either), with the
 background and analogy a dry `background` / `analogy` step wrote (else the stored ones).
@@ -25,7 +24,6 @@ from claude_exam.api.pipeline.analogy import analogy_item
 from claude_exam.api.pipeline.analogy_payoff import payoff_item, read_payoff
 from claude_exam.api.pipeline.background import background_item, background_warnings
 from claude_exam.api.pipeline.background_check import check_item, check_warnings
-from claude_exam.api.pipeline.beat import beat_item
 from claude_exam.api.pipeline.briefing import (
     briefing_warnings,
     parts_from,
@@ -36,27 +34,18 @@ from claude_exam.api.pipeline.compose import compose as compose_document
 from claude_exam.api.pipeline.decompose import (
     decompose_item,
     has_flow,
-    has_resolution,
     read_decomposition,
 )
 from claude_exam.api.pipeline.entities import derive_entities, stored_entities, with_picks
 from claude_exam.api.pipeline.errors import NeedsStep, NotProcessable
 from claude_exam.api.pipeline.flow import flow_item, leak_warning, mermaid
 from claude_exam.api.pipeline.frame import frame_item, placement
-from claude_exam.api.pipeline.highlights import (
-    highlights_item,
-    highlights_warnings,
-    read_highlights,
-    texts_of,
-)
 from claude_exam.api.pipeline.option_flows import (
     as_flow,
     option_flows_item,
     option_flows_warnings,
 )
-from claude_exam.api.pipeline.playout import playout_item, playout_warnings
 from claude_exam.api.pipeline.question_view import key_free
-from claude_exam.api.pipeline.resolve import resolve_item
 from claude_exam.api.questions.normalization import clean_plain, clean_question
 from claude_exam.api.scenario_catalog import (
     scenario_of,
@@ -70,10 +59,8 @@ from claude_exam.api.schemas.decomposition import (
     Background,
     DecisionFlow,
     OptionFlows,
-    Playout,
     PromptEntities,
     QuestionIcons,
-    Resolution,
     SemanticPart,
 )
 from claude_exam.api.text import squash
@@ -102,12 +89,6 @@ class Result:
         self.case: dict | None = None
         self.explainer: dict | None = None
         self.flow: DecisionFlow | None = None
-        self.resolution: Resolution | None = None
-        self.playout: Playout | None = None
-        # The keywords (`highlights.py`) and what the vault's problem hubs say sets the
-        # question apart, which the step reads (`highlights.contrast_of`).
-        self.highlights: list[str] = []
-        self.contrast: list[str] = []
         # The steps of each answer (`option_flows.py`).
         self.option_flows: OptionFlows | None = None
         # The beat written by a dry run (None: the stored story's beat is used).
@@ -154,9 +135,6 @@ class Result:
             "icons": self.icons.model_dump() if drawn else None,
             "icons_ica": {"dry": True} if drawn else None,
             "flow": self.flow.model_dump() if self.flow is not None else None,
-            "resolution": self.resolution.model_dump() if self.resolution is not None else None,
-            "playout": self.playout.model_dump() if self.playout is not None else None,
-            "highlights": {"phrases": self.highlights} if self.highlights else None,
             "option_flows": (self.option_flows.model_dump() if self.option_flows is not None else None),
         }
 
@@ -168,7 +146,6 @@ class Result:
         game: dict | None = None,
         entity_catalog: dict | None = None,
         entity_links: list | None = None,
-        contrast: list[str] | None = None,
         case: dict | None = None,
         explainer: dict | None = None,
     ) -> "Result":
@@ -176,7 +153,6 @@ class Result:
         result.case, result.explainer = case, explainer
         result.entity_catalog = entity_catalog
         result.entity_links = entity_links
-        result.contrast = list(contrast or [])
         if game:
             result.game = {k: game.get(k) for k in ("public", "key")}
         result.decomposition = read_decomposition(decomposition, doc)
@@ -199,14 +175,6 @@ class Result:
                 result.icons = None
             if has_flow(decomposition):
                 result.flow = DecisionFlow.model_validate(decomposition["flow"])
-            if has_resolution(decomposition):
-                result.resolution = Resolution.model_validate(decomposition["resolution"])
-            if decomposition.get("playout"):
-                try:
-                    result.playout = Playout.model_validate(decomposition["playout"])
-                except ValueError:
-                    result.playout = None
-            result.highlights = read_highlights(decomposition)
             if decomposition.get("option_flows"):
                 try:
                     result.option_flows = OptionFlows.model_validate(decomposition["option_flows"])
@@ -227,10 +195,6 @@ class Result:
             "entities": dump(self.drawn_entities(doc)),
             "icons": dump(self.icons),
             "flow": dump(self.flow),
-            "resolution": dump(self.resolution),
-            "playout": dump(self.playout),
-            "highlights": self.highlights,
-            "contrast": self.contrast,
             "option_flows": dump(self.option_flows),
             "beat": self.beat,
             "game": _plain(self.game),
@@ -240,7 +204,6 @@ class Result:
             answers = [clean_plain(a) for a in answers_of(doc)]
             out["mermaid"] = {
                 "flow": mermaid(self.flow, answers) if self.flow is not None else "",
-                "resolution": mermaid(self.resolution.flow) if self.resolution is not None else "",
                 "options": [
                     mermaid(as_flow(o))
                     for o in (self.option_flows.options if self.option_flows is not None else [])
@@ -281,8 +244,7 @@ async def _decompose(c: DryCall):
     r.analogy_payoff = ""
     r.entities = PromptEntities()
     r.icons = None
-    r.flow = r.resolution = r.playout = None
-    r.highlights = []
+    r.flow = None
     r.option_flows = None
     return meta
 
@@ -337,14 +299,6 @@ async def _briefing(c: DryCall):
     return
 
 
-async def _beat(c: DryCall):
-    c.result.beat, meta = await beat_item(
-        c.llm, c.doc, c.story, c.model, decomposition=c.result.decomposition
-    )
-    c.story["beat"] = c.result.beat
-    return meta
-
-
 async def _frame(c: DryCall):
     # The beat and, without a stored story record, the place this run gives the question
     # (`frame.placement`; a chapter placed by domain is left out: the dry run does not
@@ -365,8 +319,6 @@ async def _flow(c: DryCall):
     r = c.result
     need(r.decomposition, "a decomposition")
     r.flow, meta = await flow_item(c.llm, c.doc, r.decomposition, c.model)
-    r.resolution = r.playout = None
-    r.highlights = []
     warning = leak_warning(c.doc, r.flow)
     if warning:
         c.warnings.append(warning)
@@ -377,36 +329,6 @@ async def _option_flows(c: DryCall):
     need(c.result.decomposition, "a decomposition")
     c.result.option_flows, meta = await option_flows_item(c.llm, c.doc, c.result.decomposition, c.model)
     c.warnings.extend(option_flows_warnings(c.result.option_flows, correct_indices(c.doc)))
-    return meta
-
-
-async def _resolve(c: DryCall):
-    r = c.result
-    need(r.flow, "a flow")
-    r.resolution, meta = await resolve_item(c.llm, c.doc, r.decomposition, r.flow, c.model, place=c.story)
-    r.playout = None
-    r.highlights = []
-    return meta
-
-
-async def _playout(c: DryCall):
-    r = c.result
-    need(r.resolution, "a resolution")
-    r.playout, meta = await playout_item(c.llm, c.doc, r.decomposition, r.resolution, c.model, place=c.story)
-    c.warnings.extend(playout_warnings(c.doc, r.playout))
-    r.highlights = []
-    return meta
-
-
-async def _highlights(c: DryCall):
-    r = c.result
-    need(r.resolution, "a resolution")
-    record = r.decomposition_record(c.doc)
-    found, meta = await highlights_item(
-        c.llm, c.doc, record, c.model, objectives=c.objectives_record, contrast=r.contrast
-    )
-    r.highlights = list(found.phrases)
-    c.warnings.extend(highlights_warnings(texts_of(c.doc, record, c.objectives_record), r.highlights))
     return meta
 
 
@@ -433,8 +355,8 @@ async def _compose(c: DryCall):
     return
 
 
-# The steps with a dry form, in the order of the full job. The objectives and story have
-# none: their stored records are used.
+# The steps with a dry form, in the order of the full job. The objectives have
+# none: their stored record is used.
 _DRY = {
     "decompose": _decompose,
     "entities": _entities,
@@ -444,12 +366,8 @@ _DRY = {
     "analogy_payoff": _analogy_payoff,
     "briefing": _briefing,
     "frame": _frame,
-    "beat": _beat,
     "flow": _flow,
     "option_flows": _option_flows,
-    "resolve": _resolve,
-    "playout": _playout,
-    "highlights": _highlights,
     "compose": _compose,
 }
 DRY_STAGES = tuple(_DRY)

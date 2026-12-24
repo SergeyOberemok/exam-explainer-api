@@ -20,16 +20,11 @@ The document is shaped for how a player meets the question (`schemas.game.GameCa
    event the vault's entity catalog names keeps its wording but takes the catalog's
    icon and key (`entity`), so the game draws it the same way in every question.
 3. `map`: the pre-answer flow, unchanged.
-4. After answering, `key.outcomes[answer]`: the answer's verdict, `impact` and
-   `consequence` (written by the resolve step), its misconception and its gaps, and
-   the strategy played out (`beats`, `finding`, `next_move`, `playout.py`); and
-   `key.highlights`, the keywords the client finds and highlights in what it shows
-   after answering (`highlights.py`; only stored when there are some).
-   Since 2026-12-20 the story, resolve, play-out and keyword steps are switched off
-   (`hold.DISABLED`): the outcomes then carry only the verdict and impact, from the
-   key, and the misconceptions, win / fail lines, rule, requirements, resolution flow
-   and keywords are left empty; the review (the question's explanation) and the
-   analogy's payoff stay.
+4. After answering, `key.outcomes[answer]`: the answer's verdict and `impact`, from the
+   key; `key.review`, the question's explanation; and `key.analogy`, the analogy's payoff.
+   The other texts of the contract (consequences, misconceptions, beats, rule,
+   requirements, win / fail, resolution flow, keywords) stay empty: the steps that wrote
+   them were removed because they were barely read.
    `key.explainer` is the question in simple words (`explainer.py`, with the cause and
    the wrong answers' results from `case.py`; only stored when there is one that fits).
 
@@ -38,15 +33,16 @@ in `public` comes from the answer key: the parts, cast, tools and map are built 
 the key-free steps (the answer steps included), and `tests/test_compose.py` checks it
 with sentinel strings.
 
-A question is composed only when everything is there: a playable question, a current
-decomposition with a briefing, flow and a resolution with consequences (while the
-resolve step is on), a usable story record (written by the frame step) and objectives (a play-out and the answer steps are used when there, not
-required). Otherwise the step answers 422 with what is missing, and an
+A question is composed only when everything it needs is there: a playable question, a
+current decomposition with a briefing and a flow, a usable story record (written by the
+frame step) and objectives. The answer steps, the background, the analogy and the
+explainer are used when there.
+Otherwise the step answers 422 with what is missing, and an
 older document of the question is deleted (the game stops serving it).
 
 The input key is a hash of the composed document itself, so the stored one is current
 exactly while composing again would give the same document: any upstream change that
-shows in the game (a new beat, a new icon, a new resolution, a catalog key that left)
+shows in the game (a new beat, a new icon, a catalog key that left)
 outdates it, and nothing has to be bumped.
 """
 
@@ -64,9 +60,7 @@ from claude_exam.api.game.domain import (
     flow_of,
     game_flow,
     has_valid_key,
-    misconceptions_of,
     objectives_of,
-    outcomes_of,
     parts_of,
     story_of,
     to_review,
@@ -78,23 +72,16 @@ from claude_exam.api.pipeline.analogy_payoff import read_payoff
 from claude_exam.api.pipeline.briefing import read_analogy
 from claude_exam.api.pipeline.decompose import (
     has_flow,
-    has_resolution,
     listed_actions,
     read_decomposition,
 )
 from claude_exam.api.pipeline.errors import NotProcessable
-from claude_exam.api.pipeline.highlights import read_highlights
 from claude_exam.api.pipeline.leaks import answer_only_entities
 from claude_exam.api.pipeline.option_flows import as_flow, read_option_flows
 from claude_exam.api.pipeline.question_view import key_free, the_ask
 from claude_exam.api.pipeline.records import GameQuestionRepository
 from claude_exam.api.pipeline.step_key import step_key
 from claude_exam.api.scenario_catalog import text_hash
-from claude_exam.api.schemas.decomposition import (
-    OptionPlayout,
-    Playout,
-    Resolution,
-)
 from claude_exam.api.schemas.game import (
     GameAction,
     GameAsk,
@@ -128,27 +115,6 @@ BRIEFING_ORDER = (
 )
 
 
-def _resolution(doc: dict, record: dict) -> Resolution | None:
-    """The stored resolution if it fits the question: one option per answer, verdicts
-    matching the key and a consequence for every option (one written before
-    consequences existed is not enough for the game)."""
-    try:
-        resolution = Resolution.model_validate(record["resolution"])
-    except (ValidationError, KeyError, TypeError):
-        return None
-    count = len(answers_of(doc))
-    correct = set(correct_indices(doc))
-    options = sorted(resolution.options, key=lambda o: o.index)
-    if [o.index for o in options] != list(range(count)):
-        return None
-    if any((o.verdict == "correct") != (o.index in correct) for o in options):
-        return None
-    if any(not o.consequence.strip() for o in options):
-        return None
-    resolution.options = options
-    return resolution
-
-
 def _shown_payoff(record: dict, briefing: list) -> str:
     """The analogy's payoff, only when the briefing shows the setup it finishes ("" when
     the briefing dropped the setup as a leak, or is older than the stored analogy): a
@@ -160,17 +126,6 @@ def _shown_payoff(record: dict, briefing: list) -> str:
     if not any(p.role == "analogy" and p.text.strip() == setup for p in briefing):
         return ""
     return read_payoff(record)
-
-
-def _playouts(record: dict, count: int) -> dict[int, OptionPlayout]:
-    """The stored play-out by answer index, {} without one that fits the question. Not
-    required (`missing`): a question without it is served with its consequences only."""
-    try:
-        playout = Playout.model_validate(record["playout"])
-    except (ValidationError, KeyError, TypeError):
-        return {}
-    options = {o.index: o for o in playout.options}
-    return options if sorted(options) == list(range(count)) else {}
 
 
 def _explainer(doc: dict, case: dict | None, record: dict | None) -> GameExplainer:
@@ -231,12 +186,6 @@ def missing(doc: dict, objectives: dict | None, story: dict | None, decompositio
             lacks.append("briefing")
         if not has_flow(decomposition):
             lacks.append("flow")
-        elif hold.is_disabled("resolve"):
-            pass
-        elif not has_resolution(decomposition):
-            lacks.append("resolution")
-        elif not lacks and _resolution(doc, decomposition) is None:
-            lacks.append("resolution with a consequence per answer")
     if usable_story(doc, story) is None:
         lacks.append("story")
     if not objectives_of(objectives):
@@ -263,11 +212,6 @@ def compose(
     if lacks:
         return None, lacks
     semantic = read_decomposition(decomposition, doc)
-    # The texts after the answer that were barely read (2026-12-20): while their steps
-    # are switched off (`hold.DISABLED`) the game gets none of them, only the verdicts
-    # (from the key), the review (the question's own explanation) and the analogy's
-    # payoff. The misconceptions go with the resolution; the objectives stay stored.
-    resolution = None if hold.is_disabled("resolve") else _resolution(doc, decomposition)
     answers = answers_of(doc)
     count = len(answers)
     q = key_free(doc)
@@ -356,7 +300,6 @@ def compose(
         stage=place["stage"],
         objectives=objectives_of(objectives),
         difficulty=difficulty_of(objectives),
-        requirements=list(resolution.answer_requirements) if resolution else [],
         icon=drawing.question,
         beat=place["beat"],
         question=(doc.get("prompt") or {}).get("question") or "",
@@ -371,61 +314,28 @@ def compose(
     )
 
     correct = correct_indices(doc)
-    misconceptions = misconceptions_of(objectives, count, correct) if resolution else [""] * count
-    lines = {"win": "", "fail": ""} if hold.is_disabled("story") else outcomes_of(doc, story)
-    played = {} if hold.is_disabled("playout") else _playouts(decomposition, count)
-    outcomes = (
-        [
-            GameOutcome(
-                index=o.index,
-                verdict=o.verdict,
-                impact=o.impact,
-                consequence=o.consequence,
-                misconception=misconceptions[o.index],
-                reason=o.reason,
-                gaps=list(o.gaps),
-                supported_requirements=list(o.supported_requirements),
-                beats=list(played[o.index].beats) if played else [],
-                finding=played[o.index].finding if played else "",
-                next_move=played[o.index].next_move if played else "",
-            )
-            for o in resolution.options
-        ]
-        if resolution
-        else [
-            GameOutcome(
-                index=i,
-                verdict="correct" if i in correct else "incorrect",
-                impact="success" if i in correct else "failure",
-                beats=list(played[i].beats) if played else [],
-                finding=played[i].finding if played else "",
-                next_move=played[i].next_move if played else "",
-            )
-            for i in range(count)
-        ]
-    )
+    outcomes = [
+        GameOutcome(
+            index=i,
+            verdict="correct" if i in correct else "incorrect",
+            impact="success" if i in correct else "failure",
+        )
+        for i in range(count)
+    ]
     key = GameCardKey(
         correct=correct[0],
         correct_indices=correct,
         review=to_review(doc),
         outcomes=outcomes,
-        rule=resolution.rule if resolution else "",
-        answer_requirements=list(resolution.answer_requirements) if resolution else [],
-        win=lines["win"],
-        fail=lines["fail"],
-        resolution_flow=drawn(game_flow(resolution.flow.model_dump())) if resolution else GameFlow(),
         analogy=_shown_payoff(decomposition, briefing),
-        # Left out while the keywords step is switched off (`hold.DISABLED`); the stored
-        # phrases stay on the decomposition record.
-        highlights=[] if hold.is_disabled("highlights") else read_highlights(decomposition),
         explainer=_explainer(doc, case, explainer),
     )
-    # Without a payoff, keywords or an explainer the key is dumped as before they existed,
-    # so the documents of questions without them keep their input key (`key_of`).
-    empty = {name for name in ("analogy", "highlights") if not getattr(key, name)}
+    # What a question has none of is left out of the dump, as before the field existed, so
+    # its document keeps its input key (`key_of`).
+    empty = {"highlights"} | (set() if key.analogy else {"analogy"})
     if not key.explainer.tests:
         empty.add("explainer")
-    key_dump = key.model_dump(exclude=empty or None)
+    key_dump = key.model_dump(exclude=empty)
     return {
         "section": card.section,
         "assessment_type": card.assessment_type,

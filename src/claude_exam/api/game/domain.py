@@ -137,7 +137,7 @@ def has_valid_key(doc: dict) -> bool:
     """2..MAX_STORED_ANSWERS answers and either exactly one correct answer, or a
     multi-select question with several correct ones and at least `MIN_WRONG_FOR_MULTI`
     wrong ones (so the discovery and the 50/50 still mean something). What the pipeline
-    needs to resolve, play out and compose a question; the game serves fewer answers
+    needs to compose a question; the game serves fewer answers
     (`fits_game`)."""
     count = len(answers_of(doc))
     correct = len(correct_indices(doc))
@@ -214,7 +214,7 @@ def chapter_of(original: dict, record: dict | None) -> str:
     story record names, which the model picked. A paragraph no chapter claims gives
     none, whatever a record says. A kind with chapters placed by domain (`kinds.py`:
     developer questions) takes the chapter its usable story record names, which the
-    story step stored from the question's hub and domain; another kind without chapters
+    frame step stored from the question's hub and domain; another kind without chapters
     has none."""
     if not has_chapters(original):
         if not has_domain_chapters(original):
@@ -245,16 +245,6 @@ def story_of(original: dict, record: dict | None) -> dict:
         "stem": stem_of(original),
         "stage": record["stage"] if record else "",
         "beat": (record.get("beat") or "") if record else "",
-    }
-
-
-def outcomes_of(original: dict, record: dict | None) -> dict:
-    """The story line for a correct and for a wrong answer ("" without a record). Part
-    of what a round keeps back until the question is answered."""
-    record = usable_story(original, record) if _placed(original, chapter_of(original, record)) else None
-    return {
-        "win": (record.get("win") or "") if record else "",
-        "fail": (record.get("fail") or "") if record else "",
     }
 
 

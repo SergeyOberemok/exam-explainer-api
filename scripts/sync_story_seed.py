@@ -1,12 +1,12 @@
 """Bring `data/story_seed.json` in line with the live story records.
 
 The seed was the first source of the story records of its questions; since then the
-story and beat steps have written them again, so the file drifted from what the game
+pipeline has written them again, so the file drifted from what the game
 plays. This rewrites each item's `stage`, `beat`, `win` and `fail` from the question's
 live `question_story` record (found by `scenario_catalog.text_hash`), and the play order
 inside a chapter's stage from the records' `order` (ties keep the file's order). An item
 whose question has no record, or whose record has no beat yet, keeps what it has; a record without win / fail lines (the
-story step is switched off since 2026-12-20 and `prune_step_data.py` removed them) keeps
+step that wrote them was removed) keeps
 the file's.
 
 It reads the database and writes only the file, and nothing when any resulting item

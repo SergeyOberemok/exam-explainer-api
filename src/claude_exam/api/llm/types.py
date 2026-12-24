@@ -43,7 +43,7 @@ class ChatReply:
 
 class CallMeta(BaseModel):
     """Metadata of the model call(s) behind a stored result. Stored under the record's
-    `ica`, `semantic_ica`, `icons_ica`, `flow_ica`, `resolution_ica` or `beat_ica`
+    `ica`, `semantic_ica`, `icons_ica`, `flow_ica` or `frame_ica`
     field (names kept from before the provider was abstracted)."""
 
     model_id: str

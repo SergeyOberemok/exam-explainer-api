@@ -1139,9 +1139,9 @@ def render_template(tpl, d, title, tags, rating):
     return mark_note(text, highlights_of(d))
 
 
-# ---------- keyword highlights (`api/pipeline/highlights.py`) ----------
+# ---------- keyword highlights ----------
 #
-# The same matching rule as the API's `highlights.find_spans` (tests/test_highlights.py
+# The same matching rule as the API's `text.find_spans` (tests/test_keywords.py
 # pins that they agree): case-insensitive, a phrase's words match with any whitespace
 # between them, a match starts and ends at a word boundary, longer phrases first, a match
 # overlapping one already taken skipped.

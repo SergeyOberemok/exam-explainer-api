@@ -71,7 +71,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 def load(db, reviewed_only: bool = False) -> kg.GraphInputs:
     return inputs_from(
         examination=db["examination"].find(),
-        stories=db["question_story"].find({}, {"ica": 0, "beat_ica": 0}),
+        stories=db["question_story"].find({}, {"ica": 0}),
         game_questions=db["game_question"].find(
             {}, {"question_id": 1, "public.cast.entity": 1, "public.actions.entity": 1}
         ),

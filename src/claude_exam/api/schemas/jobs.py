@@ -15,47 +15,26 @@ class BackfillStarted(BaseModel):
 
 
 # Job modes (`stages.STAGES` lists the steps of each):
-# "full": everything the game needs for a question, in the order objectives -> story ->
-# decompose -> entities -> background -> background_check -> analogy -> analogy_payoff -> briefing -> beat -> flow -> option_flows ->
-# resolve -> playout -> highlights -> compose
-# (the `game_question` document the game serves, `compose.py`). This is what an import
-# starts. With `only_missing` each step is skipped where its result is current, so the
-# same job resumes a broken one.
-# "decompose": the decomposition and what is built on it (entities, background,
-# briefing, flow, answer steps, resolution, play-out). Icons are no step: compose draws
-# them from the vault's entity catalog (`entity_catalog.py`).
-# "flow", "resolve": one step of those (the flow also redoes its resolution).
-# "playout": the play-out of the strategies, then the game document.
-# "option_flows": the step diagram of each answer, then the game document.
-# "entities": the visual entities (no model call, `entities.py`), then the game document.
-# "briefing": the semantic parts (no model call, `briefing.py`), then the game document.
-# "background_check": the check of the stored background against the explanation
-# (`background_check.py`), then the analogy, the briefing and the game document.
-# "analogy": the analogy (key-free) and its payoff, the briefing, the game document.
-# "highlights": the keywords (`highlights.py`), then the game document.
+# "full": everything the game needs for a question, up to the `game_question` document it
+# serves (`compose.py`). This is what an import starts. With `only_missing` each step is
+# skipped where its result is current, so the same job resumes a broken one.
+# "decompose": the decomposition and what is built on it.
+# "objectives": tag questions with learning objectives.
 # "case": each question's inputs and outputs (`case.py`), for the question links.
-# "explainer": each question in simple words, after the answer (`explainer.py`), then
-# the game document.
-# "compose": only the game document, from the stored records.
-# "objectives", "story": tag questions with learning objectives, or place them in their
-# chapter's stages; each writes its own collection and needs its catalog first.
+# Every other mode is one step with what reads its result, up to the game document
+# (icons are no step: compose draws them from the entity catalog, `entity_catalog.py`).
 JobMode = Literal[
     "full",
     "objectives",
-    "story",
-    "beat",
     "frame",
     "decompose",
     "flow",
-    "resolve",
-    "playout",
     "option_flows",
     "briefing",
     "background",
     "background_check",
     "analogy",
     "entities",
-    "highlights",
     "case",
     "explainer",
     "compose",
@@ -63,8 +42,6 @@ JobMode = Literal[
 # Which step a per-question job error comes from.
 JobStage = Literal[
     "objectives",
-    "story",
-    "beat",
     "frame",
     "decompose",
     "entities",
@@ -74,10 +51,7 @@ JobStage = Literal[
     "analogy_payoff",
     "briefing",
     "flow",
-    "resolve",
-    "playout",
     "option_flows",
-    "highlights",
     "case",
     "explainer",
     "compose",

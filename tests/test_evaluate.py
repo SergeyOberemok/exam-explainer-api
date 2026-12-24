@@ -9,7 +9,6 @@ from bson import ObjectId
 
 from claude_exam.api.llm.errors import LlmBadReply
 from claude_exam.api.pipeline import batch
-from claude_exam.api.scenario_catalog import text_hash
 from test_decompose import review_question
 from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, client_for, in_chapter, question
 
@@ -68,53 +67,20 @@ def test_a_dry_run_streams_one_line_per_step_and_writes_nothing():
     mongo, ica = FakeMongo([q]), ScriptedIca()
     client = client_for(mongo, ica)
     before = written(mongo)
-    stages = ["decompose", "briefing", "flow", "resolve", "playout", "objectives"]
+    stages = ["decompose", "briefing", "frame", "flow", "objectives"]
     response = client.post(f"/evaluate/questions/{q['_id']}/run", json={"stages": stages})
     assert response.status_code == 200
     events = lines(response)
     assert [e["stage"] for e in events] == [*stages, "done"]
-    assert [e["status"] for e in events[:5]] == ["ok"] * 5
+    assert [e["status"] for e in events[:4]] == ["ok"] * 4
     # The briefing asks no model.
-    assert [e["attempts"] for e in events[:5]].count(0) == 1 and events[1]["attempts"] == 0
-    assert events[5]["status"].startswith("skipped")
+    assert [e["attempts"] for e in events[:4]].count(0) == 1 and events[1]["attempts"] == 0
+    assert events[4]["status"].startswith("skipped")
     result = events[-1]["result"]
     assert result["decomposition"] and result["parts"][-1]["role"] == "ask"
-    assert result["resolution"]["rule"]
-    assert result["playout"]["options"][0]["beats"]
+    assert result["beat"] == "The team cannot agree on a working mode."
     assert result["entities"]["question_icon"] and result["mermaid"]["flow"].startswith("flowchart")
-    assert "code_flow" not in result and set(result["mermaid"]) == {"flow", "resolution", "options"}
-    assert written(mongo) == before
-
-
-def test_a_dry_beat_needs_the_stored_story():
-    q = question()
-    q["prompt"]["question"] = (
-        "SCENARIO: You are integrating Claude Code into your Continuous Integration pipeline. "
-        "QUESTION: Which mode?"
-    )
-    mongo, ica = FakeMongo([q]), ScriptedIca()
-    client = client_for(mongo, ica)
-    run = lambda: lines(client.post(f"/evaluate/questions/{q['_id']}/run", json={"stages": ["beat"]}))  # noqa: E731
-    # No story record: no stage to write the beat for.
-    assert run()[0]["status"] == "failed 422"
-    db = mongo.get_default_database()
-    db["question_story"].docs.append(
-        {
-            "question_id": str(q["_id"]),
-            "text_hash": text_hash(q),
-            "scenario": "pipeline",
-            "stage": "build",
-            "order": 1,
-            "beat": "",
-            "win": "w",
-            "fail": "f",
-            "origin": "ica",
-        }
-    )
-    before = written(mongo)
-    events = run()
-    assert events[0]["status"] == "ok"
-    assert events[-1]["result"]["beat"] == "The team cannot agree on a working mode."
+    assert "code_flow" not in result and set(result["mermaid"]) == {"flow", "options"}
     assert written(mongo) == before
 
 
@@ -228,10 +194,10 @@ def test_a_persisted_run_that_completes_the_steps_releases_the_question():
     client = client_for(mongo, ScriptedIca())
     exam = mongo.get_default_database()["examination"].docs
     url = f"/evaluate/questions/{held['_id']}/run"
-    client.post(url, json={"stages": ["objectives", "story", "decompose"], "persist": True})
-    assert exam[0]["pipeline_mode"] == "manual"  # entities, briefing, beat, flow... still missing
+    client.post(url, json={"stages": ["objectives", "decompose"], "persist": True})
+    assert exam[0]["pipeline_mode"] == "manual"  # entities, briefing, frame, flow... still missing
     missing = client.get(f"/evaluate/questions/{held['_id']}").json()["original"]["missing"]
-    assert missing[:9] == [
+    assert missing[:8] == [
         "entities",
         "background",
         "background_check",
@@ -239,7 +205,6 @@ def test_a_persisted_run_that_completes_the_steps_releases_the_question():
         "analogy_payoff",
         "briefing",
         "frame",
-        "beat",
         "flow",
     ]
     client.post(url, json={"stages": missing, "persist": True})

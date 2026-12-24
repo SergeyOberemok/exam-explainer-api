@@ -56,17 +56,12 @@ async def test_another_provider_drives_a_full_job_to_a_game_document():
     assert (job.status, job.succeeded, job.failed) == ("completed", 1, 0)
     assert llm.script.calls == [
         "objectives",
-        "story",
         "decompose",
         "background",
         "analogy",
         "frame",
-        "beat",
         "flow",
         "option_flows",
-        "resolve",
-        "playout",
-        "highlights",
     ]
     # The schema is passed as a type; how to honour it is the provider's business.
     assert any(r.schema is not None for r in llm.requests)

@@ -1,6 +1,5 @@
 """The pre-answer decision flow of a question (a model call, key-free): stage 2 of
-`docs/question_decomposition_decision_flow_spec.md`, before answering. The resolution,
-which continues it after answering and sees the key, is `resolve.py`.
+`docs/question_decomposition_decision_flow_spec.md`, before answering.
 
 The flow is built from the decomposition only. It shows the situation as nodes and
 edges (what happens, where it goes wrong, the conditions that branch it) and ends in
@@ -8,14 +7,14 @@ exactly ONE decision node marked `is_question`: the question itself. That node h
 outgoing edges; the game hangs the answer cards on it. So the flow cannot point at an
 answer, and the model that drew it never saw the key.
 
-Its reply, the resolution's and the answer steps' (`option_flows.py`) must pass
+Its reply and the answer steps' (`option_flows.py`) must pass
 `graph_errors` (the spec's flow checklist as code): one start, edges between existing
 nodes, every node reachable, every decision with two or more labelled branches, every
 path ending in an end node (or the question node), ids that resolve into the
 decomposition, short labels and no invented numbers. A failing reply is sent back with
-its faults. Stored on the question's `question_decomposition` record; writing it clears
-the resolution and the play-out. The helpers the resolution shares (`system_message`,
-`key_block`, `story_block`, `decomposed_record`, `conditional_set`) live here.
+its faults. Stored on the question's `question_decomposition` record. Helpers the
+other steps share (`system_message`, `key_block`, `decomposed_record`,
+`conditional_set`) live here.
 """
 
 import json
@@ -31,9 +30,6 @@ from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
 from claude_exam.api.pipeline.decompose import (
-    NO_HIGHLIGHTS,
-    NO_PLAYOUT,
-    NO_RESOLUTION,
     invented_numbers,
     read_decomposition,
     scenario_view,
@@ -44,9 +40,7 @@ from claude_exam.api.pipeline.leaks import answer_only, leak_errors, points_at_c
 from claude_exam.api.pipeline.question_view import KeyFreeQuestion, key_free, the_ask
 from claude_exam.api.pipeline.records import DecompositionRepository
 from claude_exam.api.pipeline.step_key import step_key
-from claude_exam.api.pipeline.story import people
 from claude_exam.api.questions.normalization import clean_plain
-from claude_exam.api.scenario_catalog import BY_KEY, COMPANY, COMPANY_INTRO, STAGES
 from claude_exam.api.schemas.decomposition import (
     DecisionFlow,
     DecompositionRecord,
@@ -137,13 +131,6 @@ where everything already works.
 """
 
 
-def multi_note(template: str, correct: list[int]) -> str:
-    """A multi-select note with the number and letters of the correct answers."""
-    return template.replace("{{COUNT}}", str(len(correct))).replace(
-        "{{LETTERS}}", ", ".join(chr(65 + i) for i in correct)
-    )
-
-
 def system_message(template: str, model) -> str:
     """A system message with the flow rules and the exact shape of the reply."""
     output = (
@@ -182,7 +169,8 @@ def _question_block(q: KeyFreeQuestion) -> str:
 
 
 def key_block(doc: dict) -> str:
-    """The question with its answers, key, feedback and explanation: the resolution's."""
+    """The question with its answers, key, feedback and explanation: for the steps that see
+    the key."""
     _paragraph, _stem, answers = source_parts(doc)
     correct = set(correct_indices(doc))
     feedbacks = [clean_plain(f) for f in (doc.get("prompt") or {}).get("feedbacks", [])]
@@ -378,7 +366,7 @@ def leak_warning(doc: dict, flow: DecisionFlow) -> str:
 
 
 def blank_unknown_icons(parsed: dict) -> dict:
-    """A reply (a flow, or a resolution holding one under "flow") whose node icons that
+    """A reply (a flow, or an object holding one under "flow") whose node icons that
     are not ICON KEYS are set to "": an icon is optional ("" when none fits), so a
     made-up key (such as a view name) is no reason to ask again, and three such replies
     would fail the step. A reply of the wrong shape is returned as it is."""
@@ -470,23 +458,6 @@ def with_question_label(flow: DecisionFlow, doc: dict) -> DecisionFlow:
 FLOW_CODE_VERSION = "3"
 
 
-def story_block(place: dict | None) -> str:
-    """Where the question sits in the game's story (what `game.domain.story_of`
-    returned): the company, the chapter with its people and the stage, so a
-    consequence reads as a moment of that story."""
-    place = place or {}
-    lines = [f"STORY: {COMPANY}. {COMPANY_INTRO}"]
-    scenario = BY_KEY.get(place.get("scenario") or "")
-    if scenario is not None:
-        lines.append(f'Chapter "{scenario.title}": {scenario.intro}')
-        if scenario.cast:
-            lines.append(f"People: {people(scenario)}")
-    stage = next((s for s in STAGES if s.key == place.get("stage")), None)
-    if stage is not None:
-        lines.append(f"Stage {stage.title}: {stage.description}")
-    return "\n".join(lines)
-
-
 def flow_messages(q: KeyFreeQuestion, decomposition: QuestionDecomposition) -> tuple[str, str]:
     """The (system, user) messages that draw the pre-answer flow of a question."""
     user = f"{_question_block(q)}\n\nDECOMPOSITION:\n{compact(scenario_view(decomposition, q))}"
@@ -564,9 +535,6 @@ async def flow_and_store(
             "flow": flow.model_dump(),
             "flow_ica": meta.model_dump(),
             "flow_input_key": flow_input_key(doc, decomposition),
-            **NO_RESOLUTION,
-            **NO_PLAYOUT,
-            **NO_HIGHLIGHTS,
         },
     )
 

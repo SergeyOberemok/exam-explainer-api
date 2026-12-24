@@ -43,13 +43,14 @@ from claude_exam.api.icon_catalog import ICONS
 from claude_exam.api.main import app
 from claude_exam.api.pipeline import compose
 from claude_exam.api.scenario_catalog import text_hash
+from claude_exam.api.schemas.decomposition import DecisionFlow
 from fakes import FakeCollection, FakeRounds, FakeStore
 from test_jobs import (
+    _edge,
+    _node,
     decomposition_reply,
     flow_reply,
     option_flows_reply,
-    playout_reply,
-    resolution_reply,
 )
 
 CONTRACT_DIR = Path(__file__).parent / "contract"
@@ -197,8 +198,8 @@ def test_icon_catalog():
 # --- /v2/game: composed questions -------------------------------------------------------
 
 # Q1 composed from fixed records: its decomposition (the stored parts and entities
-# above, a decomposition whose answer options name what each answer proposes, a flow
-# and a resolution with a consequence per answer), its objectives and its story.
+# above, a decomposition whose answer options name what each answer proposes, a flow),
+# its objectives and its story.
 V2_SEMANTIC = decomposition_reply(3)
 V2_SEMANTIC["entities"][0].update({"name": "API Key", "type": "artifact", "aliases": ["key"]})
 V2_SEMANTIC["entities"].append(
@@ -236,28 +237,21 @@ V2_ICONS = {
     "entities": {"e1": "credential", "e2": "idea", "e3": "parameter"},
     "actions": {"v1": "send"},
 }
-V2_RESOLUTION = resolution_reply(3, (1,))
-V2_RESOLUTION["options"][2]["impact"] = "partial"
 V2_DECOMPOSITION = {
     **DECOMPOSITION[0],
     "semantic": V2_SEMANTIC,
     "icons": V2_ICONS,
     "icons_ica": {"model_id": "claude-sonnet-5-5", "finish_reason": "stop", "total_tokens": 1, "attempts": 1},
     "flow": flow_reply(),
-    "resolution": V2_RESOLUTION,
     # The analogy's setup is the briefing's `analogy` part above; the payoff is key.
     "analogy": {
         "setup": "A guard stops a visitor who holds the pass the wrong way.",
         "mapping": [{"element": "the pass", "entity_id": "e1"}],
     },
     "analogy_payoff": {"text": "The guard reads the pass only in its own slot."},
-    "playout": playout_reply(3),
     # Q1's tools carry their steps; the multi-select and developer cards have none, as
     # a question composed before the step ran.
     "option_flows": option_flows_reply(3),
-    # The keywords (`/rounds/{id}/highlights/{question_id}`): all of them after answering,
-    # the ones that only add context before.
-    "highlights": {"phrases": ["API key", "request header"]},
 }
 
 
@@ -277,9 +271,63 @@ V2_ENTITY_CATALOG = {
 }
 
 
+def with_answer_texts(composed: dict, story: dict, tags: dict, highlights=(), partial=()) -> dict:
+    """A composed document with the answer texts of the contract that no step writes any
+    more (consequences, beats, rule, resolution flow, keywords, ...), as rounds stored
+    before 2026-12-20 hold them: the contract still serves every field."""
+    key = composed["key"]
+    correct = key["correct_indices"]
+    needs = ["No edit before review"]
+    flow = DecisionFlow(
+        visualization=flow_reply()["visualization"],
+        trigger="Work starts",
+        nodes=[
+            _node("n1", "start", "Work starts"),
+            _node("n2", "process", "Edits happen"),
+            _node("n4", "process", "Plan before editing", added=True),
+            _node("n5", "end", "Reviewed changes", added=True),
+        ],
+        edges=[_edge("n1", "n2"), _edge("n2", "n4", added=True), _edge("n4", "n5", added=True)],
+    )
+    outcomes = []
+    for o in key["outcomes"]:
+        i, right = o["index"], o["index"] in correct
+        outcomes.append(
+            {
+                **o,
+                "impact": "partial" if i in partial else o["impact"],
+                "consequence": "The review goes well." if right else "The edits land unreviewed.",
+                "misconception": "" if right else tags["distractors"][i]["misconception"],
+                "reason": "Because.",
+                "gaps": [] if right else ["Edits before review"],
+                "supported_requirements": needs if right else [],
+                "beats": [
+                    {"kind": "action", "text": "The team tries it."},
+                    {"kind": "signal", "text": "The review log shows the result."},
+                ],
+                "finding": "Reviews need to come before edits.",
+                "next_move": "Look at when the review happens.",
+            }
+        )
+    key = {
+        **key,
+        "outcomes": outcomes,
+        "rule": "Plan first when edits need review.",
+        "answer_requirements": needs,
+        "win": story["win"],
+        "fail": story["fail"],
+        "resolution_flow": compose.game_flow(flow.model_dump()).model_dump(),
+        **({"highlights": list(highlights)} if highlights else {}),
+    }
+    return {**composed, "key": key, "public": {**composed["public"], "requirements": needs}}
+
+
 def v2_cards() -> list[dict]:
     composed, lacks = compose.compose(EXAM[0], TAGS[0], STORY[0], V2_DECOMPOSITION, V2_ENTITY_CATALOG)
     assert lacks == []
+    # The keywords (`/rounds/{id}/highlights/{question_id}`): all of them after answering,
+    # the ones that only add context before.
+    composed = with_answer_texts(composed, STORY[0], TAGS[0], ["API key", "request header"], partial=[2])
     return [{**composed, "_id": ObjectId("65f0000000000000000000f1"), "question_id": str(Q1), "held": False}]
 
 
@@ -592,8 +640,6 @@ MULTI_DECOMPOSITION = {
         "actions": {},
     },
     "flow": flow_reply(),
-    "resolution": resolution_reply(4, (0, 2)),
-    "playout": playout_reply(4),
 }
 
 
@@ -601,6 +647,7 @@ MULTI_DECOMPOSITION = {
 def client_multi():
     composed, lacks = compose.compose(MULTI, MULTI_TAGS, MULTI_STORY, MULTI_DECOMPOSITION)
     assert lacks == []
+    composed = with_answer_texts(composed, MULTI_STORY, MULTI_TAGS)
     cards = [{**composed, "_id": ObjectId("65f0000000000000000000f4"), "question_id": str(Q4), "held": False}]
     rounds = FakeRounds()
     app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(cards)
@@ -689,8 +736,6 @@ DEVELOPER_DECOMPOSITION = {
         "actions": {},
     },
     "flow": flow_reply(),
-    "resolution": resolution_reply(5, (0, 1)),
-    "playout": playout_reply(5),
 }
 
 
@@ -743,6 +788,7 @@ def client_developer():
         explainer=DEVELOPER_EXPLAINER,
     )
     assert lacks == []
+    composed = with_answer_texts(composed, DEVELOPER_STORY, DEVELOPER_TAGS)
     cards = [
         {**composed, "_id": ObjectId("65f0000000000000000000f5"), "question_id": str(Q5), "held": False},
         *v2_cards(),

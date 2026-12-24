@@ -8,7 +8,7 @@ from claude_exam.api.game.cards import GameData
 from claude_exam.api.game.domain import (
     MAX_ROUND_QUESTIONS,
 )
-from claude_exam.api.game.filters import RoundFilters
+from claude_exam.api.game.filters import RoundFilters, stored_filters
 from claude_exam.api.game.schemas import (
     GameCampaign,
     GameCampaignAct,
@@ -138,7 +138,7 @@ class Campaigns:
 
     async def state(self, doc: dict, playable: list[str], remaining: int) -> GameCampaign:
         """The campaign of a whole round document (`campaign_view`)."""
-        filters = doc.get("filters") or {}
+        filters = stored_filters(doc)
         ids = list(doc.get("question_ids") or [])
         board = filters.get("board_size") or 0
         entries = doc.get("questions") or {}

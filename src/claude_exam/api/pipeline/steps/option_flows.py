@@ -33,7 +33,7 @@ produce. The player reads them BEFORE answering, so they must describe, never ju
   its decisions.
 
 It reads the decomposition only, so only writing a decomposition clears it
-(`decompose.NO_OPTION_FLOWS`); stored on the `question_decomposition` record. It is
+(`decomposed.NO_OPTION_FLOWS`); stored on the `question_decomposition` record. It is
 optional for the game (`switches.OPTIONAL_STAGES`): compose puts it into
 `public.tools[i].steps` when there.
 """
@@ -314,7 +314,7 @@ def option_flows_errors(doc: dict, decomposition: QuestionDecomposition, parsed:
     """The gate of the answer steps, as sentences the model can act on (empty when they
     pass). See the module doc for the rules."""
     flows, errors = parsed_model(OptionFlows, parsed)
-    if errors:
+    if flows is None:
         return errors
     q = key_free(doc)
     count = len(q.answers)
@@ -458,8 +458,8 @@ async def option_flows_and_store(
 
 
 async def _dry(c: DryCall):
-    need(c.result.decomposition, "a decomposition")
-    c.result.option_flows, meta = await option_flows_item(c.llm, c.doc, c.result.decomposition, c.model)
+    decomposition = need(c.result.decomposition, "a decomposition")
+    c.result.option_flows, meta = await option_flows_item(c.llm, c.doc, decomposition, c.model)
     c.warnings.extend(option_flows_warnings(c.result.option_flows, correct_indices(c.doc)))
     return meta
 

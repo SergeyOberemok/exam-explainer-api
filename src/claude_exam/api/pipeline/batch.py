@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from bson import ObjectId
@@ -47,7 +47,7 @@ _LEGACY_COUNTER: dict[str, str] = {}
 
 
 @asynccontextmanager
-async def _heartbeat(jobs: JobRepository, job_id: ObjectId) -> AsyncIterator[None]:
+async def _heartbeat(jobs: JobRepository, job_id: ObjectId) -> AsyncGenerator[None]:
     """Refreshes the job's heartbeat every `HEARTBEAT_SECONDS` while the body runs."""
 
     async def beat() -> None:

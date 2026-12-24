@@ -124,7 +124,7 @@ def input_key(doc: dict) -> str | None:
 def case_errors(doc: dict, parsed: dict) -> list[str]:
     """The gate of a case, as sentences the model can act on (empty when it passes)."""
     case, errors = parsed_model(CaseReply, parsed)
-    if errors:
+    if case is None:
         return errors
     texts = {
         "starts_from": case.starts_from,

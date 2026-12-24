@@ -19,7 +19,7 @@ Word checks cannot catch a paraphrase, and an analogy is one by design, so the g
 - the setup is everyday language: it names no non-actor entity of the decomposition (by
   name or alias) and no identifier, so it cannot name a mechanism;
 - every everyday element is mapped (`mapping`) to a scenario entity id
-  (`decompose.scenario_view`: never one only an answer names) and occurs in the setup;
+  (`source.scenario_view`: never one only an answer names) and occurs in the setup;
 - resolution phrasing ("have to", "need to", "so you", ...) is refused, along with
   what the background's text rules refuse (`background.fact_errors`: leaks, words only
   the answers use, verdicts, advice, invented numbers, answer letters);
@@ -29,7 +29,7 @@ An empty setup is a valid reply: no analogy for a question that is clear as stat
 whose only comparison would name the fix. The model also reads the stored background
 facts (how the components work), which the analogy usually mirrors; they are in its
 messages and so in its input key. Stored on the `question_decomposition` record; only
-writing a decomposition clears it (`decompose.NO_ANALOGY`). Optional for the game
+writing a decomposition clears it (`decomposed.NO_ANALOGY`). Optional for the game
 (`switches.OPTIONAL_STAGES`).
 """
 
@@ -183,7 +183,7 @@ def analogy_errors(
     """The gate of an analogy, as sentences the model can act on (empty when it
     passes). See the module doc for the rules."""
     analogy, errors = parsed_model(Analogy, parsed)
-    if errors:
+    if analogy is None:
         return errors
     setup = analogy.setup.strip()
     if not setup:
@@ -271,8 +271,8 @@ async def analogy_and_store(
 
 async def _dry(c: DryCall):
     r = c.result
-    need(r.decomposition, "a decomposition")
-    analogy, meta = await analogy_item(c.llm, c.doc, r.decomposition, c.model, background=r.background)
+    decomposition = need(r.decomposition, "a decomposition")
+    analogy, meta = await analogy_item(c.llm, c.doc, decomposition, c.model, background=r.background)
     r.analogy = analogy if analogy.setup else None
     r.analogy_payoff = ""
     return meta

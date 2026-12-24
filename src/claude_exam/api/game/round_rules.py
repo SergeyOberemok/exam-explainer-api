@@ -6,6 +6,7 @@ round: the key stays in the round document, and answering returns it, once.
 """
 
 import random
+from typing import NoReturn
 
 from bson import ObjectId
 
@@ -95,7 +96,9 @@ class RoundRules:
         raise NotImplementedError
 
     @staticmethod
-    def _raise_round_error(round_doc: dict | None, question_id: str, answer_index: int | None = None) -> None:
+    def _raise_round_error(
+        round_doc: dict | None, question_id: str, answer_index: int | None = None
+    ) -> NoReturn:
         """Explain why a round update didn't apply; `answer_index` is set for an answer."""
         if round_doc is None:
             raise errors.RoundNotFound()
@@ -119,7 +122,7 @@ class RoundRules:
         raise errors.RoundChanged()
 
     @staticmethod
-    def _raise_pick_error(round_doc: dict | None, question_id: str, answer_index: int) -> None:
+    def _raise_pick_error(round_doc: dict | None, question_id: str, answer_index: int) -> NoReturn:
         """Explain why a pick on a multi-select question didn't apply."""
         if round_doc is None:
             raise errors.RoundNotFound()
@@ -248,7 +251,7 @@ class RoundRules:
         return self._result(question_id, answered, entry, doc)
 
     @staticmethod
-    def _raise_reveal_error(round_doc: dict | None, question_id: str) -> None:
+    def _raise_reveal_error(round_doc: dict | None, question_id: str) -> NoReturn:
         """Explain why a Reveal didn't apply."""
         if round_doc is None:
             raise errors.RoundNotFound()

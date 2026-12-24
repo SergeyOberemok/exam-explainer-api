@@ -316,7 +316,7 @@ def explainer_errors(doc: dict, tags: dict | None, parsed: dict) -> list[str]:
     """The gate of an explainer, as sentences the model can act on (empty when it
     passes). See the module doc for the rules."""
     reply, errors = parsed_model(ExplainerReply, parsed)
-    if errors:
+    if reply is None:
         return errors
     paragraph, stem, answers = source_parts(doc)
     if reply.ignore and not paragraph:

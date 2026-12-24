@@ -2,7 +2,7 @@
 
 import asyncio
 import sys
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 from pymongo import AsyncMongoClient, MongoClient
@@ -15,7 +15,7 @@ from claude_exam.api.llm.service import InterrogationService
 
 
 @asynccontextmanager
-async def open_database(url: str | None = None) -> AsyncIterator[AsyncDatabase]:
+async def open_database(url: str | None = None) -> AsyncGenerator[AsyncDatabase]:
     """The database of `url` (None: `DATABASE_URL`, else `.env`)."""
     client: AsyncMongoClient = AsyncMongoClient(database_url(url))
     try:
@@ -30,7 +30,7 @@ def sync_database(url: str | None = None) -> Database:
 
 
 @asynccontextmanager
-async def open_llm() -> AsyncIterator[InterrogationService]:
+async def open_llm() -> AsyncGenerator[InterrogationService]:
     """The configured model provider."""
     llm = build_llm(get_settings())
     try:

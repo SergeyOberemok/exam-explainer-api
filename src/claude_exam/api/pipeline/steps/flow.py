@@ -146,7 +146,7 @@ def flow_errors(doc: dict, decomposition: QuestionDecomposition, parsed: dict) -
     `scenario_view` (what the model was given), and no label may name an entity only an
     answer option mentions."""
     flow, errors = parsed_model(DecisionFlow, parsed)
-    if errors:
+    if flow is None:
         return errors
     view = scenario_view(decomposition, doc)
     errors = graph_errors(flow, view, source_text(doc))
@@ -293,8 +293,8 @@ async def flow_and_store(
 
 async def _dry(c: DryCall):
     r = c.result
-    need(r.decomposition, "a decomposition")
-    r.flow, meta = await flow_item(c.llm, c.doc, r.decomposition, c.model)
+    decomposition = need(r.decomposition, "a decomposition")
+    r.flow, meta = await flow_item(c.llm, c.doc, decomposition, c.model)
     warning = leak_warning(c.doc, r.flow)
     if warning:
         c.warnings.append(warning)

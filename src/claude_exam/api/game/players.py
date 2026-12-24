@@ -13,7 +13,7 @@ from claude_exam.api.game.cards import GameData
 from claude_exam.api.game.domain import (
     ASSESSMENT_ANY,
 )
-from claude_exam.api.game.filters import RoundFilters
+from claude_exam.api.game.filters import RoundFilters, stored_filters
 from claude_exam.api.game.learned_repository import current_learned
 from claude_exam.api.game.round_rules import (
     revealed_of,
@@ -95,7 +95,7 @@ class PlayerService:
             return
         try:
             layout = await self.rounds.get_layout(round_id) or {}
-            filters = layout.get("filters") or {}
+            filters = stored_filters(layout)
             player = filters.get("player") or ""
             # The player was shown the answer: a revealed question is never learned.
             if not player or revealed_of(layout, result.question_id) is not None:

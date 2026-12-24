@@ -14,7 +14,7 @@ length at INFO, the text only at DEBUG, and cut it (`clip`).
 import json
 import logging
 import sys
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Literal
@@ -28,7 +28,7 @@ TEXT_FORMAT = "%(asctime)s %(levelname)s %(name)s [%(ctx)s] %(message)s"
 
 
 @contextmanager
-def bind(**values: object) -> Iterator[None]:
+def bind(**values: object) -> Generator[None]:
     """Set job_id / question_id / stage / attempt for the log lines written inside."""
     tokens = []
     for name, value in values.items():

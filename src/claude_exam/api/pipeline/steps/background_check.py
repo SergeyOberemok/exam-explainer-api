@@ -31,7 +31,7 @@ fact of the background, with its text) with `background_check_ica` (None when no
 was needed: no facts, or none left after the code rule) and
 `background_check_input_key`. `briefing.read_background` applies it, so the briefing,
 the analogy and their keys read the checked facts; without a check of the same facts
-(none yet, a failed one, a background rewritten since) it still applies the code rule. Writing a background clears it (`decompose.NO_BACKGROUND_CHECK`). Optional for
+(none yet, a failed one, a background rewritten since) it still applies the code rule. Writing a background clears it (`decomposed.NO_BACKGROUND_CHECK`). Optional for
 the game (`switches.OPTIONAL_STAGES`).
 """
 
@@ -156,7 +156,7 @@ def input_key(doc: dict, background: Background) -> str:
 def check_errors(count: int, parsed: dict) -> list[str]:
     """The gate of a reply about `count` facts, as sentences the model can act on."""
     reply, errors = parsed_model(BackgroundCheckReply, parsed)
-    if errors:
+    if reply is None:
         return errors
     numbers = [v.fact for v in reply.verdicts]
     expected = list(range(1, count + 1))

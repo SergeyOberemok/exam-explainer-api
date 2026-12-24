@@ -8,7 +8,7 @@ evaluation page) and applied with `POST /examination/briefing/backfill` (mode
 Bump `CODE_VERSION` when the rules below change: the input key is the decomposition and
 the key-free question, so the backfill then rebuilds every briefing.
 
-What it reads is `decompose.scenario_view` (no answer option and no entity only an
+What it reads is `source.scenario_view` (no answer option and no entity only an
 answer names), so it may be shown before answering; a part that gives an answer away
 (`leaks.leak`) is dropped, and so is one that says again what an earlier part said
 (`_repeats`). The ask, the question's own words, is always the last part. A goal that
@@ -555,9 +555,9 @@ async def briefing_and_store(store: DecompositionRepository, doc: dict) -> Decom
 
 
 async def _dry(c: DryCall):
-    need(c.result.decomposition, "a decomposition")
-    c.result.parts = parts_from(c.result.decomposition, c.q, c.result.background, c.result.analogy)
-    c.warnings.extend(briefing_warnings(c.result.decomposition, c.q))
+    decomposition = need(c.result.decomposition, "a decomposition")
+    c.result.parts = parts_from(decomposition, c.q, c.result.background, c.result.analogy)
+    c.warnings.extend(briefing_warnings(decomposition, c.q))
     return
 
 

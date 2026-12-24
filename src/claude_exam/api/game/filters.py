@@ -45,6 +45,11 @@ class RoundFilters(TypedDict, total=False):
     board_size: int
 
 
+def stored_filters(round_doc: dict) -> RoundFilters:
+    """The filters a stored round (or its layout) keeps."""
+    return round_doc.get("filters") or {}
+
+
 def filters_of(body: GameRoundRequest) -> RoundFilters:
     """The filters a request asks for, before anything is resolved (`RoundService`)."""
     if body.empty:

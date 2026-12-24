@@ -329,7 +329,7 @@ def reply_errors(
 ) -> list[str]:
     """The gate of a reply, as sentences the model can act on (empty when it passes)."""
     reply, errors = _parsed(parsed)
-    if errors:
+    if reply is None:
         return errors
     by_label = dict(zip(labels([o.id for o in asked]), asked))
     if len(reply.links) > MAX_LINKS:

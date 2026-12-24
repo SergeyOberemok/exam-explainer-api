@@ -13,7 +13,7 @@ from the entity catalog.
 
 Its own step (`entities`, no model call), stored on the decomposition record as
 `entities` with `entities_input_key`; writing a decomposition clears them
-(`decompose.NO_ENTITIES`). A change to how they are derived is tried with a dry run
+(`decomposed.NO_ENTITIES`). A change to how they are derived is tried with a dry run
 (`scripts/run_pipeline.py ID --stages entities --dry-run --show`, the evaluation page)
 and applied by bumping `CODE_VERSION` and running `POST /examination/entities/backfill`
 (mode `entities`: entities, compose).
@@ -275,8 +275,8 @@ async def entities_and_store(store: DecompositionRepository, doc: dict) -> Decom
 
 
 async def _dry(c: DryCall):
-    need(c.result.decomposition, "a decomposition")
-    c.result.entities = derive_entities(c.result.decomposition, c.q)
+    decomposition = need(c.result.decomposition, "a decomposition")
+    c.result.entities = derive_entities(decomposition, c.q)
     return
 
 
@@ -284,7 +284,7 @@ STEP = Step(
     "entities",
     "decomposition",
     "entities_input_key",
-    # Built entities always carry their lists; `decompose.NO_ENTITIES` is {}.
+    # Built entities always carry their lists; `decomposed.NO_ENTITIES` is {}.
     result=on_record("entities"),
     expected=on_decomposition(lambda doc, r, found: input_key(doc, found)),
     run=code_step(entities_and_store),

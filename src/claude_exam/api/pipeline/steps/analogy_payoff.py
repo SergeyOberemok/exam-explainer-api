@@ -16,7 +16,7 @@ code first (`unwrap_text`). A question without a setup
 gets an empty payoff, stored without a model call, so the step is still done.
 
 Its input key covers the setup, the key and the explanation; writing an analogy clears
-it (`decompose.NO_ANALOGY_PAYOFF`), as does writing a decomposition. Optional for the
+it (`decomposed.NO_ANALOGY_PAYOFF`), as does writing a decomposition. Optional for the
 game (`switches.OPTIONAL_STAGES`).
 """
 
@@ -123,7 +123,7 @@ def unwrap_text(parsed: dict) -> dict:
 def payoff_errors(doc: dict, analogy: Analogy, parsed: dict) -> list[str]:
     """The gate of a payoff, as sentences the model can act on (empty when it passes)."""
     payoff, errors = parsed_model(AnalogyPayoff, parsed)
-    if errors:
+    if payoff is None:
         return errors
     text = payoff.text.strip()
     if not text:
@@ -202,8 +202,8 @@ async def payoff_and_store(
 
 async def _dry(c: DryCall):
     r = c.result
-    need(r.decomposition, "a decomposition")
-    payoff, meta = await payoff_item(c.llm, c.doc, r.decomposition, r.analogy, c.model)
+    decomposition = need(r.decomposition, "a decomposition")
+    payoff, meta = await payoff_item(c.llm, c.doc, decomposition, r.analogy, c.model)
     r.analogy_payoff = payoff.text
     return meta
 

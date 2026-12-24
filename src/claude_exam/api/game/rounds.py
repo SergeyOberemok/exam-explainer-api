@@ -18,7 +18,7 @@ from claude_exam.api.game.domain import (
     pick_secrets,
     spread_secrets,
 )
-from claude_exam.api.game.filters import RoundFilters, filters_of, is_route_walk
+from claude_exam.api.game.filters import RoundFilters, filters_of, is_route_walk, stored_filters
 from claude_exam.api.game.players import PlayerService
 from claude_exam.api.game.results import card_answer_result
 from claude_exam.api.game.round_rules import (
@@ -179,7 +179,7 @@ class RoundService:
         if layout is None:
             raise errors.RoundNotFound()
         batches = layout.get("batches") or []
-        filters = layout.get("filters") or {}
+        filters = stored_filters(layout)
         in_round = list(layout.get("question_ids") or [])
         if batch_index < len(batches):
             entries = await self.rounds.get_entries(round_id, batches[batch_index])
@@ -228,7 +228,7 @@ class RoundService:
         if layout is None:
             raise errors.RoundNotFound()
         # Any exam, but no more answers than the round's client lays out.
-        max_answers = (layout.get("filters") or {}).get("max_answers") or GAME_MAX_ANSWERS
+        max_answers = stored_filters(layout).get("max_answers") or GAME_MAX_ANSWERS
         doc = await self.cards.get(question_id, max_answers)
         if doc is None:
             if self.data.questions is not None and await self.data.questions.exists(question_id):
@@ -236,7 +236,7 @@ class RoundService:
             raise errors.QuestionNotFound()
         index = await self.data.index()
         # In a campaign it gets its act and doors, as in a batch.
-        campaign = await self.campaigns.of_round(layout.get("filters") or {}, index)
+        campaign = await self.campaigns.of_round(stored_filters(layout), index)
         stations = {question_id: campaign_places(campaign, index)(doc)[1]} if campaign else {}
         entry = round_entries([doc], stations, index, campaign)[question_id]
         if not await self.rounds.add_question(round_id, question_id, entry):
@@ -248,9 +248,7 @@ class RoundService:
                 raise errors.RoundFull()
             if not same_text(entry, doc):
                 raise errors.QuestionChanged()
-        return GameCardRoundQuestion(
-            item=guided(index.enrich(card_of(doc)), layout.get("filters") or {}, entry)
-        )
+        return GameCardRoundQuestion(item=guided(index.enrich(card_of(doc)), stored_filters(layout), entry))
 
     async def round_state(self, round_id: ObjectId) -> GameRoundState:
         """The round as it stands, for a client that comes back to it: its cards in the
@@ -267,7 +265,7 @@ class RoundService:
         answers = doc.get("answers") or {}
         eliminated = doc.get("eliminated") or {}
         last = {i: last_answer(doc, i, entries[i]) for i in kept}
-        filters = doc.get("filters") or {}
+        filters = stored_filters(doc)
         remaining = await self.cards.count(card_query(filters, await self.players.left_out(filters, ids)))
         return GameRoundState(
             round_id=str(round_id),
@@ -296,7 +294,7 @@ class RoundService:
             remaining=remaining,
             campaign=await self.campaigns.state(doc, kept, remaining),
             walk=walk_steps(kept, entries, stored, await self.data.index())
-            if is_route_walk(doc.get("filters") or {})
+            if is_route_walk(stored_filters(doc))
             else [],
         )
 
@@ -307,7 +305,7 @@ class RoundService:
         doc = await self.rounds.resume(round_id)
         if doc is None:
             raise errors.RoundNotFound()
-        filters = doc.get("filters") or {}
+        filters = stored_filters(doc)
         if not filters.get("campaign"):
             return GameCampaign()
         ids = list(doc.get("question_ids") or [])

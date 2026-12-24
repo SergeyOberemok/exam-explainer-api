@@ -26,6 +26,7 @@ from claude_exam.api.content.stored import (
     stored_entities,
 )
 from claude_exam.api.llm.service import InterrogationService
+from claude_exam.api.llm.types import ModelId
 from claude_exam.api.pipeline.errors import NeedsStep
 from claude_exam.api.pipeline.flowchart import as_flow, mermaid
 from claude_exam.api.questions.domain import answers_of
@@ -189,9 +190,11 @@ class Draft:
         return out
 
 
-def need(value, what: str) -> None:
+def need[T](value: T | None, what: str) -> T:
+    """`value`, which the dry step cannot do without."""
     if value is None:
         raise NeedsStep(f"needs {what}: run that step first (or store one)")
+    return value
 
 
 class DryCall(NamedTuple):
@@ -204,7 +207,7 @@ class DryCall(NamedTuple):
     story: dict
     story_record: dict | None
     objectives_record: dict | None
-    model: str
+    model: ModelId
     warnings: list[str]
 
     @property

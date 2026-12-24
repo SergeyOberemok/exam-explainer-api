@@ -15,7 +15,7 @@ be the answer itself, so:
 
 - the model gets the key-free question (`question_view.key_free`: scenario, stem,
   answers as neutral candidates) and only the scenario's entities
-  (`decompose.scenario_view`); never the key, the feedback or the explanation;
+  (`source.scenario_view`); never the key, the feedback or the explanation;
 - the gate (`background_errors`) refuses, as sentences the model can act on:
   - more than `MAX_FACTS` facts, or one longer than `MAX_WORDS` words;
   - a fact that is about no scenario entity, or lists an id that is not one;
@@ -40,7 +40,7 @@ be the answer itself, so:
   facts of a backfill are to be read.
 
 It reads the decomposition only, so only writing a decomposition clears it
-(`decompose.NO_BACKGROUND`); stored on the `question_decomposition` record. It is
+(`decomposed.NO_BACKGROUND`); stored on the `question_decomposition` record. It is
 optional for the game (`switches.OPTIONAL_STAGES`): the briefing builds without it.
 """
 
@@ -189,7 +189,7 @@ def background_errors(doc: dict, decomposition: QuestionDecomposition, parsed: d
     """The gate of a background, as sentences the model can act on (empty when it
     passes). See the module doc for the rules."""
     background, errors = parsed_model(Background, parsed)
-    if errors:
+    if background is None:
         return errors
     q = key_free(doc)
     paragraph, stem, _ = source_parts(q)
@@ -278,8 +278,8 @@ async def background_and_store(
 
 
 async def _dry(c: DryCall):
-    need(c.result.decomposition, "a decomposition")
-    c.result.background, meta = await background_item(c.llm, c.doc, c.result.decomposition, c.model)
+    decomposition = need(c.result.decomposition, "a decomposition")
+    c.result.background, meta = await background_item(c.llm, c.doc, decomposition, c.model)
     c.warnings.extend(background_warnings(c.doc, c.result.background, correct_indices(c.doc)))
     return meta
 

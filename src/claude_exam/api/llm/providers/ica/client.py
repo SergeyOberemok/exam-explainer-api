@@ -68,8 +68,6 @@ class IcaClient:
             timeout=TIMEOUT_SECONDS,
         )
         self._assistant_ids: dict[str, str] = {}
-        # Separate cache for agent name → id lookups (agents ≠ assistants).
-        self._agent_ids: dict[str, str] = {}
 
     async def aclose(self) -> None:
         await self._http.aclose()
@@ -143,19 +141,6 @@ class IcaClient:
                 return assistant["id"]
         raise LlmNotFound(f"ICA assistant not found: {name_or_id!r}")
 
-    async def resolve_agent_id(self, name_or_id: str) -> str:
-        """Resolve an agent name or id to its id (cached per name)."""
-        if UUID_RE.match(name_or_id):
-            return name_or_id
-        key = name_or_id.lower()
-        if key in self._agent_ids:
-            return self._agent_ids[key]
-        for agent in await self.list_agents():
-            if agent.get("name", "").lower() == key:
-                self._agent_ids[key] = agent["id"]
-                return agent["id"]
-        raise LlmNotFound(f"ICA agent not found: {name_or_id!r}")
-
     async def chat(
         self,
         assistant_id: str,
@@ -182,17 +167,6 @@ class IcaClient:
         assistant's id."""
         assistant_id = await self.resolve_assistant_id(name_or_id)
         return reply_of(await self.chat(assistant_id, prompt, max_tokens), assistant_id)
-
-    async def agent_chat(self, agent_id: str, prompt: str, max_tokens: int | None = None) -> dict[str, Any]:
-        """POST /agents/chat/completions — same shape as assistant chat."""
-        payload: dict[str, Any] = {
-            "model": agent_id,
-            "messages": [{"role": "user", "content": prompt}],
-            "stream": False,
-        }
-        if max_tokens is not None:
-            payload["max_tokens"] = max_tokens + THINKING_RESERVE
-        return await self._request("POST", "/agents/chat/completions", json=payload)
 
     async def chat_model(
         self,

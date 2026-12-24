@@ -53,6 +53,8 @@ def as_markdown(doc: dict, record: dict) -> str:
     if record.get("problem"):
         lines += [f"- **problem:** {record['problem']}"]
     lines += [f"- **fact:** {record['fact'] or '(none)'}"]
+    if record.get("analogy"):
+        lines += [f"- **analogy:** {record['analogy']}"]
     lines += [f"- test {n}: {t}" for n, t in enumerate(record["tests"], start=1)]
     for o in record["options"]:
         i = o["index"]
@@ -91,6 +93,7 @@ async def preview(db, docs: list[dict], args: argparse.Namespace) -> int:
             f"- background: {' '.join(background) or '(none)'}",
             f"- what is going on: {stored.get('problem') or case.get('cause')}",
             f"- what you need to know: {stored.get('fact') or '(none)'}",
+            f"- analogy: {stored.get('analogy') or '(none)'}",
         ]
         async with slots:
             try:
@@ -166,9 +169,8 @@ async def main(argv: list[str]) -> int:
 
         def prompt_of(doc, records):
             if args.regrade:
-                record = records.explainer
-                whys = [o["why"] for o in record["options"]]
-                return grade.messages(doc, record["problem"], record["fact"], whys)
+                texts = grade.stored_texts(records.explainer, doc)
+                return grade.messages(doc, texts) if texts else ("", "no current explainer to grade")
             background = explainer.background_facts(doc, records.decomposition)
             return explainer.messages(doc, records.objectives, records.case, background)
 

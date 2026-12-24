@@ -3009,6 +3009,11 @@
     "GameExplainer": {
       "description": "The question in simple words, for after the answer (`pipeline/explainer.py`; one from\nbefore 2026-12-24 has the cause and the results of the wrong answers from\n`pipeline/case.py`). Part of the answer key. Every correct answer passes every test and every wrong one fails at least\none. Without an explainer `tests` is [] and the rest is empty.",
       "properties": {
+        "analogy": {
+          "default": "",
+          "title": "Analogy",
+          "type": "string"
+        },
         "cause": {
           "default": "",
           "title": "Cause",

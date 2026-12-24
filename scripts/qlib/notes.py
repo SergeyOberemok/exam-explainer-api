@@ -166,6 +166,7 @@ def _explainer_block(d):
         {
             "cause": md(cause),
             "fact": md(e.get("fact")),
+            "explainer_picture": md(e.get("analogy")),
             "explainer_table": "\n".join(table),
             "if_wrong": items(wrong),
             "trap_letter": e["trap"]["answer"],
@@ -177,6 +178,7 @@ def _explainer_block(d):
             "_blocks": {
                 "explainer_cause": [{}] if plain(cause) else [],
                 "explainer_fact": [{}] if plain(e.get("fact")) else [],
+                "explainer_analogy": [{}] if plain(e.get("analogy")) else [],
                 "explainer_wrong": [{}] if wrong else [],
                 "explainer_terms": [{}] if terms else [],
                 "explainer_ignore": [{}] if ignore else [],

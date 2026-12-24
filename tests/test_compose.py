@@ -151,13 +151,15 @@ async def test_the_explainer_is_in_the_key_and_never_in_what_is_sent_before_answ
 
 async def test_a_plain_explainer_brings_its_own_cause_and_a_line_for_every_answer():
     old = await _with_explainer()
-    assert "plain" not in old["key"]["explainer"]  # so its input key is what it was
+    # So its input key is what it was.
+    assert not {"plain", "analogy"} & set(old["key"]["explainer"])
     options = [
         {"index": 0, "results": [{"passes": False, "result": "No"}], "why": "MARKER-WHY-A"},
         {"index": 1, "results": [{"passes": True, "result": "Yes"}], "why": "MARKER-WHY-B"},
     ]
     fact = "MARKER-FACT\n\n**Rules** load for `**/*.sql` files."
     doc = await _with_explainer(problem="MARKER-PROBLEM", fact=fact, options=options, grade={"passed": True})
+    assert doc["key"]["explainer"]["plain"] and "analogy" not in doc["key"]["explainer"]
     assert "MARKER" not in json.dumps(doc["public"])
     told = GameCardKey.model_validate(doc["key"]).explainer
     assert told.plain and told.cause == "MARKER-PROBLEM"

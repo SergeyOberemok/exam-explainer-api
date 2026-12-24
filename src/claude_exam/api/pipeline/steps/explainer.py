@@ -2,8 +2,8 @@
 words, before and after it is answered.
 
 The game is a wiki with simple tests (`explainer.md`). Before answering, a round with
-guides shows `problem` and `fact`: what is happening and how the features involved work and
-why, without saying which option to pick. Until 2026-12-24 three steps wrote those texts
+guides shows `problem`, `fact` and `analogy`: what is happening, how the features involved
+work, and an everyday picture of it, without saying which option to pick. Until 2026-12-24 three steps wrote those texts
 without seeing each other (the background, the case's cause, the fact) and repeated one
 another; now one call writes all of them, from the case and the checked background facts,
 and a second one grades them (`grade.py`).
@@ -14,8 +14,12 @@ reader misses is the argument: what to ask of every answer, and how each does on
 (`if_wrong`), but in the general wording the question links are compared by, so they are
 source material here, not shown text:
 
-- `problem`: what goes wrong and why, in this scenario's words, with one everyday comparison;
-- `fact`: how the things behind the competing options work, and why they behave so;
+- `problem`: what is happening, where the problem is and what is wanted, in simple words;
+- `fact`: how the feature works by default, and what each setting, command or file the
+  options rely on does, by its name, those of the wrong options too. Its first source is
+  the documentation (`catalogs/feature_facts.py`), the second the question's own
+  explanation;
+- `analogy`: an everyday picture of the problem that stops before any way out;
 - `tests`: the question to ask of every answer. One is enough for about half of the
   questions; the others need two (two conditions, or two faults to fix), and a question
   over several separate cases (four kinds of error, each with its own handling) one each;
@@ -28,8 +32,9 @@ source material here, not shown text:
   paragraph: a question written for itself has little to ignore);
 - `rule`: what to take to similar questions.
 
-Gate (`explainer_errors`): `problem` and `fact` repeat neither each other nor the question,
-copy no answer, advise and judge nothing (`_JUDGES`) and make no unqualified claim about a
+Gate (`explainer_errors`): `fact` does not repeat `problem`, neither copies a sentence of the
+question or an answer (`_copied`), they advise and judge nothing (`_JUDGES`), `analogy` has no
+technical name and no way out, `fact` is a list (`list_errors`), and the three make no unqualified claim about a
 setting that differs between models (`version_fault`); a `why` says more than its answer;
 the word limits (a sentence has at least `MIN_WORDS`: a
 repaired reply once filled `fact` with a note to itself), no answer letter inside a sentence, no number
@@ -46,7 +51,8 @@ sent only with a scored answer. Stored in
 `question_explainer`, one record per question, with its `grade`. A text the grader fails is
 rewritten once with its reasons; one that is still false, or still gives the answer away, is
 not stored and the record stays as it was. The input key covers the question, its answers,
-key, feedback, explanation, misconceptions, case and checked background.
+key, feedback, explanation, misconceptions, case, checked background and the documentation
+facts it names.
 """
 
 import hashlib
@@ -54,6 +60,7 @@ import logging
 import random
 import re
 
+from claude_exam.api.catalogs.feature_facts import facts_for
 from claude_exam.api.catalogs.scenarios import text_hash
 from claude_exam.api.content.numbers import invented_numbers
 from claude_exam.api.content.records import matches, misconceptions_of
@@ -73,6 +80,7 @@ from claude_exam.api.pipeline.schemas.explainer import ExplainerGrade, Explainer
 from claude_exam.api.pipeline.step import Step, StepCall
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
 from claude_exam.api.pipeline.steps import grade
+from claude_exam.api.pipeline.steps.analogy import IDENTIFIER, RESOLVING
 from claude_exam.api.pipeline.steps.briefing import restates
 from claude_exam.api.questions.domain import correct_indices, letter
 
@@ -86,12 +94,15 @@ MAX_IGNORE = 2
 MIN_WORDS = 5
 # Rewrites after a failed grade.
 MAX_REWRITES = 1
-# Words per text: what the prompt names, and what the gate accepts. Meaning decides the
-# length (the user's rule, 2026-12-24): for the texts a learner reads this is only a ceiling
-# against a runaway reply, and the prompt gives them no target.
+# Words per text: what the prompt names, and what the gate accepts. `problem` and `fact` are
+# read before a simple test, so they are short and carry the point only (the user's choice
+# after reading 48 texts without a limit, whose facts had about 170 words; the shorter facts
+# written next left out the names of the settings, so there is room for those, one line each). For `why` it is
+# only a ceiling against a runaway reply.
 LIMITS = {
-    "problem": (150, 180),
-    "fact": (200, 240),
+    "problem": (40, 50),
+    "fact": (75, 95),
+    "analogy": (30, 40),
     "why": (90, 110),
     "test": (16, 22),
     "result": (8, 12),
@@ -102,9 +113,7 @@ LIMITS = {
     "rule": (50, 60),
 }
 
-# A verdict that is none: the answer passes for a point it does not touch, or the result
-# takes the pass back.
-# Where the everyday comparison of `problem` may be set. Each question is written on its
+# Where the analogy may be set. Each question is written on its
 # own, so none knows what the others compare with: asked for "an everyday comparison", 34 of
 # 48 went to the kitchen. Each question is offered its own few (`settings_for`).
 SETTINGS = (
@@ -139,6 +148,8 @@ SETTINGS = (
 )
 SETTINGS_OFFERED = 5
 
+# A verdict that is none: the answer passes for a point it does not touch, or the result
+# takes the pass back.
 _NO_PASS = re.compile(
     r"\bnot (?:needed|relevant|applicable|its topic|touched on|(?:an? |the )?(?:\w+ )?(?:issue|cause))\b"
     r"|\bsays nothing\b|\bnothing is said\b|\bmakes no\b.*\bclaim\b|\bcovers? (?:it|this)\b|\bbut\b",
@@ -146,14 +157,18 @@ _NO_PASS = re.compile(
 )
 # A test is answered by yes or no.
 _OPEN_QUESTION = re.compile(r"^\s*(?:how|what|which|who|where|when|why)\b", re.IGNORECASE)
-# Advice or a verdict in a text read before answering. How a feature behaves is neither.
+# Advice or a verdict in a text read before answering. How a feature behaves is neither,
+# and `problem` may say what a team needs ("only a developer should start it").
+_ADVISES = re.compile(r"\bshould(?:n't)?\b", re.IGNORECASE)
 _JUDGES = re.compile(
-    r"\bshould(?:n't)?\b|\bbetter to\b|\brecommended\b"
+    r"\bbetter to\b|\brecommended\b"
     r"|\b(?:best|correct|right|wrong|ideal|proper) (?:answer|option|choice|fix|solution|approach|way|tool)s?\b"
     r"|\bthe (?:fix|solution|answer) (?:is|here)\b",
     re.IGNORECASE,
 )
 _SENTENCES = re.compile(r"(?<=[.!?])\s+")
+# So many words of an answer or the question in a row are copied, not told.
+COPIED_WORDS = 9
 _LETTERS = re.compile(r"\b(?i:option|answer|choice)s? +[A-J]\b")
 # "A commits the file": the letter A before a verb, not the article ("A malicious page").
 _LETTER_A = re.compile(r"(?:^|[.;:] )A (?!series\b)[a-z]+(?<![sui])s\b")
@@ -183,27 +198,48 @@ does not see the notes: take what is useful from them and say it better.
 The learner reads "problem" and "fact" BEFORE answering, like a short page of a wiki, and \
 then puts the pieces together. Everything else comes AFTER the answer.
 
-LENGTH: meaning decides it. Use as many short sentences as the reader needs to understand \
-what happens and why, and stop there. Never drop a reason or an explanation to be brief, \
-and never pad.
+LENGTH: "problem" has at most {{problem}} words, "fact" at most {{fact}} and "analogy" at \
+most {{analogy}}. The learner reads them on a game card, so say each thing once, in short \
+sentences. The texts after the answer use as many short sentences as they need.
+
+SOURCES for "problem" and "fact", in this order:
+1. DOCUMENTATION FACTS (when the message has them) and what you know well about how these \
+features work. The documentation wins over your memory.
+2. The question itself: the official explanation and the feedback often say how a feature \
+works by default and what each setting does, also those of the wrong options. Take over \
+the facts in simpler words, never the verdicts ("the right choice for", "a poor fit").
+3. The checked background facts.
+Take a name, a value or a number only from the message, never from memory. When you are \
+not sure of something, leave it out. Never contradict the key.
 
 BEFORE THE ANSWER
-- "problem": what is going wrong here and WHY it happens. Use the concrete things of this scenario, not general nouns. The \
-question itself is on the screen: do not retell it, say what is behind it. Include one \
-everyday comparison that has the same cause, so the reader can picture it. The message \
-lists settings for it: take the one where the same thing goes wrong for the same reason. If \
-it fits none of them, use another everyday setting, but not cooking or food: many other \
-questions already do. When nothing is broken and the question asks how something works or which \
-choice fits, say what makes the choice hard and why.
-- "fact": what the learner needs to know to judge the options: how the features or methods the \
-COMPETING options use work, and why they behave so. A list of names, files or settings \
-teaches nothing: say what each one does, when, and what follows from that. Start with what they have in common or where they differ. Explain a \
-technical term where you use it. Cover the rivals as well as the correct option's \
-feature: explaining only one shows the reader which to pick. Say nothing "problem" \
-already says.
-- In both: explain, never judge. Do not say which option works, is best or is wrong, do \
-not advise ("should"), and do not repeat an option's wording as a statement. It is fine \
-when a careful reader can work out the answer from how things behave.
+- "problem": tell the learner what this question is about, the way you would tell a \
+colleague over coffee: three or four short, relaxed sentences. What the people have; what \
+goes wrong; what they want, with every condition that must still hold ("They want ..."). \
+Only the facts that matter for the choice: no company names, no file names, no roles or \
+numbers that change nothing, no definitions. It is a small story about this team, not a \
+lesson: how a feature works or can behave is the job of "fact". Name no setting that only an \
+option names. When nothing is broken, say what they have and what they want.
+- "fact": what the learner would otherwise have to look up to judge the options, as a \
+short list. First one or two sentences on how the feature works by default. Then one line \
+for each setting, command, file or method the options rely on: a new line that starts with \
+"- ", its exact name and value, a colon, and what it DOES in one short sentence, two at most \
+("- user-invocable: false: people cannot type the command. Claude still can."). Cover \
+all of them, those of the wrong options too, each with the same care, so that the names \
+alone do not show which to pick. Never write only "a setting can change this". Say what a \
+thing does NOT do when a wrong option counts on it ("- CLAUDE.md: notes Claude reads. They \
+block nothing."). Explain a technical word in two or three words where you use it. Leave \
+out what no option depends on. When the options are ways of working and not settings, give \
+each way a line and say what it leads to. No code marks around names. Say nothing \
+"problem" already says.
+- "analogy": one everyday picture in which the same thing goes wrong for the same reason, \
+in one or two short sentences. Everyday words only: no product, setting, file or technical \
+word. Stop at the problem: never show or hint what is done about it (no "so you need to", \
+"must", "should", "instead"). The message lists settings for it: take the one that fits \
+best without forcing it, or another everyday one, but not cooking or food: many other questions already do.
+- In all three: explain, never judge. Do not say which option works, is best or is wrong, \
+do not advise, and do not copy an option's sentence. It is fine when a careful reader can \
+work out the answer from how things behave.
 - When a setting behaves differently on different Claude models, name the models.
 
 AFTER THE ANSWER
@@ -266,21 +302,23 @@ SCENARIO block.
 this scenario's names.
 
 RULES
-- The official feedback and explanation are the source of truth. Add no technical claim \
-they do not support.
+- The texts after the answer argue for the key: there the official feedback and \
+explanation are the source of truth, and you add no technical claim they do not support.
 - Short sentences, everyday words, active voice. No idioms.
 - Never refer to an answer by its letter inside a text: say what it does.
-- No number the question, feedback or explanation does not give.
+- No number the message does not give.
 
 EXAMPLE (another question: a chat resends its whole history on every turn and gets \
 expensive; correct: cache the repeated start; wrong: drop old turns, lower max_tokens)
-{"problem": "The model keeps nothing between turns, so the app sends the whole \
-conversation again each time. It is like retelling a friend the full story before every \
-new sentence: the longer you talk, the more you repeat.", "fact": "You pay for every \
-token you send, and separately for every token the model writes. max_tokens limits only \
-what it writes. The API can also keep the unchanged start of a request and read it again \
-at a lower price; this is prompt caching. The model knows only what is in the request, so \
-a turn that is not sent is unknown to it.", "tests": ["Does the repeated history cost less on \
+{"problem": "A shop's chat assistant talks with customers for a long time, and every new \
+message costs more than the one before. They want to pay less for long talks, and the \
+assistant must still know everything the customer said.", "fact": "The model remembers \
+nothing between messages, so the app sends the whole talk again each time and pays for it.\\n\
+- Dropping old turns: the model does not know what is not sent.\\n\
+- Prompt caching: the unchanged start of a request is stored and read again at a lower \
+price.\\n\
+- max_tokens: limits how long the reply may be. It does not touch what is sent.", "analogy": "You phone a friend about a \
+long story, and before each new sentence you tell the whole story again from the start.", "tests": ["Does the repeated history cost less on \
 each turn?", "Can the assistant still read the whole conversation?"], "options": \
 [{"answer": "A", "results": [{"passes": true, "result": "Fewer tokens are sent"}, \
 {"passes": false, "result": "The first turns are gone"}], "why": "Each request gets smaller, but the \
@@ -333,10 +371,16 @@ def background_facts(doc: dict, decomposition: dict | None) -> list[str]:
 
 
 def settings_for(doc: dict) -> list[str]:
-    """The settings offered for the question's comparison: always the same ones for one
+    """The settings offered for the question's analogy: always the same ones for one
     question (they are in its input key), different ones from question to question."""
     seed = hashlib.sha256(str(doc.get("_id")).encode()).digest()
     return random.Random(seed).sample(SETTINGS, SETTINGS_OFFERED)
+
+
+def documentation(doc: dict) -> list[str]:
+    """What the documentation says about the things the question, its options and its
+    explanation name (`catalogs/feature_facts.py`; [] for a category without entries)."""
+    return facts_for(explained_text(doc))
 
 
 def messages(
@@ -363,12 +407,15 @@ def messages(
         for i, text in enumerate(misconceptions_of(tags, len(answers), correct))
         if text
     ]
-    blocks = [key_block(doc), "NOTE ON THE CASE (general wording, not shown):\n" + "\n".join(note)]
+    blocks = [key_block(doc)]
+    if facts := documentation(doc):
+        blocks.append("DOCUMENTATION FACTS (not shown):\n" + "\n".join(f"- {t}" for t in facts))
+    blocks.append("NOTE ON THE CASE (general wording, not shown):\n" + "\n".join(note))
     if background:
         blocks.append("CHECKED BACKGROUND FACTS (not shown):\n" + "\n".join(f"- {t}" for t in background))
     if beliefs:
         blocks.append("WHAT PICKING A WRONG ANSWER SUGGESTS:\n" + "\n".join(beliefs))
-    blocks.append("SETTINGS FOR THE COMPARISON: " + "; ".join(settings_for(doc)))
+    blocks.append("SETTINGS FOR THE ANALOGY: " + "; ".join(settings_for(doc)))
     blocks.append("TRAP CANDIDATES: " + ", ".join(letter(i) for i in trap_candidates(doc, tags)))
     return system, "\n\n".join(blocks)
 
@@ -439,22 +486,46 @@ def _repeats(text: str, earlier: list[str]) -> str:
     return next((s for s in _SENTENCES.split(text.strip()) if s and restates(s, earlier)), "")
 
 
+def _copied(text: str, sources: list[str]) -> str:
+    """The first `COPIED_WORDS` words of `text` that stand in one of `sources` in the same
+    order, or "". Naming a setting and what it does is no copy, however many of its words the
+    answer has too."""
+    words = normalize(text).split()
+    known = [f" {' '.join(normalize(s).split())} " for s in sources]
+    runs = (" ".join(words[i : i + COPIED_WORDS]) for i in range(len(words) - COPIED_WORDS + 1))
+    return next((run for run in runs if any(f" {run} " in k for k in known)), "")
+
+
+def list_errors(fact: str) -> list[str]:
+    """Whether `fact` has the one form the card shows: the default first, then a line per
+    setting, command, file or way of working."""
+    lines = [line.strip() for line in fact.strip().splitlines() if line.strip()]
+    errors = []
+    if not lines or lines[0].startswith("-") or sum(line.startswith("- ") for line in lines) < 2:
+        errors.append('fact is no list: the default first, then lines that start with "- "')
+    elif not all(line.startswith("- ") for line in lines[1:]):
+        errors.append('fact: after the first line each line starts with "- "')
+    if "`" in fact:
+        errors.append("fact has code marks: write the plain names")
+    return errors
+
+
 def reading_errors(doc: dict, reply: ExplainerReply) -> list[str]:
-    """What is wrong with the texts as reading matter: repeats, copied answers, advice."""
+    """What is wrong with the texts as reading matter: repeats, copied sentences, advice."""
     paragraph, stem, answers = source_parts(doc)
     asked = [t for t in (paragraph, stem) if t]
-    errors = []
-    if restates(reply.problem, asked):
-        errors.append("problem only retells the question: say why it happens")
+    errors = list_errors(reply.fact)
     if found := _repeats(reply.fact, [reply.problem]):
         errors.append(f"fact repeats problem ({found!r}): say something new or leave it out")
-    if found := _repeats(reply.fact, asked):
-        errors.append(f"fact repeats the question ({found!r}): say how it works instead")
-    for where, text in (("problem", reply.problem), ("fact", reply.fact)):
-        if found := _repeats(text, answers):
-            errors.append(
-                f"{where} copies an answer ({found!r}): explain how the things it uses behave, in other words"
-            )
+    if advised := _ADVISES.search(reply.fact):
+        errors.append(f"fact advises ({advised.group(0)!r}): only explain how things work")
+    if IDENTIFIER.search(reply.analogy):
+        errors.append("analogy has a technical name: use everyday words only")
+    if solved := next((m.group(0) for p in RESOLVING if (m := p.search(reply.analogy))), ""):
+        errors.append(f"analogy shows a way out ({solved!r}): stop at the problem")
+    for where, text in (("problem", reply.problem), ("fact", reply.fact), ("analogy", reply.analogy)):
+        if found := _copied(text, [*asked, *answers]):
+            errors.append(f"{where} copies the question or an answer ({found!r}): say it in simpler words")
         if judged := _JUDGES.search(text):
             errors.append(f"{where} advises or judges ({judged.group(0)!r}): only explain how things work")
         if any(version_fault(s) for s in _SENTENCES.split(text)):
@@ -485,7 +556,11 @@ def explainer_errors(doc: dict, tags: dict | None, parsed: dict) -> list[str]:
     if len(reply.ignore) > MAX_IGNORE:
         errors.append(f"at most {MAX_IGNORE} ignore items, got {len(reply.ignore)}")
 
-    texts = [("problem", "problem", reply.problem), ("fact", "fact", reply.fact)]
+    texts = [
+        ("problem", "problem", reply.problem),
+        ("fact", "fact", reply.fact),
+        ("analogy", "analogy", reply.analogy),
+    ]
     texts += [(f"test {n}", "test", t) for n, t in enumerate(reply.tests, start=1)]
     texts += [
         (f"options {o.answer} result {n}", "result", r.result)
@@ -504,7 +579,7 @@ def explainer_errors(doc: dict, tags: dict | None, parsed: dict) -> list[str]:
         words, most = len(text.split()), LIMITS[kind][1]
         if not words:
             errors.append(f"{where} is empty")
-        elif kind in ("problem", "fact", "why", "difference", "rule") and words < MIN_WORDS:
+        elif kind in ("problem", "fact", "analogy", "why", "difference", "rule") and words < MIN_WORDS:
             errors.append(f"{where} is no full sentence")
         elif words > most:
             errors.append(f"{where} has {words} words, at most {LIMITS[kind][0]}")
@@ -522,7 +597,9 @@ def explainer_errors(doc: dict, tags: dict | None, parsed: dict) -> list[str]:
         if not t.strip().endswith("?") or _OPEN_QUESTION.match(t)
     ]
 
-    numbers = invented_numbers(_with_digits(source), [t for _, _, t in texts])
+    numbers = invented_numbers(
+        _with_digits("\n".join([source, *documentation(doc)])), [t for _, _, t in texts]
+    )
     if numbers:
         errors.append(f"has a number the question does not give ({', '.join(numbers)})")
     known = normalize("\n".join([paragraph, stem, *answers]))
@@ -553,7 +630,8 @@ def record_fields(
     return {
         "text_hash": text_hash(doc),
         "problem": reply.problem.strip(),
-        "fact": reply.fact.strip(),
+        "fact": "\n".join(line.strip() for line in reply.fact.splitlines() if line.strip()),
+        "analogy": reply.analogy.strip(),
         "tests": [t.strip() for t in reply.tests],
         "options": [
             {
@@ -606,7 +684,11 @@ async def explainer_item(
         )
         tokens += meta.total_tokens
         graded = await grade.grade_item(
-            llm, doc, reply.problem, reply.fact, [o.why for o in reply.options], model_id, max_tokens
+            llm,
+            doc,
+            grade.Texts(reply.problem, reply.fact, reply.analogy, tuple(o.why for o in reply.options)),
+            model_id,
+            max_tokens,
         )
         found = grade.faults(graded)
         if not grade.faults(graded, grade.BLOCKING):

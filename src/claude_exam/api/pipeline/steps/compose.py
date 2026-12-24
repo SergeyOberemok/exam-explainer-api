@@ -169,6 +169,7 @@ def _explainer(doc: dict, case: dict | None, record: dict | None) -> GameExplain
         found.plain = True
         found.cause = _unmarked(record["problem"])
         found.fact = _unmarked(found.fact)
+        found.analogy = _unmarked(record.get("analogy") or "")
         found.trap.shared = _unmarked(found.trap.shared)
         found.trap.difference = _unmarked(found.trap.difference)
         found.rule = _unmarked(found.rule)
@@ -344,8 +345,8 @@ def _key(doc: dict, analogy: str, explained: GameExplainer) -> dict:
         empty["analogy"] = True
     if not key.explainer.tests:
         empty["explainer"] = True
-    elif not key.explainer.plain:
-        empty["explainer"] = {"plain"}
+    elif left_out := {k for k in ("plain", "analogy") if not getattr(key.explainer, k)}:
+        empty["explainer"] = left_out
     return key.model_dump(exclude=empty)
 
 

@@ -47,6 +47,10 @@ tags:
 > **What you need to know:** {{fact}}
 >
 <!-- /explainer_fact -->
+<!-- explainer_analogy -->
+> **It is like:** {{explainer_picture}}
+>
+<!-- /explainer_analogy -->
 > **What to ask of every option:**
 >
 > {{explainer_table}}

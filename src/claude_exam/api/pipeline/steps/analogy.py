@@ -71,7 +71,7 @@ MAX_LINKS = 5
 
 # What resolves the analogy (the payoff's job, after answering). Refused whatever the
 # question says: a stem may well ask "What should the developer do?".
-_RESOLVING = [
+RESOLVING = [
     re.compile(rf"\b{w}\b", re.IGNORECASE)
     for w in (
         r"have to",
@@ -87,7 +87,7 @@ _RESOLVING = [
     )
 ]
 # An identifier: backticks, snake_case, camelCase, dotted names.
-_IDENTIFIER = re.compile(r"`|\b\w+_\w+\b|\b[a-z]+[A-Z]\w*\b|\b\w+\.\w+\b")
+IDENTIFIER = re.compile(r"`|\b\w+_\w+\b|\b[a-z]+[A-Z]\w*\b|\b\w+\.\w+\b")
 
 _SYSTEM = """\
 You write one everyday analogy for a multiple-choice question of an exam about Claude \
@@ -212,9 +212,9 @@ def analogy_errors(
             f"names {', '.join(repr(t) for t in technical)}: use everyday words only, the "
             "mapping says what they stand for"
         )
-    if _IDENTIFIER.search(setup):
+    if IDENTIFIER.search(setup):
         errors.append("has an identifier or code: use everyday words only")
-    resolving = [m.group(0) for p in _RESOLVING if (m := p.search(setup))]
+    resolving = [m.group(0) for p in RESOLVING if (m := p.search(setup))]
     if resolving:
         errors.append(f"resolves the problem ({', '.join(resolving)}): stop at what goes wrong")
     errors += fact_errors(setup, q, decomposition)

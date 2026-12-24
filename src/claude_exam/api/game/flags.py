@@ -22,6 +22,7 @@ def shown_texts(doc: dict) -> dict:
     return {
         "cause": explainer.get("cause") or "",
         "fact": explainer.get("fact") or "",
+        "analogy": explainer.get("analogy") or "",
         "options": [o.get("then") or "" for o in explainer.get("options") or []],
         "briefing": [f"{p['role']}: {p['text']}" for p in (doc.get("public") or {}).get("briefing") or []],
     }
@@ -66,7 +67,9 @@ class FlagService:
             fields=flag["fields"],
             note=flag["note"],
             shown=flag["shown"],
-            rewritten=now is not None and shown_texts(now) != flag["shown"],
+            # Only the texts the mark holds: one from before a text existed is no rewrite.
+            rewritten=now is not None
+            and {k: v for k, v in shown_texts(now).items() if k in flag["shown"]} != flag["shown"],
             flagged_at=flag["flagged_at"],
             resolved_at=flag.get("resolved_at"),
         )

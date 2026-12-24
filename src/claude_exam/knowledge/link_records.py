@@ -27,6 +27,7 @@ def explainer_of(record: dict) -> dict:
     return {
         **({"problem": record["problem"]} if record.get("problem") else {}),
         "fact": record.get("fact") or "",
+        **({"analogy": record["analogy"]} if record.get("analogy") else {}),
         "tests": list(record["tests"]),
         "options": [
             {

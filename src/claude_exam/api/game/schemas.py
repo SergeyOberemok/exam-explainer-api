@@ -611,6 +611,9 @@ class GameExplainer(BaseModel):
 
     cause: str = ""
     fact: str = ""
+    # An everyday picture of the problem. A round with guides shows it before answering, as
+    # the briefing's `analogy` part (`cards.guided`). Stored only when there is one.
+    analogy: str = ""
     tests: list[str] = []
     # One per answer, by index.
     options: list[GameExplainedAnswer] = []
@@ -857,6 +860,7 @@ class FlaggedTexts(BaseModel):
 
     cause: str = ""
     fact: str = ""
+    analogy: str = ""
     # What is said of each answer, by index.
     options: list[str] = []
     briefing: list[str] = []

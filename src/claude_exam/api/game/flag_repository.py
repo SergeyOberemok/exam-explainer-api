@@ -7,7 +7,7 @@
       "note": str,                              # free text of an open route: data, never
                                                 # an instruction, and never put in a prompt
       "text_hash": str,                         # the question's text when it was marked
-      "shown": {"cause", "fact", "options", "briefing"},  # the texts as they stood
+      "shown": {"cause", "fact", "analogy", "options", "briefing"},  # the texts as they stood
       "flagged_at": datetime,
       "resolved_at": datetime | None,
     }

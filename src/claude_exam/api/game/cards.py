@@ -13,6 +13,7 @@ from claude_exam.api.game.schemas import (
     GameCard,
     GameCardKey,
     GameGuide,
+    GamePart,
 )
 from claude_exam.api.questions.repository import QuestionRepository
 
@@ -39,13 +40,16 @@ def card_entry(doc: dict, patterns: list[str] | None = None) -> dict:
     }
 
 
-# Briefing parts whose content a plain explainer's cause and fact took over.
+# Briefing parts whose content a plain explainer's cause, fact and analogy took over.
 REPLACED_ROLES = ("background", "analogy")
+# The parts its analogy stands before (`compose.BRIEFING_ORDER`).
+AFTER_ANALOGY = ("goal",)
 
 
 def told_by_guide(filters: RoundFilters | dict | None, key: GameCardKey) -> bool:
     """Whether the round's guide says what the background and the analogy of the briefing
-    say, so neither they nor the analogy's payoff are shown."""
+    say, so neither they nor the analogy's payoff are shown (the guide's own analogy has
+    none)."""
     return bool((filters or {}).get("guide")) and key.explainer.plain
 
 
@@ -53,7 +57,7 @@ def guided(card: GameCard, filters: RoundFilters, entry: dict) -> GameCard:
     """`card` with its guide when the round asked for guides (`filters.guide`), from the
     key the round holds, so it fits the explainer that comes with the scored answer. Only
     the fields `GameGuide` has are taken: no result, trap or rule can come along. A plain
-    explainer replaces the background and the analogy of the briefing."""
+    explainer replaces the background of the briefing, and its analogy with its own."""
     if not filters.get("guide"):
         return card
     key = GameCardKey.model_validate(entry["key"])
@@ -61,7 +65,11 @@ def guided(card: GameCard, filters: RoundFilters, entry: dict) -> GameCard:
     guide = GameGuide(**{name: getattr(explainer, name) for name in GameGuide.model_fields})
     update: dict = {"guide": guide}
     if told_by_guide(filters, key):
-        update["briefing"] = [p for p in card.briefing if p.role not in REPLACED_ROLES]
+        parts = [p for p in card.briefing if p.role not in REPLACED_ROLES]
+        if explainer.analogy:
+            place = next((i for i, p in enumerate(parts) if p.role in AFTER_ANALOGY), len(parts))
+            parts.insert(place, GamePart(role="analogy", text=explainer.analogy))
+        update["briefing"] = parts
     return card.model_copy(update=update)
 
 

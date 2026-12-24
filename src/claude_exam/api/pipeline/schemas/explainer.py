@@ -40,10 +40,13 @@ class TrapReply(BaseModel):
 class ExplainerReply(BaseModel):
     """What the model answers."""
 
-    # What goes wrong and why, with an everyday comparison (before answering).
+    # What is happening, where the problem is, and what is wanted (before answering).
     problem: str
-    # How the things behind the competing options work, and why (before answering).
+    # How the feature works, and what each setting, command or file of the options does
+    # (before answering).
     fact: str
+    # An everyday picture of the problem, without a way out (before answering).
+    analogy: str
     tests: list[str]
     options: list[OptionResultsReply]
     trap: TrapReply
@@ -95,7 +98,7 @@ class ExplainerGrade(BaseModel):
 class QuestionExplainer(BaseModel):
     """Record stored in `question_explainer`, keyed by the examination `_id` (as a
     string). Part of the answer key: before the question is scored only `problem`, `fact`,
-    `tests`, `terms` and `ignore` may be sent, to a round that asks for guides."""
+    `analogy`, `tests`, `terms` and `ignore` may be sent, to a round that asks for guides."""
 
     question_id: str
     # `scenarios.text_hash` of the question the record was written for.
@@ -103,6 +106,8 @@ class QuestionExplainer(BaseModel):
     # "" on records from before 2026-12-24, which show the case's cause instead.
     problem: str = ""
     fact: str = ""
+    # "" on records from before it was a field of its own (2026-12-24).
+    analogy: str = ""
     tests: list[str]
     options: list[OptionResults]
     trap: Trap

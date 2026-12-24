@@ -410,3 +410,29 @@ def test_context_keywords_point_at_no_card():
     # "same request" is in card 1's steps only; "the request" in both cards; "a deny
     # rule" nowhere shown.
     assert context_phrases(phrases, public) == ["the request", "request sent", "retries the call"]
+
+
+def test_a_plain_guide_brings_its_own_analogy_as_a_part_of_the_briefing(client):
+    """It replaces the briefing's background and analogy, before the goal, in the rounds
+    that ask for guides only; the old analogy's payoff has no setup there."""
+    card = multi_card()
+    card["key"]["analogy"] = "OLD-PAYOFF"
+    card["key"]["explainer"] |= {"plain": True, "analogy": "NEW-PICTURE"}
+    roles = ("problem", "background", "analogy", "goal")
+    card["public"]["briefing"] = [{"role": r, "text": f"OLD-{r}", "entity_ids": []} for r in roles]
+    DB[collections.GAME_QUESTION] = FakeCollection([card])
+    asks = {"count": 1, "assessment_type": "any"}
+
+    def played(**extra):
+        created = client.post("/v2/game/rounds", json={**asks, **extra})
+        base = f"/v2/game/rounds/{created.json()['round_id']}"
+        pick(client, base, 0)
+        scored = pick(client, base, 1).json()
+        return [(p["role"], p["text"]) for p in created.json()["items"][0]["briefing"]], created, scored
+
+    briefing, _, scored = played(guide=True)
+    assert briefing == [("problem", "OLD-problem"), ("analogy", "NEW-PICTURE"), ("goal", "OLD-goal")]
+    assert scored["analogy"] == "" and scored["explainer"]["analogy"] == "NEW-PICTURE"
+    briefing, created, scored = played()
+    assert [text for _, text in briefing] == [f"OLD-{r}" for r in roles]
+    assert "NEW-PICTURE" not in created.text and scored["analogy"] == "OLD-PAYOFF"

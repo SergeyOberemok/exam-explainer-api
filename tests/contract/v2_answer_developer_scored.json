@@ -265,6 +265,7 @@
   "explainer": {
     "cause": "Accurate and fast name no number, so nobody can say whether a build meets them.",
     "fact": "A testable requirement states a measure, a limit and the conditions it is measured under.",
+    "analogy": "",
     "tests": [
       "Does it set a number the system can miss?",
       "Does it cover the real workload?"

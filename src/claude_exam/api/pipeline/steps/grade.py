@@ -18,9 +18,11 @@ example after a changed check.
 """
 
 import logging
+from typing import NamedTuple
 
+from claude_exam.api.catalogs.feature_facts import facts_for
 from claude_exam.api.content.records import matches
-from claude_exam.api.content.source import key_block
+from claude_exam.api.content.source import explained_text, key_block
 from claude_exam.api.core.errors import MissingInput
 from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
@@ -57,25 +59,30 @@ or replaced it;
 # Each check, in the order it is asked, with what it asks.
 CHECKS = {
     "problem_true": "PROBLEM claims nothing false (see FALSE below).",
-    "problem_why": "PROBLEM gives the reason the trouble happens, not only what is seen. "
-    "'Costs grow' is what is seen; 'every turn sends the whole history again' is the reason.",
+    "problem_story": "PROBLEM tells what the people have or do, where the trouble is and what they "
+    "want in the end, with the conditions that must still hold. A small, relaxed story is what it is meant to be. It fails when it mainly describes "
+    "how a feature behaves ('Claude can load a skill on its own when ...') and not this situation.",
     "problem_plain": "A newcomer understands PROBLEM on first reading: concrete words from this "
     "scenario, no abstract nouns standing for things ('the mechanism', 'the control'), no "
     "unexplained jargon.",
-    "comparison": "The everyday comparison in PROBLEM has the same cause as the real problem and "
-    "is easier to picture than the problem itself. A comparison that only shares the mood fails.",
     "need_true": "NEED TO KNOW claims nothing false (see FALSE below).",
-    "need_why": "NEED TO KNOW says how the things involved work or why they behave so. A list of "
-    "names, settings or file paths fails, even a correct one, when it does not say what each "
-    "does and what follows from it.",
+    "need_names": "NEED TO KNOW names each setting, command or file the options depend on, by its "
+    "own name, and says what it does. 'Settings can switch this off' fails: which one, and what "
+    "does it do? So does leaving out a fact the options cannot be judged without. When the "
+    "options are ways of working and not settings, it says what each way leads to.",
+    "need_why": "NEED TO KNOW says what follows from how things work. A bare list of names, "
+    "settings or file paths fails; a list that says what each one does is the wanted form.",
     "need_plain": "A newcomer understands NEED TO KNOW: each technical term is explained where it "
     "is used or is clear from the sentence.",
     "need_new": "NEED TO KNOW adds something PROBLEM does not say. The same point in other words fails.",
     "fair": "NEED TO KNOW covers what the competing options rely on, not only what the correct "
     "one uses. It fails when one option's feature is explained and no rival's is.",
-    "open": "Neither PROBLEM nor NEED TO KNOW names the correct option as the one to pick, judges "
-    "an option, or tells the reader what to do. Explaining how a feature works is allowed, even "
-    "when a careful reader can work out the answer from it.",
+    "comparison": "ANALOGY is an everyday situation in which the same thing goes wrong for the same "
+    "reason, and is easy to picture. One that only shares the mood or feels forced fails, and so does one that "
+    "shows how the trouble is solved.",
+    "open": "None of PROBLEM, NEED TO KNOW and ANALOGY names the correct option as the one to pick, "
+    "judges an option, or tells the reader what to do. Naming a setting and saying what it does is "
+    "allowed, even when a careful reader can work out the answer from it.",
     "why_true": "No option's text under AFTER THE ANSWER is false (see FALSE below), and each agrees "
     "with the key.",
     "why_plain": "Each option's text says in plain words what the option does in this situation and "
@@ -89,9 +96,12 @@ Claude Agent SDK, the Claude API, MCP, prompt engineering, tool use and agent de
 English is not the learner's first language. You did not write them, and you do not \
 rewrite them: you decide what is good enough.
 
-The learner reads PROBLEM and NEED TO KNOW before answering, like a short page of a wiki, \
-and then has to put the pieces together. They read AFTER THE ANSWER once they answered. \
-You see the key, the feedback and the official explanation, which are the source of truth.
+The learner reads PROBLEM, NEED TO KNOW and ANALOGY before answering, like a short page of \
+a wiki, and then has to put the pieces together. They read AFTER THE ANSWER once they \
+answered. You see the key, the feedback, the official explanation and, when there are some, \
+DOCUMENTATION FACTS. For how a feature works, the documentation facts are the first source \
+of truth and the explanation the second. A claim that is in neither is no fault when you \
+know it is true. For AFTER THE ANSWER the key and the explanation decide.
 
 FALSE - a claim fails when:
 {{TRUE_RULES}}
@@ -102,8 +112,9 @@ CHECKS - one verdict for each, by its name:
 HOW TO JUDGE
 - Judge each check on its own. One weak place does not fail the others.
 - Fail a check only for a fault you can quote. Do not fail a text because you would word \
-it differently. Length is never a fault: a longer text that explains is better than a short \
-one that leaves the reason out.
+it differently. The texts are short on purpose: one short sentence about a feature is \
+enough, and a detail that is left out is a fault only when the learner cannot judge the \
+options without it.
 - "reason": "" when the check passes. When it fails, quote the faulty words and say what \
 is missing or wrong, in at most {{WORDS}} words, so that the writer can repair it.
 
@@ -113,8 +124,17 @@ check in the order above, no markdown fences, no prose:
 """
 
 
-def messages(doc: dict, problem: str, fact: str, whys: list[str]) -> tuple[str, str]:
-    """The (system, user) messages that grade the texts; `whys` has one text per answer."""
+class Texts(NamedTuple):
+    """What is graded; `whys` has one text per answer."""
+
+    problem: str
+    fact: str
+    analogy: str
+    whys: tuple[str, ...]
+
+
+def messages(doc: dict, texts: Texts) -> tuple[str, str]:
+    """The (system, user) messages that grade the texts."""
     system = (
         _SYSTEM.replace("{{TRUE_RULES}}", TRUE_RULES)
         .replace("{{CHECKS}}", "\n".join(f"- {name}: {asks}" for name, asks in CHECKS.items()))
@@ -122,38 +142,40 @@ def messages(doc: dict, problem: str, fact: str, whys: list[str]) -> tuple[str, 
         .replace("{{SKELETON}}", schema_skeleton(GradeReply))
     )
     models = named_models(doc)
-    after = "\n".join(f"  {letter(i)}. {text}" for i, text in enumerate(whys))
-    user = "\n\n".join(
-        [
-            key_block(doc),
-            f"MODEL THE QUESTION NAMES: {', '.join(models) if models else 'none'}",
-            "TEXTS TO REVIEW",
-            f"PROBLEM:\n{problem}",
-            f"NEED TO KNOW:\n{fact}",
-            f"AFTER THE ANSWER:\n{after}",
-        ]
-    )
-    return system, user
+    after = "\n".join(f"  {letter(i)}. {text}" for i, text in enumerate(texts.whys))
+    blocks = [key_block(doc)]
+    if facts := facts_for(explained_text(doc)):
+        blocks.append("DOCUMENTATION FACTS:\n" + "\n".join(f"- {t}" for t in facts))
+    blocks += [
+        f"MODEL THE QUESTION NAMES: {', '.join(models) if models else 'none'}",
+        "TEXTS TO REVIEW",
+        f"PROBLEM:\n{texts.problem}",
+        f"NEED TO KNOW:\n{texts.fact}",
+        f"ANALOGY:\n{texts.analogy}",
+        f"AFTER THE ANSWER:\n{after}",
+    ]
+    return system, "\n\n".join(blocks)
 
 
-def _stored_texts(record: dict | None, doc: dict) -> tuple[str, str, list[str]] | None:
+def stored_texts(record: dict | None, doc: dict) -> Texts | None:
     """The texts of a stored explainer that has all of them, written for this question's
-    text (None otherwise: explainers from before 2026-12-24 have no problem or whys)."""
-    if not matches(record, doc) or not record.get("problem"):
+    text (None otherwise: older explainers lack the problem, the whys or the analogy, and
+    are written again, not graded)."""
+    if not matches(record, doc) or not (record.get("problem") and record.get("analogy")):
         return None
-    whys = [o.get("why") or "" for o in record.get("options") or []]
-    return (record["problem"], record.get("fact") or "", whys) if all(whys) else None
+    whys = tuple(o.get("why") or "" for o in record.get("options") or [])
+    return Texts(record["problem"], record.get("fact") or "", record["analogy"], whys) if all(whys) else None
 
 
-def key_of(doc: dict, problem: str, fact: str, whys: list[str]) -> str:
+def key_of(doc: dict, texts: Texts) -> str:
     """The input key of the grade of these texts (`step_key.py`)."""
-    return step_key(CODE_VERSION, *messages(doc, problem, fact, whys))
+    return step_key(CODE_VERSION, *messages(doc, texts))
 
 
 def input_key(doc: dict, record: dict | None) -> str | None:
     """The input key the stored explainer's grade would have today (None: nothing to grade)."""
-    texts = _stored_texts(record, doc)
-    return None if texts is None else key_or_none(lambda: key_of(doc, *texts))
+    texts = stored_texts(record, doc)
+    return None if texts is None else key_or_none(lambda: key_of(doc, texts))
 
 
 def grade_errors(parsed: dict) -> list[str]:
@@ -174,9 +196,7 @@ def grade_errors(parsed: dict) -> list[str]:
 async def grade_item(
     llm: InterrogationService,
     doc: dict,
-    problem: str,
-    fact: str,
-    whys: list[str],
+    texts: Texts,
     model_id: ModelId,
     max_tokens: int | None = None,
 ) -> ExplainerGrade:
@@ -184,7 +204,7 @@ async def grade_item(
     reply, meta = await ask_step(
         llm,
         doc,
-        messages(doc, problem, fact, whys),
+        messages(doc, texts),
         GradeReply,
         model_id,
         max_tokens,
@@ -198,7 +218,7 @@ async def grade_item(
     return ExplainerGrade(
         passed=all(v.passes for v in verdicts),
         verdicts=verdicts,
-        input_key=key_of(doc, problem, fact, whys),
+        input_key=key_of(doc, texts),
         ica=meta,
     )
 
@@ -212,10 +232,10 @@ def faults(grade: ExplainerGrade, only: frozenset[str] | None = None) -> list[st
 
 async def _run_grade(call: StepCall) -> QuestionExplainer:
     record = await call.stores.explainer.get(call.question_id)
-    texts = _stored_texts(record, call.doc)
+    texts = stored_texts(record, call.doc)
     if texts is None:
         raise MissingInput("question has no current explainer to grade")
-    grade = await grade_item(call.llm, call.doc, *texts, call.model_id, call.max_tokens)
+    grade = await grade_item(call.llm, call.doc, texts, call.model_id, call.max_tokens)
     stored = await call.stores.explainer.set_if_unchanged(
         record, {"grade": grade.model_dump()}, "the explainer was rewritten while it was graded"
     )

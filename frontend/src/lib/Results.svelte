@@ -157,7 +157,7 @@
 
   <Panel id="decomposition" title="Decomposition" {source} value={r.decomposition}>
     {#snippet children(d)}
-      {@const g = d.goals_and_requirements || {}}
+      {const g = $derived(d.goals_and_requirements || {})}
       <p>{d.question_summary}</p>
       <details open><summary><strong>Intent</strong></summary>
         <div class="kv">
@@ -205,7 +205,7 @@
 
   <Panel id="flow" title="Flow (before answering)" {source} value={r.flow}>
     {#snippet children(f)}
-      {@const v = f.visualization}
+      {const v = $derived(f.visualization)}
       <div class="kv">
         <span>view</span><span>{v.primary}{v.secondary.length ? ` (+${v.secondary.join(", ")})` : ""}</span>
         <span>reason</span><span>{v.reason}</span><span>trigger</span><span>{f.trigger ?? ""}</span>
@@ -257,7 +257,7 @@
         <h3>What the problem hubs say sets it apart</h3>
         <ul>{#each r.contrast as line}<li>{line}</li>{/each}</ul>
       {/if}
-      {@const o = ui.current?.original}
+      {const o = $derived(ui.current?.original)}
       {#if o}
         <h3>Marked</h3>
         <p>{@render marked(o.stem || o.question, phrases)}</p>
@@ -272,10 +272,10 @@
   {#if r.game || !r.game_missing?.length}
     <Panel id="game" title="Game card (compose, /v2/game)" {source} value={r.game}>
       {#snippet children(g)}
-        {@const card = g.public}
-        {@const key = g.key}
-        {@const names = Object.fromEntries(card.cast.map((c) => [c.ref, c]))}
-        {@const member = (ref) => (names[ref] ? `${names[ref].name} ‹${names[ref].icon}›` : ref)}
+        {const card = $derived(g.public)}
+        {const key = $derived(g.key)}
+        {const names = $derived(Object.fromEntries(card.cast.map((c) => [c.ref, c])))}
+        {const member = (ref) => (names[ref] ? `${names[ref].name} ‹${names[ref].icon}›` : ref)}
         {#if card.beat}<p class="muted">{card.beat}</p>{/if}
         <h3>1. Briefing</h3>
         <Table headers={["role", "text", "cast"]} cell={chipCell}

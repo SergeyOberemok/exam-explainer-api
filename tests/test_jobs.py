@@ -1094,9 +1094,9 @@ async def test_pipeline_against_mongodb():
     """The decomposition, then the flow job updates its record in place; the conditional
     write matches the `updated_at` Mongo read back (stored to the millisecond)."""
     name = f"claude_exam_test_{secrets.token_hex(6)}"
-    mongo = AsyncMongoClient(f"{MONGO_URL.rstrip('/')}/{name}", serverSelectionTimeoutMS=3000)
+    mongo = AsyncMongoClient(MONGO_URL, serverSelectionTimeoutMS=3000)
     try:
-        db = mongo.get_default_database()
+        db = mongo[name]
         q = question()
         await db["examination"].insert_one(q)
         ica = ScriptedIca(

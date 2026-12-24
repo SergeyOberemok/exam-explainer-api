@@ -1,7 +1,8 @@
 {
   "skills": {
     "fastapi": {
-      "computedHash": "48ac2093afdd135caccebcb8db483cfd5958eb21394336d3dc6a0aee22d3e37b",
+      "commit": "7cc661ea2f63568045e62e654fb1f5dc7beabc71",
+      "computedHash": "c7352a891661cb363b34efb64ff6d5156dec150f3959f52d6582f054e1502cec",
       "skillPath": "fastapi/.agents/skills/fastapi/SKILL.md",
       "source": "fastapi/fastapi",
       "sourceType": "github"
@@ -14,22 +15,22 @@
       "sourceType": "github"
     },
     "obsidian-bases": {
-      "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
-      "computedHash": "69a3105a2237f0d09a74ee197a64be3c3a07e401e4dcd7fd9ad499c574b58cf6",
+      "commit": "43d0e1faa2c671b07264cfd5e2406d6f5745eba5",
+      "computedHash": "62b03b02f62f0e38e91838c72bc2b40e3d72f3d48d721d745faa744d279e1dd6",
       "skillPath": "plugins/obsidian/skills/obsidian-bases/SKILL.md",
       "source": "obsidianmd/obsidian-skills",
       "sourceType": "github"
     },
     "obsidian-cli": {
-      "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
-      "computedHash": "c50a6a32f35be2656fcae1b1ead19fd8ef228fcd89b852d4d8b9f9b93b975a1c",
+      "commit": "43d0e1faa2c671b07264cfd5e2406d6f5745eba5",
+      "computedHash": "d1bfed43c6b7bcac876c5f24ebead8b39f1b3de4bf80abd34017a2fad01375a7",
       "skillPath": "plugins/obsidian/skills/obsidian-cli/SKILL.md",
       "source": "obsidianmd/obsidian-skills",
       "sourceType": "github"
     },
     "obsidian-markdown": {
-      "commit": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
-      "computedHash": "c5c46fd4ab6321d2ccc3f680ee5372efd1d070749e6ddb8e571e0b0c2ac1ae16",
+      "commit": "43d0e1faa2c671b07264cfd5e2406d6f5745eba5",
+      "computedHash": "fcf6b46e2dafeb446db6ba0ecd487e7c76f392c93a88577eb4fd23c5c2576e1d",
       "skillPath": "plugins/obsidian/skills/obsidian-markdown/SKILL.md",
       "source": "obsidianmd/obsidian-skills",
       "sourceType": "github"

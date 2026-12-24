@@ -4,7 +4,7 @@ what only its answers name."""
 from claude_exam.api.content.leaks import answer_only_entities, names_entity
 from claude_exam.api.content.question_view import KeyFreeQuestion, as_view, key_free
 from claude_exam.api.content.schemas import QuestionDecomposition
-from claude_exam.api.questions.domain import correct_indices
+from claude_exam.api.questions.domain import correct_indices, letter
 from claude_exam.api.questions.normalization import clean_plain
 
 
@@ -24,7 +24,7 @@ def key_block(doc: dict) -> str:
     correct = set(correct_indices(doc))
     feedbacks = [clean_plain(f) for f in (doc.get("prompt") or {}).get("feedbacks", [])]
     lines = "\n".join(
-        f"  {chr(65 + i)}. {a}{'  [CORRECT]' if i in correct else ''}"
+        f"  {letter(i)}. {a}{'  [CORRECT]' if i in correct else ''}"
         + (f"\n     feedback: {feedbacks[i]}" if i < len(feedbacks) else "")
         for i, a in enumerate(answers)
     )
@@ -78,3 +78,11 @@ def listed_actions(decomposition: QuestionDecomposition, q: KeyFreeQuestion | di
     order."""
     events = [e for e in scenario_view(decomposition, q).events if e.sequence is not None]
     return sorted(events, key=lambda e: e.sequence)
+
+
+def explained_text(doc: dict) -> str:
+    """The question with its feedback and explanation: what a number or a term of a text
+    written after answering may come from."""
+    prompt = doc.get("prompt") or {}
+    extra = [prompt.get("explanation") or "", *(f or "" for f in prompt.get("feedbacks") or [])]
+    return "\n".join([source_text(doc), *extra])

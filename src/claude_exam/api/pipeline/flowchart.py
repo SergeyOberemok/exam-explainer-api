@@ -3,10 +3,19 @@ its checklist, its icons and its Mermaid form."""
 
 import logging
 from collections import defaultdict
+from collections.abc import Callable, Iterable
 
 from claude_exam.api.catalogs.icons import ICON_KEYS, PICKABLE
 from claude_exam.api.content.numbers import invented_numbers
-from claude_exam.api.content.schemas import DecisionFlow, OptionFlow, QuestionDecomposition, Visualization
+from claude_exam.api.content.schemas import (
+    DecisionFlow,
+    FlowEdge,
+    FlowNode,
+    OptionFlow,
+    QuestionDecomposition,
+    Visualization,
+)
+from claude_exam.api.questions.domain import letter
 
 logger = logging.getLogger(__name__)
 
@@ -32,78 +41,102 @@ def icon_keys() -> str:
     return f"ICON KEYS (the only values icon may have):\n{catalog}"
 
 
-def graph_errors(
-    flow: DecisionFlow,
-    decomposition: QuestionDecomposition,
-    source: str,
-    *,
-    pre_answer: bool,
-    option: bool = False,
-) -> list[str]:
-    """The flow checklist of the spec as sentences the model can act on (empty when the
-    flow passes). `pre_answer` adds the question-node rule and forbids `added`; without
-    it the question node must be gone and something must be `added`. `option` (the
-    steps of one answer, `option_flows.py`) has neither a question node nor anything
-    `added`, and its decisions are the answer's own checks (no explicit-condition
-    rule); `pre_answer` is then ignored."""
+class _Graph:
+    """A flow's nodes by id, with the edges between them; `errors` names what does not fit
+    together (an id used twice, an edge to nowhere)."""
+
+    def __init__(self, flow: DecisionFlow) -> None:
+        self.errors: list[str] = []
+        self.nodes: dict[str, FlowNode] = {}
+        for node in flow.nodes:
+            if node.id in self.nodes:
+                self.errors.append(f"node id {node.id!r} is used twice")
+            self.nodes[node.id] = node
+        if len(self.nodes) > MAX_NODES:
+            self.errors.append(f"at most {MAX_NODES} nodes, got {len(self.nodes)}")
+        self.out: dict[str, list[FlowEdge]] = defaultdict(list)
+        self.incoming: dict[str, list[FlowEdge]] = defaultdict(list)
+        for edge in flow.edges:
+            missing = [n for n in (edge.source, edge.target) if n not in self.nodes]
+            if missing:
+                self.errors.append(
+                    f"edge {edge.source}->{edge.target} uses nodes that do not exist: {', '.join(missing)}"
+                )
+                continue
+            self.out[edge.source].append(edge)
+            self.incoming[edge.target].append(edge)
+        self.starts = [n for n in self.nodes.values() if n.type == "start"]
+        self.questions = [n for n in self.nodes.values() if n.is_question]
+        # Where a path may stop.
+        self.terminal = {n.id for n in self.nodes.values() if n.type == "end" or n.is_question}
+
+
+def closure(first: Iterable[str], following: Callable[[str], Iterable[str]]) -> set[str]:
+    """Every node reached from `first` by `following`, `first` included."""
+    reached = set(first)
+    todo = list(reached)
+    while todo:
+        for node in following(todo.pop()):
+            if node not in reached:
+                reached.add(node)
+                todo.append(node)
+    return reached
+
+
+def _question_errors(flow: DecisionFlow, graph: _Graph, option: bool) -> list[str]:
+    """The question node: exactly one before answering, none in the steps of an answer."""
     errors: list[str] = []
-    nodes = {}
-    for node in flow.nodes:
-        if node.id in nodes:
-            errors.append(f"node id {node.id!r} is used twice")
-        nodes[node.id] = node
-    if not nodes:
-        return ["the flow has no nodes"]
-    if len(nodes) > MAX_NODES:
-        errors.append(f"at most {MAX_NODES} nodes, got {len(nodes)}")
-
-    out: dict[str, list] = defaultdict(list)
-    incoming: dict[str, list] = defaultdict(list)
-    for edge in flow.edges:
-        missing = [n for n in (edge.source, edge.target) if n not in nodes]
-        if missing:
-            errors.append(
-                f"edge {edge.source}->{edge.target} uses nodes that do not exist: {', '.join(missing)}"
-            )
-            continue
-        out[edge.source].append(edge)
-        incoming[edge.target].append(edge)
-
-    starts = [n for n in nodes.values() if n.type == "start"]
-    if len(starts) != 1:
-        errors.append(f"the flow needs exactly one start node, got {len(starts)}")
-    questions = [n for n in nodes.values() if n.is_question]
     if option:
-        if questions:
+        if graph.questions:
             errors.append("the steps of an answer have no question node: set every is_question to false")
-        if any(n.added for n in nodes.values()) or any(e.added for e in flow.edges):
-            errors.append("the steps of an answer add nothing to another flow: set every added to false")
-    elif pre_answer:
-        if len(questions) != 1 or questions[0].type != "decision":
+    else:
+        if len(graph.questions) != 1 or graph.questions[0].type != "decision":
             errors.append(
                 "the flow needs exactly one decision node with is_question true (the question itself)"
             )
-        for q in questions:
-            if out[q.id]:
-                errors.append(
-                    f"the question node {q.id} must have no outgoing edges: the answers "
-                    "are attached to it later"
-                )
-        if any(n.added for n in nodes.values()) or any(e.added for e in flow.edges):
-            errors.append("the flow before answering adds nothing: set every added to false")
-    else:
-        if questions:
-            errors.append("the resolved flow replaces the question node: no node may have is_question true")
-        if not any(n.added for n in nodes.values()):
-            errors.append("mark the nodes the correct answer's mechanism adds with added true")
+        errors += [
+            f"the question node {q.id} must have no outgoing edges: the answers are attached to it later"
+            for q in graph.questions
+            if graph.out[q.id]
+        ]
+    if any(n.added for n in graph.nodes.values()) or any(e.added for e in flow.edges):
+        errors.append(
+            "the steps of an answer add nothing to another flow: set every added to false"
+            if option
+            else "the flow before answering adds nothing: set every added to false"
+        )
+    return errors
 
-    terminal = {n.id for n in nodes.values() if n.type == "end" or n.is_question}
-    if not terminal:
-        errors.append("the flow needs at least one end node")
+
+def _branch_errors(node: FlowNode, branches: list[FlowEdge], explicit: set[str] | None) -> list[str]:
+    """A decision's branches. `explicit`: the conditions the question states (None: any
+    condition may be tested)."""
+    errors: list[str] = []
+    if len(branches) < 2:
+        errors.append(f"decision {node.id} needs two or more outgoing branches")
+    # Before answering, a branch rests only on what the question states: a test
+    # of a cause it leaves open is the answer, worked out by the model.
+    if explicit is not None and node.condition_id not in explicit:
+        errors.append(
+            f"decision {node.id} must test a condition the decomposition marks "
+            "explicit (its condition_id); the question does not state this one, "
+            "so leave the decision out and let the flow reach the question node"
+        )
+    errors += [
+        f"branch {edge.source}->{edge.target} needs a label stating its condition"
+        for edge in branches
+        if edge.type not in _SELF_LABELLED and not edge.label.strip()
+    ]
+    return errors
+
+
+def _node_errors(graph: _Graph, decomposition: QuestionDecomposition, option: bool) -> list[str]:
+    """Each node: its label, icon, references and edges."""
+    errors: list[str] = []
     entity_ids = {e.id for e in decomposition.entities}
     condition_ids = {c.id for c in decomposition.conditions}
-    explicit_conditions = {c.id for c in decomposition.conditions if c.source_status == "explicit"}
-    for node in nodes.values():
+    explicit = {c.id for c in decomposition.conditions if c.source_status == "explicit"}
+    for node in graph.nodes.values():
         words = len(node.label.split())
         if not node.label.strip():
             errors.append(f"node {node.id} needs a label")
@@ -122,50 +155,52 @@ def graph_errors(
             errors.append(f"node {node.id} refers to entities that do not exist: {', '.join(unknown)}")
         if node.condition_id and node.condition_id not in condition_ids:
             errors.append(f"node {node.id} refers to a condition that does not exist: {node.condition_id}")
-        if node.type == "end" and out[node.id]:
+        if node.type == "end" and graph.out[node.id]:
             errors.append(f"end node {node.id} must have no outgoing edges")
-        if node.id not in terminal and not out[node.id]:
+        if node.id not in graph.terminal and not graph.out[node.id]:
             errors.append(f"node {node.id} is a dead end: give it an outgoing edge or make it an end node")
         if node.type == "decision" and not node.is_question:
-            branches = out[node.id]
-            if len(branches) < 2:
-                errors.append(f"decision {node.id} needs two or more outgoing branches")
-            # Before answering, a branch rests only on what the question states: a test
-            # of a cause it leaves open is the answer, worked out by the model.
-            if pre_answer and not option and node.condition_id not in explicit_conditions:
-                errors.append(
-                    f"decision {node.id} must test a condition the decomposition marks "
-                    "explicit (its condition_id); the question does not state this one, "
-                    "so leave the decision out and let the flow reach the question node"
-                )
-            for edge in branches:
-                if edge.type not in _SELF_LABELLED and not edge.label.strip():
-                    errors.append(f"branch {edge.source}->{edge.target} needs a label stating its condition")
+            errors += _branch_errors(node, graph.out[node.id], None if option else explicit)
+    return errors
 
-    if len(starts) == 1:
-        reached, todo = {starts[0].id}, [starts[0].id]
-        while todo:
-            for edge in out[todo.pop()]:
-                if edge.target not in reached:
-                    reached.add(edge.target)
-                    todo.append(edge.target)
-        unreachable = [n for n in nodes if n not in reached]
+
+def _path_errors(graph: _Graph) -> list[str]:
+    """Whether every node lies on a path from the start to where a path may stop."""
+    errors: list[str] = []
+    if len(graph.starts) == 1:
+        reached = closure([graph.starts[0].id], lambda n: (e.target for e in graph.out[n]))
+        unreachable = [n for n in graph.nodes if n not in reached]
         if unreachable:
             errors.append(f"nodes not reachable from the start: {', '.join(unreachable)}")
-    # Every node must be able to reach a terminal (catches cycles without an exit).
-    finishing, todo = set(terminal), list(terminal)
-    while todo:
-        for edge in incoming[todo.pop()]:
-            if edge.source not in finishing:
-                finishing.add(edge.source)
-                todo.append(edge.source)
-    stuck = [n for n in nodes if n not in finishing]
-    if stuck and terminal:
+    # Catches cycles without an exit.
+    finishing = closure(graph.terminal, lambda n: (e.source for e in graph.incoming[n]))
+    stuck = [n for n in graph.nodes if n not in finishing]
+    if stuck and graph.terminal:
         errors.append(f"no path to an end node from: {', '.join(stuck)}")
+    return errors
 
+
+def graph_errors(
+    flow: DecisionFlow, decomposition: QuestionDecomposition, source: str, *, option: bool = False
+) -> list[str]:
+    """The flow checklist of the spec as sentences the model can act on (empty when the
+    flow passes). The flow before answering ends in one question node and branches only on
+    conditions the question states; the steps of one answer (`option`) have no question
+    node, and their decisions are the answer's own checks. Nothing is `added` in either."""
+    graph = _Graph(flow)
+    if not graph.nodes:
+        return ["the flow has no nodes"]
+    errors = list(graph.errors)
+    if len(graph.starts) != 1:
+        errors.append(f"the flow needs exactly one start node, got {len(graph.starts)}")
+    errors += _question_errors(flow, graph, option)
+    if not graph.terminal:
+        errors.append("the flow needs at least one end node")
+    errors += _node_errors(graph, decomposition, option)
+    errors += _path_errors(graph)
     numbers = invented_numbers(
         source,
-        [flow.trigger, *(n.label for n in nodes.values()), *(e.label for e in flow.edges)],
+        [flow.trigger, *(n.label for n in graph.nodes.values()), *(e.label for e in flow.edges)],
     )
     if numbers:
         errors.append(f"these numbers are not in the question; remove them: {', '.join(numbers)}")
@@ -220,7 +255,7 @@ def mermaid(flow: DecisionFlow, answers: list[str] | None = None) -> str:
         if node.is_question and answers:
             for i, answer in enumerate(answers):
                 short = " ".join(answer.split()[:8]) + ("..." if len(answer.split()) > 8 else "")
-                lines.append(f"  {node.id} -.-> opt{i}[{text(chr(65 + i) + '. ' + short)}]")
+                lines.append(f"  {node.id} -.-> opt{i}[{text(letter(i) + '. ' + short)}]")
     added = [n.id for n in flow.nodes if n.added]
     if added:
         lines.append("  classDef added stroke-width:3px")

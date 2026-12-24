@@ -326,8 +326,7 @@ def option_flows_errors(doc: dict, decomposition: QuestionDecomposition, parsed:
         # Numbers only from the scenario, the stem and this answer.
         source = "\n".join([paragraph, stem, answers[option.index]])
         errors += [
-            f"answer {letter}: {e}"
-            for e in graph_errors(as_flow(option), decomposition, source, pre_answer=False, option=True)
+            f"answer {letter}: {e}" for e in graph_errors(as_flow(option), decomposition, source, option=True)
         ]
         nodes = len(option.nodes)
         if not MIN_NODES <= nodes <= MAX_NODES:

@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from claude_exam.api.content.question_view import KeyFreeQuestion, as_view
 from claude_exam.api.content.schemas import QuestionDecomposition
 from claude_exam.api.core.text import normalize
+from claude_exam.api.questions.domain import letter
 
 # An answer shorter than this is a word or two ("Opus", "Use hooks"): finding it in a
 # text says nothing.
@@ -123,7 +124,7 @@ def leak(text: str, terms: AnswerOnly) -> str:
     normalized = normalize(text)
     for i, answer in enumerate(terms.answers):
         if answer and answer in normalized:
-            return f"repeats answer {chr(65 + i)}"
+            return f"repeats answer {letter(i)}"
     return ""
 
 
@@ -239,7 +240,5 @@ def points_at_correct(
         best = overlap[c]
         if best >= 2 and best >= 2 * max(others, 1):
             which = "the correct answer" if len(correct) == 1 else "a correct answer"
-            return (
-                f"{what} shares {best} words with {which} {chr(65 + c)} and at most {others} with the others"
-            )
+            return f"{what} shares {best} words with {which} {letter(c)} and at most {others} with the others"
     return ""

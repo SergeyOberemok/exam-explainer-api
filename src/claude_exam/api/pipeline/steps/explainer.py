@@ -40,7 +40,7 @@ import re
 from claude_exam.api.catalogs.scenarios import text_hash
 from claude_exam.api.content.numbers import invented_numbers
 from claude_exam.api.content.records import misconceptions_of
-from claude_exam.api.content.source import key_block, source_parts
+from claude_exam.api.content.source import explained_text, key_block, source_parts
 from claude_exam.api.core.errors import MissingInput
 from claude_exam.api.core.text import content_words, normalize
 from claude_exam.api.llm.prompting import schema_skeleton
@@ -261,14 +261,6 @@ def input_key(doc: dict, tags: dict | None, case: dict | None) -> str | None:
     return key_or_none(lambda: step_key(CODE_VERSION, *messages(doc, tags, found)))
 
 
-def _source(doc: dict) -> str:
-    """What a term or a number may come from: the question, its feedback and explanation."""
-    prompt = doc.get("prompt") or {}
-    paragraph, stem, answers = source_parts(doc)
-    extra = [prompt.get("explanation") or "", *(f or "" for f in prompt.get("feedbacks") or [])]
-    return "\n".join([paragraph, stem, *answers, *extra])
-
-
 def _with_digits(source: str) -> str:
     """The source with its number words as digits too: "three teams" allows "3 copies"."""
     words = set(re.findall(r"[a-z]+", source.lower()))
@@ -348,7 +340,7 @@ def explainer_errors(doc: dict, tags: dict | None, parsed: dict) -> list[str]:
     texts += [(f"term {t.term!r}", "meaning", t.meaning) for t in reply.terms]
     texts += [(f"ignore {n}", "ignore", t) for n, t in enumerate(reply.ignore, start=1)]
     texts.append(("rule", "rule", reply.rule))
-    source = _source(doc)
+    source = explained_text(doc)
     letters = set(_BARE_LETTER.findall(source))
     for where, kind, text in texts:
         words, most = len(text.split()), LIMITS[kind][1]

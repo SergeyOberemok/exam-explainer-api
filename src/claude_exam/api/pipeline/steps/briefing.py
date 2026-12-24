@@ -50,6 +50,7 @@ leaks, in the input key only when there is one.
 
 import json
 import re
+from typing import NamedTuple
 
 from claude_exam.api.content.leaks import answer_only, leak
 from claude_exam.api.content.question_view import (
@@ -230,120 +231,125 @@ def _candidates(view: QuestionDecomposition) -> list[_Fact]:
     return [_Fact(role, text, i, kind, evidence) for i, (role, text, kind, evidence) in enumerate(found)]
 
 
-def _select(
-    decomposition: QuestionDecomposition, question: KeyFreeQuestion
-) -> tuple[list[_Fact], str, list[str], list[_Fact]]:
-    """The chosen facts (in reading order), the ask, the stated values and the explicit
-    conditions of the question itself that were left out (not dropped as a repeat)."""
-    view = scenario_view(decomposition, question)
-    # What an answer names (as the decomposition gate): a part that names the model's
-    # own word for something is still the scenario.
-    terms = answer_only(question, decomposition).narrow()
-    ask = the_ask(question) or question.stem
-    values = stated_values(question)
+class _Asked(NamedTuple):
+    """The question a briefing is chosen for: what it asks and the values it states."""
 
-    facts = [f for f in _candidates(view) if f.text and not leak(f.text, terms)]
+    question: KeyFreeQuestion
+    ask: str
+    values: list[str]
 
-    def from_stem(fact: _Fact) -> bool:
-        return _from_stem(fact, question.paragraph, question.stem)
+    def from_stem(self, fact: _Fact) -> bool:
+        return _from_stem(fact, self.question.paragraph, self.question.stem)
 
-    def adds_value(text: str, earlier: list[str]) -> bool:
-        # It names a stated value that none of `earlier` (and not the ask) names: then it
-        # is no repeat, whatever words it shares ("Job extracts fields from 18,000
-        # descriptions" after "A publisher extracts fields from descriptions").
+    def adds_value(self, text: str, earlier: list[str]) -> bool:
+        """It names a stated value that none of `earlier` (and not the ask) names: then it
+        is no repeat, whatever words it shares ("Job extracts fields from 18,000
+        descriptions" after "A publisher extracts fields from descriptions")."""
         return any(
-            names_value(text, v) and not any(names_value(t, v) for t in [ask, *earlier]) for v in values
+            names_value(text, v) and not any(names_value(t, v) for t in [self.ask, *earlier])
+            for v in self.values
         )
 
-    kept: list[_Fact] = []
+    def uncovered(self, chosen: list[_Fact]) -> list[str]:
+        """The stated values neither the ask nor a chosen fact names."""
+        shown = [self.ask, *(f.text for f in chosen)]
+        return [v for v in self.values if not any(names_value(t, v) for t in shown)]
+
+
+class _Found(NamedTuple):
+    """The facts that say something new, in reading order, and those with a claim to a place."""
+
+    kept: list[_Fact]
     # Earlier facts a condition copies: they are protected in its place, in their words.
-    promoted: list[_Fact] = []
+    promoted: list[_Fact]
     # The same for a condition only the scenario paragraph gives.
-    promoted_aside: list[_Fact] = []
+    promoted_aside: list[_Fact]
     # The problems in reading order; one that copies an earlier fact stands as that fact.
-    problems: list[_Fact] = []
+    problems: list[_Fact]
+
+    @property
+    def conditions(self) -> list[_Fact]:
+        return [f for f in self.kept if f.kind == "condition"]
+
+
+def _without_repeats(facts: list[_Fact], asked: _Asked) -> _Found:
+    """`facts` without the events and without what repeats an earlier one."""
+    found = _Found([], [], [], [])
     for fact in facts:
         if fact.kind == "event":
             continue
-        earlier = [k.text for k in kept]
-        if adds_value(fact.text, earlier):
-            kept.append(fact)
+        earlier = [k.text for k in found.kept]
+        if asked.adds_value(fact.text, earlier):
+            found.kept.append(fact)
             if fact.kind == "problem":
-                problems.append(fact)
+                found.problems.append(fact)
             continue
         # A condition is protected: unless it is a copy of one earlier fact (which is
         # then protected instead), it is checked against what is finally shown, not
         # against an earlier fact that may give way (below).
         if fact.kind == "condition":
-            if _repeats(fact.text, [ask], spread=False):
+            if _repeats(fact.text, [asked.ask], spread=False):
                 continue
-            copied = next((k for k in kept if _repeats(fact.text, [k.text], spread=False)), None)
+            copied = next((k for k in found.kept if _repeats(fact.text, [k.text], spread=False)), None)
             if copied is None:
-                kept.append(fact)
+                found.kept.append(fact)
             else:
-                (promoted if from_stem(fact) else promoted_aside).append(copied)
+                (found.promoted if asked.from_stem(fact) else found.promoted_aside).append(copied)
             continue
         if fact.kind == "problem":
-            copied = next((k for k in kept if _repeats(fact.text, [k.text], spread=False)), None)
+            copied = next((k for k in found.kept if _repeats(fact.text, [k.text], spread=False)), None)
             if copied is not None and copied.kind == "current_state":
-                problems.append(copied)
+                found.problems.append(copied)
         # A goal names what the earlier parts are about, so only a near-copy drops it;
         # one that restates the ask ("Choose the best way to fix this") says nothing.
         if not _repeats(fact.text, earlier, spread=fact.role != "goal") and not _repeats(
-            fact.text, [ask], spread=False
+            fact.text, [asked.ask], spread=False
         ):
-            kept.append(fact)
+            found.kept.append(fact)
             if fact.kind == "problem":
-                problems.append(fact)
+                found.problems.append(fact)
+    return found
 
-    def uncovered(chosen: list[_Fact]) -> list[str]:
-        shown = [ask, *(f.text for f in chosen)]
-        return [v for v in values if not any(names_value(t, v) for t in shown)]
 
-    # What the question turns on keeps its place (the module doc gives the order).
+def _protected(found: _Found, asked: _Asked) -> tuple[list[_Fact], list[_Fact]]:
+    """The facts that keep their place, the most important first (the module doc gives the
+    order), and the first of them: those the question itself gives, not only its paragraph."""
+    conditions = found.conditions
     protected: list[_Fact] = []
 
     def protect(some: list[_Fact]) -> None:
         protected.extend(f for f in dict.fromkeys(some) if f not in protected)
 
-    conditions = [f for f in kept if f.kind == "condition"]
-    protect(problems[:1])
-    protect([f for f in kept if f.kind == "goal"][:1])
-    protect([f for f in conditions if from_stem(f)])
-    protect(promoted)
-    protect(problems[:2])
-    if question.paragraph.strip():
-        protect([f for f in kept if f.kind == "current_state" and from_stem(f)])
-    for value in uncovered(protected):
-        if value not in uncovered(protected):
+    protect(found.problems[:1])
+    protect([f for f in found.kept if f.kind == "goal"][:1])
+    protect([f for f in conditions if asked.from_stem(f)])
+    protect(found.promoted)
+    protect(found.problems[:2])
+    if asked.question.paragraph.strip():
+        protect([f for f in found.kept if f.kind == "current_state" and asked.from_stem(f)])
+    for value in asked.uncovered(protected):
+        if value not in asked.uncovered(protected):
             continue
-        carrier = next((f for f in kept if f not in protected and names_value(f.text, value)), None)
+        carrier = next((f for f in found.kept if f not in protected and names_value(f.text, value)), None)
         if carrier:
             protected.append(carrier)
 
     # What only the paragraph demands comes after everything the question itself says.
     core = list(protected)
     protect(conditions)
-    protect(promoted_aside)
-    if question.paragraph.strip():
-        protect([f for f in kept if f.kind == "context"])
+    protect(found.promoted_aside)
+    if asked.question.paragraph.strip():
+        protect([f for f in found.kept if f.kind == "context"])
+    return protected, core
 
-    # A condition is one fact more than the usual fill (it is often the observation the
-    # answers compete over), so it does not push out the current state. The second problem
-    # is one more, for the same reason.
-    extra = bool(conditions or promoted or promoted_aside) + (len(dict.fromkeys(problems)) > 1)
-    room = min(MAX_PARTS - 1, max(FILL_PARTS + extra, len(protected)))
-    chosen = protected[:room]
-    for fact in kept:
-        if len(chosen) >= room:
-            break
-        if fact not in chosen:
-            chosen.append(fact)
 
-    # A stated value only an event carries ("Response ends at max_tokens") is shown
-    # through that event, in the place of the last part the question itself does not protect.
-    for value in uncovered(chosen):
-        if value not in uncovered(chosen):
+def _show_values(
+    chosen: list[_Fact], facts: list[_Fact], core: list[_Fact], room: int, asked: _Asked
+) -> None:
+    """A stated value only an event carries ("Response ends at max_tokens") is shown
+    through that event, in the place of the last part the question itself does not protect."""
+    for value in asked.uncovered(chosen):
+        if value not in asked.uncovered(chosen):
             continue
         event = next(
             (
@@ -364,11 +370,14 @@ def _select(
             chosen.remove(max(spare, key=lambda c: c.place))
         chosen.append(event)
 
-    # A condition that is a near-copy of another part shown says nothing new.
+
+def _drop_copies(chosen: list[_Fact], kept: list[_Fact], room: int, asked: _Asked) -> list[_Fact]:
+    """Drops each chosen condition that is a near-copy of another part shown (it says
+    nothing new) and gives its place to the next fact in reading order; the dropped ones."""
     said: list[_Fact] = []
     for fact in [c for c in chosen if c.kind == "condition"]:
         others = [c.text for c in chosen if c is not fact]
-        if _repeats(fact.text, others, spread=False) and not adds_value(fact.text, others):
+        if _repeats(fact.text, others, spread=False) and not asked.adds_value(fact.text, others):
             chosen.remove(fact)
             said.append(fact)
     # Their places go to the next facts in reading order.
@@ -377,10 +386,40 @@ def _select(
             break
         if fact not in chosen and fact not in said and fact.kind != "condition":
             chosen.append(fact)
+    return said
 
+
+def _select(
+    decomposition: QuestionDecomposition, question: KeyFreeQuestion
+) -> tuple[list[_Fact], str, list[str], list[_Fact]]:
+    """The chosen facts (in reading order), the ask, the stated values and the explicit
+    conditions of the question itself that were left out (not dropped as a repeat)."""
+    # What an answer names (as the decomposition gate): a part that names the model's
+    # own word for something is still the scenario.
+    terms = answer_only(question, decomposition).narrow()
+    view = scenario_view(decomposition, question)
+    facts = [f for f in _candidates(view) if f.text and not leak(f.text, terms)]
+    asked = _Asked(question, the_ask(question) or question.stem, stated_values(question))
+    found = _without_repeats(facts, asked)
+    protected, core = _protected(found, asked)
+    # A condition is one fact more than the usual fill (it is often the observation the
+    # answers compete over), so it does not push out the current state. The second problem
+    # is one more, for the same reason.
+    extra = bool(found.conditions or found.promoted or found.promoted_aside) + (
+        len(dict.fromkeys(found.problems)) > 1
+    )
+    room = min(MAX_PARTS - 1, max(FILL_PARTS + extra, len(protected)))
+    chosen = protected[:room]
+    for fact in found.kept:
+        if len(chosen) >= room:
+            break
+        if fact not in chosen:
+            chosen.append(fact)
+    _show_values(chosen, facts, core, room, asked)
+    said = _drop_copies(chosen, found.kept, room, asked)
     chosen.sort(key=lambda f: f.place)
-    left_out = [f for f in conditions if from_stem(f) and f not in chosen and f not in said]
-    return chosen, ask, values, left_out
+    left_out = [f for f in found.conditions if asked.from_stem(f) and f not in chosen and f not in said]
+    return chosen, asked.ask, asked.values, left_out
 
 
 def _analogy_part(

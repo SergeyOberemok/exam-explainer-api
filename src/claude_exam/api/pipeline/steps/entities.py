@@ -81,6 +81,68 @@ def _mentions(entity: VisualEntity, text: str) -> bool:
     return any(t.lower() in text for t in (entity.name, *entity.aliases))
 
 
+def _bad(msg: str) -> ReplyRejected:
+    return ReplyRejected(f"Entity output rejected: {msg}")
+
+
+def _entities_by_id(parsed: dict) -> dict[str, VisualEntity]:
+    """The reply's catalog, at most MAX_ENTITIES of it."""
+    raw_entities = parsed.get("entities")
+    if not isinstance(raw_entities, list):
+        raise _bad("'entities' must be a list")
+
+    entities: dict[str, VisualEntity] = {}
+    for raw in raw_entities:
+        if not isinstance(raw, dict):
+            raise _bad("every entity must be an object")
+        entity_id, name, kind = raw.get("id"), raw.get("name"), raw.get("kind")
+        if not isinstance(entity_id, str) or not entity_id.strip():
+            raise _bad("entity 'id' must be a non-empty string")
+        if entity_id in entities:
+            raise _bad(f"duplicate entity id {entity_id!r}")
+        if not isinstance(name, str) or not name.strip():
+            raise _bad(f"entity {entity_id!r} needs a non-empty 'name'")
+        if kind not in _KINDS:
+            raise _bad(f"entity {entity_id!r} has invalid kind {kind!r}")
+        aliases = raw.get("aliases") or []
+        if not isinstance(aliases, list) or not all(isinstance(a, str) for a in aliases):
+            raise _bad(f"entity {entity_id!r} 'aliases' must be a list of strings")
+        name = name.strip()
+        # Aliases are other wordings: not the name itself, no repeats.
+        clean_aliases = list(
+            dict.fromkeys(a.strip() for a in aliases if a.strip() and a.strip().lower() != name.lower())
+        )
+        ref = raw.get("ref") if isinstance(raw.get("ref"), str) else ""
+        entities[entity_id] = VisualEntity(name=name, kind=kind, aliases=clean_aliases, ref=ref)
+    return dict(list(entities.items())[:MAX_ENTITIES])
+
+
+def _refs(
+    entities: dict[str, VisualEntity],
+    value: object,
+    where: str,
+    text: str | None,
+    trust: frozenset[str] = frozenset(),
+) -> list[VisualEntity]:
+    """The entities a place (`where`) lists, each its own copy (the stored shape has no
+    shared catalog). An unknown or repeated id, a generic name and, unless its id is in
+    `trust`, an entity `text` does not mention are dropped."""
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+        raise _bad(f"{where} must be a list of entity ids")
+    out = []
+    for i in dict.fromkeys(value):
+        if i not in entities:
+            continue
+        if entities[i].name.lower() in _GENERIC_NAMES:
+            logger.info("dropped generic entity %r from %s", entities[i].name, where)
+            continue
+        if i not in trust and text is not None and not _mentions(entities[i], text):
+            logger.info("dropped ungrounded entity %r from %s", entities[i].name, where)
+            continue
+        out.append(entities[i].model_copy())
+    return out
+
+
 def parse_entities(
     parsed: dict,
     n_answers: int,
@@ -109,38 +171,7 @@ def parse_entities(
     question's scene without the text check (see `derive_entities`).
     """
 
-    def bad(msg: str) -> ReplyRejected:
-        return ReplyRejected(f"Entity output rejected: {msg}")
-
-    raw_entities = parsed.get("entities")
-    if not isinstance(raw_entities, list):
-        raise bad("'entities' must be a list")
-
-    entities: dict[str, VisualEntity] = {}
-    for raw in raw_entities:
-        if not isinstance(raw, dict):
-            raise bad("every entity must be an object")
-        entity_id, name, kind = raw.get("id"), raw.get("name"), raw.get("kind")
-        if not isinstance(entity_id, str) or not entity_id.strip():
-            raise bad("entity 'id' must be a non-empty string")
-        if entity_id in entities:
-            raise bad(f"duplicate entity id {entity_id!r}")
-        if not isinstance(name, str) or not name.strip():
-            raise bad(f"entity {entity_id!r} needs a non-empty 'name'")
-        if kind not in _KINDS:
-            raise bad(f"entity {entity_id!r} has invalid kind {kind!r}")
-        aliases = raw.get("aliases") or []
-        if not isinstance(aliases, list) or not all(isinstance(a, str) for a in aliases):
-            raise bad(f"entity {entity_id!r} 'aliases' must be a list of strings")
-        name = name.strip()
-        # Aliases are other wordings: not the name itself, no repeats.
-        clean_aliases = list(
-            dict.fromkeys(a.strip() for a in aliases if a.strip() and a.strip().lower() != name.lower())
-        )
-        ref = raw.get("ref") if isinstance(raw.get("ref"), str) else ""
-        entities[entity_id] = VisualEntity(name=name, kind=kind, aliases=clean_aliases, ref=ref)
-    entities = dict(list(entities.items())[:MAX_ENTITIES])
-
+    entities = _entities_by_id(parsed)
     if texts is not None:
         # Aliases must come from the text; judged against the whole question (the
         # name is kept even when only an alias occurs, e.g. "Main Agent" / "the agent").
@@ -149,28 +180,8 @@ def parse_entities(
             entity.aliases = [
                 a for a in entity.aliases if a.lower() in everything and a.lower() not in _GENERIC_ALIASES
             ]
-
-    def refs(
-        value: object, where: str, text: str | None, trust: frozenset[str] = frozenset()
-    ) -> list[VisualEntity]:
-        if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
-            raise bad(f"{where} must be a list of entity ids")
-        # Unknown ids and repeats are dropped; order is kept. Each place gets its own
-        # copy of the entity (the stored shape has no shared catalog).
-        out = []
-        for i in dict.fromkeys(value):
-            if i not in entities:
-                continue
-            if entities[i].name.lower() in _GENERIC_NAMES:
-                logger.info("dropped generic entity %r from %s", entities[i].name, where)
-                continue
-            if i not in trust and text is not None and not _mentions(entities[i], text):
-                logger.info("dropped ungrounded entity %r from %s", entities[i].name, where)
-                continue
-            out.append(entities[i].model_copy())
-        return out
-
-    question_refs = refs(
+    question_refs = _refs(
+        entities,
         parsed.get("question_entities"),
         "'question_entities'",
         texts[0] if texts else None,
@@ -179,12 +190,12 @@ def parse_entities(
     raw_answers = parsed.get("answers_entities")
     if not isinstance(raw_answers, list) or len(raw_answers) != n_answers:
         got = len(raw_answers) if isinstance(raw_answers, list) else type(raw_answers).__name__
-        raise bad(f"'answers_entities' must be a list of {n_answers} lists, got {got}")
+        raise _bad(f"'answers_entities' must be a list of {n_answers} lists, got {got}")
     answers = []
     for i, r in enumerate(raw_answers):
         text = texts[1][i] if texts and i < len(texts[1]) else None
         trust = frozenset(trusted[i]) if trusted and i < len(trusted) else frozenset()
-        found = refs(r, f"'answers_entities[{i}]'", text, trust)
+        found = _refs(entities, r, f"'answers_entities[{i}]'", text, trust)
         answers.append(AnswerEntities(entities=found[:MAX_PER_ANSWER]))
     return PromptEntities(question=question_refs, answers=answers)
 

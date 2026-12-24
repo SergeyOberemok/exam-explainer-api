@@ -42,8 +42,8 @@ from claude_exam.api.content.question_view import (
     stated_values,
     the_ask,
 )
-from claude_exam.api.content.schemas import DecompositionRecord, PromptEntities, QuestionDecomposition
-from claude_exam.api.content.source import source_parts
+from claude_exam.api.content.schemas import DecompositionRecord, Fact, PromptEntities, QuestionDecomposition
+from claude_exam.api.content.source import source_parts, source_text
 from claude_exam.api.core.text import normalize
 from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
@@ -61,7 +61,7 @@ from claude_exam.api.pipeline.decomposed import (
 )
 from claude_exam.api.pipeline.draft import DryCall
 from claude_exam.api.pipeline.errors import NotProcessable
-from claude_exam.api.pipeline.model_step import ask_step
+from claude_exam.api.pipeline.model_step import ask_step, parsed_model
 from claude_exam.api.pipeline.records import DecompositionRepository
 from claude_exam.api.pipeline.step import Step
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
@@ -233,18 +233,24 @@ def _texts(decomposition: QuestionDecomposition) -> list[str]:
     ]
 
 
-def decomposition_errors(doc: dict, parsed: dict) -> list[str]:
-    """What makes a reply unusable, as sentences the model can act on (empty when it
-    passes). See the module doc for the rules."""
-    try:
-        d = QuestionDecomposition.model_validate(parsed)
-    except ValidationError as exc:
-        return [f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors()[:8]]
-    paragraph, stem, answers = source_parts(doc)
-    source = "\n".join([paragraph, stem, *answers])
-    haystack = normalize(source)
-    errors: list[str] = []
+def _fact_groups(d: QuestionDecomposition) -> dict[str, list[Fact]]:
+    """The scenario's facts by the name of their list."""
+    return {
+        "current_state": d.context.current_state,
+        "desired_state": d.context.desired_state,
+        "symptoms": d.problem.symptoms,
+        "root_causes": d.problem.root_causes,
+        "consequences": d.problem.consequences,
+        "business_goals": d.goals_and_requirements.business_goals,
+        "behavioral_requirements": d.goals_and_requirements.behavioral_requirements,
+        "quality_requirements": d.goals_and_requirements.quality_requirements,
+        "constraints": d.goals_and_requirements.constraints,
+    }
 
+
+def _reference_errors(d: QuestionDecomposition) -> list[str]:
+    """Ids used twice, and references to ids that do not exist."""
+    errors: list[str] = []
     ids: dict[str, str] = {}
     for kind, items in (("entity", d.entities), ("event", d.events), ("condition", d.conditions)):
         for item in items:
@@ -273,15 +279,15 @@ def decomposition_errors(doc: dict, parsed: dict) -> list[str]:
     check_refs("problem.affected_entities", d.problem.affected_entities, entity_ids)
     for option in d.answer_options:
         check_refs(f"answer option {option.index}", option.entity_ids, entity_ids)
+    return errors
 
-    if len(d.entities) > MAX_ENTITIES:
-        errors.append(f"at most {MAX_ENTITIES} entities, got {len(d.entities)}")
-    if sorted(o.index for o in d.answer_options) != list(range(len(answers))):
-        errors.append(
-            f"answer_options must have exactly one item per answer, with index 0 to {len(answers) - 1}"
-        )
-    if not d.question_intent.question_task.strip():
-        errors.append("question_intent.question_task must say what the question asks")
+
+def _evidence_errors(d: QuestionDecomposition, groups: dict[str, list[Fact]], doc: dict) -> list[str]:
+    """What is marked explicit quotes the question word for word, and only an entity may
+    quote an answer."""
+    paragraph, stem, _answers = source_parts(doc)
+    haystack = normalize(source_text(doc))
+    errors: list[str] = []
 
     # Only an entity may rest on an answer option; everything else describes the
     # scenario, and an answer's mechanism there would show it as a given fact.
@@ -310,17 +316,6 @@ def decomposition_errors(doc: dict, parsed: dict) -> list[str]:
         check_evidence(f"event {event.id}", event.source_status, event.evidence)
     for condition in d.conditions:
         check_evidence(f"condition {condition.id}", condition.source_status, condition.evidence)
-    groups = {
-        "current_state": d.context.current_state,
-        "desired_state": d.context.desired_state,
-        "symptoms": d.problem.symptoms,
-        "root_causes": d.problem.root_causes,
-        "consequences": d.problem.consequences,
-        "business_goals": d.goals_and_requirements.business_goals,
-        "behavioral_requirements": d.goals_and_requirements.behavioral_requirements,
-        "quality_requirements": d.goals_and_requirements.quality_requirements,
-        "constraints": d.goals_and_requirements.constraints,
-    }
     for name, facts in groups.items():
         for i, fact in enumerate(facts):
             check_evidence(f"{name}[{i}]", fact.source_status, fact.evidence)
@@ -332,7 +327,11 @@ def decomposition_errors(doc: dict, parsed: dict) -> list[str]:
                 f"root_causes[{i}] is {cause.source_status}: list only causes the "
                 "question states; an open cause belongs in ambiguities_and_unknowns"
             )
+    return errors
 
+
+def _scenario_leaks(d: QuestionDecomposition, groups: dict[str, list[Fact]], doc: dict) -> list[str]:
+    """Scenario facts that name what only an answer proposes."""
     # The scenario may not name what only an answer proposes, whatever its source
     # status: an inferred desired state "use a separate review instance" is the answer.
     # (`drop_leaking_inferred` removes such inferred facts before this gate runs.)
@@ -344,17 +343,34 @@ def decomposition_errors(doc: dict, parsed: dict) -> list[str]:
         *((f"event {e.id}", e.name) for e in d.events),
         *((f"condition {c.id}", c.description) for c in d.conditions),
     ]
-    errors += leak_errors(
+    return leak_errors(
         scenario_texts,
         terms,
         "what the answers propose is not part of the scenario. Describe only what the "
         "SCENARIO and QUESTION say",
     )
 
-    numbers = invented_numbers(source, _texts(d))
+
+def decomposition_errors(doc: dict, parsed: dict) -> list[str]:
+    """What makes a reply unusable, as sentences the model can act on (empty when it
+    passes). See the module doc for the rules."""
+    d, errors = parsed_model(QuestionDecomposition, parsed)
+    if d is None:
+        return errors
+    count = len(source_parts(doc)[2])
+    groups = _fact_groups(d)
+    errors = _reference_errors(d)
+    if len(d.entities) > MAX_ENTITIES:
+        errors.append(f"at most {MAX_ENTITIES} entities, got {len(d.entities)}")
+    if sorted(o.index for o in d.answer_options) != list(range(count)):
+        errors.append(f"answer_options must have exactly one item per answer, with index 0 to {count - 1}")
+    if not d.question_intent.question_task.strip():
+        errors.append("question_intent.question_task must say what the question asks")
+    errors += _evidence_errors(d, groups, doc)
+    errors += _scenario_leaks(d, groups, doc)
+    numbers = invented_numbers(source_text(doc), _texts(d))
     if numbers:
         errors.append(f"these numbers are not in the question; remove them: {', '.join(numbers)}")
-
     unstated = unstated_values(doc, d)
     if unstated:
         errors.append(

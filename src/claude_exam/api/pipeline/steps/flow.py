@@ -37,6 +37,7 @@ from claude_exam.api.pipeline.flowchart import (
     MAX_LABEL_WORDS,
     MAX_NODES,
     blank_unknown_icons,
+    closure,
     graph_errors,
     icon_keys,
 )
@@ -148,7 +149,7 @@ def flow_errors(doc: dict, decomposition: QuestionDecomposition, parsed: dict) -
     if errors:
         return errors
     view = scenario_view(decomposition, doc)
-    errors = graph_errors(flow, view, source_text(doc), pre_answer=True)
+    errors = graph_errors(flow, view, source_text(doc))
     texts = [
         ("the trigger", flow.trigger),
         *((f"node {n.id}", n.label) for n in flow.nodes),
@@ -184,24 +185,13 @@ def prune_after_question(parsed: dict) -> dict:
         return parsed
     kept_edges = [e for e in edges if e.get("source") not in questions]
     starts = [n.get("id") for n in nodes if n.get("type") == "start"]
-    reached, todo = set(starts), list(starts)
-    while todo:
-        current = todo.pop()
-        for edge in kept_edges:
-            if edge.get("source") == current and edge.get("target") not in reached:
-                reached.add(edge.get("target"))
-                todo.append(edge.get("target"))
+
+    def reached(some: list[dict]) -> set:
+        return closure(starts, lambda node: (e.get("target") for e in some if e.get("source") == node))
+
     # Only nodes the cut edges led to go; a node that was unreachable anyway stays, so
     # the gate still reports a broken flow.
-    before = set(starts)
-    todo = list(starts)
-    while todo:
-        current = todo.pop()
-        for edge in edges:
-            if edge.get("source") == current and edge.get("target") not in before:
-                before.add(edge.get("target"))
-                todo.append(edge.get("target"))
-    cut = (before - reached) - questions
+    cut = (reached(edges) - reached(kept_edges)) - questions
     # A node without any edge left (often an end the model kept for an answer branch) is
     # debris, not a broken flow; the start and the question node always stay.
     touched = {e.get(k) for e in kept_edges for k in ("source", "target")}

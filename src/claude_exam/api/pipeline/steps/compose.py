@@ -54,8 +54,9 @@ from claude_exam.api.catalogs.kinds import kind_of
 from claude_exam.api.catalogs.scenarios import text_hash
 from claude_exam.api.content import entity_catalog
 from claude_exam.api.content.leaks import answer_only_entities
-from claude_exam.api.content.question_view import key_free, the_ask
+from claude_exam.api.content.question_view import KeyFreeQuestion, key_free, the_ask
 from claude_exam.api.content.records import difficulty_of, has_flow, objectives_of, story_of, usable_story
+from claude_exam.api.content.schemas import QuestionDecomposition, SemanticPart
 from claude_exam.api.content.source import listed_actions
 from claude_exam.api.content.stored import (
     read_analogy,
@@ -184,6 +185,139 @@ def missing(doc: dict, objectives: dict | None, story: dict | None, decompositio
     return lacks
 
 
+def _drawn(flow: GameFlow, drawing: entity_catalog.Drawing) -> GameFlow:
+    """A flow whose nodes drawing a member of the cast show the member's icon."""
+    if not flow.nodes:
+        return flow
+    nodes = entity_catalog.node_icons(flow.nodes, drawing.cast, drawing.before)
+    return flow.model_copy(update={"nodes": nodes})
+
+
+def _cast(
+    semantic: QuestionDecomposition, q: KeyFreeQuestion, drawing: entity_catalog.Drawing
+) -> list[GameCastMember]:
+    """Every entity of the decomposition with its icon; `scene` is false for one only an
+    answer names."""
+    resolved, icons = drawing.resolved, drawing.cast
+    answer_only = {e.id for e in answer_only_entities(semantic, q)}
+    return [
+        GameCastMember(
+            ref=e.id,
+            name=e.name,
+            type=e.type,
+            aliases=list(e.aliases),
+            icon=icons[e.id],
+            entity=resolved[e.id].key if e.id in resolved else "",
+            scene=e.id not in answer_only,
+        )
+        for e in semantic.entities
+    ]
+
+
+def _actions(
+    semantic: QuestionDecomposition,
+    q: KeyFreeQuestion,
+    decomposition: dict | None,
+    catalog: dict | None,
+    links: list | None,
+    refs: set[str],
+) -> list[GameAction]:
+    """What happens in the scenario, in order, between members of the cast (`refs`)."""
+
+    def ref(value: str | None) -> str:
+        return value if value in refs else ""
+
+    events = listed_actions(semantic, q)
+    picks = entity_catalog.stored_picks(decomposition)
+    acted = entity_catalog.resolve(
+        entity_catalog.catalog_of(catalog), entity_catalog.links_of(links), events, action=True
+    )
+    return [
+        GameAction(
+            ref=event.id,
+            name=event.name,
+            sequence=event.sequence or 0,
+            actor=ref(event.actor_id),
+            target=ref(event.target_id),
+            inputs=[i for i in event.input_ids if i in refs],
+            outputs=[i for i in event.output_ids if i in refs],
+            icon=entity_catalog.action_icon(event, acted, picks),
+            entity=acted[event.id].key if event.id in acted else "",
+        )
+        for event in events
+    ]
+
+
+def _briefing_and_ask(
+    decomposition: dict | None, q: KeyFreeQuestion, refs: set[str]
+) -> tuple[list[SemanticPart], GameAsk]:
+    """The parts of the briefing in reading order, and what the question asks."""
+    parts = parts_of(decomposition)
+    asks = [p for p in parts if p.role == "ask"]
+    rank = {role: i for i, role in enumerate(BRIEFING_ORDER)}
+    briefing = sorted((p for p in parts if p.role != "ask"), key=lambda p: rank.get(p.role, len(rank)))
+    ask = (
+        GameAsk(text=asks[-1].text, entity_ids=[i for i in asks[-1].entity_ids if i in refs])
+        if asks
+        else GameAsk(text=the_ask(q) or q.stem)
+    )
+    return briefing, ask
+
+
+def _tools(
+    answers: list,
+    semantic: QuestionDecomposition,
+    decomposition: dict | None,
+    drawing: entity_catalog.Drawing,
+) -> list[GameTool]:
+    """One card per answer: its text, what it proposes, its icon and its steps."""
+    count = len(answers)
+    proposals = {o.index: o for o in semantic.answer_options}
+    steps = read_option_flows(decomposition, count)
+    components, tool_icons = drawing.components, drawing.answers
+    tools = []
+    for i, text in enumerate(answers):
+        option = proposals.get(i)
+        tools.append(
+            GameTool(
+                index=i,
+                text=text or "",
+                label=option.mechanism if option else "",
+                icon=tool_icons[i],
+                components=components[i],
+                steps=_drawn(game_flow(as_flow(steps[i]).model_dump()), drawing) if steps else GameFlow(),
+            )
+        )
+    return tools
+
+
+def _key(doc: dict, analogy: str, explained: GameExplainer) -> dict:
+    """What is sent only with an answer's result. What a question has none of is left out,
+    as before the field existed, so its document keeps its input key (`key_of`)."""
+    count = len(answers_of(doc))
+    correct = correct_indices(doc)
+    outcomes = [
+        GameOutcome(
+            index=i,
+            verdict="correct" if i in correct else "incorrect",
+            impact="success" if i in correct else "failure",
+        )
+        for i in range(count)
+    ]
+    key = GameCardKey(
+        correct=correct[0],
+        correct_indices=correct,
+        review=to_review(doc),
+        outcomes=outcomes,
+        analogy=analogy,
+        explainer=explained,
+    )
+    empty = {"highlights"} | (set() if key.analogy else {"analogy"})
+    if not key.explainer.tests:
+        empty.add("explainer")
+    return key.model_dump(exclude=empty)
+
+
 def compose(
     doc: dict,
     objectives: dict | None,
@@ -208,80 +342,10 @@ def compose(
     q = key_free(doc)
     place = story_of(doc, story)
     record = usable_story(doc, story) or {}
-
     drawing = entity_catalog.draw(semantic, q, count, catalog, links, decomposition)
-    resolved, icons = drawing.resolved, drawing.cast
-    answer_only = {e.id for e in answer_only_entities(semantic, q)}
-    cast = [
-        GameCastMember(
-            ref=e.id,
-            name=e.name,
-            type=e.type,
-            aliases=list(e.aliases),
-            icon=icons[e.id],
-            entity=resolved[e.id].key if e.id in resolved else "",
-            scene=e.id not in answer_only,
-        )
-        for e in semantic.entities
-    ]
+    cast = _cast(semantic, q, drawing)
     refs = {member.ref for member in cast}
-
-    def ref(value: str | None) -> str:
-        return value if value in refs else ""
-
-    def drawn(flow: GameFlow) -> GameFlow:
-        """A flow whose nodes drawing a member show the member's icon."""
-        if not flow.nodes:
-            return flow
-        return flow.model_copy(update={"nodes": entity_catalog.node_icons(flow.nodes, icons, drawing.before)})
-
-    events = listed_actions(semantic, q)
-    picks = entity_catalog.stored_picks(decomposition)
-    acted = entity_catalog.resolve(
-        entity_catalog.catalog_of(catalog), entity_catalog.links_of(links), events, action=True
-    )
-    actions = [
-        GameAction(
-            ref=event.id,
-            name=event.name,
-            sequence=event.sequence or 0,
-            actor=ref(event.actor_id),
-            target=ref(event.target_id),
-            inputs=[i for i in event.input_ids if i in refs],
-            outputs=[i for i in event.output_ids if i in refs],
-            icon=entity_catalog.action_icon(event, acted, picks),
-            entity=acted[event.id].key if event.id in acted else "",
-        )
-        for event in events
-    ]
-
-    parts = parts_of(decomposition)
-    asks = [p for p in parts if p.role == "ask"]
-    rank = {role: i for i, role in enumerate(BRIEFING_ORDER)}
-    briefing = sorted((p for p in parts if p.role != "ask"), key=lambda p: rank.get(p.role, len(rank)))
-    ask = (
-        GameAsk(text=asks[-1].text, entity_ids=[i for i in asks[-1].entity_ids if i in refs])
-        if asks
-        else GameAsk(text=the_ask(q) or q.stem)
-    )
-
-    proposals = {o.index: o for o in semantic.answer_options}
-    steps = read_option_flows(decomposition, count)
-    components, tool_icons = drawing.components, drawing.answers
-    tools = []
-    for i, text in enumerate(answers):
-        option = proposals.get(i)
-        tools.append(
-            GameTool(
-                index=i,
-                text=text or "",
-                label=option.mechanism if option else "",
-                icon=tool_icons[i],
-                components=components[i],
-                steps=drawn(game_flow(as_flow(steps[i]).model_dump())) if steps else GameFlow(),
-            )
-        )
-
+    briefing, ask = _briefing_and_ask(decomposition, q, refs)
     card = GameCard(
         id=str(doc["_id"]),
         section=doc.get("section") or "",
@@ -299,34 +363,10 @@ def compose(
         briefing=briefing,
         ask=ask,
         cast=cast,
-        actions=actions,
-        tools=tools,
-        map=drawn(flow_of(doc, decomposition)),
+        actions=_actions(semantic, q, decomposition, catalog, links, refs),
+        tools=_tools(answers, semantic, decomposition, drawing),
+        map=_drawn(flow_of(doc, decomposition), drawing),
     )
-
-    correct = correct_indices(doc)
-    outcomes = [
-        GameOutcome(
-            index=i,
-            verdict="correct" if i in correct else "incorrect",
-            impact="success" if i in correct else "failure",
-        )
-        for i in range(count)
-    ]
-    key = GameCardKey(
-        correct=correct[0],
-        correct_indices=correct,
-        review=to_review(doc),
-        outcomes=outcomes,
-        analogy=_shown_payoff(decomposition, briefing),
-        explainer=_explainer(doc, case, explainer),
-    )
-    # What a question has none of is left out of the dump, as before the field existed, so
-    # its document keeps its input key (`key_of`).
-    empty = {"highlights"} | (set() if key.analogy else {"analogy"})
-    if not key.explainer.tests:
-        empty.add("explainer")
-    key_dump = key.model_dump(exclude=empty)
     return {
         "section": card.section,
         "assessment_type": card.assessment_type,
@@ -339,7 +379,7 @@ def compose(
         "count": count,
         # The guide is made from the key for the rounds that ask for it (`cards.guided`).
         "public": card.model_dump(exclude={"guide"}),
-        "key": key_dump,
+        "key": _key(doc, _shown_payoff(decomposition, briefing), _explainer(doc, case, explainer)),
     }, []
 
 

@@ -31,7 +31,7 @@ import re
 from claude_exam.api.catalogs.scenarios import text_hash
 from claude_exam.api.content.numbers import invented_numbers
 from claude_exam.api.content.settings import setting_names
-from claude_exam.api.content.source import key_block, source_parts
+from claude_exam.api.content.source import explained_text, key_block, source_parts
 from claude_exam.api.core.text import normalize
 from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
@@ -121,14 +121,6 @@ def input_key(doc: dict) -> str | None:
     return key_or_none(lambda: step_key(CODE_VERSION, *messages(doc)))
 
 
-def _source(doc: dict) -> str:
-    """What a number may come from: the question and also its feedback and explanation."""
-    prompt = doc.get("prompt") or {}
-    paragraph, stem, answers = source_parts(doc)
-    extra = [prompt.get("explanation") or "", *(f or "" for f in prompt.get("feedbacks") or [])]
-    return "\n".join([paragraph, stem, *answers, *extra])
-
-
 def case_errors(doc: dict, parsed: dict) -> list[str]:
     """The gate of a case, as sentences the model can act on (empty when it passes)."""
     case, errors = parsed_model(CaseReply, parsed)
@@ -162,7 +154,7 @@ def case_errors(doc: dict, parsed: dict) -> list[str]:
             f"got {', '.join(given) or 'none'}"
         )
     joined = "\n".join(texts.values())
-    numbers = invented_numbers(_source(doc), [joined])
+    numbers = invented_numbers(explained_text(doc), [joined])
     if numbers:
         errors.append(f"has a number the question does not give ({', '.join(numbers)})")
     names = [n for n in setting_names(doc) if re.search(rf"\b{re.escape(n)}\b", joined)]

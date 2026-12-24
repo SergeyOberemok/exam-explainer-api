@@ -15,9 +15,7 @@ from claude_exam.api.schemas.questions import Question, QuestionCreate, Question
 from claude_exam.api.security import require_api_key
 
 # Returns the answer key and feedback, so it needs the API key when one is configured.
-router = APIRouter(
-    prefix="/questions", tags=["questions"], dependencies=[Depends(require_api_key)]
-)
+router = APIRouter(prefix="/questions", tags=["questions"], dependencies=[Depends(require_api_key)])
 
 
 @router.get("/")

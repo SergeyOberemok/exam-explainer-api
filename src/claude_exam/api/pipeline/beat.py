@@ -98,10 +98,7 @@ def _chapter(key: str) -> str:
     scenario = BY_KEY.get(key)
     if scenario is None:
         return f"{COMPANY}'s team (no chapter)"
-    return (
-        f'THIS QUESTION\'S CHAPTER - "{scenario.title}"\n{scenario.intro}'
-        f"{people_line(scenario)}"
-    )
+    return f'THIS QUESTION\'S CHAPTER - "{scenario.title}"\n{scenario.intro}{people_line(scenario)}'
 
 
 def messages(q: KeyFreeQuestion, place: dict) -> tuple[str, str]:
@@ -219,9 +216,7 @@ async def beat_and_store(
     record = await story.get(str(doc["_id"]))
     if usable_story(doc, record) is None:
         raise MissingInput("question has no current story record")
-    beat, meta = await beat_item(
-        llm, doc, story_of(doc, record), model_id, max_tokens, decomposition
-    )
+    beat, meta = await beat_item(llm, doc, story_of(doc, record), model_id, max_tokens, decomposition)
     stored = await story.set_if_unchanged(
         record,
         {

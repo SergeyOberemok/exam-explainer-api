@@ -119,8 +119,7 @@ SKIN: dict[str, ChapterText] = {
 }
 
 SCENARIOS: tuple[ScenarioDef, ...] = tuple(
-    ScenarioDef(c.key, *SKIN[c.key], c.marker, c.cast, c.domains)
-    for c in CHAPTERS
+    ScenarioDef(c.key, *SKIN[c.key], c.marker, c.cast, c.domains) for c in CHAPTERS
 )
 # Chapters a paragraph claims (and the model may pick for a question without one).
 PARAGRAPH_SCENARIOS: tuple[ScenarioDef, ...] = tuple(s for s in SCENARIOS if s.marker)
@@ -129,27 +128,31 @@ DOMAIN_SCENARIOS: tuple[ScenarioDef, ...] = tuple(s for s in SCENARIOS if s.doma
 
 STAGES: tuple[StageDef, ...] = (
     StageDef(
-        "design", "Design",
+        "design",
+        "Design",
         "choosing the architecture or approach before or while building: how agents, "
         "loops, sessions, subagents or passes are arranged",
     ),
     StageDef(
-        "build", "Build",
-        "making one part work well: a tool, its description, a prompt, examples, a "
-        "schema, a hook",
+        "build",
+        "Build",
+        "making one part work well: a tool, its description, a prompt, examples, a schema, a hook",
     ),
     StageDef(
-        "team", "Team",
+        "team",
+        "Team",
         "sharing the work with the team or the pipeline: repository configuration, "
         "CLAUDE.md, rules, skills, MCP server scopes, CI settings",
     ),
     StageDef(
-        "incident", "Incident",
+        "incident",
+        "Incident",
         "something already running fails: production logs, traces, audits or reports "
         "from users show a wrong or unreliable result",
     ),
     StageDef(
-        "scale", "Scale",
+        "scale",
+        "Scale",
         "growth or cost: more volume, more tools, longer sessions, larger inputs, "
         "batch work, or less human review",
     ),
@@ -166,9 +169,7 @@ assert all(bool(s.marker) != bool(s.domains) for s in SCENARIOS), (
     "a chapter claims a paragraph (marker) or holds domains, never both or neither"
 )
 _DOMAIN_OWNER: dict[str, str] = {d: s.key for s in DOMAIN_SCENARIOS for d in s.domains}
-assert len(_DOMAIN_OWNER) == sum(len(s.domains) for s in DOMAIN_SCENARIOS), (
-    "a domain belongs to one chapter"
-)
+assert len(_DOMAIN_OWNER) == sum(len(s.domains) for s in DOMAIN_SCENARIOS), "a domain belongs to one chapter"
 
 _SPLIT = re.compile(r"^\s*SCENARIO:\s*(.*?)\s*QUESTION:\s*(.*?)\s*$", re.DOTALL)
 

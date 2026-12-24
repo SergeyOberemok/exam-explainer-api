@@ -184,7 +184,11 @@ def _explainer(doc: dict, case: dict | None, record: dict | None) -> GameExplain
         return GameExplainer()
     try:
         found = GameExplainer.model_validate(
-            {k: record[k] for k in ("fact", "tests", "options", "trap", "terms", "ignore", "rule") if k in record}
+            {
+                k: record[k]
+                for k in ("fact", "tests", "options", "trap", "terms", "ignore", "rule")
+                if k in record
+            }
         )
         then = {int(w["index"]): str(w["then"]) for w in case.get("if_wrong") or []}
     except (ValidationError, KeyError, TypeError, ValueError):
@@ -211,9 +215,7 @@ def _explainer(doc: dict, case: dict | None, record: dict | None) -> GameExplain
     return found
 
 
-def missing(
-    doc: dict, objectives: dict | None, story: dict | None, decomposition: dict | None
-) -> list[str]:
+def missing(doc: dict, objectives: dict | None, story: dict | None, decomposition: dict | None) -> list[str]:
     """What the question still lacks before it can be composed ([] when nothing)."""
     lacks = []
     if not has_valid_key(doc):
@@ -296,9 +298,7 @@ def compose(
         """A flow whose nodes drawing a member show the member's icon."""
         if not flow.nodes:
             return flow
-        return flow.model_copy(
-            update={"nodes": entity_catalog.node_icons(flow.nodes, icons, drawing.before)}
-        )
+        return flow.model_copy(update={"nodes": entity_catalog.node_icons(flow.nodes, icons, drawing.before)})
 
     events = listed_actions(semantic, q)
     picks = entity_catalog.stored_picks(decomposition)
@@ -323,9 +323,7 @@ def compose(
     parts = parts_of(decomposition)
     asks = [p for p in parts if p.role == "ask"]
     rank = {role: i for i, role in enumerate(BRIEFING_ORDER)}
-    briefing = sorted(
-        (p for p in parts if p.role != "ask"), key=lambda p: rank.get(p.role, len(rank))
-    )
+    briefing = sorted((p for p in parts if p.role != "ask"), key=lambda p: rank.get(p.role, len(rank)))
     ask = (
         GameAsk(text=asks[-1].text, entity_ids=[i for i in asks[-1].entity_ids if i in refs])
         if asks
@@ -373,12 +371,8 @@ def compose(
     )
 
     correct = correct_indices(doc)
-    misconceptions = (
-        misconceptions_of(objectives, count, correct) if resolution else [""] * count
-    )
-    lines = (
-        {"win": "", "fail": ""} if hold.is_disabled("story") else outcomes_of(doc, story)
-    )
+    misconceptions = misconceptions_of(objectives, count, correct) if resolution else [""] * count
+    lines = {"win": "", "fail": ""} if hold.is_disabled("story") else outcomes_of(doc, story)
     played = {} if hold.is_disabled("playout") else _playouts(decomposition, count)
     outcomes = (
         [
@@ -465,9 +459,7 @@ def input_key(
 ) -> str | None:
     """The key the question's game document would have if it were composed today (None
     when it cannot be composed)."""
-    composed, _ = compose(
-        doc, objectives, story, decomposition, catalog, links, case, explainer
-    )
+    composed, _ = compose(doc, objectives, story, decomposition, catalog, links, case, explainer)
     return None if composed is None else key_of(composed)
 
 
@@ -486,9 +478,7 @@ async def compose_and_store(
     cannot be composed, its old document is deleted and the step answers 422 with what
     is missing (a job does not retry a 422)."""
     question_id = str(doc["_id"])
-    composed, lacks = compose(
-        doc, objectives, story, decomposition, catalog, links, case, explainer
-    )
+    composed, lacks = compose(doc, objectives, story, decomposition, catalog, links, case, explainer)
     if composed is None:
         await store.delete(question_id)
         raise NotProcessable(f"not ready for the game, missing: {', '.join(lacks)}")
@@ -502,4 +492,3 @@ async def compose_and_store(
     }
     await store.replace(question_id, fields)
     return fields
-

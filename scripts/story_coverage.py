@@ -128,8 +128,10 @@ def main() -> int:
     print("\nNEEDS WORK")
     for name, count in sorted(unclaimed.items()):
         print(f"  scenario no chapter claims: {name!r} ({count} questions)")
-    print(f"  stages with fewer than {minimum} questions: {len(thin)}"
-          + (f" ({', '.join(thin)})" if thin else ""))
+    print(
+        f"  stages with fewer than {minimum} questions: {len(thin)}"
+        + (f" ({', '.join(thin)})" if thin else "")
+    )
     print(f"  questions without a usable story record: {len(no_story)}")
     for question_id in no_story[:20]:
         print(f"    {question_id}")

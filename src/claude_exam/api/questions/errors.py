@@ -9,8 +9,10 @@ class QuestionNotFound(ApiError):
 
 
 class DuplicateQuestion(ApiError):
-    status_code, code, detail = 409, "question_duplicate", (
-        "the bank already holds a question with this text and these answers"
+    status_code, code, detail = (
+        409,
+        "question_duplicate",
+        ("the bank already holds a question with this text and these answers"),
     )
 
 

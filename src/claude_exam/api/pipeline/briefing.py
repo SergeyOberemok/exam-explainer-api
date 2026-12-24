@@ -140,7 +140,9 @@ def _mentioned(text: str, entities: list) -> list[str]:
 
 def _words(text: str) -> set[str]:
     """The content words of `text`, a plural counted as its singular ("servers")."""
-    return {w[:-1] if len(w) > 4 and w.endswith("s") and not w.endswith("ss") else w for w in content_words(text)}
+    return {
+        w[:-1] if len(w) > 4 and w.endswith("s") and not w.endswith("ss") else w for w in content_words(text)
+    }
 
 
 def _repeats(text: str, earlier: list[str], spread: bool = True) -> bool:
@@ -249,8 +251,7 @@ def _select(
         # is no repeat, whatever words it shares ("Job extracts fields from 18,000
         # descriptions" after "A publisher extracts fields from descriptions").
         return any(
-            names_value(text, v) and not any(names_value(t, v) for t in [ask, *earlier])
-            for v in values
+            names_value(text, v) and not any(names_value(t, v) for t in [ask, *earlier]) for v in values
         )
 
     kept: list[_Fact] = []
@@ -477,8 +478,7 @@ def parts_from(
     view = scenario_view(decomposition, question)
     chosen, ask, _, _ = _select(decomposition, question)
     facts = [
-        SemanticPart(role=f.role, text=f.text, entity_ids=_mentioned(f.text, view.entities))
-        for f in chosen
+        SemanticPart(role=f.role, text=f.text, entity_ids=_mentioned(f.text, view.entities)) for f in chosen
     ]
     extra = _background_parts(background, decomposition, question, [ask, *(f.text for f in chosen)])
     extra += _analogy_part(analogy, decomposition, question)
@@ -544,10 +544,7 @@ async def briefing_and_store(store: DecompositionRepository, doc: dict) -> Decom
     stored = await store.set_if_unchanged(
         record,
         {
-            "parts": [
-                p.model_dump()
-                for p in parts_from(decomposition, key_free(doc), background, analogy)
-            ],
+            "parts": [p.model_dump() for p in parts_from(decomposition, key_free(doc), background, analogy)],
             "briefing_input_key": input_key(doc, decomposition, background, analogy),
         },
         conflict="decomposition changed while the briefing was built; retry",

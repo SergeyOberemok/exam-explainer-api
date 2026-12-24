@@ -32,9 +32,7 @@ def test_pattern_icons_are_in_the_icon_catalog_but_never_offered_to_a_model():
 
 def test_an_unknown_label_gets_a_title_from_its_key_and_no_icon():
     pattern = game_pattern("pattern/new-shape")
-    assert (pattern.key, pattern.title, pattern.icon, pattern.summary) == (
-        "new-shape", "New shape", "", ""
-    )
+    assert (pattern.key, pattern.title, pattern.icon, pattern.summary) == ("new-shape", "New shape", "", "")
     assert game_pattern("pattern/near-twin").title == "Near twin"
 
 

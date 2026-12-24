@@ -111,9 +111,7 @@ class JobRepository:
         await self.jobs.update_one({"_id": job_id}, update)
 
     async def finish(self, job_id: ObjectId, status: str) -> None:
-        await self.jobs.update_one(
-            {"_id": job_id}, {"$set": {"status": status, "finished_at": utc_now()}}
-        )
+        await self.jobs.update_one({"_id": job_id}, {"$set": {"status": status, "finished_at": utc_now()}})
 
     async def fail_stale(self, older_than_seconds: float) -> None:
         """Fail the queued or running jobs whose heartbeat has gone quiet: background jobs

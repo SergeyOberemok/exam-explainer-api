@@ -187,14 +187,10 @@ class FindingsService:
             faults += rules.entity_link_faults(iteration.entity_links, against, set(known_linked))
         if iteration.relations is not None:
             hub_questions = {k: set(p.question_ids) for k, p in zip(keys, iteration.problems)}
-            faults += rules.relation_faults(
-                iteration.relations, hub_questions, {o.key for o in OBJECTIVES}
-            )
+            faults += rules.relation_faults(iteration.relations, hub_questions, {o.key for o in OBJECTIVES})
         if faults:
             raise FindingInvalid(faults)
-        relations_change, relations_write, relations_stale = await self._relations_plan(
-            iteration, set(keys)
-        )
+        relations_change, relations_write, relations_stale = await self._relations_plan(iteration, set(keys))
         map_change, map_write, unmapped, map_stale = "none", None, [], []
         if cmap is None and self.capability_map is not None:
             stored_map = await self.capability_map.get()
@@ -263,8 +259,7 @@ class FindingsService:
         given = await self.colours.all() if self.colours is not None else None
         new_colours = {} if given is None else ProblemColourRepository.plan(keys, given)
         problem_changes += [
-            FindingChange(ref=k, title=stored_problems[k].get("title", ""), change="removed")
-            for k in removed
+            FindingChange(ref=k, title=stored_problems[k].get("title", ""), change="removed") for k in removed
         ]
 
         catalog_change, catalog_write = "none", None
@@ -279,8 +274,7 @@ class FindingsService:
         link_writes: list[tuple[str, list[dict]]] = []
         if iteration.entity_links is not None:
             pushed_links = {
-                q.question_id: [link.model_dump() for link in q.entities]
-                for q in iteration.entity_links
+                q.question_id: [link.model_dump() for link in q.entities] for q in iteration.entity_links
             }
             for question_id in set(pushed_links) | {
                 i for i, r in stored_findings.items() if r.get("entities")
@@ -344,12 +338,14 @@ class FindingsService:
         the stale hub keys a pass without relations leaves stored)."""
         stored = await self.relations.get() if self.relations is not None else None
         if iteration.relations is None:
-            stale = sorted({
-                k
-                for e in (stored or {}).get("hubs") or []
-                for k in (e.get("source"), e.get("target"))
-                if k not in pushed
-            })
+            stale = sorted(
+                {
+                    k
+                    for e in (stored or {}).get("hubs") or []
+                    for k in (e.get("source"), e.get("target"))
+                    if k not in pushed
+                }
+            )
             return "none", None, stale
         write = {
             "hubs": [e.model_dump() for e in iteration.relations.hubs],
@@ -392,8 +388,7 @@ class FindingsService:
             low = (record.get("title") or "").lower()
             if question_id not in seen_ids and low in titles:
                 faults.append(
-                    f"question {titles[low]}: title {record['title']!r} is stored for "
-                    f"question {question_id}"
+                    f"question {titles[low]}: title {record['title']!r} is stored for question {question_id}"
                 )
 
         seen_titles: set[str] = set()
@@ -414,9 +409,7 @@ class FindingsService:
                 faults.append(f"{where}: lists no question")
             if len(set(p.question_ids)) != len(p.question_ids):
                 faults.append(f"{where}: a question is listed twice")
-            faults += [
-                f"{where}: the bank has no question {i}" for i in p.question_ids if i not in known
-            ]
+            faults += [f"{where}: the bank has no question {i}" for i in p.question_ids if i not in known]
             if any(not s.strip() for s in p.see):
                 faults.append(f"{where}: an empty 'see' page")
         return faults

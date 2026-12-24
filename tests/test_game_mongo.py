@@ -58,13 +58,23 @@ def card(question_id: str, **kw):
         "objectives": ["o1"],
         "difficulty": 1,
         "count": 4,
-        "public": {"id": question_id, "section": "S", "assessment_type": "t", "question": "q", "ask": {"text": "q?"}},
+        "public": {
+            "id": question_id,
+            "section": "S",
+            "assessment_type": "t",
+            "question": "q",
+            "ask": {"text": "q?"},
+        },
         "key": {
             "correct": 1,
             "review": {"explanation": "e", "feedbacks": ["a", "b", "c", "d"]},
             "outcomes": [
-                {"index": i, "verdict": "correct" if i == 1 else "incorrect",
-                 "impact": "success" if i == 1 else "failure", "consequence": f"c{i}"}
+                {
+                    "index": i,
+                    "verdict": "correct" if i == 1 else "incorrect",
+                    "impact": "success" if i == 1 else "failure",
+                    "consequence": f"c{i}",
+                }
                 for i in range(4)
             ],
         },
@@ -265,11 +275,18 @@ async def test_findings_push_swaps_titles_against_the_unique_indexes(db):
 
     def iteration(qa, qb, pa, pb, keys=None):
         keys = keys or {}
-        return VaultIteration.model_validate({
-            "questions": [{"question_id": a, "title": qa, "tags": []}, {"question_id": b, "title": qb, "tags": []}],
-            "problems": [{"key": keys.get("p"), "title": pa, "question_ids": [a]},
-                         {"key": keys.get("q"), "title": pb, "question_ids": [b]}],
-        })
+        return VaultIteration.model_validate(
+            {
+                "questions": [
+                    {"question_id": a, "title": qa, "tags": []},
+                    {"question_id": b, "title": qb, "tags": []},
+                ],
+                "problems": [
+                    {"key": keys.get("p"), "title": pa, "question_ids": [a]},
+                    {"key": keys.get("q"), "title": pb, "question_ids": [b]},
+                ],
+            }
+        )
 
     first = await service.push(iteration("Alpha", "Beta", "Problem one", "Problem two"))
     keys = {"p": first.keys["Problem one"], "q": first.keys["Problem two"]}
@@ -327,7 +344,9 @@ async def test_learned_questions_mark_once_count_and_reset(db):
     def kinds(marks):
         return sorted((m["question_id"], m["kind"]) for m in marks)
 
-    assert kinds(await learned.marks(player)) == sorted([(a, "architect"), (b, "architect"), (c, "developer")])
+    assert kinds(await learned.marks(player)) == sorted(
+        [(a, "architect"), (b, "architect"), (c, "developer")]
+    )
     # Learning it again on a new text brings the mark's text up to date, still one record.
     await learned.mark(player, a, "architect", "h2")
     assert {m["question_id"]: m["text_hash"] for m in await learned.marks(player)}[a] == "h2"
@@ -367,7 +386,10 @@ async def test_device_saves_are_listed_per_player_newest_first(db):
     assert len(await rounds.saved_for_player(player, 1)) == 1
     assert await rounds.forget_device(ObjectId(second))
     assert [str(d["_id"]) for d in await rounds.saved_for_player(player, 20)] == [first]
-    plan = await db[collections.ROUNDS].find(
-        {"filters.player": player, "device": {"$exists": True}}
-    ).sort([("device_saved_at", -1)]).explain()
+    plan = (
+        await db[collections.ROUNDS]
+        .find({"filters.player": player, "device": {"$exists": True}})
+        .sort([("device_saved_at", -1)])
+        .explain()
+    )
     assert "filters.player_1_device_saved_at_-1" in str(plan)

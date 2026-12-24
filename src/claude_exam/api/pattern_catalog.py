@@ -84,7 +84,7 @@ def is_pattern(tag: str) -> bool:
 
 def key_of(tag: str) -> str:
     """`pattern/near-twin` -> `near-twin`."""
-    return tag[len(PATTERN_PREFIX):] if is_pattern(tag) else tag
+    return tag[len(PATTERN_PREFIX) :] if is_pattern(tag) else tag
 
 
 def title_of(key: str) -> str:

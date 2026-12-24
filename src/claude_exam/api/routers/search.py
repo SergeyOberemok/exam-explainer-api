@@ -18,9 +18,7 @@ from claude_exam.api.security import require_api_key, search_rate_limit
 # fields as a JSON body (`SearchRequest`), for a whole pasted question: percent-encoded,
 # such a text can pass the request-line limit of a server or proxy, which then answers
 # 400/414 without the API's error body.
-router = APIRouter(
-    prefix="/search", tags=["search"], dependencies=[Depends(search_rate_limit)]
-)
+router = APIRouter(prefix="/search", tags=["search"], dependencies=[Depends(search_rate_limit)])
 
 SearchText = Annotated[str, Query(min_length=2, max_length=SEARCH_TEXT_MAX)]
 Limit = Annotated[int, Query(ge=1, le=50)]

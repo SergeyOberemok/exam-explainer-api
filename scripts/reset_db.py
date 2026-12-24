@@ -73,10 +73,14 @@ def main() -> int:
     for name in sorted(keep):
         print(f"  kept (--keep): {name}")
     for name in names:
-        print(f"  {'empty' if '--yes' in argv else 'would empty'}: {name} ({db[name].count_documents({})} documents)")
+        print(
+            f"  {'empty' if '--yes' in argv else 'would empty'}: {name} ({db[name].count_documents({})} documents)"
+        )
     held = db[KEPT].count_documents({hold.FIELD: {"$exists": True}})
     if "--unhold" in argv:
-        print(f"  {'release' if '--yes' in argv else 'would release'}: {held} questions held for manual processing")
+        print(
+            f"  {'release' if '--yes' in argv else 'would release'}: {held} questions held for manual processing"
+        )
     elif held:
         print(f"  {held} questions stay held for manual processing (--unhold releases them)")
 

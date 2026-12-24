@@ -30,9 +30,7 @@ from claude_exam.api.pipeline.evaluation_service import (
 from claude_exam.api.schemas.jobs import HeldQuestionList, HoldState
 from claude_exam.api.security import require_api_key
 
-router = APIRouter(
-    prefix="/evaluate", tags=["evaluate"], dependencies=[Depends(require_api_key)]
-)
+router = APIRouter(prefix="/evaluate", tags=["evaluate"], dependencies=[Depends(require_api_key)])
 
 
 @router.get("/options")
@@ -76,9 +74,7 @@ async def hold_question(doc: ExaminationDocDep, holds: HoldServiceDep) -> HoldSt
     return await holds.set(doc, True)
 
 
-def _refuse_persist_while_a_job_runs(
-    body: EvaluationRunRequest, lock: SimplificationLockDep
-) -> None:
+def _refuse_persist_while_a_job_runs(body: EvaluationRunRequest, lock: SimplificationLockDep) -> None:
     """A real run shares the job lock, so it answers 409 instead of waiting (checked before
     the stream starts: an error inside it could no longer change the status)."""
     if body.persist:

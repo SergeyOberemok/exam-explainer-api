@@ -55,8 +55,12 @@ async def section_of(db, campaign: dict) -> tuple[list[dict], list, dict[str, st
     by_hash = {text_hash(q.doc): q for q in questions}
     here = {i: by_hash[h].id for i, h in campaign["hashes"].items() if h in by_hash}
     if len(here) < len(campaign["hashes"]):
-        print(f"{campaign['domain']}: {len(campaign['hashes']) - len(here)} questions are gone, edited or without a case")
-    path = [{**p, "question_ids": [here[i] for i in p["question_ids"] if i in here]} for p in campaign["path"]]
+        print(
+            f"{campaign['domain']}: {len(campaign['hashes']) - len(here)} questions are gone, edited or without a case"
+        )
+    path = [
+        {**p, "question_ids": [here[i] for i in p["question_ids"] if i in here]} for p in campaign["path"]
+    ]
     titles = {p["key"]: p["title"] async for p in db[collections.PROBLEMS].find({})}
     return path, questions, titles
 
@@ -65,11 +69,22 @@ async def campaign_texts(db, llm, args, theme: themes.Theme, campaign: dict) -> 
     """One campaign's texts."""
     path, questions, titles = await section_of(db, campaign)
     return await write_texts(
-        llm, args.model, theme, campaign["domain"], campaign["goal_brief"], campaign["meter_brief"], path,
-        {q.id: q for q in questions}, titles, args.dry_run)
+        llm,
+        args.model,
+        theme,
+        campaign["domain"],
+        campaign["goal_brief"],
+        campaign["meter_brief"],
+        path,
+        {q.id: q for q in questions},
+        titles,
+        args.dry_run,
+    )
 
 
-async def short_texts(db, llm, args, theme: themes.Theme, key: str, campaign: dict) -> themes.ShortTexts | None:
+async def short_texts(
+    db, llm, args, theme: themes.Theme, key: str, campaign: dict
+) -> themes.ShortTexts | None:
     """The texts of one campaign played in part. Prints the prompt instead with `dry_run`."""
     path, questions, titles = await section_of(db, campaign)
     by_id = {q.id: q for q in questions}
@@ -77,12 +92,19 @@ async def short_texts(db, llm, args, theme: themes.Theme, key: str, campaign: di
     for n, act in enumerate(path):
         for hub in cp.shared_hubs([act]):
             ids = [i for i in act["question_ids"] if hub in by_id[i].hubs]
-            parts.append({"key": hub, "problem": titles[hub], "symptoms": [by_id[i].case["symptom"] for i in ids],
-                          "learned": [by_id[i].case["fixed"] for i in ids]})
+            parts.append(
+                {
+                    "key": hub,
+                    "problem": titles[hub],
+                    "symptoms": [by_id[i].case["symptom"] for i in ids],
+                    "learned": [by_id[i].case["fixed"] for i in ids],
+                }
+            )
             later.append([by_id[i] for a in path[n + 1 :] for i in a["question_ids"]])
     every = [by_id[i] for a in path for i in a["question_ids"]]
     system, user = cp.short_messages(
-        theme.company, theme.campaigns[key].model_dump(), parts, schema_skeleton(cp.ShortReply))
+        theme.company, theme.campaigns[key].model_dump(), parts, schema_skeleton(cp.ShortReply)
+    )
     if args.dry_run:
         print(f"\n--- prompt ---\n{system}\n\n{user}")
         return None
@@ -90,37 +112,68 @@ async def short_texts(db, llm, args, theme: themes.Theme, key: str, campaign: di
 
     def errors(parsed: dict) -> list[str]:
         named = themes.names_of(json.dumps(parsed, ensure_ascii=False), others)
-        return cp.short_errors(parsed, every, later, theme.campaigns[key].meter.name) + [f"names {n}, another company" for n in named]
+        return cp.short_errors(parsed, every, later, theme.campaigns[key].meter.name) + [
+            f"names {n}, another company" for n in named
+        ]
 
     parsed, meta = await ask_validated(
-        llm, args.model, user, system=system, what="short campaign", max_attempts=args.attempts, validate=errors,
-        schema=cp.ShortReply, label=key)
+        llm,
+        args.model,
+        user,
+        system=system,
+        what="short campaign",
+        max_attempts=args.attempts,
+        validate=errors,
+        schema=cp.ShortReply,
+        label=key,
+    )
     reply = cp.ShortReply.model_validate(parsed)
     print(f"{key}: short texts, {meta.attempts} attempt(s), {meta.total_tokens} tokens")
-    return themes.ShortTexts.model_validate({
-        "opening": reply.opening, "endings": reply.endings.model_dump(), "ica": meta.model_dump(),
-        "parts": {p["key"]: t.model_dump() for p, t in zip(parts, reply.parts)},
-    })
+    return themes.ShortTexts.model_validate(
+        {
+            "opening": reply.opening,
+            "endings": reply.endings.model_dump(),
+            "ica": meta.model_dump(),
+            "parts": {p["key"]: t.model_dump() for p, t in zip(parts, reply.parts)},
+        }
+    )
 
 
-async def alone_texts(db, llm, args, theme: themes.Theme, key: str, campaign: dict) -> tuple[dict, dict] | None:
+async def alone_texts(
+    db, llm, args, theme: themes.Theme, key: str, campaign: dict
+) -> tuple[dict, dict] | None:
     """Each act's texts for when it is played without its neighbours, and the call that
     wrote them. Prints the prompt instead with `dry_run`."""
     path, questions, _ = await section_of(db, campaign)
     by_id = {q.id: q for q in questions}
     cases = [[by_id[i] for i in act["question_ids"]] for act in path]
-    acts = [{"key": act["hub"], "symptoms": [q.case["symptom"] for q in qs], "learned": [q.case["fixed"] for q in qs]}
-            for act, qs in zip(path, cases)]
+    acts = [
+        {
+            "key": act["hub"],
+            "symptoms": [q.case["symptom"] for q in qs],
+            "learned": [q.case["fixed"] for q in qs],
+        }
+        for act, qs in zip(path, cases)
+    ]
     system, user = cp.alone_messages(
-        theme.company, theme.campaigns[key].model_dump(), acts, schema_skeleton(cp.AloneReply))
+        theme.company, theme.campaigns[key].model_dump(), acts, schema_skeleton(cp.AloneReply)
+    )
     if args.dry_run:
         print(f"\n--- prompt ---\n{system}\n\n{user}")
         return None
     every = [q for qs in cases for q in qs]
     later = [[q for qs in cases[n + 1 :] for q in qs] for n in range(len(cases))]
     parsed, meta = await ask_validated(
-        llm, args.model, user, system=system, what="acts alone", max_attempts=args.attempts,
-        validate=lambda reply: cp.alone_errors(reply, every, later), schema=cp.AloneReply, label=key)
+        llm,
+        args.model,
+        user,
+        system=system,
+        what="acts alone",
+        max_attempts=args.attempts,
+        validate=lambda reply: cp.alone_errors(reply, every, later),
+        schema=cp.AloneReply,
+        label=key,
+    )
     reply = cp.AloneReply.model_validate(parsed)
     print(f"{key}: acts alone, {meta.attempts} attempt(s), {meta.total_tokens} tokens")
     return {a["key"]: t.model_dump() for a, t in zip(acts, reply.acts)}, meta.model_dump()
@@ -154,10 +207,20 @@ async def main(argv: list[str]) -> int:
             else:
                 others = [themes.load_theme(k).company for k in themes.theme_keys()]
                 parsed, meta = await ask_validated(
-                    llm, args.model, user, system=system, what="theme", max_attempts=5,
-                    validate=lambda reply: td.reply_errors(reply, model, others), schema=td.ThemeReply, label=args.key)
+                    llm,
+                    args.model,
+                    user,
+                    system=system,
+                    what="theme",
+                    max_attempts=5,
+                    validate=lambda reply: td.reply_errors(reply, model, others),
+                    schema=td.ThemeReply,
+                    label=args.key,
+                )
                 theme = td.theme_of(parsed, args.key, list(model.chapters))
-                print(f"{theme.company}: {meta.attempts} attempt(s), {meta.total_tokens} tokens; wrote {themes.save_theme(theme, out)}")
+                print(
+                    f"{theme.company}: {meta.attempts} attempt(s), {meta.total_tokens} tokens; wrote {themes.save_theme(theme, out)}"
+                )
         campaigns = {} if args.only_chapters else campaign_files()
         if args.campaigns:
             campaigns = {k: campaigns[k] for k in args.campaigns.split(",")}
@@ -176,7 +239,9 @@ async def main(argv: list[str]) -> int:
             db, own = client.get_default_database(), theme.campaigns[key]
             async with at_once:
                 try:
-                    if own.short is None and (texts := await short_texts(db, llm, args, theme, key, campaign)):
+                    if own.short is None and (
+                        texts := await short_texts(db, llm, args, theme, key, campaign)
+                    ):
                         own.short = texts
                         print(f"wrote {key}'s short texts to {themes.save_theme(theme, out)}")
                     if (own.short is None or not own.short.acts) and (
@@ -185,18 +250,23 @@ async def main(argv: list[str]) -> int:
                         acts, ica = alone
                         # Something new to read, also when the rest was approved.
                         own.short = themes.ShortTexts.model_validate(
-                            {**own.short.model_dump(), "status": "proposed", "acts": acts, "acts_ica": ica})
+                            {**own.short.model_dump(), "status": "proposed", "acts": acts, "acts_ica": ica}
+                        )
                         print(f"wrote {key}'s acts alone to {themes.save_theme(theme, out)}")
                 except ApiError as exc:
                     # The others are kept; a rerun asks for this one again.
                     failed.append(key)
                     print(f"{key}: short texts are missing: {exc}")
 
-        await asyncio.gather(*(
-            shorten(k, c) for k, c in campaigns.items()
-            if k in theme.campaigns and (theme.campaigns[k].short is None or not theme.campaigns[k].short.acts)
-            and sum(len(cp.hubs_of(p)) for p in c["path"]) > 1
-        ))
+        await asyncio.gather(
+            *(
+                shorten(k, c)
+                for k, c in campaigns.items()
+                if k in theme.campaigns
+                and (theme.campaigns[k].short is None or not theme.campaigns[k].short.acts)
+                and sum(len(cp.hubs_of(p)) for p in c["path"]) > 1
+            )
+        )
         return 1 if failed else 0
     finally:
         await llm.aclose()

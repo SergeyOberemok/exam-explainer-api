@@ -86,8 +86,18 @@ _LETTERS = re.compile(r"\b(?i:option|answer|choice)s? +[A-J]\b")
 _LETTER_A = re.compile(r"(?:^|[.;:] )A (?!series\b)[a-z]+(?<![sui])s\b")
 _BARE_LETTER = re.compile(r"(?<![\w-])[B-J](?![\w#+-])")
 _NUMBER_WORDS = {
-    "one": "1", "single": "1", "two": "2", "both": "2", "three": "3", "four": "4", "five": "5",
-    "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10",
+    "one": "1",
+    "single": "1",
+    "two": "2",
+    "both": "2",
+    "three": "3",
+    "four": "4",
+    "five": "5",
+    "six": "6",
+    "seven": "7",
+    "eight": "8",
+    "nine": "9",
+    "ten": "10",
 }
 
 _SYSTEM = """\
@@ -207,7 +217,9 @@ def trap_candidates(doc: dict, tags: dict | None) -> list[int]:
     words = [set(content_words(a)) for a in answers]
 
     def likeness(i: int) -> float:
-        return max((len(words[i] & words[c]) / max(1, len(words[i] | words[c])) for c in correct), default=0.0)
+        return max(
+            (len(words[i] & words[c]) / max(1, len(words[i] | words[c])) for c in correct), default=0.0
+        )
 
     tempting = [i for i in (tags or {}).get("tempting") or [] if i in wrong]
     nearest = [max(wrong, key=likeness)] if wrong else []
@@ -270,7 +282,9 @@ def _table_errors(reply: ExplainerReply, correct: set[int], count: int) -> list[
     given = [o.answer.strip().upper() for o in reply.options]
     wanted = [letter(i) for i in range(count)]
     if given != wanted:
-        return [f"options needs one item per answer in order ({', '.join(wanted)}), got {', '.join(given) or 'none'}"]
+        return [
+            f"options needs one item per answer in order ({', '.join(wanted)}), got {', '.join(given) or 'none'}"
+        ]
     errors = [
         f"options {o.answer} needs one result per test ({len(reply.tests)}), got {len(o.results)}"
         for o in reply.options
@@ -343,10 +357,16 @@ def explainer_errors(doc: dict, tags: dict | None, parsed: dict) -> list[str]:
         if not words:
             errors.append(f"{where} is empty")
         elif kind in ("fact", "difference", "rule") and words < MIN_WORDS:
-            errors.append(f"{where} is no full sentence" + (' (use "" for no fact)' if kind == "fact" else ""))
+            errors.append(
+                f"{where} is no full sentence" + (' (use "" for no fact)' if kind == "fact" else "")
+            )
         elif words > most:
             errors.append(f"{where} has {words} words, at most {LIMITS[kind][0]}")
-        if _LETTERS.search(text) or _LETTER_A.search(text) or any(m not in letters for m in _BARE_LETTER.findall(text)):
+        if (
+            _LETTERS.search(text)
+            or _LETTER_A.search(text)
+            or any(m not in letters for m in _BARE_LETTER.findall(text))
+        ):
             errors.append(f"{where} refers to an answer by letter: say what it does instead")
         if '\\"' in text:
             errors.append(f"{where} has a backslash before a quote: write the plain quote")
@@ -367,7 +387,9 @@ def explainer_errors(doc: dict, tags: dict | None, parsed: dict) -> list[str]:
     ]
     candidates = [letter(i) for i in trap_candidates(doc, tags)]
     if reply.trap.answer.strip().upper() not in candidates:
-        errors.append(f"trap must be one of the TRAP CANDIDATES ({', '.join(candidates)}), got {reply.trap.answer!r}")
+        errors.append(
+            f"trap must be one of the TRAP CANDIDATES ({', '.join(candidates)}), got {reply.trap.answer!r}"
+        )
     return errors + _table_errors(reply, set(correct_indices(doc)), len(answers))
 
 

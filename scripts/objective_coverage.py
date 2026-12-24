@@ -65,8 +65,10 @@ def main() -> int:
             if item and item.get("confused_with") in BY_KEY:
                 confused[(keys[0], item["confused_with"])] += 1
 
-    print(f"{len(OBJECTIVES)} objectives, "
-          f"{len(questions)} playable questions, {len(questions) - len(untagged)} tagged\n")
+    print(
+        f"{len(OBJECTIVES)} objectives, "
+        f"{len(questions)} playable questions, {len(questions) - len(untagged)} tagged\n"
+    )
     section = None
     thin: list[str] = []
     for objective in OBJECTIVES:
@@ -86,8 +88,10 @@ def main() -> int:
     print("\nNEEDS WORK")
     for name, count in sorted(no_catalog.items()):
         print(f"  section without objectives: {name!r} ({count} questions)")
-    print(f"  objectives with fewer than {minimum} main questions: {len(thin)}"
-          + (f" ({', '.join(thin)})" if thin else ""))
+    print(
+        f"  objectives with fewer than {minimum} main questions: {len(thin)}"
+        + (f" ({', '.join(thin)})" if thin else "")
+    )
     print(f"  untagged playable questions: {len(untagged)}")
     for question_id in untagged[:20]:
         print(f"    {question_id}  {normalize_section(questions[question_id].get('section'))}")

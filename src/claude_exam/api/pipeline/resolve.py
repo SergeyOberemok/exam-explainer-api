@@ -156,28 +156,22 @@ def resolution_errors(
         errors.append(f"options must have one item per answer, with index 0 to {n_answers - 1}")
     correct = set(correct_indices(doc))
     wrong = [
-        chr(65 + o.index)
-        for o in resolution.options
-        if (o.verdict == "correct") != (o.index in correct)
+        chr(65 + o.index) for o in resolution.options if (o.verdict == "correct") != (o.index in correct)
     ]
     if wrong:
-        errors.append(
-            f"the verdict of option(s) {', '.join(wrong)} does not match the correct answer"
-        )
+        errors.append(f"the verdict of option(s) {', '.join(wrong)} does not match the correct answer")
     for o in resolution.options:
         letter = chr(65 + o.index)
         if (o.impact == "success") != (o.verdict == "correct"):
             errors.append(
-                f"option {letter}: impact must be \"success\" exactly for the correct answer"
-                " (a wrong one is \"partial\" or \"failure\")"
+                f'option {letter}: impact must be "success" exactly for the correct answer'
+                ' (a wrong one is "partial" or "failure")'
             )
         words = len(o.consequence.split())
         if not words:
             errors.append(f"option {letter}: consequence must be one line of the story")
         elif words > CONSEQUENCE_WORDS_ALLOWED:
-            errors.append(
-                f"option {letter}: consequence has {words} words, at most {MAX_CONSEQUENCE_WORDS}"
-            )
+            errors.append(f"option {letter}: consequence has {words} words, at most {MAX_CONSEQUENCE_WORDS}")
     if not resolution.answer_requirements:
         errors.append("answer_requirements must list what a correct answer has to achieve")
     requirements = set(resolution.answer_requirements)
@@ -202,9 +196,7 @@ def resolution_errors(
                 "one answer requirement"
             )
     if len(correct) > 1:
-        together = {
-            r for o in resolution.options if o.index in correct for r in o.supported_requirements
-        }
+        together = {r for o in resolution.options if o.index in correct for r in o.supported_requirements}
         missing = [r for r in resolution.answer_requirements if r not in together]
         if missing:
             errors.append(
@@ -235,9 +227,7 @@ def replaced_errors(before: DecisionFlow, after: DecisionFlow) -> list[str]:
     needed += [e.source for e in before.edges if e.target in questions]
     missing = [i for i in dict.fromkeys(needed) if i not in kept]
     if missing:
-        errors.append(
-            f"keep the start and the nodes the learner chose after: {', '.join(missing)}"
-        )
+        errors.append(f"keep the start and the nodes the learner chose after: {', '.join(missing)}")
     decisions = {n.id for n in before.nodes if n.type == "decision" and not n.is_question}
     ends = {n.id for n in after.nodes if n.type == "end" and not n.added}
     for node_id in sorted(decisions & kept):
@@ -349,9 +339,7 @@ def resolve_input_key(
 ) -> str | None:
     """The input key of the resolution that continues `flow` (`step_key.py`)."""
     return key_or_none(
-        lambda: step_key(
-            RESOLVE_CODE_VERSION, *resolve_messages(doc, decomposition, flow, place)
-        )
+        lambda: step_key(RESOLVE_CODE_VERSION, *resolve_messages(doc, decomposition, flow, place))
     )
 
 
@@ -399,9 +387,7 @@ async def resolve_and_store(
     if not has_flow(record):
         raise MissingInput("question has no current flow")
     flow = DecisionFlow.model_validate(record["flow"])
-    resolution, meta = await resolve_item(
-        llm, doc, decomposition, flow, model_id, max_tokens, place=place
-    )
+    resolution, meta = await resolve_item(llm, doc, decomposition, flow, model_id, max_tokens, place=place)
     return await conditional_set(
         store,
         record,

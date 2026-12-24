@@ -120,9 +120,7 @@ class QuestionRepository:
 
     async def set_missing_kinds(self, kind: str) -> int:
         """Give `kind` to every question stored before the field existed; how many."""
-        result = await self.examination.update_many(
-            {"kind": {"$exists": False}}, {"$set": {"kind": kind}}
-        )
+        result = await self.examination.update_many({"kind": {"$exists": False}}, {"$set": {"kind": kind}})
         return result.modified_count
 
     async def set_hold(self, object_id: ObjectId, held: bool) -> None:
@@ -132,6 +130,4 @@ class QuestionRepository:
 
     async def release(self, object_id: ObjectId) -> None:
         """Release a held question (a no-op for one that is not held)."""
-        await self.examination.update_one(
-            {"_id": object_id, **hold.HELD}, {"$unset": {hold.FIELD: ""}}
-        )
+        await self.examination.update_one({"_id": object_id, **hold.HELD}, {"$unset": {hold.FIELD: ""}})

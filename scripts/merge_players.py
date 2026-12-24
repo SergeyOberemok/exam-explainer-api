@@ -83,8 +83,11 @@ def report(db, into: str, sources: list[str]) -> dict:
             "rounds": db[collections.ROUNDS].count_documents({"filters.player": player}),
         }
         target |= set(marks)
-    return {"target": len({d["question_id"] for d in learned.find({"player_id": into}, {"question_id": 1})}),
-            "after": len(target), "sources": rows}
+    return {
+        "target": len({d["question_id"] for d in learned.find({"player_id": into}, {"question_id": 1})}),
+        "after": len(target),
+        "sources": rows,
+    }
 
 
 def merge(db, into: str, sources: list[str]) -> None:

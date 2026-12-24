@@ -3,6 +3,7 @@
 Imported by import_raw.py, new_from_raw.py and normalize_tags.py.
 Standard library only.
 """
+
 import glob
 import json
 import os
@@ -96,8 +97,7 @@ def parse_flags(argv, allowed, valued=()):
 def raw_paths(vault):
     """The question files in raw/, without the catalog and other "_" files."""
     return sorted(
-        p for p in glob.glob(os.path.join(vault, "raw", "*.json"))
-        if not os.path.basename(p).startswith("_")
+        p for p in glob.glob(os.path.join(vault, "raw", "*.json")) if not os.path.basename(p).startswith("_")
     )
 
 
@@ -210,8 +210,16 @@ def load_problems(vault, rel=PROBLEMS_REL):
         if not isinstance(synthesis, str):
             errors.append(f"{where}: 'synthesis' must be a string")
             synthesis = ""
-        out.append({"title": title, "summary": summary.strip(), "questions": qs, "see": see,
-                    "key": key, "synthesis": synthesis.strip()})
+        out.append(
+            {
+                "title": title,
+                "summary": summary.strip(),
+                "questions": qs,
+                "see": see,
+                "key": key,
+                "synthesis": synthesis.strip(),
+            }
+        )
     return ([], errors) if errors else (out, [])
 
 
@@ -221,7 +229,9 @@ def write_problems_file(path, problems, extra=None):
     items = []
     for p in problems:
         item = {"key": p["key"]} if p.get("key") else {}
-        item.update({"title": p["title"], "summary": p["summary"], "questions": p["questions"], "see": p["see"]})
+        item.update(
+            {"title": p["title"], "summary": p["summary"], "questions": p["questions"], "see": p["see"]}
+        )
         items.append(item)
     data = {**(extra or {}), "problems": items}
     with open(path, "w", encoding="utf8", newline="\n") as fh:
@@ -288,23 +298,39 @@ def load_capability_map(vault, rel=CAPABILITY_MAP_REL):
             caps = []
         out_caps = []
         for c in caps:
-            if (not isinstance(c, dict) or not isinstance(c.get("title"), str) or not c["title"].strip()
-                    or not isinstance(c.get("problems"), list) or not c["problems"]
-                    or not all(isinstance(p, str) and p.strip() for p in c["problems"])):
-                errors.append(f"{where}: a capability needs a 'title' and a non-empty 'problems' list of keys")
+            if (
+                not isinstance(c, dict)
+                or not isinstance(c.get("title"), str)
+                or not c["title"].strip()
+                or not isinstance(c.get("problems"), list)
+                or not c["problems"]
+                or not all(isinstance(p, str) and p.strip() for p in c["problems"])
+            ):
+                errors.append(
+                    f"{where}: a capability needs a 'title' and a non-empty 'problems' list of keys"
+                )
                 continue
             out_caps.append({"title": c["title"].strip(), "problems": [p.strip() for p in c["problems"]]})
-        domains.append({"key": key, "title": (title or "").strip() if isinstance(title, str) else "",
-                        "summary": summary.strip() if isinstance(summary, str) else "",
-                        "capabilities": out_caps})
+        domains.append(
+            {
+                "key": key,
+                "title": (title or "").strip() if isinstance(title, str) else "",
+                "summary": summary.strip() if isinstance(summary, str) else "",
+                "capabilities": out_caps,
+            }
+        )
     relations = data.get("relations") or []
     if not isinstance(relations, list):
         errors.append(f"{rel}: 'relations' must be a list")
         relations = []
     out_rel, seen = [], set()
     for r in relations:
-        if (not isinstance(r, dict) or not isinstance(r.get("source"), str) or not isinstance(r.get("target"), str)
-                or not isinstance(r.get("label", ""), str)):
+        if (
+            not isinstance(r, dict)
+            or not isinstance(r.get("source"), str)
+            or not isinstance(r.get("target"), str)
+            or not isinstance(r.get("label", ""), str)
+        ):
             errors.append(f"{rel}: a relation needs 'source' and 'target' domain keys and a 'label'")
             continue
         pair = (r["source"], r["target"])
@@ -315,7 +341,9 @@ def load_capability_map(vault, rel=CAPABILITY_MAP_REL):
         elif pair in seen:
             errors.append(f"{rel}: relation {r['source']} -> {r['target']} listed twice")
         elif pair[::-1] in seen:
-            errors.append(f"{rel}: relation {r['source']} -> {r['target']}: the opposite relation is listed too")
+            errors.append(
+                f"{rel}: relation {r['source']} -> {r['target']}: the opposite relation is listed too"
+            )
         seen.add(pair)
         out_rel.append({"source": r["source"], "target": r["target"], "label": r.get("label", "")})
     root = data.get("root") or "Claude"
@@ -350,11 +378,15 @@ def capability_map_placement(cmap, problems):
             for ref in c["problems"]:
                 p = resolve_problem_ref(by_ref, ref)
                 if p is None:
-                    errors.append(f"{CAPABILITY_MAP_REL} '{c['title']}': no problem '{ref}' in {PROBLEMS_REL}")
+                    errors.append(
+                        f"{CAPABILITY_MAP_REL} '{c['title']}': no problem '{ref}' in {PROBLEMS_REL}"
+                    )
                     continue
                 ident = p["key"] or p["title"]
                 if ident in placed:
-                    errors.append(f"{CAPABILITY_MAP_REL} '{c['title']}': '{ref}' is already placed under '{placed[ident][1]}'")
+                    errors.append(
+                        f"{CAPABILITY_MAP_REL} '{c['title']}': '{ref}' is already placed under '{placed[ident][1]}'"
+                    )
                     continue
                 placed[ident] = (d["key"], c["title"])
     unplaced = [p["title"] for p in problems if (p["key"] or p["title"]) not in placed]
@@ -382,10 +414,15 @@ def replace_capability_map_refs(path, new_ref):
 
 def write_capability_map_file(path, cmap):
     """Write a capability map (`load_capability_map`'s shape) back: its extra keys first."""
-    data = {**cmap.get("extra", {}), "root": cmap["root"],
-            "domains": [{"key": d["key"], "title": d["title"], "summary": d["summary"],
-                         "capabilities": d["capabilities"]} for d in cmap["domains"]],
-            "relations": cmap["relations"]}
+    data = {
+        **cmap.get("extra", {}),
+        "root": cmap["root"],
+        "domains": [
+            {"key": d["key"], "title": d["title"], "summary": d["summary"], "capabilities": d["capabilities"]}
+            for d in cmap["domains"]
+        ],
+        "relations": cmap["relations"],
+    }
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w", encoding="utf8", newline="\n") as fh:
         fh.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
@@ -448,12 +485,17 @@ def load_entities(vault, rel=ENTITIES_REL):
         aliases = e.get("aliases") or []
         if not isinstance(aliases, list) or not all(isinstance(a, str) for a in aliases):
             errors.append(f"{where} ({key}): 'aliases' must be a list of strings")
-        out.append({
-            "key": key, "name": (e.get("name") or "").strip(), "kind": e.get("kind"),
-            "type": e.get("type") or "", "icons": icons if isinstance(icons, list) else [],
-            "aliases": aliases if isinstance(aliases, list) else [],
-            "summary": e.get("summary") or "",
-        })
+        out.append(
+            {
+                "key": key,
+                "name": (e.get("name") or "").strip(),
+                "kind": e.get("kind"),
+                "type": e.get("type") or "",
+                "icons": icons if isinstance(icons, list) else [],
+                "aliases": aliases if isinstance(aliases, list) else [],
+                "summary": e.get("summary") or "",
+            }
+        )
     if errors:
         return None, errors
     return {"entities": out, "extra": {k: v for k, v in data.items() if k != "entities"}}, []
@@ -476,11 +518,16 @@ def load_entity_links(vault, keys=None, rel=ENTITY_LINKS_REL):
             continue
         clean = []
         for link in links:
-            if not (isinstance(link, dict) and all(isinstance(link.get(f), str) and link[f] for f in ("ref", "name", "key"))):
+            if not (
+                isinstance(link, dict)
+                and all(isinstance(link.get(f), str) and link[f] for f in ("ref", "name", "key"))
+            ):
                 errors.append(f"{where}: a link needs 'ref', 'name' and 'key'")
                 continue
             if keys is not None and link["key"] not in keys:
-                errors.append(f"{where}: {link['ref']} links to '{link['key']}', which {ENTITIES_REL} has not")
+                errors.append(
+                    f"{where}: {link['ref']} links to '{link['key']}', which {ENTITIES_REL} has not"
+                )
             clean.append({"ref": link["ref"], "name": link["name"], "key": link["key"]})
         if clean:
             out[question_id] = sorted(clean, key=lambda x: _ref_order(x["ref"]))
@@ -563,11 +610,17 @@ def load_relations(vault, rel=RELATIONS_REL):
             if status not in RELATION_STATUSES:
                 errors.append(f"{where}: 'status' must be one of {', '.join(RELATION_STATUSES)}")
             known = ("source", "target", "type", "why", "evidence", "status")
-            edges.append({
-                "source": ends[0], "target": ends[1], "type": e.get("type"),
-                "why": (e.get("why") or "").strip(), "evidence": evidence, "status": status,
-                "extra": {k: v for k, v in e.items() if k not in known},
-            })
+            edges.append(
+                {
+                    "source": ends[0],
+                    "target": ends[1],
+                    "type": e.get("type"),
+                    "why": (e.get("why") or "").strip(),
+                    "evidence": evidence,
+                    "status": status,
+                    "extra": {k: v for k, v in e.items() if k not in known},
+                }
+            )
         out[side] = edges
     if errors:
         return None, errors
@@ -577,8 +630,10 @@ def load_relations(vault, rel=RELATIONS_REL):
 
 def relations_payload(relations):
     """The relations as the push sends them (`KnowledgeRelations`): no extra keys."""
-    return {side: [{k: v for k, v in e.items() if k != "extra"} for e in relations[side]]
-            for side in ("hubs", "objectives")}
+    return {
+        side: [{k: v for k, v in e.items() if k != "extra"} for e in relations[side]]
+        for side in ("hubs", "objectives")
+    }
 
 
 def write_relations_file(path, relations):
@@ -586,8 +641,9 @@ def write_relations_file(path, relations):
     edge's extra keys after its own."""
     data = {**relations.get("extra", {})}
     for side in ("hubs", "objectives"):
-        data[side] = [{**{k: v for k, v in e.items() if k != "extra"}, **e.get("extra", {})}
-                      for e in relations[side]]
+        data[side] = [
+            {**{k: v for k, v in e.items() if k != "extra"}, **e.get("extra", {})} for e in relations[side]
+        ]
     os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     with open(path, "w", encoding="utf8", newline="\n") as fh:
         fh.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
@@ -599,9 +655,9 @@ def hub_synthesis(text):
     end = text.find(GENERATED_END)
     if end == -1:
         return ""
-    rest = text[end + len(GENERATED_END):].replace("\r\n", "\n").strip()
+    rest = text[end + len(GENERATED_END) :].replace("\r\n", "\n").strip()
     if rest.startswith(SYNTHESIS_HEADING):
-        rest = rest[len(SYNTHESIS_HEADING):].strip()
+        rest = rest[len(SYNTHESIS_HEADING) :].strip()
     return "" if rest in ("", SYNTHESIS_PLACEHOLDER) else rest
 
 
@@ -616,7 +672,7 @@ def apart_titles(synthesis):
     if start == -1:
         return []
     titles = []
-    for line in synthesis[start + len(APART_HEADING):].splitlines():
+    for line in synthesis[start + len(APART_HEADING) :].splitlines():
         if line.startswith("#"):
             break
         m = _APART_LINK.match(line)
@@ -638,7 +694,7 @@ def teaching_order(question_ids, synthesis, id_of_title):
 def with_hub_synthesis(text, synthesis):
     """`text` with the part below the generated region set to `synthesis` under its heading."""
     end = text.find(GENERATED_END)
-    head = text if end == -1 else text[:end + len(GENERATED_END)]
+    head = text if end == -1 else text[: end + len(GENERATED_END)]
     return f"{head.rstrip()}\n\n{SYNTHESIS_HEADING}\n{synthesis.strip()}\n"
 
 
@@ -649,7 +705,7 @@ def replace_generated(old, body):
     start, end = old.find(GENERATED_START), old.find(GENERATED_END)
     if start == -1 or end == -1 or end < start:
         return (old.rstrip("\n") + "\n\n" if old.strip() else "") + region + "\n"
-    return old[:start] + region + old[end + len(GENERATED_END):]
+    return old[:start] + region + old[end + len(GENERATED_END) :]
 
 
 def resolve_vault(arg=None):
@@ -690,6 +746,7 @@ def slug(s):
 
 # ---------- reading existing notes ----------
 
+
 def parse_old(text):
     """Return (tags, rating) from an existing note."""
     tags, rating = [], None
@@ -726,6 +783,7 @@ def existing_ids(vault):
 
 # ---------- titles and filenames ----------
 
+
 def make_title(stem, limit=70):
     """First clause of the stem, cut at a word boundary."""
     s = re.sub(r"\s+", " ", _t(stem))
@@ -745,8 +803,35 @@ def folder_ok(folder):
     return bool(f) and f == safe_filename(f) and f not in (".", "..")
 
 
-STOPWORDS = {"a", "an", "the", "of", "to", "so", "and", "in", "for", "that", "with", "is", "are",
-             "on", "by", "or", "it", "its", "this", "as", "at", "from", "which", "when", "than", "has", "have"}
+STOPWORDS = {
+    "a",
+    "an",
+    "the",
+    "of",
+    "to",
+    "so",
+    "and",
+    "in",
+    "for",
+    "that",
+    "with",
+    "is",
+    "are",
+    "on",
+    "by",
+    "or",
+    "it",
+    "its",
+    "this",
+    "as",
+    "at",
+    "from",
+    "which",
+    "when",
+    "than",
+    "has",
+    "have",
+}
 
 
 def safe_filename(name):
@@ -799,7 +884,9 @@ def validate(d):
         if d.get(k) is not None and not isinstance(d[k], dict):
             return f"'{k}' must be an object or null"
     ans = d["answers"]
-    if not isinstance(ans, list) or not all(isinstance(a, dict) and a.get("letter") and a.get("text") for a in ans):
+    if not isinstance(ans, list) or not all(
+        isinstance(a, dict) and a.get("letter") and a.get("text") for a in ans
+    ):
         return "answers need 'letter' and 'text'"
     right = [a["letter"] for a in ans if a.get("correct")]
     if not right:
@@ -864,25 +951,27 @@ def _explainer_block(d):
     wrong = [f"**{w['answer']}**: {md(w['then'])}" for w in case.get("if_wrong") or []]
     terms = [f"**{md(t['term'])}**: {md(t['meaning'])}" for t in e.get("terms") or []]
     ignore = [md(i) for i in e.get("ignore") or []]
-    return [{
-        "cause": md(case.get("cause")),
-        "fact": md(e.get("fact")),
-        "explainer_table": "\n".join(table),
-        "if_wrong": items(wrong),
-        "trap_letter": e["trap"]["answer"],
-        "trap_shared": md(e["trap"]["shared"]),
-        "trap_difference": md(e["trap"]["difference"]),
-        "terms": items(terms),
-        "ignore": items(ignore),
-        "explainer_rule": md(e["rule"]),
-        "_blocks": {
-            "explainer_cause": [{}] if _t(case.get("cause")) else [],
-            "explainer_fact": [{}] if _t(e.get("fact")) else [],
-            "explainer_wrong": [{}] if wrong else [],
-            "explainer_terms": [{}] if terms else [],
-            "explainer_ignore": [{}] if ignore else [],
-        },
-    }]
+    return [
+        {
+            "cause": md(case.get("cause")),
+            "fact": md(e.get("fact")),
+            "explainer_table": "\n".join(table),
+            "if_wrong": items(wrong),
+            "trap_letter": e["trap"]["answer"],
+            "trap_shared": md(e["trap"]["shared"]),
+            "trap_difference": md(e["trap"]["difference"]),
+            "terms": items(terms),
+            "ignore": items(ignore),
+            "explainer_rule": md(e["rule"]),
+            "_blocks": {
+                "explainer_cause": [{}] if _t(case.get("cause")) else [],
+                "explainer_fact": [{}] if _t(e.get("fact")) else [],
+                "explainer_wrong": [{}] if wrong else [],
+                "explainer_terms": [{}] if terms else [],
+                "explainer_ignore": [{}] if ignore else [],
+            },
+        }
+    ]
 
 
 def build_context(d, title, tags, rating):
@@ -948,7 +1037,9 @@ def build_context(d, title, tags, rating):
             {
                 "letter": x["answer"],
                 "misconception": md(x["misconception"]),
-                "confused": f" · confused with {link(x['confused_with_title'])}" if x.get("confused_with_title") else "",
+                "confused": f" · confused with {link(x['confused_with_title'])}"
+                if x.get("confused_with_title")
+                else "",
             }
             for x in misconceptions.values()
         ],
@@ -959,17 +1050,25 @@ def build_context(d, title, tags, rating):
                 "label": md(o.get("label")) or "(strategy)",
                 "impact": o.get("impact") or "",
                 "outcome_kind": IMPACT_CALLOUT.get(o.get("impact"), "note"),
-                "outcome_body": _outcome_body(o, (misconceptions.get(o["answer"]) or {}).get("misconception")),
+                "outcome_body": _outcome_body(
+                    o, (misconceptions.get(o["answer"]) or {}).get("misconception")
+                ),
                 # The steps the answer would take, as the game shows them before answering.
-                "_blocks": {"steps": [{"steps_mermaid": o["steps_mermaid"]}] if o.get("steps_mermaid") else []},
+                "_blocks": {
+                    "steps": [{"steps_mermaid": o["steps_mermaid"]}] if o.get("steps_mermaid") else []
+                },
             }
             for o in game.get("outcomes") or []
         ],
         "playthrough": [{}] if game else [],
         "rule": [{}] if _t(game.get("rule")) else [],
-        "briefing": [{"role": p["role"].replace("_", " "), "text": md(p["text"])} for p in game.get("briefing") or []],
+        "briefing": [
+            {"role": p["role"].replace("_", " "), "text": md(p["text"])} for p in game.get("briefing") or []
+        ],
         "map": [{"map_mermaid": game["map_mermaid"]}] if game.get("map_mermaid") else [],
-        "resolution": [{"resolution_mermaid": game["resolution_mermaid"]}] if game.get("resolution_mermaid") else [],
+        "resolution": [{"resolution_mermaid": game["resolution_mermaid"]}]
+        if game.get("resolution_mermaid")
+        else [],
         "requirements": [{"requirement": md(r)} for r in game.get("answer_requirements") or []],
         # The payoff of the briefing's analogy, shown after answering.
         "analogy": [{"analogy_payoff": md(game["analogy"])}] if _t(game.get("analogy")) else [],
@@ -1022,7 +1121,7 @@ def _render(lines, ctx, blocks):
             for sub_ctx in blocks[name]:
                 # An item may carry blocks of its own ("_blocks"), rendered per item.
                 inner = {k: v for k, v in sub_ctx.items() if k != "_blocks"}
-                out += _render(lines[i + 1:end], {**ctx, **inner}, {**blocks, **sub_ctx.get("_blocks", {})})
+                out += _render(lines[i + 1 : end], {**ctx, **inner}, {**blocks, **sub_ctx.get("_blocks", {})})
             i = end + 1
             continue
         out += _line(ln, ctx)
@@ -1106,7 +1205,7 @@ def _mark_plain(text, phrases):
     out, at = [], 0
     for start, end in find_spans(text, phrases):
         before = text[start - 1] if start else ""
-        if before in _UNMARKABLE_BEFORE or text[end:end + 1] in _UNMARKABLE_AFTER:
+        if before in _UNMARKABLE_BEFORE or text[end : end + 1] in _UNMARKABLE_AFTER:
             continue
         out.append(text[at:start])
         out.append(f"=={text[start:end]}==")
@@ -1127,7 +1226,9 @@ def _each_plain(line, edit):
 
 
 def _mark_line(line, phrases):
-    return _each_plain(line, lambda p: _mark_plain(_unmark_plain(p), phrases) if phrases else _unmark_plain(p))
+    return _each_plain(
+        line, lambda p: _mark_plain(_unmark_plain(p), phrases) if phrases else _unmark_plain(p)
+    )
 
 
 def _note_lines(text):
@@ -1142,7 +1243,7 @@ def _note_lines(text):
         if i <= fm_end:
             yield line, False
             continue
-        body = line[len(_QUOTE.match(line).group(0)):]
+        body = line[len(_QUOTE.match(line).group(0)) :]
         if body.lstrip().startswith("```"):
             fence = not fence
             yield line, False

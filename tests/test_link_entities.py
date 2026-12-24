@@ -15,21 +15,59 @@ def script():
     return module
 
 
-CATALOG = {"entities": [
-    {"key": "hook-pre-tool-use", "name": "PreToolUse hook", "kind": "claude", "type": "system",
-     "icons": ["before-tool"], "aliases": [], "summary": ""},
-    {"key": "claude-md-project", "name": "Project CLAUDE.md", "kind": "claude", "type": "artifact",
-     "icons": ["file"], "aliases": ["root claude.md"], "summary": ""},
-    {"key": "template-file", "name": "Template file", "kind": "scene", "type": "artifact",
-     "icons": ["file", "note"], "aliases": [], "summary": ""},
-    {"key": "delegate", "name": "Delegate", "kind": "action", "type": "", "icons": ["delegate"],
-     "aliases": ["spawns a subagent"], "summary": ""},
-]}
+CATALOG = {
+    "entities": [
+        {
+            "key": "hook-pre-tool-use",
+            "name": "PreToolUse hook",
+            "kind": "claude",
+            "type": "system",
+            "icons": ["before-tool"],
+            "aliases": [],
+            "summary": "",
+        },
+        {
+            "key": "claude-md-project",
+            "name": "Project CLAUDE.md",
+            "kind": "claude",
+            "type": "artifact",
+            "icons": ["file"],
+            "aliases": ["root claude.md"],
+            "summary": "",
+        },
+        {
+            "key": "template-file",
+            "name": "Template file",
+            "kind": "scene",
+            "type": "artifact",
+            "icons": ["file", "note"],
+            "aliases": [],
+            "summary": "",
+        },
+        {
+            "key": "delegate",
+            "name": "Delegate",
+            "kind": "action",
+            "type": "",
+            "icons": ["delegate"],
+            "aliases": ["spawns a subagent"],
+            "summary": "",
+        },
+    ]
+}
 
 
 def m(ref, name, icon, entity="", aliases=()):
-    return {"ref": ref, "name": name, "type": "artifact", "aliases": list(aliases), "description": "",
-            "scene": True, "icon": icon, "entity": entity}
+    return {
+        "ref": ref,
+        "name": name,
+        "type": "artifact",
+        "aliases": list(aliases),
+        "description": "",
+        "scene": True,
+        "icon": icon,
+        "entity": entity,
+    }
 
 
 def vault(tmp_path, links):
@@ -39,21 +77,28 @@ def vault(tmp_path, links):
     (v / "Wiki").mkdir()
     (v / "Wiki" / "entities.json").write_text(json.dumps(CATALOG), encoding="utf-8")
     (v / "Wiki" / "entity_links.json").write_text(json.dumps({"questions": links}), encoding="utf-8")
-    game = {"cast": [
-        m("e1", "Root CLAUDE.md", "file", "claude-md-project"),
-        m("e2", "Prompt Template Files", "file"),          # the collision
-        m("e3", "PreToolUse Hook", "before-tool", "hook-pre-tool-use"),
-        m("e4", "Style guide", "note", aliases=["Template file"]),
-        m("e5", "Renamed thing", "object"),
-    ], "actions": [{"ref": "ev1", "name": "Spawns a subagent", "icon": "delegate", "entity": "delegate"}]}
+    game = {
+        "cast": [
+            m("e1", "Root CLAUDE.md", "file", "claude-md-project"),
+            m("e2", "Prompt Template Files", "file"),  # the collision
+            m("e3", "PreToolUse Hook", "before-tool", "hook-pre-tool-use"),
+            m("e4", "Style guide", "note", aliases=["Template file"]),
+            m("e5", "Renamed thing", "object"),
+        ],
+        "actions": [{"ref": "ev1", "name": "Spawns a subagent", "icon": "delegate", "entity": "delegate"}],
+    }
     (v / "raw" / "q1.json").write_text(json.dumps({"id": "q1", "game": game}), encoding="utf-8")
     (v / "raw" / "_entities.json").write_text("{}", encoding="utf-8")  # not a question
     return v
 
 
 def test_statuses_reports_and_write(tmp_path, capsys):
-    links = {"q1": [{"ref": "e2", "name": "Prompt Template Files", "key": "template-file"},
-                    {"ref": "e5", "name": "Old name", "key": "template-file"}]}
+    links = {
+        "q1": [
+            {"ref": "e2", "name": "Prompt Template Files", "key": "template-file"},
+            {"ref": "e5", "name": "Old name", "key": "template-file"},
+        ]
+    }
     v = vault(tmp_path, links)
     mod = script()
     assert mod.main([str(v), "--no-vectors", "--check"]) == 1
@@ -78,9 +123,16 @@ def test_statuses_reports_and_write(tmp_path, capsys):
 
 def test_clash_and_split_are_reported():
     mod = script()
-    raw = {"q": {"cast": [m("e1", "Root CLAUDE.md", "file", "claude-md-project"),
-                          m("e2", "Prompt Template", "file", "template-file"),
-                          m("e3", "Other Template", "note", "template-file")], "actions": []}}
+    raw = {
+        "q": {
+            "cast": [
+                m("e1", "Root CLAUDE.md", "file", "claude-md-project"),
+                m("e2", "Prompt Template", "file", "template-file"),
+                m("e3", "Other Template", "note", "template-file"),
+            ],
+            "actions": [],
+        }
+    }
     drawn = mod.drawn_report(raw, CATALOG)
     assert drawn["clash"] == [("q", "file", ["claude-md-project", "template-file"])]
     assert drawn["split"] == [("q", "template-file", ["Other Template", "Prompt Template"])]

@@ -141,10 +141,7 @@ _PARAGRAPH_INSTRUCTION = (
 # A question of a kind placed by domain that sits in no problem hub (so no domain places
 # it): the chapters placed by domain, by the capability-map domains they hold.
 _DOMAIN_HEADER = "key: the topics its questions are about"
-_DOMAIN_INSTRUCTION = (
-    '- "scenario": the key of the one chapter whose topics the question is mostly '
-    "about.\n"
-)
+_DOMAIN_INSTRUCTION = '- "scenario": the key of the one chapter whose topics the question is mostly about.\n'
 
 
 def chapter_pick(doc: dict, chapter: str = "", capability_map: dict | None = None) -> ChapterPick | None:
@@ -176,9 +173,9 @@ def chapter_pick(doc: dict, chapter: str = "", capability_map: dict | None = Non
 def _chapters(pick: ChapterPick) -> str:
     """The chapters the question may be set in: their keys and what sets them apart
     (the structure, not the theme's text)."""
-    return f'\nCHAPTERS - "{pick.header}"\n' + "\n".join(
-        f"- {key}: {text}" for key, text in pick.choices
-    ) + "\n"
+    return (
+        f'\nCHAPTERS - "{pick.header}"\n' + "\n".join(f"- {key}: {text}" for key, text in pick.choices) + "\n"
+    )
 
 
 def messages(q: KeyFreeQuestion, pick: ChapterPick | None = None) -> tuple[str, str]:
@@ -256,9 +253,7 @@ def frame_errors(
             f'"stage" must be one of {", ".join(s.key for s in STAGES)}, got {parsed.get("stage")!r}'
         )
     if pick and parsed.get("scenario") not in pick.keys:
-        errors.append(
-            f'"scenario" must be one of {", ".join(pick.keys)}, got {parsed.get("scenario")!r}'
-        )
+        errors.append(f'"scenario" must be one of {", ".join(pick.keys)}, got {parsed.get("scenario")!r}')
     return errors + beat_errors(q, parsed, decomposition)
 
 
@@ -361,9 +356,7 @@ async def frame_and_store(
     stage. 409 when a usable record changed meanwhile."""
     question_id = str(doc["_id"])
     record = await story.get(question_id)
-    framed, meta = await frame_item(
-        llm, doc, model_id, max_tokens, decomposition, chapter, capability_map
-    )
+    framed, meta = await frame_item(llm, doc, model_id, max_tokens, decomposition, chapter, capability_map)
     fields = {
         **placement(doc, record, framed, chapter, difficulty, restage),
         "beat": framed["beat"],

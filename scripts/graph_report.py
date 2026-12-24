@@ -64,7 +64,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--top", type=int, default=15)
     p.add_argument("--check", action="store_true")
     p.add_argument("--reviewed", action="store_true", help="only reviewed relations (what the game may use)")
-    p.add_argument("--vault", nargs="?", const="", help="compare with the vault's graph (default: qlib.default_vault())")
+    p.add_argument(
+        "--vault", nargs="?", const="", help="compare with the vault's graph (default: qlib.default_vault())"
+    )
     return p.parse_args(argv)
 
 
@@ -72,7 +74,9 @@ def load(db, reviewed_only: bool = False) -> kg.GraphInputs:
     return inputs_from(
         examination=db["examination"].find(),
         stories=db["question_story"].find({}, {"ica": 0, "beat_ica": 0}),
-        game_questions=db["game_question"].find({}, {"question_id": 1, "public.cast.entity": 1, "public.actions.entity": 1}),
+        game_questions=db["game_question"].find(
+            {}, {"question_id": 1, "public.cast.entity": 1, "public.actions.entity": 1}
+        ),
         objectives=db["question_objectives"].find({}, {"ica": 0}),
         problems=db["problems"].find({}, {"synthesis": 0}).sort("order", 1),
         capability_map=db["capability_map"].find_one({"key": "claude"}),
@@ -86,8 +90,17 @@ def load(db, reviewed_only: bool = False) -> kg.GraphInputs:
 
 
 def inputs_from(
-    examination, stories, game_questions, objectives, problems, capability_map, findings, relations,
-    cases=(), links=(), campaigns=(),
+    examination,
+    stories,
+    game_questions,
+    objectives,
+    problems,
+    capability_map,
+    findings,
+    relations,
+    cases=(),
+    links=(),
+    campaigns=(),
     reviewed_only: bool = False,
 ) -> kg.GraphInputs:
     """The graph's inputs from the stored documents (iterables of them; `problems` in
@@ -112,7 +125,9 @@ def inputs_from(
         entities[d["question_id"]] = [k for k in keys if k]
     return kg.GraphInputs(
         questions=questions,
-        objectives={r["question_id"]: _known_objectives(r, correct.get(r["question_id"], set())) for r in objectives},
+        objectives={
+            r["question_id"]: _known_objectives(r, correct.get(r["question_id"], set())) for r in objectives
+        },
         problems=list(problems),
         capability_map=capability_map,
         tags={r["question_id"]: r.get("tags") or [] for r in findings},
@@ -120,7 +135,9 @@ def inputs_from(
         objective_titles={k: o.title for k, o in BY_KEY.items()},
         relations=relations,
         question_links=link_records.links_of(
-            links, list(campaigns), {r["question_id"] for r in cases if r.get("text_hash") == hashes.get(r["question_id"])}
+            links,
+            list(campaigns),
+            {r["question_id"] for r in cases if r.get("text_hash") == hashes.get(r["question_id"])},
         )["links"],
         reviewed_only=reviewed_only,
     )
@@ -155,13 +172,21 @@ def relations_section(g, relations: dict | None, reviewed_only: bool) -> int:
     if not check["cycle"] and any(d["type"] == "REQUIRES" for *_, d in kg.curated_edges(g, "obj")):
         print("  objective tiers (REQUIRES; each tier needs only earlier ones)")
         for i, tier in enumerate(check["tiers"]):
-            print(f"    tier {i}: {len(tier)}  " + ", ".join(title(g, o) for o in tier[:8]) + (" …" if len(tier) > 8 else ""))
+            print(
+                f"    tier {i}: {len(tier)}  "
+                + ", ".join(title(g, o) for o in tier[:8])
+                + (" …" if len(tier) > 8 else "")
+            )
         for u, v in check["redundant"]:
             print(f"    redundant (implied by a longer path): {title(g, u)} -> {title(g, v)}")
         # A question's tier is its main objective's: the order of a story round's stage.
         tier = {o: i for i, objs in enumerate(check["tiers"]) for o in objs}
-        mains = Counter(tier.get(v, 0) for _, v, d in g.edges(data=True) if d["type"] == "TEACHES" and d.get("main"))
-        print("    questions by tier (main objective): " + ", ".join(f"{i}: {mains[i]}" for i in sorted(mains)))
+        mains = Counter(
+            tier.get(v, 0) for _, v, d in g.edges(data=True) if d["type"] == "TEACHES" and d.get("main")
+        )
+        print(
+            "    questions by tier (main objective): " + ", ".join(f"{i}: {mains[i]}" for i in sorted(mains))
+        )
     print("\nconsistency of the curated relations (faults fail --check; warnings are for the review)")
     return print_findings(checks.consistency(g, relations, reviewed_only))
 
@@ -206,13 +231,19 @@ def routes_section(g, inputs: kg.GraphInputs) -> dict[str, Route]:
     hubs = [h for h in kg.nodes_of(g, "hub") if g.nodes[h]["key"] not in in_chapters]
     print(f"  hubs on no route: {len(hubs)}  " + ", ".join(title(g, h) for h in hubs[:8]))
     shared = sum(1 for n in in_chapters.values() if n > 1)
-    print(f"  hubs in 2+ chapters (passages): {shared} of {len(kg.nodes_of(g, 'hub'))}; in all {len(routes)}: {sum(1 for n in in_chapters.values() if n == len(routes))}")
+    print(
+        f"  hubs in 2+ chapters (passages): {shared} of {len(kg.nodes_of(g, 'hub'))}; in all {len(routes)}: {sum(1 for n in in_chapters.values() if n == len(routes))}"
+    )
     return routes
 
 
-def paths_section(routes: dict[str, Route], campaigns: list[dict], texts: dict[str, str], relations: dict | None) -> int:
+def paths_section(
+    routes: dict[str, Route], campaigns: list[dict], texts: dict[str, str], relations: dict | None
+) -> int:
     """The consistency of the paths a player walks (`path_checks`). Returns the faults."""
-    print(f"\npath consistency: {len(routes)} chapter routes, {len(campaigns)} campaigns (reviewed relations only)")
+    print(
+        f"\npath consistency: {len(routes)} chapter routes, {len(campaigns)} campaigns (reviewed relations only)"
+    )
     findings = path_checks.relation_findings(relations)
     for route in routes.values():
         findings += path_checks.route_findings(route, relations)
@@ -267,7 +298,9 @@ def main(argv: list[str]) -> int:
     no_chapter = [q for q in questions if kg.question_chapter(g, q) is None]
     multi_hub = [q for q in questions if len(kg.targets(g, q, "POSES")) > 1]
     print("\ncoverage")
-    print(f"  questions: {len(questions)}; in 2+ hubs: {len(multi_hub)}; without a chapter: {len(no_chapter)}")
+    print(
+        f"  questions: {len(questions)}; in 2+ hubs: {len(multi_hub)}; without a chapter: {len(no_chapter)}"
+    )
     print(f"  without a hub: {len(no_hub)}  {' '.join(q[2:] for q in no_hub[:10])}")
     print(f"  without a main objective: {len(no_obj)}  {' '.join(q[2:] for q in no_obj[:10])}")
     # A question in no hub is only listed (some stay ungrouped by choice), as the push does.
@@ -294,7 +327,9 @@ def main(argv: list[str]) -> int:
                 domain_labels[q] = dom
     chapter_labels = {q: c for q in questions if (c := kg.question_chapter(g, q))}
     qg = kg.question_graph(g)
-    print(f"\nLeiden on questions joined without hubs ({qg.number_of_edges()} weighted pairs: main objective, pattern, entity)")
+    print(
+        f"\nLeiden on questions joined without hubs ({qg.number_of_edges()} weighted pairs: main objective, pattern, entity)"
+    )
     print("  resolution  communities  largest  NMI hubs  NMI domains  NMI chapters")
     for r in [float(x) for x in args.resolutions.split(",") if x]:
         parts = kg.communities(qg, resolution=r, seed=args.seed)
@@ -303,7 +338,9 @@ def main(argv: list[str]) -> int:
             f"  {r:>10}  {len(parts):>11}  {len(parts[0]):>7}  {kg.nmi(labels, hub_labels):>8.3f}"
             f"  {kg.nmi(labels, domain_labels):>11.3f}  {kg.nmi(labels, chapter_labels):>12.3f}"
         )
-    print(f"  for scale, NMI hubs vs domains: {kg.nmi(hub_labels, domain_labels):.3f}, hubs vs chapters: {kg.nmi(hub_labels, chapter_labels):.3f}")
+    print(
+        f"  for scale, NMI hubs vs domains: {kg.nmi(hub_labels, domain_labels):.3f}, hubs vs chapters: {kg.nmi(hub_labels, chapter_labels):.3f}"
+    )
 
     routes = routes_section(g, inputs)
 

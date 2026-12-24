@@ -67,9 +67,7 @@ MAX_ENTITIES = 16
 MAX_PER_ANSWER = 4
 _KINDS = ("actor", "object", "action")
 # One-word aliases that match too much text to identify a single entity.
-_GENERIC_ALIASES = frozenset(
-    {"refund", "policy", "tool", "tools", "message", "data", "system"}
-)
+_GENERIC_ALIASES = frozenset({"refund", "policy", "tool", "tools", "message", "data", "system"})
 
 # Entity names too generic to draw; references to them are dropped.
 _GENERIC_NAMES = frozenset(
@@ -137,16 +135,10 @@ def parse_entities(
         name = name.strip()
         # Aliases are other wordings: not the name itself, no repeats.
         clean_aliases = list(
-            dict.fromkeys(
-                a.strip()
-                for a in aliases
-                if a.strip() and a.strip().lower() != name.lower()
-            )
+            dict.fromkeys(a.strip() for a in aliases if a.strip() and a.strip().lower() != name.lower())
         )
         ref = raw.get("ref") if isinstance(raw.get("ref"), str) else ""
-        entities[entity_id] = VisualEntity(
-            name=name, kind=kind, aliases=clean_aliases, ref=ref
-        )
+        entities[entity_id] = VisualEntity(name=name, kind=kind, aliases=clean_aliases, ref=ref)
     entities = dict(list(entities.items())[:MAX_ENTITIES])
 
     if texts is not None:
@@ -155,9 +147,7 @@ def parse_entities(
         everything = "\n".join([texts[0], *texts[1]]).lower()
         for entity in entities.values():
             entity.aliases = [
-                a
-                for a in entity.aliases
-                if a.lower() in everything and a.lower() not in _GENERIC_ALIASES
+                a for a in entity.aliases if a.lower() in everything and a.lower() not in _GENERIC_ALIASES
             ]
 
     def refs(
@@ -175,9 +165,7 @@ def parse_entities(
                 logger.info("dropped generic entity %r from %s", entities[i].name, where)
                 continue
             if i not in trust and text is not None and not _mentions(entities[i], text):
-                logger.info(
-                    "dropped ungrounded entity %r from %s", entities[i].name, where
-                )
+                logger.info("dropped ungrounded entity %r from %s", entities[i].name, where)
                 continue
             out.append(entities[i].model_copy())
         return out
@@ -243,9 +231,7 @@ def derive_entities(decomposition: QuestionDecomposition, question: KeyFreeQuest
         and normalize(e.evidence) in text
     ]
     reply = {"entities": catalog, "question_entities": ids, "answers_entities": answers}
-    return parse_entities(
-        reply, count, _source_texts(question), trusted=own, trusted_question=grounded
-    )
+    return parse_entities(reply, count, _source_texts(question), trusted=own, trusted_question=grounded)
 
 
 def input_key(doc: dict, decomposition: QuestionDecomposition) -> str:

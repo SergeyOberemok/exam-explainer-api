@@ -49,13 +49,10 @@ async def http_error_handler(request: Request, exc: StarletteHTTPException) -> J
     )
 
 
-async def validation_error_handler(
-    request: Request, exc: RequestValidationError
-) -> JSONResponse:
+async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     errors = jsonable_encoder(exc.errors())
     summary = "; ".join(
-        f"{'.'.join(str(part) for part in e.get('loc', ()))}: {e.get('msg', '')}"
-        for e in errors
+        f"{'.'.join(str(part) for part in e.get('loc', ()))}: {e.get('msg', '')}" for e in errors
     )
     return JSONResponse(
         error_body(summary or "invalid request", "validation_error", errors=errors),

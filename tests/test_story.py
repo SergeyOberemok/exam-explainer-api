@@ -37,7 +37,11 @@ DOC = {
     "correct_response": ["b"],
     "prompt": {
         "question": f"SCENARIO: {PARAGRAPH}\n\nQUESTION: The agent escalates too often.\nWhat should change?",
-        "answers": ["Add more tools to the agent", "Write explicit escalation criteria", "Lower the temperature"],
+        "answers": [
+            "Add more tools to the agent",
+            "Write explicit escalation criteria",
+            "Lower the temperature",
+        ],
     },
 }
 GOOD = {
@@ -66,7 +70,8 @@ def test_catalog_is_consistent():
 
 def test_split_takes_the_scenario_paragraph_off_the_question():
     assert split_scenario(DOC["prompt"]["question"]) == (
-        PARAGRAPH, "The agent escalates too often.\nWhat should change?",
+        PARAGRAPH,
+        "The agent escalates too often.\nWhat should change?",
     )
     assert split_scenario("  Just a question?  ") == ("", "Just a question?")
     assert split_scenario(None) == ("", "")
@@ -76,7 +81,10 @@ def test_chapter_comes_from_the_paragraph():
     assert scenario_of(DOC).key == "support"
     assert stem_of(DOC) == "The agent escalates too often.\nWhat should change?"
     # Line breaks and case in the source do not matter.
-    assert scenario_of(with_question("SCENARIO: a Customer  Support\nResolution Agent. QUESTION: q")).key == "support"
+    assert (
+        scenario_of(with_question("SCENARIO: a Customer  Support\nResolution Agent. QUESTION: q")).key
+        == "support"
+    )
     for text in ("no markers", "SCENARIO: You run a bakery. QUESTION: q"):
         unknown = with_question(text)
         assert scenario_of(unknown) is None and stem_of(unknown) == ""
@@ -96,7 +104,8 @@ def test_parse_returns_the_fields_to_store():
     assert parse_story({**GOOD, "beat": "x", "extra": 1}, answers) == GOOD
     # A seed item carries its hand-written beat.
     assert parse_story({**GOOD, "beat": "  two   spaces  "}, answers, with_beat=True) == {
-        **GOOD, "beat": "two spaces",
+        **GOOD,
+        "beat": "two spaces",
     }
 
 
@@ -234,7 +243,8 @@ def test_seed_updates_order_items_inside_a_stage_and_report_problems():
     ]
     updates, problems = loader().seed_updates(items, [first, second])
     assert [(qid, f["order"], f["origin"]) for qid, f in updates] == [
-        (str(second["_id"]), 1, "seed"), (str(first["_id"]), 2, "seed"),
+        (str(second["_id"]), 1, "seed"),
+        (str(first["_id"]), 2, "seed"),
     ]
     assert len(problems) == 2 and "listed twice" in problems[0] and "no question" in problems[1]
 
@@ -269,7 +279,13 @@ def _stores(docs, stories=()):
 
 async def test_loading_the_seed_keeps_an_existing_record_unless_forced():
     second = {**with_question(f"SCENARIO: {PARAGRAPH} QUESTION: Another one?"), "_id": ObjectId()}
-    live = {"question_id": str(DOC["_id"]), "origin": "ica", "beat": "Live beat.", "win": "Live win.", "fail": "Live fail."}
+    live = {
+        "question_id": str(DOC["_id"]),
+        "origin": "ica",
+        "beat": "Live beat.",
+        "win": "Live win.",
+        "fail": "Live fail.",
+    }
     items = [{**SEED, "hash": text_hash(d), "scenario": "support"} for d in (DOC, second)]
 
     stores, story = _stores([DOC, second], [live])

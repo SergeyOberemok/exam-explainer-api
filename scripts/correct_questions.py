@@ -135,8 +135,15 @@ def plan(items: list[dict], docs: dict[str, dict], hashes: dict[str, str]) -> tu
             {e["field"] for e in item.get("edits") or []},
         )
         changes.append(
-            {"id": qid, "old_hash": doc["text_hash"], "new_hash": new_hash, "prompt": prompt,
-             "fields": fields, "title": item.get("title"), "source": doc.get("source")}
+            {
+                "id": qid,
+                "old_hash": doc["text_hash"],
+                "new_hash": new_hash,
+                "prompt": prompt,
+                "fields": fields,
+                "title": item.get("title"),
+                "source": doc.get("source"),
+            }
         )
     return changes, problems
 
@@ -244,20 +251,29 @@ async def outdated_marks(db, question_ids: list[str]) -> dict[str, int]:
     {} when none. Nothing is deleted: the mark counts again if the text comes back."""
     if not question_ids:
         return {}
-    marks = await db[collections.LEARNED].find(
-        {"question_id": {"$in": list(question_ids)}}, {"player_id": 1}
-    ).to_list()
+    marks = (
+        await db[collections.LEARNED]
+        .find({"question_id": {"$in": list(question_ids)}}, {"player_id": 1})
+        .to_list()
+    )
     if not marks:
         return {}
     return {"marks": len(marks), "players": len({m["player_id"] for m in marks})}
 
 
 def _diff(old: dict, change: dict) -> list[str]:
-    lines = [f"== {change['id']} ({', '.join(change['fields'])})" + (f" -> {change['title']}" if change["title"] else "")]
+    lines = [
+        f"== {change['id']} ({', '.join(change['fields'])})"
+        + (f" -> {change['title']}" if change["title"] else "")
+    ]
     new = change["prompt"]
     for name in FIELDS:
         a, b = old.get(name), new.get(name)
-        pairs = [(name, a, b)] if isinstance(a, str) else [(f"{name}.{i}", x, y) for i, (x, y) in enumerate(zip(a or [], b or []))]
+        pairs = (
+            [(name, a, b)]
+            if isinstance(a, str)
+            else [(f"{name}.{i}", x, y) for i, (x, y) in enumerate(zip(a or [], b or []))]
+        )
         for label, x, y in pairs:
             if x != y:
                 lines += [f"  {label}", f"    - {x}", f"    + {y}"]
@@ -276,8 +292,12 @@ async def main() -> int:
     mongo: AsyncMongoClient = AsyncMongoClient(database_url(args[0] if args else None))
     try:
         stores = Stores.from_db(mongo.get_default_database())
-        olds = {str(d["_id"]): d["prompt"] async for d in stores.examination.find(
-            {"_id": {"$in": [object_id_or_none(i["id"]) for i in items]}})}
+        olds = {
+            str(d["_id"]): d["prompt"]
+            async for d in stores.examination.find(
+                {"_id": {"$in": [object_id_or_none(i["id"]) for i in items]}}
+            )
+        }
         changes, problems = await correct(stores, items, dry_run=True)
         if problems:
             print("\n".join(problems))
@@ -293,7 +313,8 @@ async def main() -> int:
                 source_problems.append(f"{name}: no such source file")
                 continue
             text, n, more = rewrite_source(
-                _read(file), name,
+                _read(file),
+                name,
                 [c for c in changes if c["source"] == name and c["old_hash"] in renamed],
             )
             source_problems += more
@@ -310,7 +331,9 @@ async def main() -> int:
             f"{len(renamed)} with new text (new hash), {len(changes) - len(renamed)} explanation/feedback only; "
             f"seed items repointed {seeded}; source items {sum(n for _, n in sources.values())}"
         )
-        outdated = await outdated_marks(mongo.get_default_database(), [c["id"] for c in changes if c["old_hash"] in renamed])
+        outdated = await outdated_marks(
+            mongo.get_default_database(), [c["id"] for c in changes if c["old_hash"] in renamed]
+        )
         if outdated:
             print(
                 f"learned marks outdated: {outdated['marks']} of {outdated['players']} player(s): once the "
@@ -329,7 +352,14 @@ async def main() -> int:
             if n:
                 _write(file, text)
         log = path.with_suffix(".applied.json")
-        _dump(log, {"applied": [{k: c[k] for k in ("id", "old_hash", "new_hash", "fields", "title")} for c in changes]})
+        _dump(
+            log,
+            {
+                "applied": [
+                    {k: c[k] for k in ("id", "old_hash", "new_hash", "fields", "title")} for c in changes
+                ]
+            },
+        )
         print(f"written; log {log.resolve().relative_to(ROOT)}")
         if seeded:
             print(f"seed items repointed: {seeded} (do not reload the seed; the pipeline writes their story)")

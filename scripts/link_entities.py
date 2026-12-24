@@ -114,8 +114,14 @@ def link(vault: Path, raw: dict, catalog: dict, links: dict, proposals: dict) ->
                 if found:
                     result["matched"].append((qid, ref, name, found.key))
                     continue
-                alias = next((cat.match(a, action=is_action) for a in m.get("aliases") or []
-                              if cat.match(a, action=is_action)), None)
+                alias = next(
+                    (
+                        cat.match(a, action=is_action)
+                        for a in m.get("aliases") or []
+                        if cat.match(a, action=is_action)
+                    ),
+                    None,
+                )
                 proposal = (alias.key, 1.0) if alias else proposals.get(f"{qid}#{kind}#{ref}")
                 if proposal and (kinds.get(proposal[0]) == "action") == (kind == "action"):
                     kept.append({"ref": ref, "name": name, "key": proposal[0]})
@@ -188,8 +194,10 @@ def main(argv: list[str] | None = None) -> int:
     for qid, ref, name, key, score in result["propose"]:
         print(f"PROPOSE  {qid} {ref} {name!r} -> {key} ({score:.3f})")
     for qid, ref, name, held in result["stale"]:
-        print(f"STALE    {qid} {ref} link for {held['name']!r} -> {held['key']}"
-              + (f" (now {name!r})" if name else " (no such member now)"))
+        print(
+            f"STALE    {qid} {ref} link for {held['name']!r} -> {held['key']}"
+            + (f" (now {name!r})" if name else " (no such member now)")
+        )
     recurring = collections.Counter((kind, normalize(name)) for _, kind, name in result["unlinked"])
     for (kind, name), n in recurring.most_common(40):
         print(f"UNLINKED {n:4} {kind:6} {name}")
@@ -211,7 +219,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.write:
         path = vault / qlib.ENTITY_LINKS_REL
         if result["links"] != links:
-            qlib.write_entity_links_file(str(path), result["links"], {"updated": datetime.date.today().isoformat()})
+            qlib.write_entity_links_file(
+                str(path), result["links"], {"updated": datetime.date.today().isoformat()}
+            )
             print(f"WROTE    {qlib.ENTITY_LINKS_REL} ({sum(map(len, result['links'].values()))} links)")
         else:
             print(f"UNCHANGED {qlib.ENTITY_LINKS_REL}")

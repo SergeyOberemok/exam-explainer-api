@@ -52,9 +52,7 @@ def _bank():
     ]
     mongo = FakeMongo(questions)
     ica = ScriptedIca(objectives=[reply(tagged)])
-    asyncio.run(
-        run_job(mongo.get_default_database(), ica, [q["_id"] for q in questions], model=MODEL)
-    )
+    asyncio.run(run_job(mongo.get_default_database(), ica, [q["_id"] for q in questions], model=MODEL))
     db = mongo.get_default_database()
     # The last one is held afterwards by hand (`POST /evaluate/questions/{id}/hold`
     # mirrors the hold on its game document): composed, but not served.
@@ -603,15 +601,33 @@ def _with_findings(bank_ids):
     must not see filled in."""
     a, b, c, held = bank_ids
     problems = [
-        {"key": "second-problem", "title": "Second problem", "order": 1, "summary": "FIX-SUMMARY",
-         "question_ids": [c, held], "see": ["FIX-PAGE"], "synthesis": "FIX-SYNTHESIS"},
-        {"key": "first-problem", "title": "First problem", "order": 0, "summary": "FIX-SUMMARY",
-         "question_ids": [a, b], "see": ["FIX-PAGE"], "synthesis": "FIX-SYNTHESIS"},
+        {
+            "key": "second-problem",
+            "title": "Second problem",
+            "order": 1,
+            "summary": "FIX-SUMMARY",
+            "question_ids": [c, held],
+            "see": ["FIX-PAGE"],
+            "synthesis": "FIX-SYNTHESIS",
+        },
+        {
+            "key": "first-problem",
+            "title": "First problem",
+            "order": 0,
+            "summary": "FIX-SUMMARY",
+            "question_ids": [a, b],
+            "see": ["FIX-PAGE"],
+            "synthesis": "FIX-SYNTHESIS",
+        },
     ]
     findings = [
-        {"question_id": a, "title": "FIX-TITLE a", "tags": ["support", "domain-1", "pattern/near-twin"],
-         # The classifier's per-question detail names wrong letters: never served.
-         "patterns": [{"label": "near-twin", "options": ["FIX-OPTION"], "why": "FIX-WHY"}]},
+        {
+            "question_id": a,
+            "title": "FIX-TITLE a",
+            "tags": ["support", "domain-1", "pattern/near-twin"],
+            # The classifier's per-question detail names wrong letters: never served.
+            "patterns": [{"label": "near-twin", "options": ["FIX-OPTION"], "why": "FIX-WHY"}],
+        },
         {"question_id": c, "title": "FIX-TITLE c", "tags": ["support"]},
         {"question_id": held, "title": "FIX-TITLE held", "tags": ["support"]},
     ]
@@ -681,7 +697,10 @@ def test_pattern_tags_come_on_the_cards_as_patterns_and_with_the_scored_answer(f
     assert {c["id"]: c["patterns"] for c in state["items"]}[ids[0]] == [near_twin]
     tags = {t["key"]: t for t in client.get("/v2/game/tags").json()["items"]}
     assert tags["pattern/near-twin"] == {
-        "key": "pattern/near-twin", "count": 1, "title": "Near twin", "icon": "pattern-near-twin"
+        "key": "pattern/near-twin",
+        "count": 1,
+        "title": "Near twin",
+        "icon": "pattern-near-twin",
     }
 
 
@@ -714,7 +733,14 @@ def test_problem_and_tag_lists_count_served_questions(found):
     problems = _no_leak(client.get("/v2/game/problems").json())["items"]
     assert problems == [
         {"key": "first-problem", "title": "First problem", "order": 0, "colour": 7, "count": 2, "domain": ""},
-        {"key": "second-problem", "title": "Second problem", "order": 1, "colour": -1, "count": 1, "domain": ""},
+        {
+            "key": "second-problem",
+            "title": "Second problem",
+            "order": 1,
+            "colour": -1,
+            "count": 1,
+            "domain": "",
+        },
     ]
     tags = client.get("/v2/game/tags").json()["items"]
     assert tags == [
@@ -741,24 +767,60 @@ def _with_map(ids):
     a = ids[0]
     _with_findings(ids)
     problems = [
-        {"key": "second-problem", "title": "Second problem", "order": 1, "summary": "FIX-SUMMARY",
-         "question_ids": [ids[2], ids[3]], "see": ["Principle B"], "synthesis": "FIX-SYNTHESIS"},
-        {"key": "first-problem", "title": "First problem", "order": 0, "summary": "FIX-SUMMARY",
-         "question_ids": [a, ids[1]], "see": ["Principle A", "Principle B"], "synthesis": "FIX-SYNTHESIS"},
-        {"key": "third-problem", "title": "Third problem", "order": 2, "summary": "FIX-SUMMARY",
-         "question_ids": [a], "see": [], "synthesis": "FIX-SYNTHESIS"},
+        {
+            "key": "second-problem",
+            "title": "Second problem",
+            "order": 1,
+            "summary": "FIX-SUMMARY",
+            "question_ids": [ids[2], ids[3]],
+            "see": ["Principle B"],
+            "synthesis": "FIX-SYNTHESIS",
+        },
+        {
+            "key": "first-problem",
+            "title": "First problem",
+            "order": 0,
+            "summary": "FIX-SUMMARY",
+            "question_ids": [a, ids[1]],
+            "see": ["Principle A", "Principle B"],
+            "synthesis": "FIX-SYNTHESIS",
+        },
+        {
+            "key": "third-problem",
+            "title": "Third problem",
+            "order": 2,
+            "summary": "FIX-SUMMARY",
+            "question_ids": [a],
+            "see": [],
+            "synthesis": "FIX-SYNTHESIS",
+        },
     ]
-    cmap = [{
-        "key": "claude", "root": "Claude",
-        "domains": [
-            {"key": "tools", "title": "Tool use", "summary": "The model asks.", "order": 1,
-             "capabilities": [{"title": "Errors", "problem_keys": ["second-problem", "gone-problem"]},
-                              {"title": "Loop", "problem_keys": ["third-problem"]}]},
-            {"key": "api", "title": "Messages API", "summary": "One endpoint.", "order": 0,
-             "capabilities": [{"title": "Requests", "problem_keys": ["first-problem"]}]},
-        ],
-        "relations": [{"source": "api", "target": "tools", "label": "tools ride on the request"}],
-    }]
+    cmap = [
+        {
+            "key": "claude",
+            "root": "Claude",
+            "domains": [
+                {
+                    "key": "tools",
+                    "title": "Tool use",
+                    "summary": "The model asks.",
+                    "order": 1,
+                    "capabilities": [
+                        {"title": "Errors", "problem_keys": ["second-problem", "gone-problem"]},
+                        {"title": "Loop", "problem_keys": ["third-problem"]},
+                    ],
+                },
+                {
+                    "key": "api",
+                    "title": "Messages API",
+                    "summary": "One endpoint.",
+                    "order": 0,
+                    "capabilities": [{"title": "Requests", "problem_keys": ["first-problem"]}],
+                },
+            ],
+            "relations": [{"source": "api", "target": "tools", "label": "tools ride on the request"}],
+        }
+    ]
     app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection(problems)
     app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(cmap)
 
@@ -774,20 +836,40 @@ def test_the_capability_map_carries_crate_colours_and_served_counts(bank):
     assert [d["key"] for d in body["domains"]] == ["api", "tools"]
     api, tools = body["domains"]
     assert api == {
-        "key": "api", "title": "Messages API", "summary": "One endpoint.", "order": 0,
-        "problem_count": 1, "question_count": 2,
-        "capabilities": [{"title": "Requests", "problems": [
-            {"key": "first-problem", "title": "First problem", "order": 0, "colour": 7, "count": 2,
-             "principles": ["Principle A", "Principle B"]},
-        ]}],
+        "key": "api",
+        "title": "Messages API",
+        "summary": "One endpoint.",
+        "order": 0,
+        "problem_count": 1,
+        "question_count": 2,
+        "capabilities": [
+            {
+                "title": "Requests",
+                "problems": [
+                    {
+                        "key": "first-problem",
+                        "title": "First problem",
+                        "order": 0,
+                        "colour": 7,
+                        "count": 2,
+                        "principles": ["Principle A", "Principle B"],
+                    },
+                ],
+            }
+        ],
     }
     # A key no problem has any more is left out; the held question is not counted.
-    assert [[p["key"] for p in c["problems"]] for c in tools["capabilities"]] == [["second-problem"], ["third-problem"]]
+    assert [[p["key"] for p in c["problems"]] for c in tools["capabilities"]] == [
+        ["second-problem"],
+        ["third-problem"],
+    ]
     assert tools["problem_count"] == 2 and tools["question_count"] == 2
     # The colours are the crates': the same slot as /v2/game/problems gives each key.
     listed = client.get("/v2/game/problems").json()["items"]
     crates = {p["key"]: p["colour"] for p in listed}
-    on_map = {p["key"]: p["colour"] for d in body["domains"] for c in d["capabilities"] for p in c["problems"]}
+    on_map = {
+        p["key"]: p["colour"] for d in body["domains"] for c in d["capabilities"] for p in c["problems"]
+    }
     assert on_map == {k: crates[k] for k in on_map}
     # The list names each problem's domain, for a campaign round of it.
     placed = {p["key"]: d["key"] for d in body["domains"] for c in d["capabilities"] for p in c["problems"]}
@@ -811,17 +893,32 @@ def test_the_capability_map_leaves_out_what_only_gone_problems_filled(bank):
     questions, client = bank
     ids = [str(q["_id"]) for q in questions]
     _with_map(ids)
-    cmap = [{
-        "key": "claude", "root": "Claude",
-        "domains": [
-            {"key": "api", "title": "Messages API", "order": 0,
-             "capabilities": [{"title": "Requests", "problem_keys": ["first-problem"]},
-                              {"title": "Gone", "problem_keys": ["gone-problem"]}]},
-            {"key": "old", "title": "Old domain", "order": 1,
-             "capabilities": [{"title": "Gone too", "problem_keys": ["gone-problem", "first-problem"]}]},
-        ],
-        "relations": [{"source": "api", "target": "old", "label": "gone"}],
-    }]
+    cmap = [
+        {
+            "key": "claude",
+            "root": "Claude",
+            "domains": [
+                {
+                    "key": "api",
+                    "title": "Messages API",
+                    "order": 0,
+                    "capabilities": [
+                        {"title": "Requests", "problem_keys": ["first-problem"]},
+                        {"title": "Gone", "problem_keys": ["gone-problem"]},
+                    ],
+                },
+                {
+                    "key": "old",
+                    "title": "Old domain",
+                    "order": 1,
+                    "capabilities": [
+                        {"title": "Gone too", "problem_keys": ["gone-problem", "first-problem"]}
+                    ],
+                },
+            ],
+            "relations": [{"source": "api", "target": "old", "label": "gone"}],
+        }
+    ]
     app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(cmap)
     body = client.get("/v2/game/capability-map").json()
     # The empty capability goes; so does the domain whose only problem is already placed,
@@ -854,10 +951,14 @@ def test_a_round_of_several_problems_serves_their_union_in_every_batch(bank):
     ids = [str(q["_id"]) for q in questions]
     _with_map(ids)
     # first: a, b; second: c (and the held one, never served); third: a, shared with first.
-    total, served = _served(client, {"count": 1, "problems": ["first-problem", "second-problem", "third-problem"]})
+    total, served = _served(
+        client, {"count": 1, "problems": ["first-problem", "second-problem", "third-problem"]}
+    )
     assert total == 3 and served == {ids[0], ids[1], ids[2]}
     # The old single field joins the list; a key nothing knows is skipped.
-    total, served = _served(client, {"count": 1, "problem": "second-problem", "problems": ["third-problem", "nope"]})
+    total, served = _served(
+        client, {"count": 1, "problem": "second-problem", "problems": ["third-problem", "nope"]}
+    )
     assert total == 2 and served == {ids[0], ids[2]}
     # An empty list is no filter, as JsonUtility sends it.
     assert client.post("/v2/game/rounds", json={"count": 10, "problems": []}).json()["total"] == 3
@@ -867,7 +968,9 @@ def test_several_problems_meet_a_tag_and_only_unknown_keys_are_404(bank):
     questions, client = bank
     ids = [str(q["_id"]) for q in questions]
     _with_map(ids)
-    _, served = _served(client, {"count": 10, "problems": ["first-problem", "second-problem"], "tag": "support"})
+    _, served = _served(
+        client, {"count": 10, "problems": ["first-problem", "second-problem"], "tag": "support"}
+    )
     assert served == {ids[0], ids[2]}  # b has no tag
     resp = client.post("/v2/game/rounds", json={"count": 10, "problems": ["nope", "gone-problem"]})
     assert resp.status_code == 404 and resp.json()["code"] == "no_questions"
@@ -894,15 +997,26 @@ def test_a_domain_round_places_a_problem_where_the_map_does(bank):
     ids = [str(q["_id"]) for q in questions]
     _with_map(ids)
     # first-problem is listed under both domains: the first in map order has it.
-    cmap = [{
-        "key": "claude", "root": "Claude",
-        "domains": [
-            {"key": "api", "title": "Messages API", "order": 0,
-             "capabilities": [{"title": "Requests", "problem_keys": ["first-problem"]}]},
-            {"key": "tools", "title": "Tool use", "order": 1,
-             "capabilities": [{"title": "Again", "problem_keys": ["first-problem", "second-problem"]}]},
-        ],
-    }]
+    cmap = [
+        {
+            "key": "claude",
+            "root": "Claude",
+            "domains": [
+                {
+                    "key": "api",
+                    "title": "Messages API",
+                    "order": 0,
+                    "capabilities": [{"title": "Requests", "problem_keys": ["first-problem"]}],
+                },
+                {
+                    "key": "tools",
+                    "title": "Tool use",
+                    "order": 1,
+                    "capabilities": [{"title": "Again", "problem_keys": ["first-problem", "second-problem"]}],
+                },
+            ],
+        }
+    ]
     app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(cmap)
     _, served = _served(client, {"count": 10, "domain": "tools"})
     assert served == {ids[2]}
@@ -913,11 +1027,20 @@ def test_a_domain_round_nothing_fills_is_404(bank, domain):
     questions, client = bank
     ids = [str(q["_id"]) for q in questions]
     _with_map(ids)
-    cmap = [{
-        "key": "claude", "root": "Claude",
-        "domains": [{"key": "old", "title": "Old", "order": 0,
-                     "capabilities": [{"title": "Gone", "problem_keys": ["gone-problem"]}]}],
-    }]
+    cmap = [
+        {
+            "key": "claude",
+            "root": "Claude",
+            "domains": [
+                {
+                    "key": "old",
+                    "title": "Old",
+                    "order": 0,
+                    "capabilities": [{"title": "Gone", "problem_keys": ["gone-problem"]}],
+                }
+            ],
+        }
+    ]
     app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(cmap)
     resp = client.post("/v2/game/rounds", json={"count": 10, "domain": domain})
     assert resp.status_code == 404 and resp.json()["code"] == "no_questions"

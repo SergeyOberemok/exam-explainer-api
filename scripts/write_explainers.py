@@ -71,8 +71,12 @@ def as_markdown(doc: dict, record: dict) -> str:
     for o in record["options"]:
         i = o["index"]
         results = " | ".join(f"{'yes' if r['passes'] else 'NO'}: {r['result']}" for r in o["results"])
-        lines.append(f"- {'**' if i in correct else ''}{explainer.letter(i)}{'**' if i in correct else ''} {answers[i][:90]} -> {results}")
-    lines.append(f"- trap {explainer.letter(record['trap']['index'])}: {record['trap']['shared']} || {record['trap']['difference']}")
+        lines.append(
+            f"- {'**' if i in correct else ''}{explainer.letter(i)}{'**' if i in correct else ''} {answers[i][:90]} -> {results}"
+        )
+    lines.append(
+        f"- trap {explainer.letter(record['trap']['index'])}: {record['trap']['shared']} || {record['trap']['difference']}"
+    )
     lines += [f"- term {t['term']}: {t['meaning']}" for t in record["terms"]]
     lines += [f"- ignore: {t}" for t in record["ignore"]]
     return "\n".join([*lines, f"- rule: {record['rule']}", ""])
@@ -84,10 +88,19 @@ async def main(argv: list[str]) -> int:
     try:
         db = client.get_default_database()
         if args.all:
-            docs = [d async for d in db[collections.EXAMINATION].find({"pipeline_mode": {"$ne": "manual"}}).sort("_id", 1)]
+            docs = [
+                d
+                async for d in db[collections.EXAMINATION]
+                .find({"pipeline_mode": {"$ne": "manual"}})
+                .sort("_id", 1)
+            ]
         elif args.section:
             query = {"section": args.section, "pipeline_mode": {"$ne": "manual"}}
-            docs = [d async for d in db[collections.EXAMINATION].find(query).sort("_id", 1) if kind_of(d) == args.kind]
+            docs = [
+                d
+                async for d in db[collections.EXAMINATION].find(query).sort("_id", 1)
+                if kind_of(d) == args.kind
+            ]
         else:
             docs = []
             for question_id in await section_ids(db, args):
@@ -105,7 +118,9 @@ async def main(argv: list[str]) -> int:
                 records = await stores.records.load(str(doc["_id"]))
                 key = explainer.input_key(doc, records.objectives, records.case)
                 current = key is not None and (records.explainer or {}).get("input_key") == key
-                print(f"  {doc['_id']} {'no current case' if key is None else 'current' if current else 'to write'}")
+                print(
+                    f"  {doc['_id']} {'no current case' if key is None else 'current' if current else 'to write'}"
+                )
                 if prompt is None and key is not None:
                     prompt = explainer.messages(doc, records.objectives, records.case)
             if prompt:
@@ -117,13 +132,23 @@ async def main(argv: list[str]) -> int:
         llm = build_llm(get_settings())
         try:
             await run_simplification_job(
-                stores, jobs, llm, asyncio.Semaphore(1), job_id, ids, args.model, "explainer",
-                not args.force, args.concurrency,
+                stores,
+                jobs,
+                llm,
+                asyncio.Semaphore(1),
+                job_id,
+                ids,
+                args.model,
+                "explainer",
+                not args.force,
+                args.concurrency,
             )
         finally:
             await llm.aclose()
         job = await jobs.read(job_id)
-        print(f"job {job.id}: {job.status}, wrote {job.succeeded}, skipped {job.skipped}, failed {job.failed}")
+        print(
+            f"job {job.id}: {job.status}, wrote {job.succeeded}, skipped {job.skipped}, failed {job.failed}"
+        )
         for e in job.errors:
             print(f"  {e.question_id}: {e.status_code} {e.detail[:400]}")
         if args.out:

@@ -78,6 +78,7 @@ from claude_exam.api.schemas.decomposition import (
 )
 from claude_exam.api.text import squash
 
+
 class Result:
     """The pieces the steps make, whichever way they were made."""
 
@@ -132,9 +133,7 @@ class Result:
                 self.entity_links,
                 {"icons": self.icons.model_dump() if self.icons else None},
             )
-            picks = QuestionIcons(
-                question=drawing.question, answers=drawing.answers, entities=drawing.cast
-            )
+            picks = QuestionIcons(question=drawing.question, answers=drawing.answers, entities=drawing.cast)
         return with_picks(self.entities, picks)
 
     def decomposition_record(self, doc: dict) -> dict | None:
@@ -158,9 +157,7 @@ class Result:
             "resolution": self.resolution.model_dump() if self.resolution is not None else None,
             "playout": self.playout.model_dump() if self.playout is not None else None,
             "highlights": {"phrases": self.highlights} if self.highlights else None,
-            "option_flows": (
-                self.option_flows.model_dump() if self.option_flows is not None else None
-            ),
+            "option_flows": (self.option_flows.model_dump() if self.option_flows is not None else None),
         }
 
     @classmethod
@@ -193,7 +190,11 @@ class Result:
             result.analogy = read_analogy(decomposition)
             result.analogy_payoff = read_payoff(decomposition)
             try:
-                result.icons = QuestionIcons.model_validate(decomposition["icons"]) if decomposition.get("icons") else None
+                result.icons = (
+                    QuestionIcons.model_validate(decomposition["icons"])
+                    if decomposition.get("icons")
+                    else None
+                )
             except ValueError:
                 result.icons = None
             if has_flow(decomposition):
@@ -308,9 +309,7 @@ async def _background_check(c: DryCall):
         return None
     check, meta = await check_item(c.llm, c.doc, r.background, c.model)
     c.warnings.extend(check_warnings(check))
-    r.background = type(r.background)(
-        facts=[f for f, v in zip(r.background.facts, check.verdicts) if v.keep]
-    )
+    r.background = type(r.background)(facts=[f for f, v in zip(r.background.facts, check.verdicts) if v.keep])
     return meta
 
 
@@ -376,9 +375,7 @@ async def _flow(c: DryCall):
 
 async def _option_flows(c: DryCall):
     need(c.result.decomposition, "a decomposition")
-    c.result.option_flows, meta = await option_flows_item(
-        c.llm, c.doc, c.result.decomposition, c.model
-    )
+    c.result.option_flows, meta = await option_flows_item(c.llm, c.doc, c.result.decomposition, c.model)
     c.warnings.extend(option_flows_warnings(c.result.option_flows, correct_indices(c.doc)))
     return meta
 
@@ -386,9 +383,7 @@ async def _option_flows(c: DryCall):
 async def _resolve(c: DryCall):
     r = c.result
     need(r.flow, "a flow")
-    r.resolution, meta = await resolve_item(
-        c.llm, c.doc, r.decomposition, r.flow, c.model, place=c.story
-    )
+    r.resolution, meta = await resolve_item(c.llm, c.doc, r.decomposition, r.flow, c.model, place=c.story)
     r.playout = None
     r.highlights = []
     return meta
@@ -397,9 +392,7 @@ async def _resolve(c: DryCall):
 async def _playout(c: DryCall):
     r = c.result
     need(r.resolution, "a resolution")
-    r.playout, meta = await playout_item(
-        c.llm, c.doc, r.decomposition, r.resolution, c.model, place=c.story
-    )
+    r.playout, meta = await playout_item(c.llm, c.doc, r.decomposition, r.resolution, c.model, place=c.story)
     c.warnings.extend(playout_warnings(c.doc, r.playout))
     r.highlights = []
     return meta
@@ -478,7 +471,11 @@ async def run_dry(
     story = story_of(doc, story_record)
     for stage in stages:
         if stage not in _DRY:
-            step = {"stage": stage, "status": "skipped (no dry form; the stored record is used)", "warnings": []}
+            step = {
+                "stage": stage,
+                "status": "skipped (no dry form; the stored record is used)",
+                "warnings": [],
+            }
             result.steps.append(step)
             yield step
             continue

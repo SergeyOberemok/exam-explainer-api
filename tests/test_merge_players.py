@@ -69,7 +69,13 @@ def db():
         collections.LEARNED: Coll(
             [
                 {"player_id": INTO, "question_id": "q1", "kind": "developer", "learned_at": T3},
-                {"player_id": OLD, "question_id": "q1", "kind": "developer", "learned_at": T1, "text_hash": "h1"},
+                {
+                    "player_id": OLD,
+                    "question_id": "q1",
+                    "kind": "developer",
+                    "learned_at": T1,
+                    "text_hash": "h1",
+                },
                 {"player_id": OLD, "question_id": "q2", "kind": "developer", "learned_at": T2},
                 {"player_id": OLDER, "question_id": "q3", "kind": "architect", "learned_at": T1},
                 {"player_id": "d" * 32, "question_id": "q4", "kind": "architect", "learned_at": T1},

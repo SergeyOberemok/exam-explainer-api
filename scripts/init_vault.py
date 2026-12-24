@@ -10,6 +10,7 @@ index, log, Misconceptions and the entity pages filtered out) into the vault, an
 Wiki/Synthesis/.
 A changed skeleton file does not reach a vault that has it: copy it by hand.
 """
+
 import os
 import shutil
 import sys

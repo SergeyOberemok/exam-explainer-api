@@ -33,7 +33,20 @@ from claude_exam.api.scenario_catalog import BY_KEY, PARAGRAPH_SCENARIOS
 pytestmark = pytest.mark.anyio
 # The ICA calls of a "full" job (the parts and entities are built from the
 # decomposition in code and the game document is composed in code, so they make no call).
-FULL = ["objectives", "story", "decompose", "background", "analogy", "frame", "beat", "flow", "option_flows", "resolve", "playout", "highlights"]
+FULL = [
+    "objectives",
+    "story",
+    "decompose",
+    "background",
+    "analogy",
+    "frame",
+    "beat",
+    "flow",
+    "option_flows",
+    "resolve",
+    "playout",
+    "highlights",
+]
 
 
 @pytest.fixture
@@ -85,7 +98,10 @@ async def test_full_job_run_again_does_only_what_is_missing():
 
     ica.calls.clear()
     again = await run_job(mongo, ica, [q["_id"]], "full", only_missing=True)
-    assert ica.calls == ["flow", "resolve", "playout", "highlights"] and (again.succeeded, again.skipped) == (1, 0)
+    assert ica.calls == ["flow", "resolve", "playout", "highlights"] and (again.succeeded, again.skipped) == (
+        1,
+        0,
+    )
 
     ica.calls.clear()
     done = await run_job(mongo, ica, [q["_id"]], "full", only_missing=True)
@@ -99,7 +115,16 @@ async def test_a_failed_step_does_not_stop_the_steps_that_do_not_need_it():
     q = outsider()
     mongo, ica = FakeMongo([q]), ScriptedIca()
     job = await run_job(mongo, ica, [q["_id"]], "full")
-    assert ica.calls == ["decompose", "background", "analogy", "flow", "option_flows", "resolve", "playout", "highlights"]
+    assert ica.calls == [
+        "decompose",
+        "background",
+        "analogy",
+        "flow",
+        "option_flows",
+        "resolve",
+        "playout",
+        "highlights",
+    ]
     assert (job.status, job.failed) == ("completed", 1)
     assert job.stages_failed == {"objectives": 1, "story": 1, "frame": 1, "compose": 1}
     assert [e.status_code for e in job.errors] == [422, 422, 422, 422]
@@ -116,9 +141,7 @@ async def test_a_failed_step_does_not_stop_the_steps_that_do_not_need_it():
 async def test_questions_are_processed_side_by_side_and_all_counted():
     questions = [ready() for _ in range(7)]
     mongo, ica = FakeMongo(questions), ScriptedIca()
-    job = await fakes.run_job(
-        mongo.get_default_database(), ica, [q["_id"] for q in questions], concurrency=3
-    )
+    job = await fakes.run_job(mongo.get_default_database(), ica, [q["_id"] for q in questions], concurrency=3)
     assert (job.status, job.processed, job.succeeded) == ("completed", 7, 7)
     assert sorted(ica.calls) == sorted(FULL * 7)
 
@@ -176,7 +199,9 @@ def test_pipeline_backfill_starts_only_for_questions_that_need_something():
     rest = client.post("/examination/pipeline/backfill")
     assert rest.json()["total"] == 1
     assert client.post("/examination/pipeline/backfill").json() == {"job_id": None, "total": 0}
-    assert client.post("/examination/pipeline/backfill", params={"only_missing": "false"}).json()["total"] == 2
+    assert (
+        client.post("/examination/pipeline/backfill", params={"only_missing": "false"}).json()["total"] == 2
+    )
     assert client.post("/examination/pipeline/backfill", params={"source": "other.json"}).json()["total"] == 0
 
 
@@ -220,7 +245,9 @@ def test_difficulty_follows_the_tempting_answers_and_the_level():
 def test_a_rewrite_may_not_widen_a_fact():
     from claude_exam.api.pipeline.exam_terms import widened
 
-    assert widened("The agent posts these as definitive.", "The agent posts every finding as definitive.") == ["every"]
+    assert widened(
+        "The agent posts these as definitive.", "The agent posts every finding as definitive."
+    ) == ["every"]
     assert widened("It reads all files.", "It reads all the files.") == []
     # "never" is how a rewrite says "does not": not a wider scope.
     assert widened("It does not edit.", "It never edits.") == []

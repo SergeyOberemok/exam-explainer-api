@@ -72,8 +72,7 @@ async def ask_json(
         )
         cut.reply = reply.text
         logger.warning(
-            "%s: reply stopped early (finish_reason=%r, max_tokens=%d, reply_chars=%d, "
-            "tokens=%s)%s",
+            "%s: reply stopped early (finish_reason=%r, max_tokens=%d, reply_chars=%d, tokens=%s)%s",
             what,
             reply.finish_reason,
             max_tokens or DEFAULT_MAX_TOKENS,

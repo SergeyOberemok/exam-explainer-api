@@ -73,8 +73,13 @@ DOC = {
 
 def _entity(id, name, type="system", aliases=()):
     return {
-        "id": id, "name": name, "type": type, "aliases": list(aliases),
-        "description": name, "source_status": "inferred", "evidence": "",
+        "id": id,
+        "name": name,
+        "type": type,
+        "aliases": list(aliases),
+        "description": name,
+        "source_status": "inferred",
+        "evidence": "",
     }
 
 
@@ -160,7 +165,7 @@ def test_the_gate_names_what_is_wrong(parsed, fault):
 
 def test_an_actor_name_is_an_everyday_word():
     # "Team" is the scenario's actor: an analogy may have a team too.
-    assert errors(setup("A team keeps " + SETUP[len("An assistant keeps "):])) == ""
+    assert errors(setup("A team keeps " + SETUP[len("An assistant keeps ") :])) == ""
 
 
 def test_the_messages_carry_no_key_and_only_scenario_entities():

@@ -55,9 +55,7 @@ class IngestService:
         documents, unmapped = to_documents(read_results(raw), source, exam)
         if dry_run:
             report = await self.questions.plan(documents)
-            return ImportResult(
-                source=source, inserted=0, dry_run=True, unmapped=unmapped, **report
-            )
+            return ImportResult(source=source, inserted=0, dry_run=True, unmapped=unmapped, **report)
 
         inserted_ids, report = await self.questions.import_documents(documents, manual)
         job_id = None

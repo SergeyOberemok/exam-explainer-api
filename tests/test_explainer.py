@@ -38,17 +38,42 @@ CASE = {
     "text_hash": text_hash(DOC),
     "cause": "The start of each request is processed again.",
     "fixed": "The start is read from the cache.",
-    "if_wrong": [{"index": 0, "then": "The assistant forgets."}, {"index": 2, "then": "Replies are cut short."}],
+    "if_wrong": [
+        {"index": 0, "then": "The assistant forgets."},
+        {"index": 2, "then": "Replies are cut short."},
+    ],
 }
 REPLY = {
     "fact": "The API can store the start of a request and read it again at a lower price.",
     "tests": ["Does the repeated history cost less?", "Can the assistant still read every turn?"],
     "options": [
-        {"answer": "A", "results": [{"passes": True, "result": "Fewer tokens sent"}, {"passes": False, "result": "First turns are gone"}]},
-        {"answer": "B", "results": [{"passes": True, "result": "Read from the cache"}, {"passes": True, "result": "Nothing is removed"}]},
-        {"answer": "C", "results": [{"passes": False, "result": "Only the reply is shorter"}, {"passes": True, "result": "Nothing is removed"}]},
+        {
+            "answer": "A",
+            "results": [
+                {"passes": True, "result": "Fewer tokens sent"},
+                {"passes": False, "result": "First turns are gone"},
+            ],
+        },
+        {
+            "answer": "B",
+            "results": [
+                {"passes": True, "result": "Read from the cache"},
+                {"passes": True, "result": "Nothing is removed"},
+            ],
+        },
+        {
+            "answer": "C",
+            "results": [
+                {"passes": False, "result": "Only the reply is shorter"},
+                {"passes": True, "result": "Nothing is removed"},
+            ],
+        },
     ],
-    "trap": {"answer": "A", "shared": "Both make requests cheaper.", "difference": "Only caching keeps every turn."},
+    "trap": {
+        "answer": "A",
+        "shared": "Both make requests cheaper.",
+        "difference": "Only caching keeps every turn.",
+    },
     "terms": [{"term": "max_tokens", "meaning": "The upper limit for the length of the reply."}],
     "ignore": ["Three teams share the assistant."],
     "rule": "When requests repeat the same long start, cache that start.",
@@ -83,10 +108,16 @@ def _result(option, test, passes):
         (lambda r: r["options"][0]["results"].pop(), "one result per test (2), got 1"),
         (lambda r: r.update(tests=[]), "1 to 4 tests"),
         (lambda r: r.update(tests=["It costs less", REPLY["tests"][1]]), "must be a yes/no question"),
-        (lambda r: r.update(tests=["How much does the history cost?", REPLY["tests"][1]]), "must be a yes/no question"),
+        (
+            lambda r: r.update(tests=["How much does the history cost?", REPLY["tests"][1]]),
+            "must be a yes/no question",
+        ),
         (lambda r: r["options"][2]["results"][1].update(result="Not needed here"), "is no pass"),
         (lambda r: r["options"][2]["results"][1].update(result="Works, but replies are cut"), "is no pass"),
-        (lambda r: r["trap"].update(difference="The regex features in B are not supported here."), "by letter"),
+        (
+            lambda r: r["trap"].update(difference="The regex features in B are not supported here."),
+            "by letter",
+        ),
         (lambda r: r["trap"].update(difference="A commits the file to the repository."), "by letter"),
         (lambda r: r.update(rule='When a start repeats, cache the \\"same\\" start.'), "backslash"),
         (lambda r: r.update(rule="word " * 60), "at most 30"),
@@ -161,7 +192,11 @@ class _Llm:
     async def complete(self, request):
         self.requests.append(request)
         return ChatReply(
-            text=json.dumps(REPLY), model_id="m", finish_reason="stop", stopped_early=False, total_tokens=5,
+            text=json.dumps(REPLY),
+            model_id="m",
+            finish_reason="stop",
+            stopped_early=False,
+            total_tokens=5,
         )
 
 
@@ -192,4 +227,7 @@ def test_only_a_scored_answer_result_carries_the_explainer():
     from claude_exam.api.schemas import game
 
     models = [m for m in vars(game).values() if isinstance(m, type) and issubclass(m, BaseModel)]
-    assert {m.__name__ for m in models if "explainer" in m.model_fields} == {"GameCardKey", "GameCardAnswerResult"}
+    assert {m.__name__ for m in models if "explainer" in m.model_fields} == {
+        "GameCardKey",
+        "GameCardAnswerResult",
+    }

@@ -162,9 +162,7 @@ async def _run_story(call: StepCall):
 
 async def _run_beat(call: StepCall):
     # The decomposition, for the beat's leak check (None without one).
-    found = decompose.read_decomposition(
-        await call.stores.decomposition.get(call.question_id), call.doc
-    )
+    found = decompose.read_decomposition(await call.stores.decomposition.get(call.question_id), call.doc)
     return await beat.beat_and_store(
         call.llm, call.stores.story, call.doc, call.model_id, call.max_tokens, found
     )
@@ -374,9 +372,7 @@ _STEPS = (
         # An empty setup is a result too: the step ran.
         result=lambda r: _decomposition(r).get("analogy_ica"),
         expected=on_decomposition(
-            lambda doc, r, found: analogy.input_key(
-                doc, found, briefing.read_background(r.decomposition)
-            )
+            lambda doc, r, found: analogy.input_key(doc, found, briefing.read_background(r.decomposition))
         ),
         run=_model_step(analogy.analogy_and_store),
         needs="decompose",
@@ -388,9 +384,7 @@ _STEPS = (
         # Stored as {"text": ""} without a setup (no call), so a dict marks it run.
         result=lambda r: _decomposition(r).get("analogy_payoff"),
         expected=on_decomposition(
-            lambda doc, r, found: analogy_payoff.input_key(
-                doc, found, briefing.read_analogy(r.decomposition)
-            )
+            lambda doc, r, found: analogy_payoff.input_key(doc, found, briefing.read_analogy(r.decomposition))
         ),
         run=_model_step(analogy_payoff.payoff_and_store),
         needs="analogy",

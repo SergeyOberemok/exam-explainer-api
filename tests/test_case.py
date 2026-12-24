@@ -58,7 +58,10 @@ def test_a_good_case_passes_and_nothing_may_follow_from_a_fix():
         ({"fixed": "The start of the conversation is read at 90% less than before."}, "number"),
         ({"symptom": "Northgate sees its input cost grow with every turn."}, "own setting (Northgate)"),
         ({"if_wrong": REPLY["if_wrong"][:1]}, "exactly one item"),
-        ({"if_wrong": [*REPLY["if_wrong"], {"answer": "B", "then": "The cost drops on each turn."}]}, "exactly one item"),
+        (
+            {"if_wrong": [*REPLY["if_wrong"], {"answer": "B", "then": "The cost drops on each turn."}]},
+            "exactly one item",
+        ),
         ({"leaves_open": REPLY["symptom"]}, "must differ"),
     ],
 )
@@ -102,8 +105,11 @@ class Llm:
 
         self.asked += 1
         return ChatReply(
-            text=json.dumps(self.replies.pop(0)), model_id="m", finish_reason="stop",
-            stopped_early=False, total_tokens=5,
+            text=json.dumps(self.replies.pop(0)),
+            model_id="m",
+            finish_reason="stop",
+            stopped_early=False,
+            total_tokens=5,
         )
 
 

@@ -59,4 +59,3 @@ class JobNotFound(ApiError):
     status_code = 404
     code = "job_not_found"
     detail = "job not found"
-

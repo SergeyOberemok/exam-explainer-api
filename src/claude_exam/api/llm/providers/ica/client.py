@@ -24,9 +24,7 @@ logger = logging.getLogger(__name__)
 
 # The ICA gateway rejects non-browser user agents with HTTP 403.
 USER_AGENT = (
-    "Mozilla/5.0 (X11; Linux x86_64) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/125.0.0.0 Safari/537.36"
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
 )
 # Claude's extended thinking consumes max_tokens before the visible answer.
 THINKING_RESERVE = 5000
@@ -76,16 +74,12 @@ class IcaClient:
     async def aclose(self) -> None:
         await self._http.aclose()
 
-    async def _request(
-        self, method: str, path: str, json: dict[str, Any] | None = None
-    ) -> dict[str, Any]:
+    async def _request(self, method: str, path: str, json: dict[str, Any] | None = None) -> dict[str, Any]:
         started = time.monotonic()
         try:
             response = await self._http.request(method, path, json=json)
         except httpx.TimeoutException as exc:
-            logger.warning(
-                "ICA %s %s timed out after %.1fs", method, path, time.monotonic() - started
-            )
+            logger.warning("ICA %s %s timed out after %.1fs", method, path, time.monotonic() - started)
             raise LlmTimeout("ICA request timed out") from exc
         except httpx.HTTPError as exc:
             logger.warning(
@@ -173,17 +167,13 @@ class IcaClient:
             payload["max_tokens"] = max_tokens + THINKING_RESERVE
         return await self._request("POST", "/assistants/chat/completions", json=payload)
 
-    async def ask_assistant(
-        self, name_or_id: str, prompt: str, max_tokens: int | None = None
-    ) -> ChatReply:
+    async def ask_assistant(self, name_or_id: str, prompt: str, max_tokens: int | None = None) -> ChatReply:
         """Ask an assistant (by name or id) one prompt; the reply's `model_id` is the
         assistant's id."""
         assistant_id = await self.resolve_assistant_id(name_or_id)
         return reply_of(await self.chat(assistant_id, prompt, max_tokens), assistant_id)
 
-    async def agent_chat(
-        self, agent_id: str, prompt: str, max_tokens: int | None = None
-    ) -> dict[str, Any]:
+    async def agent_chat(self, agent_id: str, prompt: str, max_tokens: int | None = None) -> dict[str, Any]:
         """POST /agents/chat/completions — same shape as assistant chat."""
         payload: dict[str, Any] = {
             "model": agent_id,

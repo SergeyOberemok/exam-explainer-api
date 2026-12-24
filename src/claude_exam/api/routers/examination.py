@@ -24,16 +24,10 @@ from claude_exam.api.security import require_api_key
 # Study/admin routes: they need the API key when one is configured. Each route is one
 # call of a service: `IngestService` (the upload), `PipelineService` (jobs, backfills,
 # single steps), `QuestionRecords` (reading what the pipeline stored).
-router = APIRouter(
-    prefix="/examination", tags=["examination"], dependencies=[Depends(require_api_key)]
-)
+router = APIRouter(prefix="/examination", tags=["examination"], dependencies=[Depends(require_api_key)])
 
-ModelIdQuery = Annotated[
-    ModelId, Query(description="Model the job or call uses")
-]
-MaxTokensQuery = Annotated[
-    int | None, Query(ge=1, description="Token limit for the reply")
-]
+ModelIdQuery = Annotated[ModelId, Query(description="Model the job or call uses")]
+MaxTokensQuery = Annotated[int | None, Query(ge=1, description="Token limit for the reply")]
 SourceQuery = Annotated[
     str | None, Query(max_length=300, description="Only questions imported from this file")
 ]
@@ -48,9 +42,7 @@ IncludeManualQuery = Annotated[
 async def import_practice_exam(
     file: UploadFile,
     ingest: IngestServiceDep,
-    simplify: Annotated[
-        bool, Query(description="Start the background pipeline job after import")
-    ] = True,
+    simplify: Annotated[bool, Query(description="Start the background pipeline job after import")] = True,
     manual: Annotated[
         bool,
         Query(
@@ -219,9 +211,7 @@ async def backfill_entities(
 @router.post("/compose/backfill", status_code=202)
 async def backfill_compose(
     pipeline: PipelineServiceDep,
-    only_missing: Annotated[
-        bool, Query(description="Skip questions whose game document is current")
-    ] = True,
+    only_missing: Annotated[bool, Query(description="Skip questions whose game document is current")] = True,
     source: SourceQuery = None,
     limit: LimitQuery = None,
     include_manual: IncludeManualQuery = False,
@@ -345,9 +335,7 @@ async def write_case(
 async def backfill_case(
     pipeline: PipelineServiceDep,
     model_id: ModelIdQuery = DEFAULT_MODEL,
-    only_missing: Annotated[
-        bool, Query(description="Skip questions whose case is current")
-    ] = True,
+    only_missing: Annotated[bool, Query(description="Skip questions whose case is current")] = True,
     source: SourceQuery = None,
     limit: LimitQuery = None,
     include_manual: IncludeManualQuery = False,
@@ -386,9 +374,7 @@ async def write_explainer(
 async def backfill_explainer(
     pipeline: PipelineServiceDep,
     model_id: ModelIdQuery = DEFAULT_MODEL,
-    only_missing: Annotated[
-        bool, Query(description="Skip questions whose explainer is current")
-    ] = True,
+    only_missing: Annotated[bool, Query(description="Skip questions whose explainer is current")] = True,
     source: SourceQuery = None,
     limit: LimitQuery = None,
     include_manual: IncludeManualQuery = False,

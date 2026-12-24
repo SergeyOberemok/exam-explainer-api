@@ -98,10 +98,15 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 def describe(path: cp.Path) -> str:
     steps = path.steps
     kinds = Counter(e["type"] for *_, e in steps if e)
-    joins = sum(1 for (_, a), (_, b) in zip(path.acts, path.acts[1:]) if a and b
-                and (e := path.edges.get((a[-1], b[0]))) and e["type"] in cp.STEP_VALUE)
-    return (f"{sum(kinds.values())}/{len(steps)} steps follow a link ({', '.join(f'{k} {n}' for k, n in kinds.most_common())}); "
-            f"{joins}/{len(path.acts) - 1} act changes do; {len(path.backwards)} links run backwards")
+    joins = sum(
+        1
+        for (_, a), (_, b) in zip(path.acts, path.acts[1:])
+        if a and b and (e := path.edges.get((a[-1], b[0]))) and e["type"] in cp.STEP_VALUE
+    )
+    return (
+        f"{sum(kinds.values())}/{len(steps)} steps follow a link ({', '.join(f'{k} {n}' for k, n in kinds.most_common())}); "
+        f"{joins}/{len(path.acts) - 1} act changes do; {len(path.backwards)} links run backwards"
+    )
 
 
 def compare(questions, edges, ranked: list, titles: dict[str, str], needs=()) -> list[str]:
@@ -128,42 +133,71 @@ def path_entry(hubs: list[str], ids: list[str]) -> dict:
 
 
 async def write_texts(
-    llm, model: str, theme: themes.Theme, domain: str, goal: str, meter: str,
-    path: list[dict], by_id: dict, titles: dict[str, str], dry_run: bool = False,
+    llm,
+    model: str,
+    theme: themes.Theme,
+    domain: str,
+    goal: str,
+    meter: str,
+    path: list[dict],
+    by_id: dict,
+    titles: dict[str, str],
+    dry_run: bool = False,
     attempts: int = 5,
 ) -> themes.CampaignTexts | None:
     """The frame texts of a path (`path_entry` items) for a theme, asked of ICA and
     checked against every question. Prints the prompt instead with `dry_run`."""
     chapter = theme.chapters[next(c.key for c in CHAPTERS if domain in c.domains)]
-    acts = [{
-        "problem": " / ".join(titles[h] for h in p.get("hubs") or [p["hub"]]), "count": len(p["question_ids"]),
-        "symptoms": [by_id[i].case["symptom"] for i in p["question_ids"]],
-        "learned": [by_id[i].case["fixed"] for i in p["question_ids"]],
-    } for p in path]
+    acts = [
+        {
+            "problem": " / ".join(titles[h] for h in p.get("hubs") or [p["hub"]]),
+            "count": len(p["question_ids"]),
+            "symptoms": [by_id[i].case["symptom"] for i in p["question_ids"]],
+            "learned": [by_id[i].case["fixed"] for i in p["question_ids"]],
+        }
+        for p in path
+    ]
     system, user = cp.messages(
-        theme.company, chapter.model_dump(), goal, meter, acts, schema_skeleton(cp.CampaignReply))
+        theme.company, chapter.model_dump(), goal, meter, acts, schema_skeleton(cp.CampaignReply)
+    )
     if dry_run:
         print(f"\n--- prompt ---\n{system}\n\n{user}")
         return None
     act_questions = [[by_id[i] for i in p["question_ids"]] for p in path]
-    others = [c for k in themes.theme_keys() if k != theme.key and (c := themes.load_theme(k).company) != theme.company]
+    others = [
+        c
+        for k in themes.theme_keys()
+        if k != theme.key and (c := themes.load_theme(k).company) != theme.company
+    ]
 
     def errors(parsed: dict) -> list[str]:
         named = themes.names_of(json.dumps(parsed, ensure_ascii=False), others)
         return cp.reply_errors(parsed, act_questions) + [f"names {n}, another company" for n in named]
 
     parsed, meta = await ask_validated(
-        llm, model, user, system=system, what="campaign", max_attempts=attempts, validate=errors,
-        schema=cp.CampaignReply, label=domain)
+        llm,
+        model,
+        user,
+        system=system,
+        what="campaign",
+        max_attempts=attempts,
+        validate=errors,
+        schema=cp.CampaignReply,
+        label=domain,
+    )
     reply = cp.CampaignReply.model_validate(parsed)
     print(f"{domain}: {meta.attempts} attempt(s), {meta.total_tokens} tokens")
     for hint in cp.hints(reply, act_questions):
         print(f"look at: {hint}")
     keys = [p["hub"] for p in path]
-    return themes.CampaignTexts.model_validate({
-        **reply.model_dump(include=set(cp.TEXTS)), "ica": meta.model_dump(),
-        "acts": dict(zip(keys, (a.model_dump() for a in reply.acts))), "bridges": dict(zip(keys, reply.bridges)),
-    })
+    return themes.CampaignTexts.model_validate(
+        {
+            **reply.model_dump(include=set(cp.TEXTS)),
+            "ica": meta.model_dump(),
+            "acts": dict(zip(keys, (a.model_dump() for a in reply.acts))),
+            "bridges": dict(zip(keys, reply.bridges)),
+        }
+    )
 
 
 def lines_of(campaign: dict, questions) -> dict[tuple[str, str], str]:
@@ -171,7 +205,9 @@ def lines_of(campaign: dict, questions) -> dict[tuple[str, str], str]:
     of a question edited since."""
     same = {q.id for q in questions if campaign["hashes"].get(q.id) == text_hash(q.doc)}
     return {
-        (a, d["target"]): d["line"] for a, items in campaign["doors"].items() for d in items
+        (a, d["target"]): d["line"]
+        for a, items in campaign["doors"].items()
+        for d in items
         if d["type"] == cp.NEXT and {a, d["target"]} <= same
     }
 
@@ -182,8 +218,16 @@ async def ask_lines(args, pairs: list[tuple]) -> tuple[dict[tuple[str, str], str
     llm = build_llm(get_settings())
     try:
         parsed, meta = await ask_validated(
-            llm, args.model, user, system=system, what="passages", max_attempts=5,
-            validate=lambda p: cp.passage_errors(p, pairs), schema=cp.PassagesReply, label=args.domain)
+            llm,
+            args.model,
+            user,
+            system=system,
+            what="passages",
+            max_attempts=5,
+            validate=lambda p: cp.passage_errors(p, pairs),
+            schema=cp.PassagesReply,
+            label=args.domain,
+        )
     finally:
         await llm.aclose()
     lines = cp.PassagesReply.model_validate(parsed).lines
@@ -218,7 +262,9 @@ async def add_joins(args, questions, members: dict[str, list[str]], campaign: di
     if joins == campaign.get("joins"):
         print(f"{args.domain}: joins unchanged, {len(steps)} lines")
         return 0
-    print(f"{args.domain}: {len(steps)} joins, {len(asked)} new; wrote {write_campaign(args, {**campaign, 'joins': joins})}")
+    print(
+        f"{args.domain}: {len(steps)} joins, {len(asked)} new; wrote {write_campaign(args, {**campaign, 'joins': joins})}"
+    )
     for a, b in asked:
         print(f"- {lines[a, b]}\n    to: {by_id[b].stem[:130]}")
     return 0
@@ -227,13 +273,18 @@ async def add_joins(args, questions, members: dict[str, list[str]], campaign: di
 async def finish(args, questions, edges, draft: dict, kept: dict[tuple[str, str], str] | None = None) -> int:
     """Write the campaign file of an approved draft, and its texts, when it brings any,
     into the theme. `kept` are lines to use again."""
-    texts = themes.CampaignTexts.model_validate({**draft["texts"], "status": "approved"}) if "texts" in draft else None
+    texts = (
+        themes.CampaignTexts.model_validate({**draft["texts"], "status": "approved"})
+        if "texts" in draft
+        else None
+    )
     by_id = {q.id: q for q in questions}
     ids = [i for a in draft["path"] for i in a["question_ids"]]
     if sorted(ids) != sorted(by_id):
         sys.exit("the draft's path does not hold exactly this section's questions: draft it again")
-    path = cp.Path([(a["hub"], a["question_ids"]) for a in draft["path"]],
-                   {(e["source"], e["target"]): e for e in edges})
+    path = cp.Path(
+        [(a["hub"], a["question_ids"]) for a in draft["path"]], {(e["source"], e["target"]): e for e in edges}
+    )
     last = {ids[-1] for _, ids in path.acts}
     # An act change has its bridge.
     steps = [(a, b) for a, b, e in path.steps if e is None and a not in last]
@@ -243,7 +294,8 @@ async def finish(args, questions, edges, draft: dict, kept: dict[tuple[str, str]
         found, meta = await ask_lines(args, pairs)
         passages |= found
     campaign = {
-        **{k: draft[k] for k in ("domain", "kind")}, "status": "approved",
+        **{k: draft[k] for k in ("domain", "kind")},
+        "status": "approved",
         **{k: draft[k] for k in ("goal_brief", "meter_brief", "path")},
         "ica": meta.model_dump() if meta else draft.get("ica"),
         "doors": cp.doors(path, passages),
@@ -268,6 +320,7 @@ async def finish(args, questions, edges, draft: dict, kept: dict[tuple[str, str]
 
 def unchanged(campaign: dict, path: cp.Path, questions) -> bool:
     """Whether a campaign file already has this path, these links and these texts."""
+
     def linked(doors: dict) -> dict:
         return {a: [d for d in items if d["type"] != cp.NEXT] for a, items in doors.items()}
 
@@ -298,7 +351,11 @@ async def main(argv: list[str]) -> int:
             return await add_joins(args, questions, members, campaign)
         edges = await Linker(db, None, questions, args).edges()
         titles = {p["key"]: p["title"] async for p in db[collections.PROBLEMS].find({})}
-        domain = next(d for d in (await db[collections.CAPABILITY_MAP].find_one({}))["domains"] if d["key"] == args.domain)
+        domain = next(
+            d
+            for d in (await db[collections.CAPABILITY_MAP].find_one({}))["domains"]
+            if d["key"] == args.domain
+        )
         hubs = [k for c in domain["capabilities"] for k in c["problem_keys"]]
         # A question of two problems counts under its first, as on the board.
         first = {q.id: next(h for h in hubs if h in q.hubs) for q in questions}
@@ -325,35 +382,55 @@ async def main(argv: list[str]) -> int:
                 print(f"\nACT {n} {' / '.join(titles[h] for h in groups[hub])} ({len(ids)})")
                 for i in ids:
                     e = follows.get(i)
-                    print(f"  {e['type'] if e else '-':<15}{i[-5:]} d{by_id[i].difficulty} {by_id[i].stem[:95]}")
+                    print(
+                        f"  {e['type'] if e else '-':<15}{i[-5:]} d{by_id[i].difficulty} {by_id[i].stem[:95]}"
+                    )
         entries = [path_entry(groups[hub], ids) for hub, ids in path.acts]
         if campaign:
             if unchanged(campaign, path, questions):
                 print("nothing changed")
             else:
-                await finish(args, questions, edges, {**campaign, "path": entries}, lines_of(campaign, questions))
+                await finish(
+                    args, questions, edges, {**campaign, "path": entries}, lines_of(campaign, questions)
+                )
                 campaign = json.loads((args.out or file).read_text(encoding="utf-8"))
             return await add_joins(args, questions, members, campaign)
         if not (args.draft or args.dry_run or args.finish):
             return 0
         if args.finish:
             await finish(args, questions, edges, json.loads(args.finish.read_text(encoding="utf-8")))
-            return await add_joins(args, questions, members, json.loads((args.out or file).read_text(encoding="utf-8")))
+            return await add_joins(
+                args, questions, members, json.loads((args.out or file).read_text(encoding="utf-8"))
+            )
         if args.out:
             # Before the call: its reply must not be lost to a missing folder.
             args.out.parent.mkdir(parents=True, exist_ok=True)
         llm = build_llm(get_settings())
         try:
             texts = await write_texts(
-                llm, args.model, themes.load_theme(args.theme), args.domain, args.goal, args.meter,
-                entries, by_id, titles, args.dry_run, args.attempts)
+                llm,
+                args.model,
+                themes.load_theme(args.theme),
+                args.domain,
+                args.goal,
+                args.meter,
+                entries,
+                by_id,
+                titles,
+                args.dry_run,
+                args.attempts,
+            )
         finally:
             await llm.aclose()
         if texts is None:
             return 0
         draft = {
-            "domain": args.domain, "kind": args.kind, "theme": args.theme,
-            "goal_brief": args.goal, "meter_brief": args.meter, "path": entries,
+            "domain": args.domain,
+            "kind": args.kind,
+            "theme": args.theme,
+            "goal_brief": args.goal,
+            "meter_brief": args.meter,
+            "path": entries,
             "texts": texts.model_dump(),
         }
         if args.out:

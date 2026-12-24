@@ -58,9 +58,9 @@ async def main() -> int:
     section = normalize_section(sys.argv[1])
     settings = get_settings()
     db = MongoClient(settings.database_url).get_default_database()
-    docs = [
-        d for d in db["examination"].find() if normalize_section(d.get("section")) == section
-    ][: int(option("--limit", "60"))]
+    docs = [d for d in db["examination"].find() if normalize_section(d.get("section")) == section][
+        : int(option("--limit", "60"))
+    ]
     if not docs:
         print(f"no questions in section {section!r}")
         return 1
@@ -68,8 +68,7 @@ async def main() -> int:
     existing = for_section(section)
     parts = [
         f"SECTION: {section}",
-        "EXISTING OBJECTIVES:\n"
-        + ("\n".join(f"- {o.key}: {o.statement}" for o in existing) or "(none)"),
+        "EXISTING OBJECTIVES:\n" + ("\n".join(f"- {o.key}: {o.statement}" for o in existing) or "(none)"),
     ]
     for number, doc in enumerate(docs, 1):
         prompt = doc.get("prompt") or {}

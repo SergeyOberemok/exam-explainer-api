@@ -14,9 +14,7 @@ from claude_exam.api.security import require_api_key
 
 # Study/admin routes: they need the API key when one is configured. They use the raw
 # ICA client (assistants and agents exist only there; 503 `provider_not_ica` otherwise).
-router = APIRouter(
-    prefix="/ica", tags=["ica"], dependencies=[Depends(require_api_key)]
-)
+router = APIRouter(prefix="/ica", tags=["ica"], dependencies=[Depends(require_api_key)])
 
 
 @router.get(
@@ -36,9 +34,7 @@ async def health(ica: IcaClientDep, response: Response) -> IcaHealth:
 @router.get("/assistants")
 async def list_assistants(ica: IcaClientDep) -> list[IcaAssistant]:
     return [
-        IcaAssistant(
-            id=a["id"], name=a.get("name", ""), model=a.get("model")
-        )
+        IcaAssistant(id=a["id"], name=a.get("name", ""), model=a.get("model"))
         for a in await ica.list_assistants()
     ]
 

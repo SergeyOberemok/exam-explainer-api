@@ -193,8 +193,7 @@ def _build_user_message(q: KeyFreeQuestion) -> str:
     if paragraph:
         shared = q.shared
         note = (
-            " (background shared by several questions: take from it only what this "
-            "question needs)"
+            " (background shared by several questions: take from it only what this question needs)"
             if shared
             else ""
         )
@@ -248,9 +247,7 @@ def decomposition_errors(doc: dict, parsed: dict) -> list[str]:
     try:
         d = QuestionDecomposition.model_validate(parsed)
     except ValidationError as exc:
-        return [
-            f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors()[:8]
-        ]
+        return [f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors()[:8]]
     paragraph, stem, answers = source_parts(doc)
     source = "\n".join([paragraph, stem, *answers])
     haystack = normalize(source)
@@ -289,8 +286,7 @@ def decomposition_errors(doc: dict, parsed: dict) -> list[str]:
         errors.append(f"at most {MAX_ENTITIES} entities, got {len(d.entities)}")
     if sorted(o.index for o in d.answer_options) != list(range(len(answers))):
         errors.append(
-            f"answer_options must have exactly one item per answer, with index 0 to "
-            f"{len(answers) - 1}"
+            f"answer_options must have exactly one item per answer, with index 0 to {len(answers) - 1}"
         )
     if not d.question_intent.question_task.strip():
         errors.append("question_intent.question_task must say what the question asks")
@@ -365,9 +361,7 @@ def decomposition_errors(doc: dict, parsed: dict) -> list[str]:
 
     numbers = invented_numbers(source, _texts(d))
     if numbers:
-        errors.append(
-            f"these numbers are not in the question; remove them: {', '.join(numbers)}"
-        )
+        errors.append(f"these numbers are not in the question; remove them: {', '.join(numbers)}")
 
     unstated = unstated_values(doc, d)
     if unstated:
@@ -442,7 +436,9 @@ def drop_leaking_inferred(doc: dict, parsed: dict) -> dict:
                 and fact.get("source_status") != "explicit"
                 and leak(str(fact.get("text") or ""), terms)
             ):
-                logger.info("dropped inferred %s.%s %r: it gives an answer away", group, field, fact.get("text"))
+                logger.info(
+                    "dropped inferred %s.%s %r: it gives an answer away", group, field, fact.get("text")
+                )
                 continue
             kept.append(fact)
         if len(kept) != len(facts):
@@ -488,9 +484,7 @@ async def decompose_item(
     return QuestionDecomposition.model_validate(parsed), meta
 
 
-def scenario_view(
-    decomposition: QuestionDecomposition, doc: KeyFreeQuestion | dict
-) -> QuestionDecomposition:
+def scenario_view(decomposition: QuestionDecomposition, doc: KeyFreeQuestion | dict) -> QuestionDecomposition:
     """The decomposition as the pre-answer flow may use it: without the answer options,
     the entities only they name (and the references to those), and the open questions
     and success criteria that name such an entity."""
@@ -508,9 +502,7 @@ def scenario_view(
         r for r in view.relationships if r.source_id not in gone and r.target_id not in gone
     ]
     view.problem.affected_entities = [i for i in view.problem.affected_entities if i not in gone]
-    view.ambiguities_and_unknowns = [
-        a for a in view.ambiguities_and_unknowns if not names_entity(a, only)
-    ]
+    view.ambiguities_and_unknowns = [a for a in view.ambiguities_and_unknowns if not names_entity(a, only)]
     view.question_intent.success_criteria = [
         s for s in view.question_intent.success_criteria if not names_entity(s, only)
     ]

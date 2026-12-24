@@ -93,9 +93,7 @@ class RoundRules:
         raise NotImplementedError
 
     @staticmethod
-    def _raise_round_error(
-        round_doc: dict | None, question_id: str, answer_index: int | None = None
-    ) -> None:
+    def _raise_round_error(round_doc: dict | None, question_id: str, answer_index: int | None = None) -> None:
         """Explain why a round update didn't apply; `answer_index` is set for an answer."""
         if round_doc is None:
             raise errors.RoundNotFound()
@@ -134,9 +132,7 @@ class RoundRules:
             raise errors.AlreadyAnswered()
         raise errors.RoundChanged()
 
-    async def answer(
-        self, round_id: ObjectId, question_id: str, answer_index: int
-    ):
+    async def answer(self, round_id: ObjectId, question_id: str, answer_index: int):
         """Answers once; the same answer again repeats the result. A different answer is
         `AlreadyAnswered`, after which the client reads the recorded one (`recorded_answer`).
         Only a newly recorded answer counts into the streak. A multi-select question is
@@ -150,9 +146,7 @@ class RoundRules:
         correct = question is not None and question["correct"] == answer_index
         # An answer given after a Reveal on its question leaves the streak as it is.
         counts = revealed_of(doc, question_id) is None
-        doc = await self.rounds.record_answer(
-            round_id, question_id, answer_index, correct, counts=counts
-        )
+        doc = await self.rounds.record_answer(round_id, question_id, answer_index, correct, counts=counts)
         if doc is None:
             doc = await self.rounds.get_for_question(round_id, question_id)
             # The same answer again is a retry after a lost response: repeat the result.
@@ -307,9 +301,7 @@ class RoundRules:
                     reveal_remaining=current.get("reveal_remaining", 0),
                 )
             self._raise_reveal_error(current, question_id)
-        return GameRevealResult(
-            question_id=question_id, revealed_index=index, reveal_remaining=remaining
-        )
+        return GameRevealResult(question_id=question_id, revealed_index=index, reveal_remaining=remaining)
 
     async def fifty_fifty(self, round_id: ObjectId, question_id: str) -> GameFiftyFiftyResult:
         """Removes random wrong answers (`eliminates`: two, or half the wrong ones on a
@@ -341,9 +333,7 @@ class RoundRules:
         eliminated = sorted(random.sample(wrong, eliminates(question)))
         remaining = await self.rounds.spend_fifty_fifty(round_id, question_id, eliminated)
         if remaining is None:
-            self._raise_round_error(
-                await self.rounds.get_for_question(round_id, question_id), question_id
-            )
+            self._raise_round_error(await self.rounds.get_for_question(round_id, question_id), question_id)
         return GameFiftyFiftyResult(
             question_id=question_id,
             eliminated_indices=eliminated,

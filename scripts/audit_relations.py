@@ -89,9 +89,11 @@ def parse_args(argv):
 
 def question_text(d: dict) -> str:
     correct = [a["text"] for a in d.get("answers") or [] if a.get("correct")]
-    return (f"- [{d['id']}] {pr.clip(d.get('stem') or d.get('question'), 400)}\n"
-            f"  Correct: {pr.clip(' / '.join(correct), 240)}\n"
-            f"  Explanation: {pr.clip(d.get('explanation'), 400)}")
+    return (
+        f"- [{d['id']}] {pr.clip(d.get('stem') or d.get('question'), 400)}\n"
+        f"  Correct: {pr.clip(' / '.join(correct), 240)}\n"
+        f"  Explanation: {pr.clip(d.get('explanation'), 400)}"
+    )
 
 
 def objective_text(key: str, stems: dict[str, list[dict]]) -> str:
@@ -100,7 +102,10 @@ def objective_text(key: str, stems: dict[str, list[dict]]) -> str:
     sample = stems.get(key, [])
     step = max(1, len(sample) // QUESTIONS_PER_OBJECTIVE)
     lines = [head, "Some of its questions:"]
-    lines += [f"- {pr.clip(d.get('stem') or d.get('question'), 260)}" for d in sample[::step][:QUESTIONS_PER_OBJECTIVE]]
+    lines += [
+        f"- {pr.clip(d.get('stem') or d.get('question'), 260)}"
+        for d in sample[::step][:QUESTIONS_PER_OBJECTIVE]
+    ]
     return "\n".join(lines)
 
 
@@ -149,7 +154,7 @@ def direction_prompt(x: str, y: str, stems: dict) -> str:
         f"OBJECTIVE '{tx}'\n{objective_text(x, stems)}\n\nOBJECTIVE '{ty}'\n{objective_text(y, stems)}\n\n"
         f"QUESTION\nMust a learner understand '{ty}' before '{tx}' can make sense?\n\n"
         "WHAT TO RETURN\n"
-        f'- "needed": true only when \'{tx}\' cannot be understood without \'{ty}\'; false when '
+        f"- \"needed\": true only when '{tx}' cannot be understood without '{ty}'; false when "
         f"they merely share a topic, or when it is '{ty}' that builds on '{tx}'.\n"
         f'- "reason": {lo}-{hi} words; name the objectives by their titles.\n\n'
         '{"needed": true, "reason": "..."}'
@@ -158,7 +163,9 @@ def direction_prompt(x: str, y: str, stems: dict) -> str:
 
 async def ask(llm, model, sem, user, system, what, validate, label):
     async with sem:
-        parsed, _ = await ask_validated(llm, model, user, system=system, what=what, validate=validate, label=label)
+        parsed, _ = await ask_validated(
+            llm, model, user, system=system, what=what, validate=validate, label=label
+        )
     return parsed
 
 
@@ -168,28 +175,78 @@ async def rejudge(llm, model, sem, vault, e, hubs, records, titles, candidates, 
     cand = kr.Candidate(a, b, cand.score, cand.confusions, cand.shared_objectives, cand.same_domain)
     a_text, a_ids = pr.hub_text(vault, hubs[a], records)
     b_text, b_ids = pr.hub_text(vault, hubs[b], records)
-    parsed = await ask(llm, model, sem, pr.prompt(cand, a_text, b_text, titles), pr.SYSTEM, "relation",
-                       lambda p: kr.hub_reply_errors(p, a_ids, b_ids), kr.pair_key(a, b))
+    parsed = await ask(
+        llm,
+        model,
+        sem,
+        pr.prompt(cand, a_text, b_text, titles),
+        pr.SYSTEM,
+        "relation",
+        lambda p: kr.hub_reply_errors(p, a_ids, b_ids),
+        kr.pair_key(a, b),
+    )
     found = kr.edges_of_reply(parsed, a, b)
-    return {"verdict": kr.rejudge_verdict(e, found),
-            "found": [f"{f['source']} {f['type']} {f['target']}: {f['why']}" for f in found]}
+    return {
+        "verdict": kr.rejudge_verdict(e, found),
+        "found": [f"{f['source']} {f['type']} {f['target']}: {f['why']}" for f in found],
+    }
 
 
 async def audit_edge(llm, model, sem, probes, side, e, ctx):
-    out = {"side": side, "source": e["source"], "target": e["target"], "type": e["type"],
-           "status": e.get("status", "proposed"), "why": e.get("why", "")}
+    out = {
+        "side": side,
+        "source": e["source"],
+        "target": e["target"],
+        "type": e["type"],
+        "status": e.get("status", "proposed"),
+        "why": e.get("why", ""),
+    }
     jobs = {}
     if "rejudge" in probes and side == "hubs":
-        jobs["rejudge"] = rejudge(llm, model, sem, ctx["vault"], e, ctx["hubs"], ctx["records"],
-                                  ctx["titles"], ctx["candidates"], ctx["swap"](e))
+        jobs["rejudge"] = rejudge(
+            llm,
+            model,
+            sem,
+            ctx["vault"],
+            e,
+            ctx["hubs"],
+            ctx["records"],
+            ctx["titles"],
+            ctx["candidates"],
+            ctx["swap"](e),
+        )
     if "grounding" in probes:
-        jobs["grounding"] = ask(llm, model, sem, grounding_prompt(side, e, ctx["hubs"], ctx["records"], ctx["stems"]),
-                                GROUNDING_SYSTEM, "grounding", kr.grounding_errors, f"{e['source']}>{e['target']}")
+        jobs["grounding"] = ask(
+            llm,
+            model,
+            sem,
+            grounding_prompt(side, e, ctx["hubs"], ctx["records"], ctx["stems"]),
+            GROUNDING_SYSTEM,
+            "grounding",
+            kr.grounding_errors,
+            f"{e['source']}>{e['target']}",
+        )
     if "direction" in probes and side == "objectives" and e["type"] == "REQUIRES":
-        jobs["forward"] = ask(llm, model, sem, direction_prompt(e["source"], e["target"], ctx["stems"]),
-                              DIRECTION_SYSTEM, "direction", kr.needed_errors, f"{e['source']}>{e['target']}")
-        jobs["backward"] = ask(llm, model, sem, direction_prompt(e["target"], e["source"], ctx["stems"]),
-                               DIRECTION_SYSTEM, "direction", kr.needed_errors, f"{e['target']}>{e['source']}")
+        jobs["forward"] = ask(
+            llm,
+            model,
+            sem,
+            direction_prompt(e["source"], e["target"], ctx["stems"]),
+            DIRECTION_SYSTEM,
+            "direction",
+            kr.needed_errors,
+            f"{e['source']}>{e['target']}",
+        )
+        jobs["backward"] = ask(
+            llm,
+            model,
+            sem,
+            direction_prompt(e["target"], e["source"], ctx["stems"]),
+            DIRECTION_SYSTEM,
+            "direction",
+            kr.needed_errors,
+            f"{e['target']}>{e['source']}",
+        )
     results = dict(zip(jobs, await asyncio.gather(*jobs.values(), return_exceptions=True)))
     errors = {k: str(v)[:200] for k, v in results.items() if isinstance(v, Exception)}
     if errors:
@@ -197,11 +254,17 @@ async def audit_edge(llm, model, sem, probes, side, e, ctx):
     if isinstance(results.get("rejudge"), dict):
         out["rejudge"] = results["rejudge"]
     if isinstance(results.get("grounding"), dict):
-        out["grounding"] = {"supported": results["grounding"]["supported"], "reason": results["grounding"]["reason"]}
+        out["grounding"] = {
+            "supported": results["grounding"]["supported"],
+            "reason": results["grounding"]["reason"],
+        }
     fwd, bwd = results.get("forward"), results.get("backward")
     if isinstance(fwd, dict) and isinstance(bwd, dict):
-        out["direction"] = {"verdict": kr.direction_verdict(fwd["needed"], bwd["needed"]),
-                            "forward": fwd["reason"], "backward": bwd["reason"]}
+        out["direction"] = {
+            "verdict": kr.direction_verdict(fwd["needed"], bwd["needed"]),
+            "forward": fwd["reason"],
+            "backward": bwd["reason"],
+        }
     return out
 
 
@@ -229,7 +292,9 @@ def report(results: list[dict]) -> None:
                 print(f"  {probe:<10} " + ", ".join(f"{k} {n}" for k, n in counts.most_common()))
         votes = [b for r in rows if (b := backed(r)) is not None]
         if votes:
-            print(f"  backed by every probe: {sum(votes)} of {len(votes)} ({100 * sum(votes) / len(votes):.0f}%)")
+            print(
+                f"  backed by every probe: {sum(votes)} of {len(votes)} ({100 * sum(votes) / len(votes):.0f}%)"
+            )
         failed = sum(1 for r in rows if r.get("errors"))
         if failed:
             print(f"  failed asks: {failed} edges (rerun with --only)")
@@ -240,7 +305,10 @@ def report(results: list[dict]) -> None:
         print(f"\n  {r['source']} -{r['type']}-> {r['target']}  [{r['status']}]")
         print(f"    why: {r['why']}")
         if "rejudge" in r and r["rejudge"]["verdict"] != "AGREE":
-            print(f"    rejudge {r['rejudge']['verdict']}: " + ("; ".join(r["rejudge"]["found"]) or "no relation"))
+            print(
+                f"    rejudge {r['rejudge']['verdict']}: "
+                + ("; ".join(r["rejudge"]["found"]) or "no relation")
+            )
         if "grounding" in r and r["grounding"]["supported"] != "yes":
             print(f"    grounding {r['grounding']['supported']}: {r['grounding']['reason']}")
         if "direction" in r and r["direction"]["verdict"] != "AGREE":
@@ -276,22 +344,34 @@ async def main(argv):
     rng = random.Random(args.seed)
     swaps: dict[tuple, bool] = {}
     ctx = {
-        "vault": vault, "hubs": hubs, "records": records, "stems": stems, "titles": inputs.objective_titles,
+        "vault": vault,
+        "hubs": hubs,
+        "records": records,
+        "stems": stems,
+        "titles": inputs.objective_titles,
         "candidates": {kr.pair_key(c.a, c.b): c for c in kr.hub_candidates(g, per_hub=len(hubs))},
         "swap": lambda e: swaps.setdefault((e["source"], e["target"], e["type"]), rng.random() < 0.5),
     }
     only = {k for k in args.only.split(",") if k}
     sides = ("hubs", "objectives") if args.side == "both" else (args.side,)
     todo = [
-        (side, e) for side in sides for e in current[side]
+        (side, e)
+        for side in sides
+        for e in current[side]
         if (args.status == "all" or e.get("status", "proposed") == args.status)
         and (not only or e["source"] in only or e["target"] in only)
         and (side == "objectives" or (e["source"] in hubs and e["target"] in hubs))
     ]
     if args.limit:
         todo = todo[: args.limit]
-    asks = sum((("rejudge" in probes and s == "hubs") + ("grounding" in probes)
-                + 2 * ("direction" in probes and s == "objectives" and e["type"] == "REQUIRES")) for s, e in todo)
+    asks = sum(
+        (
+            ("rejudge" in probes and s == "hubs")
+            + ("grounding" in probes)
+            + 2 * ("direction" in probes and s == "objectives" and e["type"] == "REQUIRES")
+        )
+        for s, e in todo
+    )
     print(f"{len(todo)} edges to audit ({', '.join(sorted(probes))}), {asks} asks, model {args.model}")
     if args.dry_run:
         for side, e in todo:
@@ -301,19 +381,29 @@ async def main(argv):
         if hub:
             print("\n--- grounding prompt (hub) ---\n" + grounding_prompt("hubs", hub, hubs, records, stems))
         if obj:
-            print("\n--- direction prompt (objective) ---\n" + direction_prompt(obj["source"], obj["target"], stems))
+            print(
+                "\n--- direction prompt (objective) ---\n"
+                + direction_prompt(obj["source"], obj["target"], stems)
+            )
         return 0
 
     llm = build_llm(get_settings())
     sem = asyncio.Semaphore(args.concurrency)
     try:
-        results = await asyncio.gather(*(audit_edge(llm, args.model, sem, probes, s, e, ctx) for s, e in todo))
+        results = await asyncio.gather(
+            *(audit_edge(llm, args.model, sem, probes, s, e, ctx) for s, e in todo)
+        )
     finally:
         await llm.aclose()
     report(results)
     if args.json_path:
         with open(args.json_path, "w", encoding="utf-8") as fh:
-            json.dump({"model": args.model, "probes": sorted(probes), "results": results}, fh, indent=2, ensure_ascii=False)
+            json.dump(
+                {"model": args.model, "probes": sorted(probes), "results": results},
+                fh,
+                indent=2,
+                ensure_ascii=False,
+            )
         print(f"\nsaved: {args.json_path}")
     print("\nnothing written to the vault or the database; review the doubts with the relation-linker skill")
     return 1 if any(r.get("errors") for r in results) else 0

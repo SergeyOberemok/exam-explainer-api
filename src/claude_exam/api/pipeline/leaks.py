@@ -28,6 +28,7 @@ MIN_ANSWER_CHARS = 20
 # Names and aliases under this length match inside other words.
 MIN_TERM_CHARS = 4
 
+
 def names_in(entity, text: str) -> bool:
     """Whether `text` (normalized) names this entity, by its evidence, its name or one
     of its aliases."""
@@ -59,9 +60,7 @@ def _scenario(question: KeyFreeQuestion) -> str:
     return normalize("\n".join([question.paragraph, question.stem]))
 
 
-def answer_only_entities(
-    decomposition: QuestionDecomposition, question: "KeyFreeQuestion | dict"
-) -> list:
+def answer_only_entities(decomposition: QuestionDecomposition, question: "KeyFreeQuestion | dict") -> list:
     """The entities the scenario paragraph and the stem do not name: what the answers
     propose (a separate instance, a personal skills folder), or the model's own words."""
     scenario = _scenario(as_view(question))
@@ -140,11 +139,39 @@ def leak_errors(texts, terms: AnswerOnly, why: str) -> list[str]:
 
 _WORD = re.compile(r"[a-z][a-z0-9_-]{3,}")
 # Words long enough for `_WORD` that say nothing about what an answer proposes.
-_FILLER = frozenset({
-    "with", "from", "only", "that", "this", "than", "then", "into", "onto", "each",
-    "when", "what", "which", "they", "them", "their", "there", "have", "will", "been",
-    "before", "after", "also", "more", "most", "some", "such", "does", "every",
-})
+_FILLER = frozenset(
+    {
+        "with",
+        "from",
+        "only",
+        "that",
+        "this",
+        "than",
+        "then",
+        "into",
+        "onto",
+        "each",
+        "when",
+        "what",
+        "which",
+        "they",
+        "them",
+        "their",
+        "there",
+        "have",
+        "will",
+        "been",
+        "before",
+        "after",
+        "also",
+        "more",
+        "most",
+        "some",
+        "such",
+        "does",
+        "every",
+    }
+)
 
 
 def _root(word: str) -> str:
@@ -213,7 +240,6 @@ def points_at_correct(
         if best >= 2 and best >= 2 * max(others, 1):
             which = "the correct answer" if len(correct) == 1 else "a correct answer"
             return (
-                f"{what} shares {best} words with {which} "
-                f"{chr(65 + c)} and at most {others} with the others"
+                f"{what} shares {best} words with {which} {chr(65 + c)} and at most {others} with the others"
             )
     return ""

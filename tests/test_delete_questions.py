@@ -49,7 +49,9 @@ class DB(dict):
 def db():
     old, other = ObjectId(), ObjectId()
     d = DB()
-    d[collections.EXAMINATION] = Coll([{"_id": old, "source": "old.json"}, {"_id": other, "source": "new.json"}])
+    d[collections.EXAMINATION] = Coll(
+        [{"_id": old, "source": "old.json"}, {"_id": other, "source": "new.json"}]
+    )
     for name in script.BY_QUESTION:
         d[name] = Coll([{"question_id": str(old)}, {"question_id": str(other)}])
     d[collections.PROBLEMS] = Coll([{"key": "p", "question_ids": [str(old), str(other)]}])

@@ -24,19 +24,35 @@ def qlib():
 def run(script, *args):
     return subprocess.run(
         [sys.executable, "-I", str(SCRIPTS / script), *map(str, args)],
-        capture_output=True, text=True, encoding="utf-8",
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
     )
 
 
 CATALOG = {
     "company": "Copperline",
     "company_intro": "A shop.",
-    "stages": [{"key": "design", "title": "Design", "description": "choosing"},
-               {"key": "incident", "title": "Incident", "description": "fixing"}],
-    "scenarios": [{"key": "support", "title": "The Front Desk", "district": "Desk",
-                   "intro": "Support wants an agent. More.", "outro": "Done."}],
+    "stages": [
+        {"key": "design", "title": "Design", "description": "choosing"},
+        {"key": "incident", "title": "Incident", "description": "fixing"},
+    ],
+    "scenarios": [
+        {
+            "key": "support",
+            "title": "The Front Desk",
+            "district": "Desk",
+            "intro": "Support wants an agent. More.",
+            "outro": "Done.",
+        }
+    ],
     "objectives": [
-        {"key": "review", "section": "Prompts", "title": "Independent review", "statement": "Use a fresh reviewer."},
+        {
+            "key": "review",
+            "section": "Prompts",
+            "title": "Independent review",
+            "statement": "Use a fresh reviewer.",
+        },
         {"key": "human", "section": "Prompts", "title": "Human review", "statement": "Escalate."},
     ],
 }
@@ -61,12 +77,26 @@ def record(qid="6b0da10b0812eafe54e025c0", minimal=False):
         "related_lectures": [],
         "objectives": {
             "keys": [{"key": "review", "title": "Independent review"}],
-            "level": "analyze", "difficulty": 3, "tempting": [],
-            "distractors": [{"answer": "a", "misconception": "Confidence is reliable.",
-                             "confused_with": "human", "confused_with_title": "Human review"}],
+            "level": "analyze",
+            "difficulty": 3,
+            "tempting": [],
+            "distractors": [
+                {
+                    "answer": "a",
+                    "misconception": "Confidence is reliable.",
+                    "confused_with": "human",
+                    "confused_with_title": "Human review",
+                }
+            ],
         },
-        "story": {"scenario": "support", "stage": "incident", "order": 1003, "beat": "Audits find bad refunds.",
-                  "win": "Refunds are caught.", "fail": "Bad refunds go out."},
+        "story": {
+            "scenario": "support",
+            "stage": "incident",
+            "order": 1003,
+            "beat": "Audits find bad refunds.",
+            "win": "Refunds are caught.",
+            "fail": "Bad refunds go out.",
+        },
         "game": {
             "briefing": [{"role": "current_state", "text": "Agent re-checks itself."}],
             "ask": "Which change catches flawed decisions?",
@@ -75,17 +105,41 @@ def record(qid="6b0da10b0812eafe54e025c0", minimal=False):
             "answer_requirements": ["Reviewer without the conversation"],
             "resolution_mermaid": "",
             "outcomes": [
-                {"answer": "a", "label": "Confidence gate", "verdict": "wrong", "impact": "failure",
-                 "consequence": "Bad refunds pass.", "reason": "", "gaps": ["self-assessed"],
-                 "beats": [{"kind": "action", "text": "Add a score."}], "finding": "Miscalibrated.", "next_move": "Look.",
-                 "steps_mermaid": 'flowchart TD\n  n1(["Score"])\n  n1 --> n2(["Gate"])'},
-                {"answer": "b", "label": "Fresh reviewer", "verdict": "correct", "impact": "success",
-                 "consequence": "Caught.", "reason": "", "gaps": [], "beats": [], "finding": "", "next_move": ""},
+                {
+                    "answer": "a",
+                    "label": "Confidence gate",
+                    "verdict": "wrong",
+                    "impact": "failure",
+                    "consequence": "Bad refunds pass.",
+                    "reason": "",
+                    "gaps": ["self-assessed"],
+                    "beats": [{"kind": "action", "text": "Add a score."}],
+                    "finding": "Miscalibrated.",
+                    "next_move": "Look.",
+                    "steps_mermaid": 'flowchart TD\n  n1(["Score"])\n  n1 --> n2(["Gate"])',
+                },
+                {
+                    "answer": "b",
+                    "label": "Fresh reviewer",
+                    "verdict": "correct",
+                    "impact": "success",
+                    "consequence": "Caught.",
+                    "reason": "",
+                    "gaps": [],
+                    "beats": [],
+                    "finding": "",
+                    "next_move": "",
+                },
             ],
         },
     }
     if minimal:
-        d.update(objectives=None, game=None, story=None, scenario={"key": None, "title": None, "paragraph": "Unknown."})
+        d.update(
+            objectives=None,
+            game=None,
+            story=None,
+            scenario={"key": None, "title": None, "paragraph": "Unknown."},
+        )
     return d
 
 
@@ -140,22 +194,30 @@ def test_template_renders_without_leftover_placeholders(minimal):
     out = q.render_template(TEMPLATE.read_text(encoding="utf-8"), d, "Title", q.default_tags(d), None)
     assert "{{" not in out and "<!--" not in out
     if minimal:
-        assert "## Play-through" not in out and "chapter: \"\"" in out
+        assert "## Play-through" not in out and 'chapter: ""' in out
     else:
         assert 'chapter: "[[The Front Desk]]"' in out and '  - "[[Independent review]]"' in out
         assert "```mermaid\nflowchart TD" in out and "> [!failure]- a. Confidence gate (failure)" in out
         assert "confused with [[Human review]]" in out
         # Each answer's steps open its strategy callout; an answer without steps has none.
         a = out.index("> [!failure]- a. Confidence gate (failure)\n")
-        assert out[a:].split("\n", 1)[1].startswith('> **What this option claims to do:**\n> ```mermaid\n> flowchart TD\n>   n1(["Score"])\n>   n1 --> n2(["Gate"])\n> ```\n>\n> - *action*: Add a score.')
+        assert (
+            out[a:]
+            .split("\n", 1)[1]
+            .startswith(
+                '> **What this option claims to do:**\n> ```mermaid\n> flowchart TD\n>   n1(["Score"])\n>   n1 --> n2(["Gate"])\n> ```\n>\n> - *action*: Add a score.'
+            )
+        )
         assert out.count("```mermaid") == 2  # the map and a's steps; b has none
     assert "oadmap" not in out
 
 
 def test_parse_old_reads_tags_and_rating():
     q = qlib()
-    text = ("---\ntags:\n  - x\nrating: 70\n---\n# T\nSee [[Elsewhere]]\n##### References\n"
-            "https://docs\n\n##### Notes\n- **2026-12-01**: compare with [[Other card]]\n")
+    text = (
+        "---\ntags:\n  - x\nrating: 70\n---\n# T\nSee [[Elsewhere]]\n##### References\n"
+        "https://docs\n\n##### Notes\n- **2026-12-01**: compare with [[Other card]]\n"
+    )
     assert q.parse_old(text) == (["x"], 70)
     assert q.parse_old("# no frontmatter\n") == ([], None)
 
@@ -169,7 +231,13 @@ def test_replace_generated_keeps_text_around_the_region():
 
 
 def test_unknown_flag_is_refused(vault):
-    for script in ("new_from_raw.py", "import_raw.py", "backfill_props.py", "normalize_tags.py", "build_wiki.py"):
+    for script in (
+        "new_from_raw.py",
+        "import_raw.py",
+        "backfill_props.py",
+        "normalize_tags.py",
+        "build_wiki.py",
+    ):
         result = run(script, vault, "--dryrun")
         assert result.returncode != 0 and "unknown option --dryrun" in result.stderr, script
 
@@ -187,7 +255,9 @@ def test_new_notes_then_wiki_is_idempotent_and_keeps_synthesis(vault):
     objective = (vault / "Wiki" / "Objectives" / "Independent review.md").read_text(encoding="utf-8")
     assert "### Incident" in chapter.read_text(encoding="utf-8")
     assert "Confidence is reliable." in objective
-    assert "Mistaken for this objective" in (vault / "Wiki" / "Objectives" / "Human review.md").read_text(encoding="utf-8")
+    assert "Mistaken for this objective" in (vault / "Wiki" / "Objectives" / "Human review.md").read_text(
+        encoding="utf-8"
+    )
     log = (vault / "log.md").read_text(encoding="utf-8")
 
     chapter.write_text(chapter.read_text(encoding="utf-8") + "\nClaude's own note.\n", encoding="utf-8")
@@ -234,8 +304,9 @@ def test_build_wiki_refreshes_the_counts_in_an_existing_pages_frontmatter(vault)
     assert run("build_wiki.py", vault).returncode == 0
     chapter = vault / "Wiki" / "Chapters" / "The Front Desk.md"
     assert "questions: 1\n" in chapter.read_text(encoding="utf-8")
-    chapter.write_text(chapter.read_text(encoding="utf-8").replace("---\n\n#", "mine: kept\n---\n\n#", 1),
-                       encoding="utf-8")
+    chapter.write_text(
+        chapter.read_text(encoding="utf-8").replace("---\n\n#", "mine: kept\n---\n\n#", 1), encoding="utf-8"
+    )
 
     second = record(SECOND)
     second["question"] += " Another one."  # a distinct question in the same chapter
@@ -273,8 +344,17 @@ def note_of(vault, qid):
 def test_problem_hubs_link_their_questions_and_are_idempotent(vault):
     write_raw(vault, record(), record(SECOND, minimal=True))
     assert run("new_from_raw.py", vault).returncode == 0
-    write_problems(vault, [{"title": "Self-review misses its own mistakes", "summary": "A model judging itself.",
-                            "questions": [record()["id"]], "see": ["Independent review"]}])
+    write_problems(
+        vault,
+        [
+            {
+                "title": "Self-review misses its own mistakes",
+                "summary": "A model judging itself.",
+                "questions": [record()["id"]],
+                "see": ["Independent review"],
+            }
+        ],
+    )
     first = run("build_wiki.py", vault)
     assert first.returncode == 0, first.stdout + first.stderr
     hub = (vault / "Wiki" / "Problems" / "Self-review misses its own mistakes.md").read_text(encoding="utf-8")
@@ -317,13 +397,24 @@ def test_no_problems_file_means_no_hubs(vault):
     assert "## Problems" not in (vault / "index.md").read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("problems, message", [
-    ([{"title": "Ghost", "questions": ["6b0da10b0812eafe54e025ff"]}], "no raw question 6b0da10b0812eafe54e025ff"),
-    ([{"title": "Bad: title?", "questions": ["6b0da10b0812eafe54e025c0"]}], "a title may not hold"),
-    ([{"title": "Twice", "questions": ["6b0da10b0812eafe54e025c0"]},
-      {"title": "twice", "questions": ["6b0da10b0812eafe54e025c0"]}], "title used twice"),
-    ([{"title": "Empty", "questions": []}], "non-empty list"),
-])
+@pytest.mark.parametrize(
+    "problems, message",
+    [
+        (
+            [{"title": "Ghost", "questions": ["6b0da10b0812eafe54e025ff"]}],
+            "no raw question 6b0da10b0812eafe54e025ff",
+        ),
+        ([{"title": "Bad: title?", "questions": ["6b0da10b0812eafe54e025c0"]}], "a title may not hold"),
+        (
+            [
+                {"title": "Twice", "questions": ["6b0da10b0812eafe54e025c0"]},
+                {"title": "twice", "questions": ["6b0da10b0812eafe54e025c0"]},
+            ],
+            "title used twice",
+        ),
+        ([{"title": "Empty", "questions": []}], "non-empty list"),
+    ],
+)
 def test_bad_problems_file_writes_nothing(vault, problems, message):
     write_raw(vault, record())
     assert run("new_from_raw.py", vault).returncode == 0
@@ -345,11 +436,25 @@ def test_problem_named_like_a_question_note_is_refused(vault):
 @pytest.mark.parametrize(
     "domains, relations, error",
     [
-        ([{"key": ["not", "a", "slug"], "title": "X", "capabilities": [{"title": "c", "problems": ["p"]}]}],
-         [], "must be a slug"),
-        ([{"key": "a", "title": "X", "capabilities": [{"title": "c", "problems": ["p"]}]},
-          {"key": "b", "title": "x", "capabilities": [{"title": "c", "problems": ["q"]}]}],
-         [], "title 'x' used twice"),
+        (
+            [
+                {
+                    "key": ["not", "a", "slug"],
+                    "title": "X",
+                    "capabilities": [{"title": "c", "problems": ["p"]}],
+                }
+            ],
+            [],
+            "must be a slug",
+        ),
+        (
+            [
+                {"key": "a", "title": "X", "capabilities": [{"title": "c", "problems": ["p"]}]},
+                {"key": "b", "title": "x", "capabilities": [{"title": "c", "problems": ["q"]}]},
+            ],
+            [],
+            "title 'x' used twice",
+        ),
         (None, [{"source": "a", "target": "a"}], "cannot build on itself"),
         (None, [{"source": "a", "target": "b"}, {"source": "a", "target": "b"}], "listed twice"),
         (None, [{"source": "a", "target": "b"}, {"source": "b", "target": "a"}], "opposite relation"),
@@ -357,11 +462,14 @@ def test_problem_named_like_a_question_note_is_refused(vault):
 )
 def test_a_malformed_capability_map_is_reported_not_raised(tmp_path, domains, relations, error):
     q = qlib()
-    two = [{"key": "a", "title": "A", "capabilities": [{"title": "c", "problems": ["p"]}]},
-           {"key": "b", "title": "B", "capabilities": [{"title": "c", "problems": ["q"]}]}]
+    two = [
+        {"key": "a", "title": "A", "capabilities": [{"title": "c", "problems": ["p"]}]},
+        {"key": "b", "title": "B", "capabilities": [{"title": "c", "problems": ["q"]}]},
+    ]
     (tmp_path / "Wiki").mkdir()
     (tmp_path / "Wiki" / "capability_map.json").write_text(
-        json.dumps({"domains": domains or two, "relations": relations}), encoding="utf-8")
+        json.dumps({"domains": domains or two, "relations": relations}), encoding="utf-8"
+    )
     cmap, errors = q.load_capability_map(str(tmp_path))
     assert cmap is None and any(error in e for e in errors), errors
 
@@ -378,7 +486,7 @@ def test_notes_and_wiki_show_tags_in_prose_and_keep_mermaid(vault):
     d["stem"] = "Where do <example> tags go?"
     d["answers"][0]["text"] = "Inside <examples>"
     d["game"]["ask"] = ""
-    d["game"]["map_mermaid"] = "flowchart TD\n  a[\"x<br/>y\"]"
+    d["game"]["map_mermaid"] = 'flowchart TD\n  a["x<br/>y"]'
     write_raw(vault, d)
     assert run("new_from_raw.py", vault).returncode == 0
     note = next((vault / "Questions").rglob("*.md")).read_text(encoding="utf-8")
@@ -391,27 +499,71 @@ def test_notes_and_wiki_show_tags_in_prose_and_keep_mermaid(vault):
 
 def test_entity_pages_list_the_questions_whose_card_draws_them_and_restore_from_raw(vault):
     drawn = record()
-    drawn["game"]["cast"] = [{"ref": "e1", "name": "Refund Reviewer", "type": "actor", "aliases": [],
-                              "description": "", "scene": True, "icon": "subagent", "entity": "subagent"}]
-    drawn["game"]["actions"] = [{"ref": "ev1", "name": "spawns the reviewer", "actor": "", "target": "",
-                                 "icon": "delegate", "entity": "delegate"}]
+    drawn["game"]["cast"] = [
+        {
+            "ref": "e1",
+            "name": "Refund Reviewer",
+            "type": "actor",
+            "aliases": [],
+            "description": "",
+            "scene": True,
+            "icon": "subagent",
+            "entity": "subagent",
+        }
+    ]
+    drawn["game"]["actions"] = [
+        {
+            "ref": "ev1",
+            "name": "spawns the reviewer",
+            "actor": "",
+            "target": "",
+            "icon": "delegate",
+            "entity": "delegate",
+        }
+    ]
     write_raw(vault, drawn, record(SECOND, minimal=True))
     assert run("new_from_raw.py", vault).returncode == 0
-    catalog = {"entities": [
-        {"key": "subagent", "name": "Subagent", "kind": "claude", "type": "actor", "icons": ["subagent"],
-         "aliases": [], "summary": "A Claude instance with its own context."},
-        {"key": "delegate", "name": "Delegate", "kind": "action", "type": "", "icons": ["delegate"],
-         "aliases": [], "summary": ""},
-        {"key": "mcp-json", "name": ".mcp.json", "kind": "claude", "type": "artifact", "icons": ["config-file"],
-         "aliases": [], "summary": ""},
-    ]}
+    catalog = {
+        "entities": [
+            {
+                "key": "subagent",
+                "name": "Subagent",
+                "kind": "claude",
+                "type": "actor",
+                "icons": ["subagent"],
+                "aliases": [],
+                "summary": "A Claude instance with its own context.",
+            },
+            {
+                "key": "delegate",
+                "name": "Delegate",
+                "kind": "action",
+                "type": "",
+                "icons": ["delegate"],
+                "aliases": [],
+                "summary": "",
+            },
+            {
+                "key": "mcp-json",
+                "name": ".mcp.json",
+                "kind": "claude",
+                "type": "artifact",
+                "icons": ["config-file"],
+                "aliases": [],
+                "summary": "",
+            },
+        ]
+    }
     # Only in raw/ (a vault rebuilt from an export): restored first.
     (vault / "raw" / "_entities.json").write_text(json.dumps(catalog), encoding="utf-8")
     (vault / "raw" / "_entity_links.json").write_text(json.dumps({"questions": {}}), encoding="utf-8")
     first = run("build_wiki.py", vault)
     assert first.returncode == 0, first.stdout + first.stderr
     assert "RESTORE Wiki/entities.json" in first.stdout.replace("\\", "/")
-    assert json.loads((vault / "Wiki" / "entities.json").read_text(encoding="utf-8"))["entities"] == catalog["entities"]
+    assert (
+        json.loads((vault / "Wiki" / "entities.json").read_text(encoding="utf-8"))["entities"]
+        == catalog["entities"]
+    )
     assert (vault / "Wiki" / "entity_links.json").exists()
 
     page = (vault / "Wiki" / "Entities" / "subagent.md").read_text(encoding="utf-8")
@@ -447,10 +599,13 @@ EXPLAINER = {
 def test_a_note_explains_the_question_in_a_folded_callout_when_it_has_an_explainer(vault):
     q = qlib()
     tpl = TEMPLATE.read_text(encoding="utf-8")
-    case = {"cause": "The agent reads its own reasons.", "if_wrong": [{"answer": "a", "then": "Refunds still pass."}]}
+    case = {
+        "cause": "The agent reads its own reasons.",
+        "if_wrong": [{"answer": "a", "then": "Refunds still pass."}],
+    }
     note = q.render_template(tpl, {**record(), "explainer": EXPLAINER, "case": case}, "T", [], None)
     start = note.index("> [!tip]- In simple words")
-    block = note[start:note.index("### Answer")].rstrip()
+    block = note[start : note.index("### Answer")].rstrip()
     assert note.index("### Question") < start
     assert all(line.startswith(">") for line in block.split("\n"))  # one callout, nothing outside the fold
     assert "**What is going on:** The agent reads its own reasons." in block

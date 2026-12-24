@@ -90,15 +90,15 @@ class QuestionFindingsRepository(RecordRepository):
         if links:
             await self.upsert(question_id, {"entities": links})
         else:
-            await self.collection.update_one(
-                {"question_id": question_id}, {"$unset": {"entities": ""}}
-            )
+            await self.collection.update_one({"question_id": question_id}, {"$unset": {"entities": ""}})
 
     async def clear_titles(self, question_ids: list[str]) -> None:
         """Remove these records' titles (the first step of a push that renames, so titles
         can swap without a unique-index clash); the push then sets the new ones."""
         if question_ids:
-            await self.collection.update_many({"question_id": {"$in": question_ids}}, {"$unset": {"title": ""}})
+            await self.collection.update_many(
+                {"question_id": {"$in": question_ids}}, {"$unset": {"title": ""}}
+            )
 
 
 class ProblemRepository:

@@ -61,7 +61,7 @@ def is_current(stage: JobStage, doc: dict, records: Records) -> bool:
 
 
 def state(stage: JobStage, doc: dict, records: Records) -> State:
-    """"missing" without a stored result, else "current" or "outdated"."""
+    """ "missing" without a stored result, else "current" or "outdated"."""
     if not _has_result(stage, records):
         return "missing"
     return "current" if is_current(stage, doc, records) else "outdated"

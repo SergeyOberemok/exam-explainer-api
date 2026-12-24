@@ -126,9 +126,7 @@ _FIXED = re.compile(r"\bfixed\b", re.IGNORECASE)
 # What lets a text use "fix", "fixes" or "fixed": the scenario using any of them.
 _FIX_ANY = re.compile(r"\bfix(?:es|ed)?\b", re.IGNORECASE)
 # Each verdict pattern with what lets a text use it (the same pattern but for "fix").
-_VERDICT_ALLOWED = [
-    (p, _FIX_ANY if p.pattern == r"\bfix(?:es)?\b" else p) for p in _VERDICT
-]
+_VERDICT_ALLOWED = [(p, _FIX_ANY if p.pattern == r"\bfix(?:es)?\b" else p) for p in _VERDICT]
 # A grade named as such, not a verdict: "mark each dish pass or fail", "a pass/fail check".
 _PASS_OR_FAIL = re.compile(
     r"\bpass(?:es|ed)?\s*(?:or|/|-|and)\s*fail(?:s|ed)?\b"
@@ -201,8 +199,7 @@ def messages(q: KeyFreeQuestion, decomposition: QuestionDecomposition) -> tuple[
     the key never enters them)."""
     output = (
         "OUTPUT FORMAT - respond with ONLY one JSON object of exactly this shape, every "
-        "field present ([] for an empty list), no markdown fences, no prose:\n"
-        + schema_skeleton(OptionFlows)
+        "field present ([] for an empty list), no markdown fences, no prose:\n" + schema_skeleton(OptionFlows)
     )
     system = (
         _SYSTEM.replace("{{MIN_NODES}}", str(MIN_NODES))
@@ -228,9 +225,7 @@ def messages(q: KeyFreeQuestion, decomposition: QuestionDecomposition) -> tuple[
         {"id": e.id, "name": e.name, "type": e.type, "aliases": list(e.aliases)}
         for e in decomposition.entities
     ]
-    blocks.append(
-        f"ENTITIES:\n{json.dumps(entities, ensure_ascii=False, separators=(',', ':'))}"
-    )
+    blocks.append(f"ENTITIES:\n{json.dumps(entities, ensure_ascii=False, separators=(',', ':'))}")
     return system, "\n\n".join(blocks)
 
 
@@ -314,9 +309,7 @@ def cross_answer_errors(
             reason = "repeats what another answer proposes"
         else:
             continue
-        errors.append(
-            f"answer {letter} {where} {reason}: draw each answer from its own text only"
-        )
+        errors.append(f"answer {letter} {where} {reason}: draw each answer from its own text only")
     # A node's entity_ids reach the card too (its cast icons), so they follow the
     # same rule as the labels.
     foreign = {e.id: e.name for e in entities}
@@ -331,9 +324,7 @@ def cross_answer_errors(
     return errors
 
 
-def option_flows_errors(
-    doc: dict, decomposition: QuestionDecomposition, parsed: dict
-) -> list[str]:
+def option_flows_errors(doc: dict, decomposition: QuestionDecomposition, parsed: dict) -> list[str]:
     """The gate of the answer steps, as sentences the model can act on (empty when they
     pass). See the module doc for the rules."""
     flows, errors = parsed_model(OptionFlows, parsed)

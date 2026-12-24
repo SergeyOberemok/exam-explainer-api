@@ -291,7 +291,9 @@ def messages(
         lines = []
         for o in sorted(played.options, key=lambda o: o.index):
             beats = " / ".join(b.text for b in o.beats)
-            lines.append(f"  {chr(65 + o.index)}: {beats}\n     finding: {o.finding}\n     next move: {o.next_move}")
+            lines.append(
+                f"  {chr(65 + o.index)}: {beats}\n     finding: {o.finding}\n     next move: {o.next_move}"
+            )
         blocks.append("STRATEGIES PLAYED OUT:\n" + "\n".join(lines))
     payoff = read_payoff(record)
     if payoff:
@@ -312,9 +314,7 @@ def messages(
     return system, "\n\n".join(blocks)
 
 
-def input_key(
-    doc: dict, record: dict | None, objectives: dict | None, contrast: Sequence[str]
-) -> str | None:
+def input_key(doc: dict, record: dict | None, objectives: dict | None, contrast: Sequence[str]) -> str | None:
     """The input key of the phrases (None without a current resolution)."""
     if read_resolution(record) is None:
         return None
@@ -382,9 +382,7 @@ def _hits(phrase: str, texts: list[Text]) -> list[Text]:
 
 
 def _resolving(t: Text, correct: set[int]) -> bool:
-    return t.side == RESOLUTION or (
-        t.side == ANSWER and (ord(t.where[-1]) - 65) in correct
-    )
+    return t.side == RESOLUTION or (t.side == ANSWER and (ord(t.where[-1]) - 65) in correct)
 
 
 def highlights_errors(doc: dict, texts: list[Text], parsed: dict) -> list[str]:
@@ -427,9 +425,7 @@ def highlights_errors(doc: dict, texts: list[Text], parsed: dict) -> list[str]:
             errors.append(f"{phrase!r} is inside {inside[0].strip()!r}: keep one of them")
         hits = _hits(phrase, texts)
         if not hits:
-            errors.append(
-                f"{phrase!r} occurs in none of the texts: copy it word for word from one"
-            )
+            errors.append(f"{phrase!r} occurs in none of the texts: copy it word for word from one")
             continue
         question = any(t.side == QUESTION for t in hits)
         resolving = any(_resolving(t, correct) for t in hits)
@@ -439,15 +435,18 @@ def highlights_errors(doc: dict, texts: list[Text], parsed: dict) -> list[str]:
     if errors:
         return errors
     if not on_question:
-        errors.append("no phrase occurs in the question (scenario, question or briefing): mark its decisive fact")
+        errors.append(
+            "no phrase occurs in the question (scenario, question or briefing): mark its decisive fact"
+        )
     if not on_resolution:
-        errors.append("no phrase occurs in the explanation, feedback, resolution or the correct answer: mark what resolves the decisive fact")
+        errors.append(
+            "no phrase occurs in the explanation, feedback, resolution or the correct answer: mark what resolves the decisive fact"
+        )
     if on_question and on_resolution and not linked:
         shared = shared_phrases(texts, correct)
         errors.append(
             "no phrase occurs both in the question and in what resolves it: add the words "
-            "they share"
-            + (f", for example {', '.join(repr(p) for p in shared)}" if shared else "")
+            "they share" + (f", for example {', '.join(repr(p) for p in shared)}" if shared else "")
         )
     for t in texts:
         if len(t.text.split()) < SHARE_MIN_WORDS:

@@ -148,8 +148,7 @@ def system_message(template: str, model) -> str:
     """A system message with the flow rules and the exact shape of the reply."""
     output = (
         "OUTPUT FORMAT - respond with ONLY one JSON object of exactly this shape, every "
-        "field present ([] for an empty list), no markdown fences, no prose:\n"
-        + schema_skeleton(model)
+        "field present ([] for an empty list), no markdown fences, no prose:\n" + schema_skeleton(model)
     )
     return template.replace("{{RULES}}", _rules()).replace("{{OUTPUT}}", output)
 
@@ -229,8 +228,7 @@ def graph_errors(
         missing = [n for n in (edge.source, edge.target) if n not in nodes]
         if missing:
             errors.append(
-                f"edge {edge.source}->{edge.target} uses nodes that do not exist: "
-                f"{', '.join(missing)}"
+                f"edge {edge.source}->{edge.target} uses nodes that do not exist: {', '.join(missing)}"
             )
             continue
         out[edge.source].append(edge)
@@ -248,8 +246,7 @@ def graph_errors(
     elif pre_answer:
         if len(questions) != 1 or questions[0].type != "decision":
             errors.append(
-                "the flow needs exactly one decision node with is_question true (the "
-                "question itself)"
+                "the flow needs exactly one decision node with is_question true (the question itself)"
             )
         for q in questions:
             if out[q.id]:
@@ -261,10 +258,7 @@ def graph_errors(
             errors.append("the flow before answering adds nothing: set every added to false")
     else:
         if questions:
-            errors.append(
-                "the resolved flow replaces the question node: no node may have "
-                "is_question true"
-            )
+            errors.append("the resolved flow replaces the question node: no node may have is_question true")
         if not any(n.added for n in nodes.values()):
             errors.append("mark the nodes the correct answer's mechanism adds with added true")
 
@@ -273,9 +267,7 @@ def graph_errors(
         errors.append("the flow needs at least one end node")
     entity_ids = {e.id for e in decomposition.entities}
     condition_ids = {c.id for c in decomposition.conditions}
-    explicit_conditions = {
-        c.id for c in decomposition.conditions if c.source_status == "explicit"
-    }
+    explicit_conditions = {c.id for c in decomposition.conditions if c.source_status == "explicit"}
     for node in nodes.values():
         words = len(node.label.split())
         if not node.label.strip():
@@ -289,7 +281,7 @@ def graph_errors(
                 "decision node asks (and before answering, only one the question states)"
             )
         if node.icon and node.icon not in ICON_KEYS:
-            errors.append(f"node {node.id} icon \"{node.icon}\" is not one of the ICON KEYS")
+            errors.append(f'node {node.id} icon "{node.icon}" is not one of the ICON KEYS')
         unknown = [i for i in node.entity_ids if i not in entity_ids]
         if unknown:
             errors.append(f"node {node.id} refers to entities that do not exist: {', '.join(unknown)}")
@@ -313,9 +305,7 @@ def graph_errors(
                 )
             for edge in branches:
                 if edge.type not in _SELF_LABELLED and not edge.label.strip():
-                    errors.append(
-                        f"branch {edge.source}->{edge.target} needs a label stating its condition"
-                    )
+                    errors.append(f"branch {edge.source}->{edge.target} needs a label stating its condition")
 
     if len(starts) == 1:
         reached, todo = {starts[0].id}, [starts[0].id]
@@ -351,9 +341,7 @@ def parsed_model(model, parsed: dict) -> tuple[object | None, list[str]]:
     try:
         return model.model_validate(parsed), []
     except ValidationError as exc:
-        return None, [
-            f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors()[:8]
-        ]
+        return None, [f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in exc.errors()[:8]]
 
 
 def source_text(doc: dict) -> str:
@@ -386,9 +374,7 @@ def flow_errors(doc: dict, decomposition: QuestionDecomposition, parsed: dict) -
 def leak_warning(doc: dict, flow: DecisionFlow) -> str:
     """A soft check of a pre-answer flow (never rejects): `leaks.points_at_correct` over
     its node labels. "" when nothing stands out."""
-    return points_at_correct(
-        [n.label for n in flow.nodes], doc, correct_indices(doc), what="the flow"
-    )
+    return points_at_correct([n.label for n in flow.nodes], doc, correct_indices(doc), what="the flow")
 
 
 def blank_unknown_icons(parsed: dict) -> dict:
@@ -400,7 +386,12 @@ def blank_unknown_icons(parsed: dict) -> dict:
     nodes = graph.get("nodes") if isinstance(graph, dict) else None
     if isinstance(nodes, list):
         for node in nodes:
-            if isinstance(node, dict) and isinstance(node.get("icon"), str) and node["icon"] and node["icon"] not in ICON_KEYS:
+            if (
+                isinstance(node, dict)
+                and isinstance(node.get("icon"), str)
+                and node["icon"]
+                and node["icon"] not in ICON_KEYS
+            ):
                 logger.info("dropped unknown flow icon %r of node %s", node["icon"], node.get("id"))
                 node["icon"] = ""
     return parsed
@@ -446,14 +437,13 @@ def prune_after_question(parsed: dict) -> dict:
     cut |= {
         n.get("id")
         for n in nodes
-        if n.get("id") not in touched
-        and n.get("id") not in questions
-        and n.get("type") != "start"
+        if n.get("id") not in touched and n.get("id") not in questions and n.get("type") != "start"
     }
     if len(kept_edges) == len(edges) and not cut:
         return parsed
-    logger.info("pruned %d edge(s) and %d node(s) after the question node",
-                len(edges) - len(kept_edges), len(cut))
+    logger.info(
+        "pruned %d edge(s) and %d node(s) after the question node", len(edges) - len(kept_edges), len(cut)
+    )
     return {
         **parsed,
         "nodes": [n for n in nodes if n.get("id") not in cut],
@@ -499,10 +489,7 @@ def story_block(place: dict | None) -> str:
 
 def flow_messages(q: KeyFreeQuestion, decomposition: QuestionDecomposition) -> tuple[str, str]:
     """The (system, user) messages that draw the pre-answer flow of a question."""
-    user = (
-        f"{_question_block(q)}\n\n"
-        f"DECOMPOSITION:\n{compact(scenario_view(decomposition, q))}"
-    )
+    user = f"{_question_block(q)}\n\nDECOMPOSITION:\n{compact(scenario_view(decomposition, q))}"
     return system_message(_FLOW_SYSTEM, DecisionFlow), user
 
 
@@ -542,9 +529,7 @@ async def flow_item(
     return flow, meta
 
 
-async def decomposed_record(
-    store: DecompositionRepository, doc: dict
-) -> tuple[dict, QuestionDecomposition]:
+async def decomposed_record(store: DecompositionRepository, doc: dict) -> tuple[dict, QuestionDecomposition]:
     record = await store.current(doc)
     decomposition = read_decomposition(record, doc)
     if decomposition is None:
@@ -552,9 +537,7 @@ async def decomposed_record(
     return record, decomposition
 
 
-async def conditional_set(
-    store: DecompositionRepository, record: dict, fields: dict
-) -> DecompositionRecord:
+async def conditional_set(store: DecompositionRepository, record: dict, fields: dict) -> DecompositionRecord:
     # Conditional on the record not having been rewritten meanwhile: the flow references
     # the ids of the decomposition that was sent.
     stored = await store.set_if_unchanged(

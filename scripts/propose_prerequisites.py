@@ -81,15 +81,18 @@ def prompt(objective, others, stems, confusions):
         *[f"- {o.key}: {o.title}. {o.statement}" for o in others],
     ]
     if confusions:
-        lines += ["", "HOW OFTEN WRONG ANSWERS MIX IT UP WITH ANOTHER (a hint only: being confused is "
-                  "not the same as being needed first)",
-                  *[f"- {k}: {n}" for k, n in confusions.most_common(6)]]
+        lines += [
+            "",
+            "HOW OFTEN WRONG ANSWERS MIX IT UP WITH ANOTHER (a hint only: being confused is "
+            "not the same as being needed first)",
+            *[f"- {k}: {n}" for k, n in confusions.most_common(6)],
+        ]
     lines += [
         "",
         "WHAT TO RETURN",
-        "- \"requires\": the objectives above (0 to 3) a learner must understand BEFORE this one "
+        '- "requires": the objectives above (0 to 3) a learner must understand BEFORE this one '
         "makes sense. An empty list is a good answer.",
-        f"- each with \"why\": {lo}-{hi} words naming what this objective takes from it.",
+        f'- each with "why": {lo}-{hi} words naming what this objective takes from it.',
         "",
         '{"requires": [{"key": "<key>", "why": "..."}]}',
     ]
@@ -120,14 +123,14 @@ async def main(argv):
         confusions.setdefault(b, Counter())[a] += n
 
     only = {k for k in args.only.split(",") if k}
-    todo = [o for o in OBJECTIVES
-            if (not only or o.key in only) and (args.recheck or o.key not in done)]
+    todo = [o for o in OBJECTIVES if (not only or o.key in only) and (args.recheck or o.key not in done)]
     print(f"{len(OBJECTIVES)} objectives, {len(todo)} to ask ({len(done)} already have prerequisites)")
 
     def ask_parts(o):
         others = [x for x in OBJECTIVES if x.key != o.key and exam_of(x.key) == exam_of(o.key)]
-        same = Counter({k: n for k, n in (confusions.get(o.key) or Counter()).items()
-                        if exam_of(k) == exam_of(o.key)})
+        same = Counter(
+            {k: n for k, n in (confusions.get(o.key) or Counter()).items() if exam_of(k) == exam_of(o.key)}
+        )
         sample = stems.get(o.key, [])
         step = max(1, len(sample) // QUESTIONS_SHOWN)
         return others, prompt(o, others, sample[::step][:QUESTIONS_SHOWN], same)
@@ -145,12 +148,25 @@ async def main(argv):
         allowed = {x.key for x in others}
         async with sem:
             parsed, _ = await ask_validated(
-                llm, args.model, user, system=SYSTEM, what="prerequisites",
-                validate=lambda p: kr.objective_reply_errors(p, allowed), label=o.key,
+                llm,
+                args.model,
+                user,
+                system=SYSTEM,
+                what="prerequisites",
+                validate=lambda p: kr.objective_reply_errors(p, allowed),
+                label=o.key,
             )
-        return [{"source": o.key, "target": i["key"], "type": "REQUIRES",
-                 "why": re.sub(r"\s+", " ", i["why"]).strip(), "evidence": [], "status": "proposed"}
-                for i in parsed["requires"]]
+        return [
+            {
+                "source": o.key,
+                "target": i["key"],
+                "type": "REQUIRES",
+                "why": re.sub(r"\s+", " ", i["why"]).strip(),
+                "evidence": [],
+                "status": "proposed",
+            }
+            for i in parsed["requires"]
+        ]
 
     try:
         results = await asyncio.gather(*(ask(o) for o in todo), return_exceptions=True)
@@ -173,19 +189,26 @@ async def main(argv):
     contested = {p for p in pairs if (p[1], p[0]) in pairs}
     for a, b in sorted(p for p in contested if p[0] < p[1]):
         print(f"CONTESTED {title[a]} <-> {title[b]} (each named the other first; left out, decide by hand)")
-    merged, dropped = kr.merge(current["objectives"],
-                               [e for e in proposed if (e["source"], e["target"]) not in contested])
+    merged, dropped = kr.merge(
+        current["objectives"], [e for e in proposed if (e["source"], e["target"]) not in contested]
+    )
     for e, why in dropped:
         print(f"DROPPED  {title[e['source']]} -> {title[e['target']]}: {why}")
     for e in kr.redundant_requires(merged):
-        print(f"REDUNDANT {title[e['source']]} -> {title[e['target']]} (a longer path implies it; consider deleting it)")
+        print(
+            f"REDUNDANT {title[e['source']]} -> {title[e['target']]} (a longer path implies it; consider deleting it)"
+        )
     added = len(merged) - len(current["objectives"])
-    print(f"\n{len(todo)} asked: {added} prerequisite(s) proposed, {len(contested) // 2} contested pair(s), {failed} failed")
+    print(
+        f"\n{len(todo)} asked: {added} prerequisite(s) proposed, {len(contested) // 2} contested pair(s), {failed} failed"
+    )
     if args.write:
         current["objectives"] = [{**e, "extra": e.get("extra", {})} for e in merged]
         current["extra"] = {**current["extra"], "updated": datetime.date.today().isoformat()}
         qlib.write_relations_file(os.path.join(vault, qlib.RELATIONS_REL), current)
-        print(f"written: {qlib.RELATIONS_REL} (review the proposed ones, then build_wiki.py and push_findings.py)")
+        print(
+            f"written: {qlib.RELATIONS_REL} (review the proposed ones, then build_wiki.py and push_findings.py)"
+        )
     else:
         print("nothing written (add --write)")
     return 1 if failed and not added else 0

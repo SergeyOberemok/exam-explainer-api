@@ -87,8 +87,7 @@ def import_kind(source: str, given: str | None = None) -> str:
     kind = kind_from_name(source)
     if kind is None:
         raise InvalidImport(
-            f"the file name {source!r} does not say which exam it is: "
-            f"pass kind={' or kind='.join(KINDS)}"
+            f"the file name {source!r} does not say which exam it is: pass kind={' or kind='.join(KINDS)}"
         )
     return kind
 
@@ -104,7 +103,7 @@ def split_explanation(
         return None
     refs = _REFERENCES.search(explanation)
     body = explanation[: refs.start()] if refs else explanation
-    urls = list(dict.fromkeys(_HREF.findall(explanation[refs.end():]))) if refs else []
+    urls = list(dict.fromkeys(_HREF.findall(explanation[refs.end() :]))) if refs else []
 
     heads = list(_STRONG.finditer(body))
     wanted = [_plain(a) for a in answers]
@@ -129,7 +128,9 @@ def split_explanation(
 
 def _correct(item: dict, count: int) -> list[int]:
     letters = item.get("correct_response") or []
-    indices = {ord(c.strip().lower()) - ord("a") for c in letters if isinstance(c, str) and len(c.strip()) == 1}
+    indices = {
+        ord(c.strip().lower()) - ord("a") for c in letters if isinstance(c, str) and len(c.strip()) == 1
+    }
     return sorted(i for i in indices if 0 <= i < count)
 
 

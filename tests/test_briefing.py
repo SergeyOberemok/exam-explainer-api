@@ -94,7 +94,15 @@ def test_parts_name_no_answer_only_entity_and_keep_the_ask_when_cut():
     q = question()
     d = decomposition_reply()
     d["entities"].append(
-        {"id": "e3", "name": "plan mode", "type": "object", "aliases": [], "description": "", "source_status": "inferred", "evidence": ""}
+        {
+            "id": "e3",
+            "name": "plan mode",
+            "type": "object",
+            "aliases": [],
+            "description": "",
+            "source_status": "inferred",
+            "evidence": "",
+        }
     )
     d["problem"]["symptoms"] = [
         *(_fact(f"Symptom {i} with plan mode.") for i in range(3)),
@@ -190,7 +198,9 @@ def truncated_decomposition():
 
 def test_an_explicit_condition_keeps_its_place_however_many_facts_come_before():
     d = truncated_decomposition()
-    d["context"]["current_state"] += [_fact(f"Fact number {w} holds.") for w in ("one", "two", "three", "four")]
+    d["context"]["current_state"] += [
+        _fact(f"Fact number {w} holds.") for w in ("one", "two", "three", "four")
+    ]
     got = parts(d, TRUNCATED)
     # A condition is one fact more than the usual fill, so it pushes out no current state.
     assert len(got) == FILL_PARTS + 2
@@ -247,19 +257,29 @@ def test_a_stated_value_only_an_event_carries_is_shown_through_it():
 
 
 def test_a_fact_that_adds_a_stated_value_is_no_repeat():
-    q = question(prompt={
-        "question": "A weekly job extracts catalog fields from 18,000 book descriptions. Which API approach?",
-        "answers": ["Batch API", "Streaming"], "feedbacks": ["", ""], "explanation": "",
-    })
+    q = question(
+        prompt={
+            "question": "A weekly job extracts catalog fields from 18,000 book descriptions. Which API approach?",
+            "answers": ["Batch API", "Streaming"],
+            "feedbacks": ["", ""],
+            "explanation": "",
+        }
+    )
     d = decomposition_reply()
-    d["context"]["description"] = "A publisher extracts catalog fields from book descriptions in a weekly job."
-    d["context"]["current_state"] = [_fact("The weekly job extracts catalog fields from 18,000 book descriptions")]
+    d["context"]["description"] = (
+        "A publisher extracts catalog fields from book descriptions in a weekly job."
+    )
+    d["context"]["current_state"] = [
+        _fact("The weekly job extracts catalog fields from 18,000 book descriptions")
+    ]
     texts = [p.text for p in parts(d, q)]
     # Most of its words were said, but the number was not.
     assert "The weekly job extracts catalog fields from 18,000 book descriptions" in texts
     # A condition that repeats a shown fact but adds the value keeps its place too.
     d["context"]["current_state"] = [_fact("The weekly job extracts catalog fields from book descriptions")]
-    d["conditions"] = [_condition("c1", "The weekly job extracts catalog fields from 18,000 book descriptions")]
+    d["conditions"] = [
+        _condition("c1", "The weekly job extracts catalog fields from 18,000 book descriptions")
+    ]
     texts = [p.text for p in parts(d, q)]
     assert "The weekly job extracts catalog fields from 18,000 book descriptions" in texts
     assert briefing_warnings(QuestionDecomposition.model_validate(d), key_free(q)) == []
@@ -296,8 +316,14 @@ def scenario_question():
     d["context"]["description"] = "A web shop assistant."
     d["context"]["current_state"] = [
         _quoted("Shop assistant answers on the website", "runs an assistant on its website"),
-        _quoted("Redesign put the exact timestamp above the catalog summary", "A redesign put the exact timestamp above the catalog summary"),
-        _quoted("Breakpoint sits after the whole system prompt", "The breakpoint is at the end of the system prompt"),
+        _quoted(
+            "Redesign put the exact timestamp above the catalog summary",
+            "A redesign put the exact timestamp above the catalog summary",
+        ),
+        _quoted(
+            "Breakpoint sits after the whole system prompt",
+            "The breakpoint is at the end of the system prompt",
+        ),
     ]
     d["problem"]["symptoms"] = [
         _quoted("Almost no cache reads", "almost no cache reads"),
@@ -305,8 +331,16 @@ def scenario_question():
     ]
     d["context"]["desired_state"] = [_fact("Lower spending")]
     d["conditions"] = [
-        _condition("c1", "First words appear within two seconds", evidence="The first words must appear within two seconds"),
-        _condition("c2", "Replies stay plain text under 150 words", evidence="Replies must be plain text under 150 words"),
+        _condition(
+            "c1",
+            "First words appear within two seconds",
+            evidence="The first words must appear within two seconds",
+        ),
+        _condition(
+            "c2",
+            "Replies stay plain text under 150 words",
+            evidence="Replies must be plain text under 150 words",
+        ),
         _condition("c3", "Catalog changes once a day", evidence="The catalog changes once a day"),
         _condition("c4", "Budget is fixed", evidence="The budget is fixed"),
     ]
@@ -342,7 +376,11 @@ def test_a_problem_that_copies_a_current_state_keeps_that_state():
     d = truncated_decomposition()
     d["conditions"] = []
     logs = _fact("Logs show a newer model than the day before.")
-    d["context"]["current_state"] += [_fact("Nightly builds take hours."), _fact("Teams merge on Fridays."), logs]
+    d["context"]["current_state"] += [
+        _fact("Nightly builds take hours."),
+        _fact("Teams merge on Fridays."),
+        logs,
+    ]
     d["problem"]["symptoms"].append(_fact("Logs show a newer model than the day before"))
     texts = [p.text for p in parts(d, TRUNCATED)]
     assert logs["text"] in texts
@@ -352,7 +390,15 @@ def test_a_problem_that_copies_a_current_state_keeps_that_state():
 def test_a_condition_that_gives_an_answer_away_is_still_dropped():
     d = truncated_decomposition()
     d["entities"].append(
-        {"id": "e3", "name": "structured error", "type": "artifact", "aliases": [], "description": "", "source_status": "inferred", "evidence": ""}
+        {
+            "id": "e3",
+            "name": "structured error",
+            "type": "artifact",
+            "aliases": [],
+            "description": "",
+            "source_status": "inferred",
+            "evidence": "",
+        }
     )
     d["conditions"].append(_condition("c2", "A structured error goes back to the model."))
     texts = [p.text for p in parts(d, TRUNCATED)]
@@ -422,7 +468,13 @@ def test_the_step_is_required_and_comes_right_after_the_decomposition_and_backgr
     assert STAGES["full"].index("background") == STAGES["full"].index("entities") + 1
     assert STAGES["full"].index("briefing") == STAGES["full"].index("analogy_payoff") + 1
     assert STAGES["decompose"][:7] == (
-        "decompose", "entities", "background", "background_check", "analogy", "analogy_payoff", "briefing"
+        "decompose",
+        "entities",
+        "background",
+        "background_check",
+        "analogy",
+        "analogy_payoff",
+        "briefing",
     )
     assert STAGES["briefing"] == ("briefing", "compose")
     assert batch._NEEDS["briefing"] == "decompose"

@@ -76,9 +76,7 @@ READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 
 Kind = Annotated[
     str | None,
-    Field(
-        description="question, objective, chapter, problem, story, campaign, synthesis, overview or index"
-    ),
+    Field(description="question, objective, chapter, problem, story, campaign, synthesis, overview or index"),
 ]
 SectionKind = Annotated[
     str | None,
@@ -93,9 +91,7 @@ WrongOnly = Annotated[
     bool, Field(description="Only wrong answer options (their text, why wrong, misconception).")
 ]
 Chapter = Annotated[str | None, Field(description="A chapter title, as `catalog` lists.")]
-Objective = Annotated[
-    str | None, Field(description="An objective title, as `catalog` lists.")
-]
+Objective = Annotated[str | None, Field(description="An objective title, as `catalog` lists.")]
 
 
 def _catalog(vault: Path) -> CatalogOut:
@@ -142,16 +138,12 @@ def _catalog(vault: Path) -> CatalogOut:
     ]
     known = {o.title for o in objectives}
     objectives += [
-        ObjectiveOut(title=t, questions=n)
-        for t, n in sorted(per_objective.items())
-        if t not in known
+        ObjectiveOut(title=t, questions=n) for t, n in sorted(per_objective.items()) if t not in known
     ]
     return CatalogOut(
         company=raw.get("company", ""),
         company_intro=raw.get("company_intro", ""),
-        stages=[
-            {k: str(v) for k, v in s.items()} for s in raw.get("stages", [])
-        ],
+        stages=[{k: str(v) for k, v in s.items()} for s in raw.get("stages", [])],
         chapters=chapters,
         objectives=objectives,
         categories=dict(sorted(Counter(q.category for q in questions).items())),
@@ -217,12 +209,8 @@ def build_server(
             Field(description="hybrid (keywords and meaning), vector (meaning) or text (keywords)."),
         ] = "hybrid",
         limit: Annotated[int, Field(ge=1, le=50)] = 8,
-        chunks: Annotated[
-            bool, Field(description="One hit per matching chunk instead of per note.")
-        ] = False,
-        full: Annotated[
-            bool, Field(description="The whole chunk text instead of a snippet.")
-        ] = False,
+        chunks: Annotated[bool, Field(description="One hit per matching chunk instead of per note.")] = False,
+        full: Annotated[bool, Field(description="The whole chunk text instead of a snippet.")] = False,
     ) -> SearchResult:
         """Find the notes (or chunks) of the vault that match a question or topic.
 
@@ -234,8 +222,7 @@ def build_server(
             used = mode
             if used != "text" and prepared.rebuild:
                 warnings.append(
-                    f"the index was built with another model ({prepared.rebuild}): "
-                    "keyword search only"
+                    f"the index was built with another model ({prepared.rebuild}): keyword search only"
                 )
                 used = "text"
 
@@ -322,9 +309,7 @@ def build_server(
             ),
         ] = None,
         min_size: Annotated[int, Field(ge=2)] = 2,
-        min_notes: Annotated[
-            int, Field(ge=1, description="Keep only groups spanning this many notes.")
-        ] = 1,
+        min_notes: Annotated[int, Field(ge=1, description="Keep only groups spanning this many notes.")] = 1,
         stats_only: Annotated[
             bool, Field(description="Only the similarity spread, to choose a threshold.")
         ] = False,
@@ -377,13 +362,9 @@ def build_server(
         ] = "problem",
         section_kind: SectionKind = None,
         wrong_only: WrongOnly = False,
-        group: Annotated[
-            str | None, Field(description="Only what concerns this group (its title).")
-        ] = None,
+        group: Annotated[str | None, Field(description="Only what concerns this group (its title).")] = None,
         nearest: Annotated[int, Field(ge=1, le=10)] = 3,
-        limit: Annotated[
-            int, Field(ge=1, le=200, description="Most misfits and pairs returned.")
-        ] = 30,
+        limit: Annotated[int, Field(ge=1, le=200, description="Most misfits and pairs returned.")] = 30,
     ) -> DistancesResult:
         """How near or far apart the vault's groups are: each group's cohesion and nearest
         groups, members nearer another group than their own (with themselves left out of
@@ -406,9 +387,7 @@ def build_server(
                 )
             except (LookupError, ValueError) as exc:
                 raise ToolError(str(exc)) from exc
-        return DistancesResult(
-            **report.as_dict(), index=prepared.info, warnings=prepared.warnings
-        )
+        return DistancesResult(**report.as_dict(), index=prepared.info, warnings=prepared.warnings)
 
     @mcp.tool(title="Read a note", annotations=READ)
     def get_note(
@@ -457,7 +436,9 @@ def build_server(
     def graph(
         ref: Annotated[
             str | None,
-            Field(description="A problem hub or learning objective, by key or title, or a question, by id or note title; omit for a summary."),
+            Field(
+                description="A problem hub or learning objective, by key or title, or a question, by id or note title; omit for a summary."
+            ),
         ] = None,
         reviewed_only: Annotated[
             bool, Field(description="Only reviewed relations (what the game may use).")
@@ -493,11 +474,15 @@ def build_server(
     def route(
         chapter: Annotated[
             str | None,
-            Field(description="A chapter, by key or title (as `catalog` lists); omit for every chapter in brief."),
+            Field(
+                description="A chapter, by key or title (as `catalog` lists); omit for every chapter in brief."
+            ),
         ] = None,
         reviewed_only: Annotated[
             bool,
-            Field(description="True (default): the route the game serves; false: a preview with the proposed relations too."),
+            Field(
+                description="True (default): the route the game serves; false: a preview with the proposed relations too."
+            ),
         ] = True,
     ) -> graph_view.RouteOut | graph_view.RoutesSummaryOut:
         """The memory palace's walk through a chapter (knowledge graph phase 4, the code
@@ -550,9 +535,7 @@ def build_server(
             int | None,
             Field(ge=0, le=100, description="How well the user understands it, 0-100; overwrites."),
         ] = None,
-        status: Annotated[
-            Literal["new", "reviewed"] | None, Field(description="Review state.")
-        ] = None,
+        status: Annotated[Literal["new", "reviewed"] | None, Field(description="Review state.")] = None,
         note: Annotated[
             str | None,
             Field(description="Appended as a dated bullet under `##### Notes`; earlier notes stay."),
@@ -564,16 +547,12 @@ def build_server(
         relpath = _resolve(vault, ref)
         with guard.lock:
             try:
-                notes_io.update_note(
-                    vault, relpath, rating=rating, status=status, note=note
-                )
+                notes_io.update_note(vault, relpath, rating=rating, status=status, note=note)
             except notes_io.NoteError as exc:
                 raise ToolError(str(exc)) from exc
         out = _note_out(vault, relpath)
         if "Notes" in out.headings:
-            out.markdown = notes_io.select_sections(
-                notes_io.read_note(vault, relpath)[0].body, ["Notes"]
-            )
+            out.markdown = notes_io.select_sections(notes_io.read_note(vault, relpath)[0].body, ["Notes"])
         else:
             out.markdown = ""
         return out
@@ -591,9 +570,7 @@ def build_server(
         rebuild: Annotated[
             bool, Field(description="Drop the index and embed everything again (slow).")
         ] = False,
-        dry_run: Annotated[
-            bool, Field(description="Only say what would change.")
-        ] = False,
+        dry_run: Annotated[bool, Field(description="Only say what would change.")] = False,
     ) -> ReindexResult:
         """Bring the index in line with the vault: embeds only the chunks whose text
         changed. Needed after a model change or a chunker bump, which reads do not do."""

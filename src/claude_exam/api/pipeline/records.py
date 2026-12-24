@@ -155,9 +155,7 @@ class GameQuestionRepository(RecordRepository):
 
     async def replace(self, question_id: str, fields: dict) -> None:
         """Store the composed document of `question_id` (`fields` carry `updated_at`)."""
-        await self.collection.find_one_and_update(
-            {"question_id": question_id}, {"$set": fields}, upsert=True
-        )
+        await self.collection.find_one_and_update({"question_id": question_id}, {"$set": fields}, upsert=True)
 
     async def set_held(self, question_id: str, held: bool) -> None:
         await self.collection.update_one({"question_id": question_id}, {"$set": {"held": held}})

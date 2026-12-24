@@ -173,7 +173,10 @@ def names_of(text: str, companies: Iterable[str]) -> list[str]:
 
 
 def theme_errors(
-    theme: Theme, chapters: Iterable[str], campaigns: Mapping[str, list[str]], other_companies: Iterable[str] = (),
+    theme: Theme,
+    chapters: Iterable[str],
+    campaigns: Mapping[str, list[str]],
+    other_companies: Iterable[str] = (),
     parts: Mapping[str, list[str]] | None = None,
 ) -> list[str]:
     """What keeps a theme from being played (empty when it is complete). `campaigns`: the
@@ -191,7 +194,9 @@ def theme_errors(
             errors.append(f"no texts for the campaign {key}")
             continue
         if set(texts.acts) != set(acts):
-            errors.append(f"{key}: its acts are {', '.join(acts)}, the theme has texts for {', '.join(texts.acts) or 'none'}")
+            errors.append(
+                f"{key}: its acts are {', '.join(acts)}, the theme has texts for {', '.join(texts.acts) or 'none'}"
+            )
         # Written on the way to one particular act, so a new order needs new lines.
         if list(texts.bridges) != list(acts[:-1]):
             errors.append(f"{key}: needs one bridge after each act but the last, in play order")
@@ -208,7 +213,11 @@ def theme_errors(
     if unknown := set(theme.campaigns) - set(campaigns):
         errors.append(f"texts for unknown campaigns {', '.join(sorted(unknown))}")
     skip = {"key", "status"}
-    data = theme.model_dump(exclude={"campaigns": {"__all__": {"ica": True, "status": True, "short": {"ica", "acts_ica", "status"}}}})
+    data = theme.model_dump(
+        exclude={
+            "campaigns": {"__all__": {"ica": True, "status": True, "short": {"ica", "acts_ica", "status"}}}
+        }
+    )
     for where, text in _texts({k: v for k, v in data.items() if k not in skip}):
         if not text.strip():
             errors.append(f"{where} is empty")

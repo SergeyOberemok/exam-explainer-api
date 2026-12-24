@@ -110,9 +110,7 @@ def test_a_new_only_round_with_nothing_left_is_no_questions(game):
     round_id = start(client, player_id=PLAYER)["round_id"]
     for qid in ids:
         answer(client, round_id, qid, RIGHT)
-    response = client.post(
-        "/v2/game/rounds", json={"count": 5, "player_id": PLAYER, "new_only": True}
-    )
+    response = client.post("/v2/game/rounds", json={"count": 5, "player_id": PLAYER, "new_only": True})
     assert (response.status_code, response.json()["code"]) == (404, "no_questions")
 
 
@@ -156,9 +154,7 @@ def test_search_lists_the_learned_hits(game):
     ids, client = game
     round_id = start(client, player_id=PLAYER)["round_id"]
     answer(client, round_id, ids[0], RIGHT)
-    found = client.post(
-        "/v2/search/game-questions", json={"q": "which mode", "player_id": PLAYER}
-    ).json()
+    found = client.post("/v2/search/game-questions", json={"q": "which mode", "player_id": PLAYER}).json()
     assert found["learned_ids"] == [ids[0]]
     anonymous = client.post("/v2/search/game-questions", json={"q": "which mode"}).json()
     assert anonymous["learned_ids"] == []
@@ -219,9 +215,7 @@ def test_a_bad_player_id_is_refused(game):
 
 def test_a_multi_select_question_is_learned_once_scored_right(learned):
     rounds = FakeRounds()
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(
-        [multi_card()]
-    )
+    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection([multi_card()])
     app.dependency_overrides[get_async_collection] = lambda: FakeCollection([MULTI])
     app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
     app.dependency_overrides[get_async_learned_collection] = lambda: learned
@@ -318,7 +312,10 @@ def test_a_device_save_is_listed_under_its_player_newest_first(game):
     save(client, first, '{"roundId":"a2"}')
 
     items = saved(client)
-    assert [(i["round_id"], i["progress"]) for i in items] == [(first, '{"roundId":"a2"}'), (second, '{"roundId":"b"}')]
+    assert [(i["round_id"], i["progress"]) for i in items] == [
+        (first, '{"roundId":"a2"}'),
+        (second, '{"roundId":"b"}'),
+    ]
     assert unsaved not in {i["round_id"] for i in items}
     assert [i["round_id"] for i in saved(client, OTHER)] == [other]
     assert len(saved(client, limit=1)) == 1

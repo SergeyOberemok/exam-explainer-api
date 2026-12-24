@@ -82,9 +82,7 @@ class FindingsIndex:
         patterns = [game_pattern(t) for t in self.patterns(card.id)]
         if not problems and not tags and not patterns:
             return card
-        return card.model_copy(
-            update={"problems": list(problems), "tags": tags, "patterns": patterns}
-        )
+        return card.model_copy(update={"problems": list(problems), "tags": tags, "patterns": patterns})
 
     def patterns(self, question_id: str) -> list[str]:
         """The question's `pattern/*` tags, once each, in the catalog's display order."""

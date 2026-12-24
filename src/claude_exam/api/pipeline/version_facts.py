@@ -33,7 +33,9 @@ _QUALIFIED = re.compile(
 # Settings current models no longer take at all (adaptive thinking replaced them): a
 # fact describing how they work, without naming the models it holds for, makes them look
 # usable.
-_RETIRED = re.compile(r"\bbudget_tokens\b|\bthinking type enabled\b|\btype[\"']? ?:? ?[\"']?enabled\b", re.IGNORECASE)
+_RETIRED = re.compile(
+    r"\bbudget_tokens\b|\bthinking type enabled\b|\btype[\"']? ?:? ?[\"']?enabled\b", re.IGNORECASE
+)
 
 
 def version_fault(text: str) -> str:

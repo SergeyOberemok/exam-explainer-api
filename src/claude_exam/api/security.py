@@ -22,9 +22,7 @@ class RateLimited(ApiError):
     detail = "too many requests, slow down"
 
 
-def require_api_key(
-    request: Request, x_api_key: Annotated[str | None, Header()] = None
-) -> None:
+def require_api_key(request: Request, x_api_key: Annotated[str | None, Header()] = None) -> None:
     """Checks `X-API-Key` when the app has a key (`app.state.api_key`, from the `API_KEY`
     setting); without one every request passes, which is also the case in tests."""
     expected = getattr(request.app.state, "api_key", None)

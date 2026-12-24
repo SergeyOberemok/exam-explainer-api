@@ -109,10 +109,12 @@ def test_the_soft_check_looks_at_every_correct_answer():
     warnings = playout.playout_warnings(
         MULTI,
         Playout.model_validate(
-            {"options": [
-                {**playout_reply(4)["options"][i], "finding": texts[0] if i == 0 else "Logs show it."}
-                for i in range(4)
-            ]}
+            {
+                "options": [
+                    {**playout_reply(4)["options"][i], "finding": texts[0] if i == 0 else "Logs show it."}
+                    for i in range(4)
+                ]
+            }
         ),
     )
     assert any("play-out of A" in w for w in warnings)

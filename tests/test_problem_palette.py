@@ -7,7 +7,14 @@ import pytest
 
 from claude_exam.api.problem_palette import PALETTE, hex_of
 
-GAME_USS = Path(__file__).resolve().parents[2] / "exam-cards-game" / "Assets" / "UI" / "PickOne" / "ProblemPalette.uss"
+GAME_USS = (
+    Path(__file__).resolve().parents[2]
+    / "exam-cards-game"
+    / "Assets"
+    / "UI"
+    / "PickOne"
+    / "ProblemPalette.uss"
+)
 
 
 def test_palette_shape():

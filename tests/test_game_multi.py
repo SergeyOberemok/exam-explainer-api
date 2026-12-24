@@ -92,7 +92,9 @@ def test_multi_select_is_playable_and_composed():
 
 def test_the_explainer_comes_with_the_scoring_pick_only(client):
     assert "EXPLAINED" not in client.get("/v2/game/questions", params={"assessment_type": "any"}).text
-    found = client.post("/v2/search/game-questions", json={"q": "settings key logs", "assessment_type": "any"})
+    found = client.post(
+        "/v2/search/game-questions", json={"q": "settings key logs", "assessment_type": "any"}
+    )
     assert found.json()["items"] and "EXPLAINED" not in found.text
     created = client.post("/v2/game/rounds", json={"count": 1, "assessment_type": "any"})
     assert "EXPLAINED" not in created.text
@@ -119,7 +121,9 @@ def test_a_guide_comes_only_on_the_cards_of_a_round_that_asks_for_it(client):
     base = f"/v2/game/rounds/{created.json()['round_id']}"
     # A second question comes in a later batch, which a retry reads back.
     other = {**multi_card(), "question_id": str(ObjectId())}
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection([multi_card(), other])
+    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(
+        [multi_card(), other]
+    )
     for _ in range(2):
         batch = client.post(f"{base}/batches", json={"batch_index": 1, "count": 1})
         assert [c["guide"] for c in batch.json()["items"]] == [guide]
@@ -132,7 +136,9 @@ def test_a_guide_comes_only_on_the_cards_of_a_round_that_asks_for_it(client):
         assert '"passes"' not in response.text and '"EXPLAINED"}' not in response.text
         assert "shared" not in response.text.replace('"shared":""', "")
     # A freeflow round asks once and gets a guide with each question added.
-    free = client.post("/v2/game/rounds", json={"count": 1, "empty": True, "guide": True, "max_answers": 6}).json()
+    free = client.post(
+        "/v2/game/rounds", json={"count": 1, "empty": True, "guide": True, "max_answers": 6}
+    ).json()
     added = client.post(f"/v2/game/rounds/{free['round_id']}/questions", json={"question_id": QID})
     assert added.json()["item"]["guide"] == guide
     assert "guide" not in multi_card()["public"]

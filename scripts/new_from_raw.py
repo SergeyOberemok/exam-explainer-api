@@ -11,6 +11,7 @@ vault_dir defaults to VAULT_PATH, else ../claude-exam-questions (qlib.default_va
 - Never overwrites or edits an existing note.
 Exit code 1 if any record was invalid.
 """
+
 import glob
 import json
 import os
@@ -42,7 +43,10 @@ def main():
     vault = qlib.resolve_vault(o["vault"])
     tpl = qlib.load_template(vault)
     known = qlib.existing_ids(vault)
-    taken = {os.path.splitext(os.path.basename(p))[0].lower() for p in glob.glob(os.path.join(vault, "**", "*.md"), recursive=True)}
+    taken = {
+        os.path.splitext(os.path.basename(p))[0].lower()
+        for p in glob.glob(os.path.join(vault, "**", "*.md"), recursive=True)
+    }
     taken |= {n.lower() for n in qlib.wiki_page_names(qlib.load_catalog(vault))}
     taken |= {p["title"].lower() for p in qlib.load_problems(vault)[0]}  # hub pages not built yet
     taken |= {p["title"].lower() for p in qlib.load_problems(vault, qlib.RAW_PROBLEMS_REL)[0]}
@@ -73,7 +77,9 @@ def main():
 
         # The title of the last pushed improvement pass (push_findings.py) when there is one.
         title = qlib.safe_filename(o["titles"].get(d["id"]) or d.get("title") or qlib.make_title(d["stem"]))
-        if title.lower().endswith(".md"):  # "…CLAUDE.md.md": Obsidian reads [[…CLAUDE.md]] as a file extension
+        if title.lower().endswith(
+            ".md"
+        ):  # "…CLAUDE.md.md": Obsidian reads [[…CLAUDE.md]] as a file extension
             title += " file"
         if not title:
             print(f"ERROR  {name}: empty title")

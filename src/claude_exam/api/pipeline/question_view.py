@@ -74,9 +74,7 @@ def the_ask(question: "KeyFreeQuestion | dict") -> str:
 # name ("create_listing"), an identifier (stop_reason, settings.json, --max-turns,
 # /compact) or a number.
 _QUOTED = re.compile(r"[\"“]([^\"”]{2,40})[\"”]")
-_IDENTIFIER = re.compile(
-    r"(?<![\w/.-])(?:--?[a-z][\w-]+|/[a-z][\w-]+|[A-Za-z][\w-]*(?:[_.][\w-]+)+)"
-)
+_IDENTIFIER = re.compile(r"(?<![\w/.-])(?:--?[a-z][\w-]+|/[a-z][\w-]+|[A-Za-z][\w-]*(?:[_.][\w-]+)+)")
 # A number on its own: not part of a word or code ("80K", "5xx", "20th", "E-4013",
 # "config-2026-07-01", "80_000").
 _NUMBER = re.compile(r"(?<![\w.,-])\d+(?:[.,]\d+)*%?(?!\w)")

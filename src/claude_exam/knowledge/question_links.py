@@ -145,8 +145,7 @@ def candidates(
         return []
     names = list(next(iter(scored.values())))
     queues = {
-        n: sorted((i for i in scored if scored[i][n] > 0), key=lambda i: (-scored[i][n], i))
-        for n in names
+        n: sorted((i for i in scored if scored[i][n] > 0), key=lambda i: (-scored[i][n], i)) for n in names
     }
     picked: list[str] = []
     while len(picked) < limit and any(queues.values()):
@@ -158,7 +157,13 @@ def candidates(
 
 
 def next_round(
-    stored: list[dict], current: set[int], section: Iterable[str], *, first: bool, rounds: int, force: bool = False
+    stored: list[dict],
+    current: set[int],
+    section: Iterable[str],
+    *,
+    first: bool,
+    rounds: int,
+    force: bool = False,
 ) -> int | None:
     """The `round` under which to store a new reply of one question in one direction, or
     None when it needs no call. `stored` are its records, `current` the rounds of those
@@ -168,7 +173,8 @@ def next_round(
     per section, a later round goes on up to `rounds` replies."""
     section = set(section)
     ours = [
-        r["round"] for r in sorted(stored, key=lambda r: r["round"])
+        r["round"]
+        for r in sorted(stored, key=lambda r: r["round"])
         if 2 * sum(i in section for i in r["asked"]) > len(r["asked"])
     ]
     if first and ours:
@@ -236,8 +242,12 @@ def system_text() -> str:
     meanings = "\n".join(f"- {t}: {m}." for t, m in LINK_MEANINGS.items())
     system = _SYSTEM
     for name, value in {
-        "MEANINGS": meanings, "MAX": MAX_LINKS, "LEADS": MAX_LEADS,
-        "WHY_LO": WHY_WORDS[0], "WHY_HI": WHY_WORDS[1] - 5, "LINE": PROMPT_LINE_WORDS,
+        "MEANINGS": meanings,
+        "MAX": MAX_LINKS,
+        "LEADS": MAX_LEADS,
+        "WHY_LO": WHY_WORDS[0],
+        "WHY_HI": WHY_WORDS[1] - 5,
+        "LINE": PROMPT_LINE_WORDS,
     }.items():
         system = system.replace("{{" + name + "}}", str(value))
     return system
@@ -268,7 +278,9 @@ def messages(q: LinkQuestion, asked: list[LinkQuestion], direction: str = "out")
     TO; "in": the candidates are FROM."""
     inward = direction == "in"
     mine, theirs = ("TO", "FROM") if inward else ("FROM", "TO")
-    blocks = [f"{label}\n{case_block(o, wrong=inward)}" for label, o in zip(labels([o.id for o in asked]), asked)]
+    blocks = [
+        f"{label}\n{case_block(o, wrong=inward)}" for label, o in zip(labels([o.id for o in asked]), asked)
+    ]
     return system_text(), (
         f"{mine} (this question)\n{case_block(q, wrong=not inward)}\n\n"
         f"CANDIDATES, each a possible {theirs}\n\n" + "\n\n".join(blocks)
@@ -290,10 +302,14 @@ def line_errors(line: str, source: LinkQuestion, target: LinkQuestion) -> list[s
         errors.append(f"the line has {words} words, {LINE_WORDS[0]}-{LINE_WORDS[1]} are allowed")
     if _LETTERS.search(line):
         errors.append("the line names an answer letter, a candidate label, FROM or TO")
-    names = [n for q in (source, target) for n in setting_names(q.doc) if re.search(rf"\b{re.escape(n)}\b", line)]
+    names = [
+        n for q in (source, target) for n in setting_names(q.doc) if re.search(rf"\b{re.escape(n)}\b", line)
+    ]
     if names:
         errors.append(f"the line names a company ({', '.join(dict.fromkeys(names))})")
-    numbers = invented_numbers("\n".join([case_block(source), source.paragraph, target.paragraph, target.stem]), [line])
+    numbers = invented_numbers(
+        "\n".join([case_block(source), source.paragraph, target.paragraph, target.stem]), [line]
+    )
     if numbers:
         errors.append(f"the line has a number neither case gives before answering ({', '.join(numbers)})")
     reason = leak(line, answer_only(target.doc, target.decomposition).narrow())
@@ -335,10 +351,17 @@ def reply_errors(
             errors.append(f"{where}: type must be one of {', '.join(LINK_MEANINGS)}")
         wrong = {chr(65 + w["index"]) for w in source.case.get("if_wrong") or []}
         if link.type == "REPAIRS" and link.answer.strip().upper() not in wrong:
-            errors.append(f"{where}: REPAIRS needs the letter of a wrong answer of FROM ({', '.join(sorted(wrong))})")
+            errors.append(
+                f"{where}: REPAIRS needs the letter of a wrong answer of FROM ({', '.join(sorted(wrong))})"
+            )
         if link.type != "REPAIRS" and link.answer.strip():
             errors.append(f"{where}: only REPAIRS names an answer")
-        if link.type == "DEEPENS" and source.difficulty and target.difficulty and target.difficulty < source.difficulty:
+        if (
+            link.type == "DEEPENS"
+            and source.difficulty
+            and target.difficulty
+            and target.difficulty < source.difficulty
+        ):
             errors.append(f"{where}: DEEPENS must lead to a question at least as difficult")
         if not WHY_WORDS[0] <= len(link.why.split()) <= WHY_WORDS[1]:
             errors.append(f"{where}: why must have {WHY_WORDS[0]}-{WHY_WORDS[1]} words")
@@ -355,11 +378,16 @@ def links_of_reply(parsed: dict, q: LinkQuestion, asked: list[str], direction: s
         other = by_label[link.question]
         source, target = (other, q.id) if direction == "in" else (q.id, other)
         letter = link.answer.strip().upper()
-        edges.append({
-            "source": source, "target": target, "type": link.type,
-            "answer": ord(letter) - 65 if link.type == "REPAIRS" else None,
-            "why": link.why.strip(), "line": link.line.strip(),
-        })
+        edges.append(
+            {
+                "source": source,
+                "target": target,
+                "type": link.type,
+                "answer": ord(letter) - 65 if link.type == "REPAIRS" else None,
+                "why": link.why.strip(),
+                "line": link.line.strip(),
+            }
+        )
     return edges
 
 
@@ -375,9 +403,14 @@ def same_case_links(questions: list[LinkQuestion]) -> list[dict]:
         if q.paragraph and not has_chapters(q.doc):
             groups.setdefault(normalize(q.paragraph), []).append(q)
     return [
-        {"source": a.id, "target": b.id, "type": SAME_CASE, "answer": None,
-         "why": "Both questions are about the same company and setup.",
-         "line": "The same team has another decision to make."}
+        {
+            "source": a.id,
+            "target": b.id,
+            "type": SAME_CASE,
+            "answer": None,
+            "why": "Both questions are about the same company and setup.",
+            "line": "The same team has another decision to make.",
+        }
         for group in groups.values()
         for a, b in zip(group, group[1:])
     ]
@@ -418,7 +451,9 @@ def gaps(ids: list[str], edges: Iterable[dict]) -> dict[str, list[str]]:
 def contradictions(edges: Iterable[dict]) -> list[tuple[str, str, str]]:
     """Pairs that lead to, or deepen, each other both ways: one direction is wrong."""
     have = {(e["source"], e["target"], e["type"]) for e in edges}
-    return sorted((a, b, t) for a, b, t in have if t in ("LEADS_TO", "DEEPENS") and a < b and (b, a, t) in have)
+    return sorted(
+        (a, b, t) for a, b, t in have if t in ("LEADS_TO", "DEEPENS") and a < b and (b, a, t) in have
+    )
 
 
 def against_order(edges: Iterable[dict], order: Iterable[str]) -> set[tuple[str, str, str]]:
@@ -456,7 +491,9 @@ Reply with ONLY one JSON object, no markdown fences:
 
 def audit_messages(source: LinkQuestion, target: LinkQuestion) -> tuple[str, str]:
     """A second reading of a pair, without the stored type, why or line."""
-    system = _AUDIT_SYSTEM.replace("{{MEANINGS}}", "\n".join(f"- {t}: {m}." for t, m in LINK_MEANINGS.items()))
+    system = _AUDIT_SYSTEM.replace(
+        "{{MEANINGS}}", "\n".join(f"- {t}: {m}." for t, m in LINK_MEANINGS.items())
+    )
     return system, f"FROM\n{case_block(source)}\n\nTO\n{case_block(target, wrong=False)}"
 
 
@@ -545,6 +582,9 @@ def relabel_errors(parsed: dict, source: LinkQuestion, target: LinkQuestion, hol
     """The gate of any reply, and only the relations the audit found."""
     errors = reply_errors(parsed, source, [target])
     if not errors:
-        errors = [f"link to {link['question']}: type must be one of {', '.join(holds)}"
-                  for link in parsed["links"] if link["type"] not in holds]
+        errors = [
+            f"link to {link['question']}: type must be one of {', '.join(holds)}"
+            for link in parsed["links"]
+            if link["type"] not in holds
+        ]
     return errors

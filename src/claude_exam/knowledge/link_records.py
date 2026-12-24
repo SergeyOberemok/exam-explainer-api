@@ -28,7 +28,10 @@ def explainer_of(record: dict) -> dict:
         "fact": record.get("fact") or "",
         "tests": list(record["tests"]),
         "options": [
-            {"answer": letter(o["index"]), "results": [{"passes": r["passes"], "result": r["result"]} for r in o["results"]]}
+            {
+                "answer": letter(o["index"]),
+                "results": [{"passes": r["passes"], "result": r["result"]} for r in o["results"]],
+            }
             for o in record["options"]
         ],
         "trap": {"answer": letter(trap["index"]), "shared": trap["shared"], "difference": trap["difference"]},
@@ -41,9 +44,15 @@ def explainer_of(record: dict) -> dict:
 def _link(e: dict, served: bool) -> dict:
     audit = e.get("audit") or {}
     return {
-        "source": e["source"], "target": e["target"], "type": e["type"], "answer": letter(e.get("answer")),
-        "line": e.get("line") or "", "why": e.get("why") or "", "audit": audit.get("verdict") or "",
-        "audit_reason": audit.get("reason") or "", "served": served,
+        "source": e["source"],
+        "target": e["target"],
+        "type": e["type"],
+        "answer": letter(e.get("answer")),
+        "line": e.get("line") or "",
+        "why": e.get("why") or "",
+        "audit": audit.get("verdict") or "",
+        "audit_reason": audit.get("reason") or "",
+        "served": served,
     }
 
 
@@ -53,7 +62,12 @@ def links_of(records: Iterable[dict], campaigns: Iterable[dict], current: set[st
     a door. The doors no reply holds (NEXT, SAME_CASE, which code and the campaign made)
     are links too."""
     records = sorted(records, key=lambda r: (r["round"], r["question_id"], r["direction"]))
-    doors = {(a, d["target"], d["type"]): d for c in campaigns for a, ds in (c.get("doors") or {}).items() for d in ds}
+    doors = {
+        (a, d["target"], d["type"]): d
+        for c in campaigns
+        for a, ds in (c.get("doors") or {}).items()
+        for d in ds
+    }
 
     def inside(e: dict) -> bool:
         return e["source"] in current and e["target"] in current

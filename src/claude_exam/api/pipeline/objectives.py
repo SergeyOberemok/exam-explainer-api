@@ -122,9 +122,7 @@ def _listing(objectives) -> str:
     return "\n".join(f"- {o.key}: {o.statement}" for o in objectives) or "(none)"
 
 
-def _build_system_message(
-    section: str, n_answers: int, correct: list[int], kind: str = ARCHITECT
-) -> str:
+def _build_system_message(section: str, n_answers: int, correct: list[int], kind: str = ARCHITECT) -> str:
     own = for_section(section)
     others = [o for o in catalog_for(kind) if o not in own]
     wrong = [chr(65 + i) for i in range(n_answers) if i not in correct]
@@ -200,11 +198,7 @@ def parse_objectives(parsed: dict, section: str, n_answers: int, correct: list[i
         raise bad("'tempting' must be a list of answer letters")
     # Only wrong answers can tempt; anything else in the list is dropped.
     tempting = sorted(
-        {
-            i
-            for i in map(letter_to_index, raw_tempting)
-            if 0 <= i < n_answers and i not in correct
-        }
+        {i for i in map(letter_to_index, raw_tempting) if 0 <= i < n_answers and i not in correct}
     )
 
     raw = parsed.get("distractors")
@@ -259,9 +253,7 @@ def reply_schema(doc: dict) -> type[BaseModel]:
     keys = Literal[tuple(o.key for o in catalog_for(kind_of(doc)))]
     correct = correct_indices(doc)
     wrong = [chr(65 + i) for i in range(len(answers_of(doc))) if i not in correct]
-    distractor = create_model(
-        "Distractor", misconception=(str, ...), confused_with=(keys | None, ...)
-    )
+    distractor = create_model("Distractor", misconception=(str, ...), confused_with=(keys | None, ...))
     return create_model(
         "ObjectivesReply",
         primary=(keys, ...),
@@ -281,8 +273,9 @@ def messages(doc: dict) -> tuple[str, str]:
     if not n_answers or not correct:
         raise NotProcessable("question has no answers or no answer key")
     if not for_section(section):
-        raise NotProcessable(f"no objectives for section {normalize_section(section)!r}; "
-            "add them to objective_catalog.py")
+        raise NotProcessable(
+            f"no objectives for section {normalize_section(section)!r}; add them to objective_catalog.py"
+        )
     system = _build_system_message(section, n_answers, correct, kind_of(doc))
     return system, _build_user_message(doc, correct)
 
@@ -305,9 +298,7 @@ async def tag_question(
     return (
         parse_keeping_reply(
             parsed,
-            lambda: parse_objectives(
-                parsed, section, len(answers_of(doc)), correct_indices(doc)
-            ),
+            lambda: parse_objectives(parsed, section, len(answers_of(doc)), correct_indices(doc)),
             "objectives",
         ),
         meta,
@@ -334,4 +325,3 @@ async def tag_and_store(
         },
     )
     return QuestionObjectives(**stored)
-

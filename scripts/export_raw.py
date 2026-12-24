@@ -343,8 +343,11 @@ def build_relations(doc: dict | None) -> dict | None:
         return None
     fields = ("source", "target", "type", "why", "evidence", "status")
     return {
-        side: [{f: e.get(f, [] if f == "evidence" else "") for f in fields}
-               for e in doc.get(side) or [] if isinstance(e, dict)]
+        side: [
+            {f: e.get(f, [] if f == "evidence" else "") for f in fields}
+            for e in doc.get(side) or []
+            if isinstance(e, dict)
+        ]
         for side in ("hubs", "objectives")
     }
 
@@ -355,19 +358,28 @@ def build_entity_catalog(doc: dict | None) -> dict | None:
     if not doc:
         return None
     fields = ("key", "name", "kind", "type", "icons", "aliases", "summary")
-    return {"entities": [{f: e.get(f, [] if f in ("icons", "aliases") else "") for f in fields}
-                         for e in doc.get("entities") or [] if isinstance(e, dict)]}
+    return {
+        "entities": [
+            {f: e.get(f, [] if f in ("icons", "aliases") else "") for f in fields}
+            for e in doc.get("entities") or []
+            if isinstance(e, dict)
+        ]
+    }
 
 
 def build_entity_links(findings) -> dict:
     """Every question's pushed entity links in Wiki/entity_links.json's shape
     (`qlib.load_entity_links`)."""
-    return {"questions": {
-        r["question_id"]: [{"ref": x.get("ref", ""), "name": x.get("name", ""), "key": x.get("key", "")}
-                           for x in r["entities"]]
-        for r in sorted(findings, key=lambda r: r["question_id"])
-        if r.get("entities")
-    }}
+    return {
+        "questions": {
+            r["question_id"]: [
+                {"ref": x.get("ref", ""), "name": x.get("name", ""), "key": x.get("key", "")}
+                for x in r["entities"]
+            ]
+            for r in sorted(findings, key=lambda r: r["question_id"])
+            if r.get("entities")
+        }
+    }
 
 
 def build_export(
@@ -423,7 +435,8 @@ def build_export(
         **({"case": link_records.case_of(case)} if case and case.get("text_hash") == text_hash(doc) else {}),
         **(
             {"explainer": link_records.explainer_of(explainer)}
-            if explainer and explainer.get("text_hash") == text_hash(doc) else {}
+            if explainer and explainer.get("text_hash") == text_hash(doc)
+            else {}
         ),
     }
 
@@ -440,8 +453,16 @@ def write_if_changed(path: Path, content: str) -> bool:
     return True
 
 
-def export(db, out: Path, *, section: str = "", source: str = "", include_held: bool = False,
-           limit: int = 0, clean: bool = False) -> dict[str, int]:
+def export(
+    db,
+    out: Path,
+    *,
+    section: str = "",
+    source: str = "",
+    include_held: bool = False,
+    limit: int = 0,
+    clean: bool = False,
+) -> dict[str, int]:
     out.mkdir(parents=True, exist_ok=True)
     query: dict = {}
     if source:
@@ -456,13 +477,16 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
     findings = {r["question_id"]: r for r in db[collections.QUESTION_FINDINGS].find()}
     decompositions = {
         r["question_id"]: r
-        for r in db[collections.DECOMPOSITION].find({}, {"question_id": 1, "text_hash": 1, "semantic.entities": 1})
+        for r in db[collections.DECOMPOSITION].find(
+            {}, {"question_id": 1, "text_hash": 1, "semantic.entities": 1}
+        )
     }
     cases = {r["question_id"]: r for r in db[collections.CASE].find()}
     explainers = {r["question_id"]: r for r in db[collections.EXPLAINER].find()}
     current: set[str] = set()  # the questions exported with their case
     colours = {
-        d["key"]: d["colour"] for d in db[collections.PROBLEM_COLOURS].find()
+        d["key"]: d["colour"]
+        for d in db[collections.PROBLEM_COLOURS].find()
         if isinstance(d.get("key"), str) and isinstance(d.get("colour"), int)
     }
     problems = build_problems(list(db[collections.PROBLEMS].find()), colours)["problems"]
@@ -480,9 +504,15 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
             break
         qid = str(doc["_id"])
         item = build_export(
-            doc, objectives.get(qid), stories.get(qid), games.get(qid),
-            findings.get(qid), by_question.get(qid, []), decompositions.get(qid),
-            cases.get(qid), explainers.get(qid),
+            doc,
+            objectives.get(qid),
+            stories.get(qid),
+            games.get(qid),
+            findings.get(qid),
+            by_question.get(qid, []),
+            decompositions.get(qid),
+            cases.get(qid),
+            explainers.get(qid),
         )
         if "case" in item:
             current.add(qid)
@@ -491,14 +521,20 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
         counts["written"] += write_if_changed(out / f"{qid}.json", render(item))
     write_if_changed(out / CATALOG_FILE, render(build_catalog()))
     write_if_changed(out / PROBLEMS_FILE, render({"problems": problems}))
-    capability_map = build_capability_map(db[collections.CAPABILITY_MAP].find_one({"key": CapabilityMapRepository.KEY}))
+    capability_map = build_capability_map(
+        db[collections.CAPABILITY_MAP].find_one({"key": CapabilityMapRepository.KEY})
+    )
     if capability_map is not None:
         write_if_changed(out / CAPABILITY_MAP_FILE, render(capability_map))
-    entity_catalog = build_entity_catalog(db[collections.ENTITY_CATALOG].find_one({"key": EntityCatalogRepository.KEY}))
+    entity_catalog = build_entity_catalog(
+        db[collections.ENTITY_CATALOG].find_one({"key": EntityCatalogRepository.KEY})
+    )
     if entity_catalog is not None:
         write_if_changed(out / ENTITIES_FILE, render(entity_catalog))
         write_if_changed(out / ENTITY_LINKS_FILE, render(build_entity_links(findings.values())))
-    relations = build_relations(db[collections.KNOWLEDGE_RELATIONS].find_one({"key": KnowledgeRelationRepository.KEY}))
+    relations = build_relations(
+        db[collections.KNOWLEDGE_RELATIONS].find_one({"key": KnowledgeRelationRepository.KEY})
+    )
     if relations is not None:
         write_if_changed(out / RELATIONS_FILE, render(relations))
     if not (section or source or limit):  # a part of the bank would leave links out
@@ -508,7 +544,8 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
         campaigns = [
             with_texts(c, told[key].model_dump())
             if (key := themes.campaign_key(c["domain"], c["kind"])) in told
-            and {a["hub"] for a in c["acts"]} == set(told[key].acts) else c
+            and {a["hub"] for a in c["acts"]} == set(told[key].acts)
+            else c
             for c in db[collections.CAMPAIGNS].find()
         ]
         links = link_records.links_of(db[collections.QUESTION_LINKS].find(), campaigns, current)
@@ -516,7 +553,9 @@ def export(db, out: Path, *, section: str = "", source: str = "", include_held: 
             write_if_changed(out / QUESTION_LINKS_FILE, render(links))
         if campaigns or (out / CAMPAIGNS_FILE).exists():
             campaigns.sort(key=lambda c: (c["domain"], c["kind"]))
-            write_if_changed(out / CAMPAIGNS_FILE, render({"campaigns": [link_records.campaign_of(c) for c in campaigns]}))
+            write_if_changed(
+                out / CAMPAIGNS_FILE, render({"campaigns": [link_records.campaign_of(c) for c in campaigns]})
+            )
 
     if clean:
         for path in out.glob("*.json"):
@@ -542,8 +581,13 @@ def main(argv: list[str] | None = None) -> int:
     out = args.out or Path(qlib.default_vault()) / "raw"
     db = MongoClient(database_url(args.database_url)).get_default_database()
     counts = export(
-        db, out, section=args.section, source=args.source,
-        include_held=args.include_held, limit=args.limit, clean=args.clean,
+        db,
+        out,
+        section=args.section,
+        source=args.source,
+        include_held=args.include_held,
+        limit=args.limit,
+        clean=args.clean,
     )
     print(
         f"{counts['exported']} questions exported to {out}: "

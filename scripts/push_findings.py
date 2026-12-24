@@ -98,7 +98,8 @@ def read_vault(vault: str) -> tuple[dict, list[dict], list[str], list[str]]:
         faults += [
             f"{qlib.PROBLEMS_REL} '{p['title']}': no raw question {i} (held or gone from the bank? "
             "remove it from the problem, or export_raw.py --include-held)"
-            for i in p["questions"] if i not in raw_ids
+            for i in p["questions"]
+            if i not in raw_ids
         ]
         hub = os.path.join(hub_dir, f"{p['title']}.md")
         synthesis = ""
@@ -107,12 +108,17 @@ def read_vault(vault: str) -> tuple[dict, list[dict], list[str], list[str]]:
                 synthesis = qlib.hub_synthesis(fh.read())
         else:
             faults.append(f"MISSING  {hub_rel(p['title'] + '.md')} (run build_wiki.py)")
-        pushed.append({
-            "key": p["key"], "title": p["title"], "summary": p["summary"],
-            # In teaching order: the hub's "What sets each one apart" list, then the rest.
-            "question_ids": qlib.teaching_order(p["questions"], synthesis, id_of_title),
-            "see": p["see"], "synthesis": synthesis,
-        })
+        pushed.append(
+            {
+                "key": p["key"],
+                "title": p["title"],
+                "summary": p["summary"],
+                # In teaching order: the hub's "What sets each one apart" list, then the rest.
+                "question_ids": qlib.teaching_order(p["questions"], synthesis, id_of_title),
+                "see": p["see"],
+                "synthesis": synthesis,
+            }
+        )
     titles = {f"{p['title']}.md" for p in problems}
     for f in sorted(os.listdir(hub_dir)) if os.path.isdir(hub_dir) else []:
         if f.endswith(".md") and f not in titles:
@@ -128,7 +134,7 @@ def read_vault(vault: str) -> tuple[dict, list[dict], list[str], list[str]]:
     # Hubs whose order is only problems.json's: no "What sets each one apart" list links
     # their questions (listed, never a fault; the duplicate-patterns skill writes one).
     ungrouped += [
-        f"UNORDERED  {p['title']} (no \"What sets each one apart\" list; problems.json order)"
+        f'UNORDERED  {p["title"]} (no "What sets each one apart" list; problems.json order)'
         for p in pushed
         if len(p["question_ids"]) > 1 and not qlib.apart_titles(p["synthesis"])
     ]
@@ -147,7 +153,8 @@ def read_vault(vault: str) -> tuple[dict, list[dict], list[str], list[str]]:
     if links is not None:
         faults += [
             f"{qlib.ENTITY_LINKS_REL} {i}: no raw question (held or gone from the bank? drop its links)"
-            for i in links if i not in raw_ids
+            for i in links
+            if i not in raw_ids
         ]
         data["entity_links"] = [{"question_id": i, "entities": v} for i, v in links.items()]
     relations, errors = qlib.load_relations(vault)
@@ -197,18 +204,26 @@ def describe(report: PushReport) -> list[str]:
         lines.append(f"CHANGED  entity links of {report.entity_links_changed} question(s)")
     if report.relations in ("added", "changed"):
         lines.append(f"{report.relations.upper():8} relations")
-    lines += [f"STALE RELATIONS {k} (stored relations still name it; push with {qlib.RELATIONS_REL})"
-              for k in report.relations_stale]
+    lines += [
+        f"STALE RELATIONS {k} (stored relations still name it; push with {qlib.RELATIONS_REL})"
+        for k in report.relations_stale
+    ]
     lines += [f"UNMAPPED  {t} (place it in {qlib.CAPABILITY_MAP_REL})" for t in report.unmapped]
-    lines += [f"STALE MAP {k} (the stored map still places it; push with {qlib.CAPABILITY_MAP_REL})"
-              for k in report.map_stale]
+    lines += [
+        f"STALE MAP {k} (the stored map still places it; push with {qlib.CAPABILITY_MAP_REL})"
+        for k in report.map_stale
+    ]
     return lines
 
 
 def summary(report: PushReport) -> str:
     def counts(changes, unchanged):
         by = {k: sum(1 for c in changes if c.change == k) for k in ("added", "changed", "removed")}
-        return ", ".join(f"{n} {k}" for k, n in by.items() if n) + (", " if any(by.values()) else "") + f"{unchanged} unchanged"
+        return (
+            ", ".join(f"{n} {k}" for k, n in by.items() if n)
+            + (", " if any(by.values()) else "")
+            + f"{unchanged} unchanged"
+        )
 
     moved = f", {report.moved} moved" if report.moved else ""
     colours = f", {report.colours_assigned} new colour(s)" if report.colours_assigned else ""
@@ -216,9 +231,11 @@ def summary(report: PushReport) -> str:
     entities = "" if report.entity_catalog == "none" else f"; entity catalog: {report.entity_catalog}"
     links = f"; entity links: {report.entity_links_changed} changed" if report.entity_links_changed else ""
     relations = "" if report.relations == "none" else f"; relations: {report.relations}"
-    return (f"questions: {counts(report.questions, report.unchanged_questions)}; "
-            f"problems: {counts(report.problems, report.unchanged_problems)}{moved}{colours}{cmap}"
-            f"{entities}{links}{relations}")
+    return (
+        f"questions: {counts(report.questions, report.unchanged_questions)}; "
+        f"problems: {counts(report.problems, report.unchanged_problems)}{moved}{colours}{cmap}"
+        f"{entities}{links}{relations}"
+    )
 
 
 def log_push(vault: str, report: PushReport) -> None:
@@ -258,9 +275,14 @@ async def push(service: FindingsService, vault: str, dry_run: bool) -> int:
         return 1
     print("\n".join(describe(report)))
     redraw = report.entity_catalog in ("added", "changed") or bool(report.entity_links_changed)
-    changed = bool(report.questions or report.problems or report.moved
-                   or report.capability_map in ("added", "changed") or redraw
-                   or report.relations in ("added", "changed"))
+    changed = bool(
+        report.questions
+        or report.problems
+        or report.moved
+        or report.capability_map in ("added", "changed")
+        or redraw
+        or report.relations in ("added", "changed")
+    )
     if not dry_run:
         if write_keys(vault, problems, report.keys):
             print(f"KEYS     written into {qlib.PROBLEMS_REL}")

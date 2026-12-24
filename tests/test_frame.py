@@ -159,9 +159,7 @@ async def test_a_usable_story_record_keeps_its_place_and_gets_the_beat(monkeypat
     await run_job(mongo, ica, [q["_id"]], "frame")
     story = db["question_story"].docs[0]
     assert ica.calls == ["frame"]
-    assert (story["stage"], story["order"], story["origin"]) == (
-        placed["stage"], placed["order"], "ica"
-    )
+    assert (story["stage"], story["order"], story["origin"]) == (placed["stage"], placed["order"], "ica")
     assert story["beat"] == "Runs keep editing files before review."
     assert db["game_question"].docs[0]["public"]["beat"] == story["beat"]
 
@@ -169,8 +167,11 @@ async def test_a_usable_story_record_keeps_its_place_and_gets_the_beat(monkeypat
 def test_restage_lets_the_key_free_frame_replace_a_model_written_stage_only():
     dev = question(kind="developer", section="Applications and Integration")
     framed = {"stage": "design", "beat": "x"}
-    written = {**frame.placement(dev, None, {"stage": "incident", "beat": "x"}, chapter="dev-api",
-                                 difficulty=2), "origin": "ica", "beat": "x"}
+    written = {
+        **frame.placement(dev, None, {"stage": "incident", "beat": "x"}, chapter="dev-api", difficulty=2),
+        "origin": "ica",
+        "beat": "x",
+    }
     kept = frame.placement(dev, written, framed, chapter="dev-api")
     assert (kept["stage"], kept["origin"]) == ("incident", "ica")
     moved = frame.placement(dev, written, framed, chapter="dev-api", restage=True)

@@ -143,10 +143,7 @@ def person_rule(has_cast: bool) -> str:
             "- Use a person only where it adds something, and then only one of the people "
             "listed for the chapter, by first name. Most lines need no person at all."
         )
-    return (
-        "- Name no person. Say who acts by team or role (the support team, a reviewer), "
-        "or not at all."
-    )
+    return "- Name no person. Say who acts by team or role (the support team, a reviewer), or not at all."
 
 
 def needs_chapter_pick(doc: dict) -> bool:
@@ -176,25 +173,21 @@ def _build_system_message(doc: dict, chapter: str = "") -> str:
     if not has_chapters(doc) and scenario is None:
         chapter, has_cast, pick, field = _NO_CHAPTER, False, "- ", ""
     elif scenario is not None:
-        chapter = (
-            f'THIS QUESTION\'S CHAPTER - "{scenario.title}"\n{scenario.intro}'
-            f"{people_line(scenario)}"
-        )
+        chapter = f'THIS QUESTION\'S CHAPTER - "{scenario.title}"\n{scenario.intro}{people_line(scenario)}'
         has_cast = bool(scenario.cast)
         pick, field = "- ", ""
     else:
         has_cast = any(s.cast for s in PARAGRAPH_SCENARIOS)
         header = "key: what the team builds. People" if has_cast else "key: what the team builds"
         chapter = f'CHAPTERS - "{header}"\n' + "\n".join(
-            f"- {s.key}: {s.intro}" + (f" People: {people(s)}" if s.cast else "")
-            for s in PARAGRAPH_SCENARIOS
+            f"- {s.key}: {s.intro}" + (f" People: {people(s)}" if s.cast else "") for s in PARAGRAPH_SCENARIOS
         )
         pick = (
             '- "scenario": the key of the one chapter whose system the question is '
             "about. When the question names no system, take the chapter where its "
             "situation would most naturally come up.\n- "
         )
-        field = "  \"scenario\": " + " | ".join(f'"{s.key}"' for s in PARAGRAPH_SCENARIOS) + ",\n"
+        field = '  "scenario": ' + " | ".join(f'"{s.key}"' for s in PARAGRAPH_SCENARIOS) + ",\n"
     return (
         _SYSTEM_MESSAGE.replace("{{COMPANY_INTRO}}", COMPANY_INTRO)
         .replace("{{COMPANY}}", COMPANY)

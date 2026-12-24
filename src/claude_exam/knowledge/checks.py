@@ -50,7 +50,8 @@ class Finding:
 
 def _edges(relations: dict | None, side: str, reviewed_only: bool) -> list[dict]:
     return [
-        e for e in (relations or {}).get(side) or []
+        e
+        for e in (relations or {}).get(side) or []
         if isinstance(e, dict) and (not reviewed_only or e.get("status") == "reviewed")
     ]
 
@@ -65,7 +66,8 @@ def _cycle(edges: list[tuple[str, str]]) -> list[str]:
 def _hub_tier(g: nx.MultiDiGraph, hub: str, tiers: dict[str, int]) -> float | None:
     own = [
         tiers.get(g.nodes[o]["key"], 0)
-        for q, _, d in g.in_edges(hub, data=True) if d.get("type") == "POSES"
+        for q, _, d in g.in_edges(hub, data=True)
+        if d.get("type") == "POSES"
         for o in kg.targets(g, q, "TEACHES", main=True)
     ]
     return statistics.median(own) if own else None
@@ -83,8 +85,11 @@ def consistency(g: nx.MultiDiGraph, relations: dict | None, reviewed_only: bool 
         for e in sides[side]:
             missing = [k for k in (e.get("source"), e.get("target")) if kg.node(kind, str(k)) not in g]
             if missing:
-                fault("UNKNOWN_KEY", f"{side} {e.get('source')} -{e.get('type')}-> {e.get('target')}: "
-                                     f"no {kind} {', '.join(map(repr, missing))}")
+                fault(
+                    "UNKNOWN_KEY",
+                    f"{side} {e.get('source')} -{e.get('type')}-> {e.get('target')}: "
+                    f"no {kind} {', '.join(map(repr, missing))}",
+                )
         alone_ok = True
         for t in ORDERED:
             cycle = _cycle([(e["source"], e["target"]) for e in sides[side] if e.get("type") == t])
@@ -94,8 +99,10 @@ def consistency(g: nx.MultiDiGraph, relations: dict | None, reviewed_only: bool 
         if alone_ok:
             both = _cycle([(e["source"], e["target"]) for e in sides[side] if e.get("type") in ORDERED])
             if both:
-                warn("ADVANCED_REQUIRES_CLASH", f"{side}: REQUIRES and ADVANCED_OF together loop "
-                                                f"{' -> '.join(both + both[:1])}")
+                warn(
+                    "ADVANCED_REQUIRES_CLASH",
+                    f"{side}: REQUIRES and ADVANCED_OF together loop {' -> '.join(both + both[:1])}",
+                )
         dag = nx.DiGraph((e["source"], e["target"]) for e in sides[side] if e.get("type") == "REQUIRES")
         if nx.is_directed_acyclic_graph(dag):
             kept = set(nx.transitive_reduction(dag).edges)
@@ -145,8 +152,11 @@ def consistency(g: nx.MultiDiGraph, relations: dict | None, reviewed_only: bool 
         if s in g and t in g:
             ts, tt = _hub_tier(g, s, tiers), _hub_tier(g, t, tiers)
             if ts is not None and tt is not None and tt > ts:
-                warn("TIER_INVERTED", f"{e['source']} (tier {ts:g}) REQUIRES {e['target']} (tier {tt:g}): "
-                                      "the prerequisite's questions sit later")
+                warn(
+                    "TIER_INVERTED",
+                    f"{e['source']} (tier {ts:g}) REQUIRES {e['target']} (tier {tt:g}): "
+                    "the prerequisite's questions sit later",
+                )
 
     touched = {k for e in sides["hubs"] for k in (e.get("source"), e.get("target"))}
     for h in kg.nodes_of(g, "hub"):

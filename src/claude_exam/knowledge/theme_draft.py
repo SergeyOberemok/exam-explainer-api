@@ -14,8 +14,14 @@ from pydantic import BaseModel, ValidationError
 
 from claude_exam.api.themes import Theme, names_of
 
-LIMITS = {"company": (1, 1), "intro": (30, 60), "chapter title": (2, 6), "district": (1, 4),
-          "chapter intro": (20, 60), "chapter outro": (8, 35)}
+LIMITS = {
+    "company": (1, 1),
+    "intro": (30, 60),
+    "chapter title": (2, 6),
+    "district": (1, 4),
+    "chapter intro": (20, 60),
+    "chapter outro": (8, 35),
+}
 
 
 class ChapterReply(BaseModel):
@@ -95,8 +101,15 @@ def reply_errors(parsed: dict, model: Theme, other_companies: Sequence[str]) -> 
     errors = []
     texts = [("company", reply.company, "company"), ("intro", reply.intro, "intro")]
     for c in reply.chapters:
-        texts += [(f"{c.key} {f}", getattr(c, f), k) for f, k in (
-            ("title", "chapter title"), ("district", "district"), ("intro", "chapter intro"), ("outro", "chapter outro"))]
+        texts += [
+            (f"{c.key} {f}", getattr(c, f), k)
+            for f, k in (
+                ("title", "chapter title"),
+                ("district", "district"),
+                ("intro", "chapter intro"),
+                ("outro", "chapter outro"),
+            )
+        ]
         if lost := [t for t in fixed_terms(model.chapters[c.key].intro) if t not in c.intro]:
             errors.append(f"{c.key} intro lost {', '.join(lost)}")
     for where, text, limit in texts:
@@ -121,5 +134,11 @@ def theme_of(parsed: dict, key: str, order: Sequence[str]) -> Theme:
     """The accepted reply as a proposed theme, its chapters in `order`."""
     reply = ThemeReply.model_validate(parsed)
     chapters = {c.key: c.model_dump(exclude={"key"}) for c in reply.chapters}
-    return Theme.model_validate({
-        "key": key, "company": reply.company.strip(), "intro": reply.intro, "chapters": {k: chapters[k] for k in order}})
+    return Theme.model_validate(
+        {
+            "key": key,
+            "company": reply.company.strip(),
+            "intro": reply.intro,
+            "chapters": {k: chapters[k] for k in order},
+        }
+    )

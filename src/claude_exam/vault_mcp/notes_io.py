@@ -73,14 +73,9 @@ def resolve_note(vault: Path, ref: str) -> str:
         if by_id:
             return by_id[0]
     key = ref.lower()
-    found = sorted(
-        {n.path for n in notes if key in (n.title.lower(), Path(n.path).stem.lower())}
-    )
+    found = sorted({n.path for n in notes if key in (n.title.lower(), Path(n.path).stem.lower())})
     if len(found) > 1:
-        raise NoteError(
-            f"{ref!r} is the title of {len(found)} notes; name one by path: "
-            + ", ".join(found)
-        )
+        raise NoteError(f"{ref!r} is the title of {len(found)} notes; name one by path: " + ", ".join(found))
     if found:
         return found[0]
     raise NoteError(f"no note in the vault is {ref!r} (a path, question id or title)")
@@ -174,8 +169,7 @@ def select_fields(data: dict, wanted: list[str]) -> dict:
     missing = sorted(keys - set(data))
     if missing:
         raise NoteError(
-            f"the export has no field {', '.join(repr(m) for m in missing)}; it has: "
-            + ", ".join(data)
+            f"the export has no field {', '.join(repr(m) for m in missing)}; it has: " + ", ".join(data)
         )
     return {k: v for k, v in data.items() if k in keys}
 
@@ -186,8 +180,7 @@ def select_fields(data: dict, wanted: list[str]) -> dict:
 def _question(vault: Path, relpath: str) -> Path:
     if not relpath.startswith("Questions/"):
         raise NoteError(
-            f"{relpath} is not a question note; only question notes take a rating, "
-            "a status or notes"
+            f"{relpath} is not a question note; only question notes take a rating, a status or notes"
         )
     path = (vault / relpath).resolve()
     if vault.resolve() not in path.parents:

@@ -171,13 +171,17 @@ def test_a_developer_section_spelled_differently_takes_the_catalogs_spelling():
     item["section"] = "Tools and MCP"
     mapped, _ = map_item(item, DEVELOPER)
     assert mapped["section"] == DEV_TOOLS and for_section(mapped["section"])
-    assert normalize_result(mapped, "x.json")["text_hash"] == normalize_result(developer_item(), "x.json")["text_hash"]
+    assert (
+        normalize_result(mapped, "x.json")["text_hash"]
+        == normalize_result(developer_item(), "x.json")["text_hash"]
+    )
 
 
 def test_every_correct_answer_of_a_multi_select_is_in_the_explanation():
     answers = [*ANSWERS, "Fix one layout. The design would use this.", "Skip the tests. The team would."]
     explanation, feedbacks = split_explanation(
-        "Correct options:" + "".join(f"<strong>{a}</strong><br><br>why {i}<br><br>" for i, a in enumerate(answers)),
+        "Correct options:"
+        + "".join(f"<strong>{a}</strong><br><br>why {i}<br><br>" for i, a in enumerate(answers)),
         answers,
         [0, 2],
     )
@@ -306,10 +310,20 @@ def test_a_developer_question_is_placed_by_its_stage():
         "text_hash": normalize_result(q, "x")["text_hash"],
     }
     assert domain.chapter_of(q, record) == ""
-    assert domain.story_of(q, record) == {"scenario": "", "stem": "Which mode?", "stage": "build", "beat": "A beat."}
+    assert domain.story_of(q, record) == {
+        "scenario": "",
+        "stem": "Which mode?",
+        "stage": "build",
+        "beat": "A beat.",
+    }
     assert domain.outcomes_of(q, record) == {"win": "w", "fail": "f"}
     # The same record means nothing for an architect question without a chapter.
-    assert domain.story_of(question(), {**record, "text_hash": normalize_result(question(), "x")["text_hash"]})["stage"] == ""
+    assert (
+        domain.story_of(question(), {**record, "text_hash": normalize_result(question(), "x")["text_hash"]})[
+            "stage"
+        ]
+        == ""
+    )
 
 
 @pytest.fixture
@@ -454,7 +468,9 @@ def test_a_developer_story_is_written_in_its_domain_chapter():
     assert story.messages(q, "") == story.messages(q)
     assert story.messages(q, PARAGRAPH_SCENARIOS[0].key) == story.messages(q)
     assert story.input_key(q, chapter.key) != story.input_key(q)
-    fields = story.parse_story({"stage": "build", "win": "It works.", "fail": "It breaks."}, ["a", "b"], correct=[1])
+    fields = story.parse_story(
+        {"stage": "build", "win": "It works.", "fail": "It breaks."}, ["a", "b"], correct=[1]
+    )
     record = story.record_fields(q, fields, "ica", 1001, chapter.key)
     assert (record["scenario"], record["scenario_origin"]) == (chapter.key, "map")
     # The stored record reads back (the job validates it after writing).
@@ -478,5 +494,7 @@ def test_the_model_never_picks_a_domain_chapter():
     with pytest.raises(Exception):
         story.parse_story(
             {"stage": "build", "win": "w", "fail": "f", "scenario": DOMAIN_SCENARIOS[0].key},
-            ["a", "b"], correct=[1], pick_chapter=True,
+            ["a", "b"],
+            correct=[1],
+            pick_chapter=True,
         )

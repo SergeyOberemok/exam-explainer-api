@@ -38,6 +38,7 @@ def anyio_backend():
 def no_backoff(monkeypatch):
     monkeypatch.setattr(batch, "BACKOFF_SECONDS", 0)
 
+
 # The reference question: a server tool that cannot reach a private site.
 STEM = (
     'A hospital pharmacy assistant calls the Messages API with the "web_fetch" server tool '
@@ -67,8 +68,13 @@ DOC = {
 
 def _entity(id, name, type="system", aliases=()):
     return {
-        "id": id, "name": name, "type": type, "aliases": list(aliases),
-        "description": name, "source_status": "inferred", "evidence": "",
+        "id": id,
+        "name": name,
+        "type": type,
+        "aliases": list(aliases),
+        "description": name,
+        "source_status": "inferred",
+        "evidence": "",
     }
 
 
@@ -125,7 +131,10 @@ def test_no_facts_is_a_valid_reply():
     ("parsed", "fault"),
     [
         # What answer D proposes, by its entity and by its word.
-        (facts("A client tool runs in the application, inside its network."), "only an answer option mentions"),
+        (
+            facts("A client tool runs in the application, inside its network."),
+            "only an answer option mentions",
+        ),
         (facts("Exponential backoff spaces out web_fetch calls."), "only an answer option mentions"),
         # A one-word answer-only entity's name, on its own.
         (facts("Backoff spaces out web_fetch calls."), "which only the answers use"),
@@ -165,9 +174,7 @@ def test_the_messages_carry_no_key_and_only_scenario_entities():
 
 
 def test_the_warning_says_when_the_facts_point_at_the_correct_answer():
-    telling = Background.model_validate(
-        facts("Replace web_fetch so that the page can load from inside.")
-    )
+    telling = Background.model_validate(facts("Replace web_fetch so that the page can load from inside."))
     assert background.background_warnings(DOC, telling, [3])
     assert background.background_warnings(DOC, Background.model_validate(facts(GOOD)), [3]) == []
 
@@ -319,9 +326,7 @@ STALE = "When thinking is enabled, a tool_choice that forces a specific tool is 
 
 def test_an_unqualified_version_sensitive_claim_is_dropped_in_code():
     assert background_check.version_fault(STALE).startswith("code:")
-    assert background_check.version_fault(
-        "Thinking is not compatible with modified temperature settings."
-    )
+    assert background_check.version_fault("Thinking is not compatible with modified temperature settings.")
     # Qualified by model, or no claim of support: kept.
     assert not background_check.version_fault(
         "Some Claude models reject requests that set temperature to a non-default value."
@@ -349,7 +354,9 @@ def test_the_check_sees_the_key_and_the_model_the_question_names():
 
 
 def test_the_gate_wants_one_verdict_per_fact_and_a_reason_for_each_drop():
-    ok = {"verdicts": [{"fact": 1, "keep": True, "reason": ""}, {"fact": 2, "keep": False, "reason": "wrong"}]}
+    ok = {
+        "verdicts": [{"fact": 1, "keep": True, "reason": ""}, {"fact": 2, "keep": False, "reason": "wrong"}]
+    }
     assert background_check.check_errors(2, ok) == []
     assert background_check.check_errors(3, ok)
     no_reason = {"verdicts": [{"fact": 1, "keep": False, "reason": " "}]}
@@ -358,7 +365,12 @@ def test_the_gate_wants_one_verdict_per_fact_and_a_reason_for_each_drop():
 
 def test_the_briefing_reads_only_the_kept_facts_of_a_check_of_the_same_facts():
     stored = facts(FACT, STALE)
-    check = {"verdicts": [{"text": FACT, "keep": True, "reason": ""}, {"text": STALE, "keep": False, "reason": "code: x"}]}
+    check = {
+        "verdicts": [
+            {"text": FACT, "keep": True, "reason": ""},
+            {"text": STALE, "keep": False, "reason": "code: x"},
+        ]
+    }
     record = {"background": stored, "background_check": check}
     assert [f.text for f in briefing.read_background(record).facts] == [FACT]
     assert len(briefing.read_background(record, checked=False).facts) == 2
@@ -372,8 +384,10 @@ def test_without_a_check_of_the_same_facts_the_briefing_still_drops_by_the_code_
     for record in (
         {"background": facts(FACT, STALE)},
         {"background": facts(FACT, STALE), "background_check": {"verdicts": "malformed"}},
-        {"background": facts(FACT, STALE), "background_check": {"verdicts": [
-            {"text": "An older fact.", "keep": True, "reason": ""}]}},
+        {
+            "background": facts(FACT, STALE),
+            "background_check": {"verdicts": [{"text": "An older fact.", "keep": True, "reason": ""}]},
+        },
     ):
         assert [f.text for f in briefing.read_background(record).facts] == [FACT]
         assert len(briefing.read_background(record, checked=False).facts) == 2

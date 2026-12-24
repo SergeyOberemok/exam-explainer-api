@@ -45,7 +45,10 @@ GOOD = {
     "level": "apply",
     "tempting": ["C"],
     "distractors": [
-        {"misconception": "Accepting edits automatically still keeps files unchanged.", "confused_with": None},
+        {
+            "misconception": "Accepting edits automatically still keeps files unchanged.",
+            "confused_with": None,
+        },
         None,
         {"misconception": "A hook is the way to choose a working mode.", "confused_with": "agents-hooks"},
     ],
@@ -92,7 +95,14 @@ def test_parse_trims_only_the_optional_extras():
     wrong = {"misconception": "  x  ", "confused_with": "not-a-key"}
     same = {"misconception": "y", "confused_with": "claude-code-planning"}
     result = parse(
-        secondary=["nope", "claude-code-planning", "tools-errors", "tools-errors", "agents-hooks", "context-facts"],
+        secondary=[
+            "nope",
+            "claude-code-planning",
+            "tools-errors",
+            "tools-errors",
+            "agents-hooks",
+            "context-facts",
+        ],
         distractors=[wrong, None, same],
     )
     # Unknown, repeated and main keys go; at most two secondary objectives stay.

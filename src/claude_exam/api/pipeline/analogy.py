@@ -78,8 +78,16 @@ MAX_LINKS = 5
 _RESOLVING = [
     re.compile(rf"\b{w}\b", re.IGNORECASE)
     for w in (
-        r"have to", r"has to", r"need to", r"needs to", r"must", r"should", r"instead",
-        r"so you", r"the fix", r"the solution",
+        r"have to",
+        r"has to",
+        r"need to",
+        r"needs to",
+        r"must",
+        r"should",
+        r"instead",
+        r"so you",
+        r"the fix",
+        r"the solution",
     )
 ]
 # An identifier: backticks, snake_case, camelCase, dotted names.
@@ -143,18 +151,14 @@ def messages(
         {"id": e.id, "name": e.name, "type": e.type, "aliases": list(e.aliases)}
         for e in scenario_view(decomposition, q).entities
     ]
-    blocks.append(
-        f"ENTITIES:\n{json.dumps(entities, ensure_ascii=False, separators=(',', ':'))}"
-    )
+    blocks.append(f"ENTITIES:\n{json.dumps(entities, ensure_ascii=False, separators=(',', ':'))}")
     facts = [f.text for f in background.facts] if background is not None else []
     if facts:
         blocks.append("HOW THE COMPONENTS WORK:\n" + "\n".join(f"- {t}" for t in facts))
     return system, "\n\n".join(blocks)
 
 
-def input_key(
-    doc: dict, decomposition: QuestionDecomposition, background: Background | None = None
-) -> str:
+def input_key(doc: dict, decomposition: QuestionDecomposition, background: Background | None = None) -> str:
     """The input key of the analogy written from `decomposition` and `background`."""
     return step_key(CODE_VERSION, *messages(key_free(doc), decomposition, background))
 
@@ -216,9 +220,7 @@ def analogy_errors(
         errors.append("has an identifier or code: use everyday words only")
     resolving = [m.group(0) for p in _RESOLVING if (m := p.search(setup))]
     if resolving:
-        errors.append(
-            f"resolves the problem ({', '.join(resolving)}): stop at what goes wrong"
-        )
+        errors.append(f"resolves the problem ({', '.join(resolving)}): stop at what goes wrong")
     errors += fact_errors(setup, q, decomposition)
     return errors
 

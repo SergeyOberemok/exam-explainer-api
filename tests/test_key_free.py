@@ -69,9 +69,7 @@ def test_no_pre_answer_prompt_carries_the_key():
     assert leaks(*background.messages(q, d)) == []
     assert leaks(*analogy.messages(q, d)) == []
     # Built from the view: the same messages whatever the record it came from holds.
-    assert option_flows.input_key(DOC, d) == option_flows.input_key(
-        {**DOC, "correct_response": ["a"]}, d
-    )
+    assert option_flows.input_key(DOC, d) == option_flows.input_key({**DOC, "correct_response": ["a"]}, d)
 
 
 def test_the_steps_shown_after_answering_do_read_the_key():

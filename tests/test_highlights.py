@@ -147,7 +147,9 @@ def test_the_contrast_is_the_hub_s_decisive_fact_and_the_question_s_own_line():
         "Hooks decide: The decisive fact is who decides and where it runs:",
         "This question: a promo hook returns allow. → Keep the deny hook.",
     ]
-    assert highlights.contrast_of(problems, None) == ["Hooks decide: The decisive fact is who decides and where it runs:"]
+    assert highlights.contrast_of(problems, None) == [
+        "Hooks decide: The decisive fact is who decides and where it runs:"
+    ]
     assert highlights.contrast_of([{"title": "x", "synthesis": "no block"}], "t") == []
 
 
@@ -169,9 +171,17 @@ async def _full(**ica):
     mongo = FakeMongo([q])
     db = mongo.get_default_database()
     await db["problems"].insert_one(
-        {"key": "modes", "title": "Modes", "order": 0, "question_ids": [str(q["_id"])], "synthesis": SYNTHESIS}
+        {
+            "key": "modes",
+            "title": "Modes",
+            "order": 0,
+            "question_ids": [str(q["_id"])],
+            "synthesis": SYNTHESIS,
+        }
     )
-    await db["question_findings"].insert_one({"question_id": str(q["_id"]), "title": "Deny outranks a later allow"})
+    await db["question_findings"].insert_one(
+        {"question_id": str(q["_id"]), "title": "Deny outranks a later allow"}
+    )
     script = ScriptedIca(decompose=[reply(decomposition_with_plan_mode())], **ica)
     job = await run_job(mongo, script, [q["_id"]], "full")
     return q, mongo, script, job
@@ -288,12 +298,15 @@ def test_the_apply_script_marks_notes_from_raw_and_check_tells_when_behind(tmp_p
     (tmp_path / "raw").mkdir()
     note = tmp_path / "Questions" / "Hooks" / "Deny wins.md"
     note.write_bytes(NOTE.replace("\n", "\r\n").encode())
-    (tmp_path / "raw" / "q1.json").write_text(json.dumps({"id": "q1", "game": {"highlights": ["PreToolUse hook"]}}))
+    (tmp_path / "raw" / "q1.json").write_text(
+        json.dumps({"id": "q1", "game": {"highlights": ["PreToolUse hook"]}})
+    )
 
     def run(*args):
         return subprocess.run(
             [sys.executable, "-I", str(SCRIPTS / "apply_highlights.py"), str(tmp_path), *args],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
         )
 
     assert run("--check").returncode == 1
@@ -330,9 +343,7 @@ def test_only_optional_steps_can_be_switched_off():
     assert hold.parse_disabled("") == frozenset()
     # The steps whose results were barely read can go too (2026-12-20); the frame, the
     # objectives (the knowledge graph reads them) and what compose builds on cannot.
-    assert hold.parse_disabled(hold.DEFAULT_DISABLED) == {
-        "highlights", "story", "beat", "resolve", "playout"
-    }
+    assert hold.parse_disabled(hold.DEFAULT_DISABLED) == {"highlights", "story", "beat", "resolve", "playout"}
     for required in ("frame", "objectives", "decompose", "flow", "briefing", "compose"):
         with pytest.raises(ValueError, match=required):
             hold.parse_disabled(f"highlights,{required}")

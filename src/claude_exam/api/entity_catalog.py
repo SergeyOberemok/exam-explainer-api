@@ -81,9 +81,7 @@ def catalog_of(stored: dict | None) -> Catalog:
     the empty one when there is none or it does not read. Cached by content."""
     if not stored or not stored.get("entities"):
         return EMPTY
-    digest = hashlib.sha256(
-        json.dumps(stored["entities"], sort_keys=True, default=str).encode()
-    ).hexdigest()
+    digest = hashlib.sha256(json.dumps(stored["entities"], sort_keys=True, default=str).encode()).hexdigest()
     if digest not in _CACHE:
         try:
             _CACHE[digest] = Catalog(EntityCatalog.model_validate({"entities": stored["entities"]}))
@@ -139,9 +137,7 @@ def old_icon(entity, picks: QuestionIcons) -> str:
     return known(picks.entities.get(entity.id)) or TYPE_FALLBACK.get(entity.type, KIND_FALLBACK["object"])
 
 
-def cast_icons(
-    entities: list, resolved: dict[str, CatalogEntity], picks: QuestionIcons
-) -> dict[str, str]:
+def cast_icons(entities: list, resolved: dict[str, CatalogEntity], picks: QuestionIcons) -> dict[str, str]:
     """The icon of every decomposition entity, by id (see the module docstring)."""
     icons: dict[str, str] = {}
     # icon -> the catalog key holding it in this card.
@@ -203,6 +199,7 @@ def answer_icons(
     """One icon per answer (`components[i]`: the cast refs answer i names; `before`
     each member's icon before the catalog)."""
     before = before or {}
+
     def keyed(ref: str) -> str:
         return resolved[ref].key if ref in resolved else ref
 
@@ -232,8 +229,11 @@ def answer_icons(
 
 
 def question_icon(
-    picks: QuestionIcons, scene_refs: list[str], resolved: dict[str, CatalogEntity],
-    icons: dict[str, str], answers: list[str],
+    picks: QuestionIcons,
+    scene_refs: list[str],
+    resolved: dict[str, CatalogEntity],
+    icons: dict[str, str],
+    answers: list[str],
 ) -> str:
     """The question's icon: never one an answer card shows when there is a way out."""
     shown = set(answers)
@@ -287,6 +287,10 @@ def draw(
     answer_only = {e.id for e in answer_only_entities(decomposition, q)}
     scene = [e.id for e in decomposition.entities if e.id not in answer_only]
     return Drawing(
-        resolved, cast, before, components, answers,
+        resolved,
+        cast,
+        before,
+        components,
+        answers,
         question_icon(picks, scene, resolved, cast, answers),
     )

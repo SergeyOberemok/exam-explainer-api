@@ -67,7 +67,10 @@ def test_a_text_leaks_when_it_names_an_answer_only_entity_or_repeats_an_answer()
     # "plan mode" is named only by answer B; "Agent" no text names (the model's word).
     assert {e.name for e in terms.entities} == {"Agent", "Ambiguity", "plan mode"}
     assert [e.name for e in terms.proposed] == ["plan mode"]
-    assert leak("The team switches to Plan Mode.", terms) == "names 'plan mode', which only an answer option mentions"
+    assert (
+        leak("The team switches to Plan Mode.", terms)
+        == "names 'plan mode', which only an answer option mentions"
+    )
 
     long = long_question()
     terms = answer_only(long)
@@ -182,7 +185,12 @@ def test_the_beat_key_covers_the_answer_only_entities_its_gate_tested():
         "SCENARIO: You are integrating Claude Code into your Continuous Integration pipeline. "
         "QUESTION: Which mode?"
     )
-    story = {"question_id": str(q["_id"]), "scenario": "pipeline", "stage": "design", "text_hash": text_hash(q)}
+    story = {
+        "question_id": str(q["_id"]),
+        "scenario": "pipeline",
+        "stage": "design",
+        "text_hash": text_hash(q),
+    }
     d = plan_mode()
     # Written before the decomposition existed, the gate knew no entity: a later
     # decomposition that names one outdates it.
@@ -214,9 +222,12 @@ def test_the_seed_loader_refuses_a_beat_that_names_what_only_an_answer_proposes(
         "QUESTION: Which mode?"
     )
     item = {
-        "hash": text_hash(q), "scenario": "pipeline", "stage": "design",
+        "hash": text_hash(q),
+        "scenario": "pipeline",
+        "stage": "design",
         "beat": "The team wants plan mode for every run.",
-        "win": "Runs stay safe.", "fail": "Runs still edit files.",
+        "win": "Runs stay safe.",
+        "fail": "Runs still edit files.",
     }
     record = {"question_id": str(q["_id"]), "text_hash": text_hash(q), "semantic": plan_mode().model_dump()}
     updates, problems = loader.seed_updates([item], [q], {str(q["_id"]): record})
@@ -235,4 +246,6 @@ def test_a_name_counts_from_the_start_of_a_word():
 
     named = [SimpleNamespace(name="Top P", aliases=["hook"])]
     assert names_entity("Some replies stop partway.", named) == ""
-    assert names_entity("Set top P lower.", named) == "Top P" and names_entity("Two hooks run.", named) == "hook"
+    assert (
+        names_entity("Set top P lower.", named) == "Top P" and names_entity("Two hooks run.", named) == "hook"
+    )

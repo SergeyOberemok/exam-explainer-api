@@ -25,9 +25,7 @@ from claude_exam.api.icon_catalog import ICONS
 
 LUCIDE_VERSION = "1.69.0"
 SOURCE = "https://unpkg.com/lucide-static@{version}/icons/{name}.svg"
-DEFAULT_OUT = (
-    Path(__file__).resolve().parents[2] / "exam-cards-game" / "Assets" / "Resources" / "EntityIcons"
-)
+DEFAULT_OUT = Path(__file__).resolve().parents[2] / "exam-cards-game" / "Assets" / "Resources" / "EntityIcons"
 
 
 def fetch(name: str, version: str) -> str:
@@ -38,7 +36,7 @@ def fetch(name: str, version: str) -> str:
     svg = re.sub(r"<!--.*?-->\s*", "", svg, flags=re.DOTALL)
     svg = re.sub(r'\n\s*class="[^"]*"', "", svg)
     if 'stroke="currentColor"' not in svg:
-        raise ValueError(f"{name}: no stroke=\"currentColor\" to replace")
+        raise ValueError(f'{name}: no stroke="currentColor" to replace')
     return svg.replace('stroke="currentColor"', 'stroke="#FFFFFF"').strip() + "\n"
 
 

@@ -62,5 +62,3 @@ def find_spans(text: str, phrases: Iterable[str]) -> list[tuple[int, int]]:
                 continue
             taken.append((start, end))
     return sorted(taken)
-
-

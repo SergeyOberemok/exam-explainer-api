@@ -100,15 +100,24 @@ async def load_questions(db, args) -> tuple[list[ql.LinkQuestion], list[str]]:
             continue
         objectives = await db[collections.OBJECTIVES].find_one({"question_id": i}) or {}
         stored = await db[collections.DECOMPOSITION].find_one({"question_id": i})
-        found.append(ql.LinkQuestion(
-            id=i, doc=doc, case=case, hubs=tuple(hubs.get(i, ())),
-            objectives=tuple(objectives.get("objectives") or ()),
-            difficulty=objectives.get("difficulty") or 0,
-            confused={n: d["confused_with"] for n, d in enumerate(objectives.get("distractors") or [])
-                      if d and d.get("confused_with")},
-            decomposition=QuestionDecomposition.model_validate(stored["semantic"])
-            if matches(stored, doc) and stored.get("semantic") else None,
-        ))
+        found.append(
+            ql.LinkQuestion(
+                id=i,
+                doc=doc,
+                case=case,
+                hubs=tuple(hubs.get(i, ())),
+                objectives=tuple(objectives.get("objectives") or ()),
+                difficulty=objectives.get("difficulty") or 0,
+                confused={
+                    n: d["confused_with"]
+                    for n, d in enumerate(objectives.get("distractors") or [])
+                    if d and d.get("confused_with")
+                },
+                decomposition=QuestionDecomposition.model_validate(stored["semantic"])
+                if matches(stored, doc) and stored.get("semantic")
+                else None,
+            )
+        )
     return found, missing
 
 
@@ -119,8 +128,11 @@ def embed_all(questions: list[ql.LinkQuestion]) -> ql.Vectors:
     s = get_rag_settings()
     path = s.index_path.parent / "case_vectors.json"
     cache = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-    slots = [(q.id, slot, step_key(s.embed_model, str(s.embed_dims), text), text)
-             for q in questions for slot, text in ql.embed_texts(q).items()]
+    slots = [
+        (q.id, slot, step_key(s.embed_model, str(s.embed_dims), text), text)
+        for q in questions
+        for slot, text in ql.embed_texts(q).items()
+    ]
     todo = list({key: text for _, _, key, text in slots if key not in cache}.items())
     embedder = OllamaEmbedder(s.ollama_url, s.embed_model, s.embed_dims, 32, s.embed_timeout)
     try:
@@ -155,13 +167,19 @@ class Linker:
 
     async def records(self) -> list[dict]:
         ids = list(self.by_id)
-        found = [r async for r in self.db.find({"question_id": {"$in": ids}}).sort(
-            [("round", 1), ("question_id", 1), ("direction", 1)])]
+        found = [
+            r
+            async for r in self.db.find({"question_id": {"$in": ids}}).sort(
+                [("round", 1), ("question_id", 1), ("direction", 1)]
+            )
+        ]
         # A reply from a run over another section is as good as one of this section's.
         others = {i for r in found for i in r["asked"]} - self.looked_up
         if others:
             self.looked_up |= others
-            only = argparse.Namespace(ids=",".join(sorted(others)), chapter=None, domain=None, kind=self.args.kind)
+            only = argparse.Namespace(
+                ids=",".join(sorted(others)), chapter=None, domain=None, kind=self.args.kind
+            )
             self.known.update({q.id: q for q in (await load_questions(self.bank, only))[0]})
         return found
 
@@ -180,8 +198,12 @@ class Linker:
 
     async def edges(self) -> list[dict]:
         """The links inside the section."""
-        found = [e for r in await self.current() for e in r["links"]
-                 if e["source"] in self.by_id and e["target"] in self.by_id]
+        found = [
+            e
+            for r in await self.current()
+            for e in r["links"]
+            if e["source"] in self.by_id and e["target"] in self.by_id
+        ]
         return ql.merge([*found, *ql.same_case_links(self.questions)])
 
     async def ask(self, q, candidates: list[str], direction: str, round_: int) -> None:
@@ -190,9 +212,15 @@ class Linker:
         async with self.sem:
             try:
                 parsed, meta = await ask_validated(
-                    self.llm, self.args.model, user, system=system, what="links",
+                    self.llm,
+                    self.args.model,
+                    user,
+                    system=system,
+                    what="links",
                     validate=lambda p: ql.reply_errors(p, q, asked, direction),
-                    max_attempts=4, schema=ql.LinksReply, label=q.id,
+                    max_attempts=4,
+                    schema=ql.LinksReply,
+                    label=q.id,
                 )
             except Exception as exc:  # one question's failure must not lose the others
                 self.failed += 1
@@ -203,10 +231,16 @@ class Linker:
         now = utc_now()
         await self.db.update_one(
             {"question_id": q.id, "direction": direction, "round": round_},
-            {"$set": {"asked": candidates, "input_key": step_key(ql.CODE_VERSION, system, user),
-                      "links": ql.links_of_reply(parsed, q, candidates, direction),
-                      "ica": meta.model_dump(), "updated_at": now},
-             "$setOnInsert": {"created_at": now}},
+            {
+                "$set": {
+                    "asked": candidates,
+                    "input_key": step_key(ql.CODE_VERSION, system, user),
+                    "links": ql.links_of_reply(parsed, q, candidates, direction),
+                    "ica": meta.model_dump(),
+                    "updated_at": now,
+                },
+                "$setOnInsert": {"created_at": now},
+            },
             upsert=True,
         )
 
@@ -229,8 +263,13 @@ class Linker:
                 # A question asked before the links were settled goes on where it was, up
                 # to `--rounds` in all, so a rerun does not ask for ever.
                 number = ql.next_round(
-                    stored, {r["round"] for r in mine}, self.by_id,
-                    first=round_ == 1, rounds=self.args.rounds, force=self.args.force)
+                    stored,
+                    {r["round"] for r in mine},
+                    self.by_id,
+                    first=round_ == 1,
+                    rounds=self.args.rounds,
+                    force=self.args.force,
+                )
                 if number is None:
                     self.skipped += 1
                     continue
@@ -254,8 +293,13 @@ class Linker:
             async with self.sem:
                 try:
                     parsed, meta = await ask_validated(
-                        self.llm, self.args.model, user, system=system, what="link audit",
-                        validate=ql.audit_errors, label=source.id,
+                        self.llm,
+                        self.args.model,
+                        user,
+                        system=system,
+                        what="link audit",
+                        validate=ql.audit_errors,
+                        label=source.id,
                     )
                 except Exception as exc:
                     self.failed += 1
@@ -263,11 +307,18 @@ class Linker:
                     return
             self.asked += 1
             self.tokens += meta.total_tokens
-            verdict = {"verdict": ql.audit_verdict(edge, parsed), "holds": parsed["holds"],
-                       "reason": str(parsed.get("reason") or ""), "model": self.args.model, "key": key}
+            verdict = {
+                "verdict": ql.audit_verdict(edge, parsed),
+                "holds": parsed["holds"],
+                "reason": str(parsed.get("reason") or ""),
+                "model": self.args.model,
+                "key": key,
+            }
             await self.db.update_one({"_id": record["_id"]}, {"$set": {f"links.{n}.audit": verdict}})
 
-        await asyncio.gather(*(judge(r, n, e) for r in await self.current() for n, e in enumerate(r["links"])))
+        await asyncio.gather(
+            *(judge(r, n, e) for r in await self.current() for n, e in enumerate(r["links"]))
+        )
 
     async def settle(self) -> None:
         """Apply the audit's verdicts to the stored links."""
@@ -296,8 +347,10 @@ class Linker:
                 kept += s is not None and s["type"] == e["type"]
             dropped += len(gone)
             if links != r["links"]:
-                await self.db.update_one({"_id": r["_id"]}, {
-                    "$set": {"links": links, "dropped": [*(r.get("dropped") or []), *gone]}})
+                await self.db.update_one(
+                    {"_id": r["_id"]},
+                    {"$set": {"links": links, "dropped": [*(r.get("dropped") or []), *gone]}},
+                )
         print(f"kept {kept}, corrected the type of {retyped}, dropped {dropped}")
 
     async def relabel(self) -> None:
@@ -311,9 +364,15 @@ class Linker:
             async with self.sem:
                 try:
                     parsed, meta = await ask_validated(
-                        self.llm, self.args.model, user, system=system, what="relabel",
+                        self.llm,
+                        self.args.model,
+                        user,
+                        system=system,
+                        what="relabel",
                         validate=lambda p: ql.relabel_errors(p, source, target, holds),
-                        max_attempts=4, schema=ql.LinksReply, label=source.id,
+                        max_attempts=4,
+                        schema=ql.LinksReply,
+                        label=source.id,
                     )
                 except Exception as exc:  # not marked, so a rerun asks again
                     self.failed += 1
@@ -322,15 +381,20 @@ class Linker:
             self.asked += 1
             self.tokens += meta.total_tokens
             links = [{**e, "was": old["type"]} for e in ql.links_of_reply(parsed, source, [target.id])]
-            await self.db.update_one({"_id": record["_id"]}, {
-                "$set": {f"dropped.{n}.relabelled": True}, "$push": {"links": {"$each": links}}})
+            await self.db.update_one(
+                {"_id": record["_id"]},
+                {"$set": {f"dropped.{n}.relabelled": True}, "$push": {"links": {"$each": links}}},
+            )
             for e in links:
                 print(f"  {e['was']} -> {e['type']} {source.id} -> {target.id}: {e['line']}")
             if not links:
                 print(f"  {old['type']} -> none {source.id} -> {target.id}")
 
-        found = [(r, n) for r, n in ql.recoverable(await self.current())
-                 if {r["dropped"][n]["source"], r["dropped"][n]["target"]} <= set(self.by_id)]
+        found = [
+            (r, n)
+            for r, n in ql.recoverable(await self.current())
+            if {r["dropped"][n]["source"], r["dropped"][n]["target"]} <= set(self.by_id)
+        ]
         print(f"{len(found)} dropped links to ask about again")
         await asyncio.gather(*(again(r, n) for r, n in found))
 
@@ -340,8 +404,10 @@ def report(questions, edges, missing) -> bool:
     ids = [q.id for q in questions]
     by_id = {q.id: q for q in questions}
     gaps, clash = ql.gaps(ids, edges), ql.contradictions(edges)
-    print(f"\n{len(ids)} questions, {len(edges)} links: "
-          + ", ".join(f"{t} {n}" for t, n in Counter(e["type"] for e in edges).most_common()))
+    print(
+        f"\n{len(ids)} questions, {len(edges)} links: "
+        + ", ".join(f"{t} {n}" for t, n in Counter(e["type"] for e in edges).most_common())
+    )
     across = sum(not set(by_id[e["source"]].hubs) & set(by_id[e["target"]].hubs) for e in edges)
     print(f"{across} links join different problems")
     for name, found in gaps.items():
@@ -354,8 +420,10 @@ def report(questions, edges, missing) -> bool:
     verdicts = Counter((e.get("audit") or {}).get("verdict") for e in edges if e["type"] != ql.SAME_CASE)
     if set(verdicts) - {None}:
         judged = sum(n for v, n in verdicts.items() if v)
-        print(f"audit: {verdicts['AGREE']}/{judged} agree; "
-              + ", ".join(f"{v} {n}" for v, n in verdicts.items() if v and v != "AGREE"))
+        print(
+            f"audit: {verdicts['AGREE']}/{judged} agree; "
+            + ", ".join(f"{v} {n}" for v, n in verdicts.items() if v and v != "AGREE")
+        )
     if missing:
         print(f"without a current case: {', '.join(missing)}")
     return bool(any(gaps.values()) or clash or missing)
@@ -370,8 +438,11 @@ def as_markdown(questions, edges) -> str:
         for e in (e for e in edges if e["source"] == q.id):
             verdict = (e.get("audit") or {}).get("verdict")
             after = f" (after {answers[e['answer']][:90]!r})" if e["answer"] is not None else ""
-            out += [f"- **{e['type']}**{after} → {by_id[e['target']].stem[:160]} `{e['target']}`",
-                    f"  - line: {e['line']}", f"  - why: {e['why']}"]
+            out += [
+                f"- **{e['type']}**{after} → {by_id[e['target']].stem[:160]} `{e['target']}`",
+                f"  - line: {e['line']}",
+                f"  - why: {e['why']}",
+            ]
             if verdict and verdict != "AGREE":
                 out.append(f"  - **audit {verdict}**: {e['audit']['reason']}")
         out.append("")
@@ -395,7 +466,9 @@ async def main(argv: list[str]) -> int:
                 print(f"\n{q.id} {q.stem[:110]}")
                 for i in ql.candidates(q, questions, vectors):
                     s = ql.signals(q, by_id[i], vectors)
-                    print("   " + " ".join(f"{k[:4]} {v:.2f}" for k, v in s.items()) + f"  {by_id[i].stem[:90]}")
+                    print(
+                        "   " + " ".join(f"{k[:4]} {v:.2f}" for k, v in s.items()) + f"  {by_id[i].stem[:90]}"
+                    )
             q = questions[0]
             asked = [by_id[i] for i in ql.candidates(q, questions, vectors)]
             print("\n--- first prompt ---\n" + "\n\n".join(ql.messages(q, asked)))
@@ -412,7 +485,9 @@ async def main(argv: list[str]) -> int:
                 await linker.relabel()
             else:
                 await linker.run(await asyncio.to_thread(embed_all, questions))
-            print(f"{linker.asked} asked, {linker.skipped} unchanged, {linker.failed} failed, {linker.tokens} tokens")
+            print(
+                f"{linker.asked} asked, {linker.skipped} unchanged, {linker.failed} failed, {linker.tokens} tokens"
+            )
         edges = await linker.edges()
         open_ends = report(questions, edges, missing)
         if args.out:

@@ -108,9 +108,7 @@ def test_to_hit_ignores_bad_letters_and_keeps_multiple():
 
 def test_search_returns_items():
     client, fake = client_with([doc()])
-    r = client.get(
-        "/v1/search/questions", params={"q": "prompt caching", "section": "Tools"}
-    )
+    r = client.get("/v1/search/questions", params={"q": "prompt caching", "section": "Tools"})
     assert r.status_code == 200
     body = r.json()
     assert body["total"] == 1
@@ -130,10 +128,7 @@ def test_search_validates_params():
     client, _ = client_with([])
     assert client.get("/v1/search/questions", params={"q": "a"}).status_code == 422
     assert client.get("/v1/search/questions").status_code == 422
-    assert (
-        client.get("/v1/search/questions", params={"q": "ok", "limit": 51}).status_code
-        == 422
-    )
+    assert client.get("/v1/search/questions", params={"q": "ok", "limit": 51}).status_code == 422
 
 
 def test_game_search_validates_params():
@@ -181,8 +176,6 @@ def test_post_study_search_needs_the_api_key_when_set():
     client, _ = client_with([doc()])
     app.state.api_key = "secret"
     assert client.post("/v1/search/questions", json={"q": "caching"}).status_code == 401
-    ok = client.post(
-        "/v1/search/questions", json={"q": "caching"}, headers={"X-API-Key": "secret"}
-    )
+    ok = client.post("/v1/search/questions", json={"q": "caching"}, headers={"X-API-Key": "secret"})
     assert ok.status_code == 200
     assert client.post("/v2/search/game-questions", json={"q": "caching"}).status_code == 200

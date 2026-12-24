@@ -118,7 +118,8 @@ def map_placement(
         capabilities, here = [], set()
         for c in d.get("capabilities") or []:
             keys = [
-                k for k in dict.fromkeys(c.get("problem_keys") or [])
+                k
+                for k in dict.fromkeys(c.get("problem_keys") or [])
                 if k in known and k not in placed and k not in here
             ]
             if keys:
@@ -235,11 +236,14 @@ def current_campaign(campaign: dict, texts: dict[str, str]) -> dict:
         return campaign
     return {
         **campaign,
-        "acts": [{**a, "question_ids": [i for i in a["question_ids"] if i not in gone]} for a in campaign["acts"]],
+        "acts": [
+            {**a, "question_ids": [i for i in a["question_ids"] if i not in gone]} for a in campaign["acts"]
+        ],
         **{
             steps: {
                 i: [d for d in doors if d["target"] not in gone]
-                for i, doors in (campaign.get(steps) or {}).items() if i not in gone
+                for i, doors in (campaign.get(steps) or {}).items()
+                if i not in gone
             }
             for steps in ("doors", "joins")
         },
@@ -247,8 +251,12 @@ def current_campaign(campaign: dict, texts: dict[str, str]) -> dict:
 
 
 def campaign_view(
-    campaign: dict | None, in_round: dict[str, str], batched: list[str], playable: set[str],
-    answered: set[str], complete: bool,
+    campaign: dict | None,
+    in_round: dict[str, str],
+    batched: list[str],
+    playable: set[str],
+    answered: set[str],
+    complete: bool,
 ) -> GameCampaign:
     """What a round may see of its campaign. `in_round` gives each question of the round
     its station, so one the campaign does not list (newer, or edited since) counts in the
@@ -266,17 +274,27 @@ def campaign_view(
     for n, (a, ids) in enumerate(zip(acts, held)):
         loaded = n < last or (n == last and complete)
         finished = loaded and all(i in answered for i in ids if i in playable)
-        views.append(GameCampaignAct(
-            station=a["hub"], title=a["title"], intro=a["intro"] if open_ else "", finished=finished,
-            outro=a["outro"] if finished else "",
-            bridge=bridges[n] if finished and n < len(bridges) else "",
-        ))
+        views.append(
+            GameCampaignAct(
+                station=a["hub"],
+                title=a["title"],
+                intro=a["intro"] if open_ else "",
+                finished=finished,
+                outro=a["outro"] if finished else "",
+                bridge=bridges[n] if finished and n < len(bridges) else "",
+            )
+        )
         open_ = finished
     done = complete and bool(in_round) and all(i in answered for i in in_round if i in playable)
     return GameCampaign(
-        key=campaign["domain"], title=campaign["title"], goal=campaign["goal"],
-        opening=campaign["opening"], meter=GameCampaignMeter(**campaign["meter"]), acts=views,
-        finished=done, endings=GameCampaignEndings(**campaign["endings"]) if done else GameCampaignEndings(),
+        key=campaign["domain"],
+        title=campaign["title"],
+        goal=campaign["goal"],
+        opening=campaign["opening"],
+        meter=GameCampaignMeter(**campaign["meter"]),
+        acts=views,
+        finished=done,
+        endings=GameCampaignEndings(**campaign["endings"]) if done else GameCampaignEndings(),
     )
 
 
@@ -293,10 +311,7 @@ def showable(question_ids: list[str], entries: dict, stored: dict) -> list[str]:
     return [
         i
         for i in question_ids
-        if i in stored
-        and i in entries
-        and not stored[i].get("held")
-        and same_text(entries[i], stored[i])
+        if i in stored and i in entries and not stored[i].get("held") and same_text(entries[i], stored[i])
     ]
 
 
@@ -460,9 +475,7 @@ class CardService(RoundRules):
             await self.learned.clear(player_id, kind)
         return await self.learned_counts(player_id)
 
-    async def _mark_learned(
-        self, round_id: ObjectId, result: GameCardAnswerResult, repeat: bool
-    ) -> None:
+    async def _mark_learned(self, round_id: ObjectId, result: GameCardAnswerResult, repeat: bool) -> None:
         """A correct scored answer in a player's round: the question is learned. Marking is
         idempotent, so a `repeat` (a retry's or read-back's result, whose first response or
         mark may have been lost) marks it too, unless the player reset that exam since the
@@ -531,9 +544,7 @@ class CardService(RoundRules):
 
     # ---------- rounds ----------
 
-    async def _route_places(
-        self, filters: dict, index: FindingsIndex
-    ) -> Callable[[dict], tuple[tuple, str]]:
+    async def _route_places(self, filters: dict, index: FindingsIndex) -> Callable[[dict], tuple[tuple, str]]:
         """Where a route walk (`walk: "route"`) puts a document: its sort key and the
         station it is walked under. Chapters come in play order (one chapter for a
         `scenario` round); inside one, the question's first station on that chapter's
@@ -566,7 +577,12 @@ class CardService(RoundRules):
             qid = str(doc.get("question_id"))
             chapter = doc.get("scenario") or ""
             station, teaching, key = place.get((chapter, qid)) or apart.get(qid) or (2 * last, 0, "")
-            return (chapters.get(chapter, len(chapters)), station, teaching, story_order(doc, index.tiers)), key
+            return (
+                chapters.get(chapter, len(chapters)),
+                station,
+                teaching,
+                story_order(doc, index.tiers),
+            ), key
 
         return locate
 
@@ -586,9 +602,7 @@ class CardService(RoundRules):
         return short_campaign(campaign, filters["picked"], index.question_ids)
 
     @staticmethod
-    def _campaign_places(
-        campaign: dict, index: FindingsIndex
-    ) -> Callable[[dict], tuple[tuple, str]]:
+    def _campaign_places(campaign: dict, index: FindingsIndex) -> Callable[[dict], tuple[tuple, str]]:
         """The campaign's own order, act by act. A question newer than the campaign comes
         at the end of the act whose problems (`hubs`, else its one `hub`) it is in."""
         path = {
@@ -620,8 +634,11 @@ class CardService(RoundRules):
         served = {i for batch in doc.get("batches") or [] for i in batch}
         batched = [i for i in ids if i in served]
         return campaign_view(
-            await self._campaign(filters), {i: (entries.get(i) or {}).get("station") or "" for i in ids},
-            batched, set(playable), set(doc.get("answers") or {}),
+            await self._campaign(filters),
+            {i: (entries.get(i) or {}).get("station") or "" for i in ids},
+            batched,
+            set(playable),
+            set(doc.get("answers") or {}),
             remaining == 0 or 0 < board <= len(batched),
         )
 
@@ -640,7 +657,9 @@ class CardService(RoundRules):
             ids = ids[:board]
             doc = {**doc, "question_ids": ids}
         stored = await self.cards.get_many(ids)
-        remaining = 0 if board else await self.cards.count(card_query(filters, await self._left_out(filters, ids)))
+        remaining = (
+            0 if board else await self.cards.count(card_query(filters, await self._left_out(filters, ids)))
+        )
         return await self._campaign_state(doc, showable(ids, doc.get("questions") or {}, stored), remaining)
 
     async def _route_key(self, filters: dict, index: FindingsIndex) -> Callable[[dict], tuple]:
@@ -653,8 +672,12 @@ class CardService(RoundRules):
         route round (`walk: "route"`) plays them, keys included: for the study spec
         (`scripts/story_spec.py`), never for a game response."""
         index = await self._findings()
-        filters = {"assessment_type": scope.assessment_type, "kind": scope.kind,
-                   "max_answers": scope.max_answers, "scenario": chapter}
+        filters = {
+            "assessment_type": scope.assessment_type,
+            "kind": scope.kind,
+            "max_answers": scope.max_answers,
+            "scenario": chapter,
+        }
         key = await self._route_key(filters, index)
         docs = await self.cards.in_story_order(card_query(filters), index.tiers, key)
         return await self.walk(chapter, scope, index), docs
@@ -682,7 +705,9 @@ class CardService(RoundRules):
         """Every document a route walk still has (not in `exclude`), in walk order, and
         the station each is walked under."""
         locate = await self._route_places(filters, index)
-        docs = await self.cards.in_story_order(card_query(filters, exclude), index.tiers, lambda d: locate(d)[0])
+        docs = await self.cards.in_story_order(
+            card_query(filters, exclude), index.tiers, lambda d: locate(d)[0]
+        )
         return docs, {d["question_id"]: locate(d)[1] for d in docs}
 
     @staticmethod
@@ -831,9 +856,7 @@ class CardService(RoundRules):
             "guide": bool(guide),
         }
         round_id = await self.rounds.create(filters, {})
-        return GameCardRound(
-            round_id=round_id, items=[], total=0, fifty_fifty_charges=FIFTY_FIFTY_CHARGES
-        )
+        return GameCardRound(round_id=round_id, items=[], total=0, fifty_fifty_charges=FIFTY_FIFTY_CHARGES)
 
     async def next_batch(self, round_id: ObjectId, batch_index: int, count: int) -> GameCardBatch:
         layout = await self.rounds.get_layout(round_id)
@@ -965,9 +988,7 @@ class CardService(RoundRules):
     # What the round recorded before stays readable (and a retry repeats it). One that is
     # merely gone still plays, since the round's key fits the card the client has.
 
-    async def answer(
-        self, round_id: ObjectId, question_id: str, answer_index: int
-    ) -> GameCardAnswerResult:
+    async def answer(self, round_id: ObjectId, question_id: str, answer_index: int) -> GameCardAnswerResult:
         def recorded(doc: dict) -> bool:
             # A held question takes no new answer or pick; a repeat of a recorded one
             # still gets its result (a different single answer is then `AlreadyAnswered`).
@@ -1021,9 +1042,7 @@ class CardService(RoundRules):
         return await super().fifty_fifty(round_id, question_id)
 
     async def reveal(self, round_id: ObjectId, question_id: str) -> GameRevealResult:
-        await self._refuse_held(
-            round_id, question_id, lambda doc: revealed_of(doc, question_id) is not None
-        )
+        await self._refuse_held(round_id, question_id, lambda doc: revealed_of(doc, question_id) is not None)
         return await super().reveal(round_id, question_id)
 
     async def _refuse_held(
@@ -1096,7 +1115,9 @@ class CardService(RoundRules):
         index = await self._findings()
         served = set(await self.cards.served_ids(scope))
         stored = await self.findings.load_map() if self.findings is not None else None
-        domains = {k: d["key"] for d, placed in map_placement(stored, index) for _, keys in placed for k in keys}
+        domains = {
+            k: d["key"] for d, placed in map_placement(stored, index) for _, keys in placed for k in keys
+        }
         return GameProblemList(
             items=[
                 GameListedProblem(
@@ -1218,9 +1239,7 @@ class CardService(RoundRules):
         route = (await self._routes(scope, index))[chapter]
         counts = {s.key: s.count for s in route.stations}
         stations = [
-            replace(s, count=counts[s.key])
-            for s in await self.walk(chapter, scope, index)
-            if s.key in counts
+            replace(s, count=counts[s.key]) for s in await self.walk(chapter, scope, index) if s.key in counts
         ]
         position = {s.key: i for i, s in enumerate(stations)}
         route.passages.sort(key=lambda p: position[p.problem])
@@ -1232,9 +1251,7 @@ class CardService(RoundRules):
             title=text.title,
             district=text.district,
             stations=[
-                GameRouteStation(
-                    **refs[s.key].model_dump(), count=s.count, tier=s.tier, stage=s.stage
-                )
+                GameRouteStation(**refs[s.key].model_dump(), count=s.count, tier=s.tier, stage=s.stage)
                 for s in route.stations
             ],
             links=[
@@ -1242,8 +1259,7 @@ class CardService(RoundRules):
                 for x in route.links
             ],
             passages=[
-                GameRoutePassage(problem=p.problem, chapter=p.chapter, count=p.count)
-                for p in route.passages
+                GameRoutePassage(problem=p.problem, chapter=p.chapter, count=p.count) for p in route.passages
             ],
             unplaced=route.unplaced,
         )
@@ -1288,6 +1304,4 @@ class CardService(RoundRules):
                     stages=stages,
                 )
             )
-        return GameStory(
-            company=theme.company, intro=theme.intro, chapters=chapters, total=len(docs)
-        )
+        return GameStory(company=theme.company, intro=theme.intro, chapters=chapters, total=len(docs))

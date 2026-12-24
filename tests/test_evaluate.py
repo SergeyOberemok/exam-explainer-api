@@ -100,8 +100,17 @@ def test_a_dry_beat_needs_the_stored_story():
     assert run()[0]["status"] == "failed 422"
     db = mongo.get_default_database()
     db["question_story"].docs.append(
-        {"question_id": str(q["_id"]), "text_hash": text_hash(q), "scenario": "pipeline", "stage": "build",
-         "order": 1, "beat": "", "win": "w", "fail": "f", "origin": "ica"}
+        {
+            "question_id": str(q["_id"]),
+            "text_hash": text_hash(q),
+            "scenario": "pipeline",
+            "stage": "build",
+            "order": 1,
+            "beat": "",
+            "win": "w",
+            "fail": "f",
+            "origin": "ica",
+        }
     )
     before = written(mongo)
     events = run()
@@ -114,9 +123,7 @@ def test_a_failed_step_is_reported_and_the_run_goes_on():
     q = question()
     ica = ScriptedIca(decompose=[LlmBadReply("bad reply")] * 5)
     client = client_for(FakeMongo([q]), ica)
-    events = lines(
-        client.post(f"/evaluate/questions/{q['_id']}/run", json={"stages": ["decompose", "flow"]})
-    )
+    events = lines(client.post(f"/evaluate/questions/{q['_id']}/run", json={"stages": ["decompose", "flow"]}))
     by_stage = {e["stage"]: e for e in events}
     assert by_stage["decompose"]["status"] == "failed 502"
     assert by_stage["flow"]["status"] == "failed 409" and "decomposition" in by_stage["flow"]["detail"]
@@ -140,9 +147,7 @@ def test_a_persisted_run_writes_the_records_and_streams_what_is_stored():
     mongo = FakeMongo([q])
     client = client_for(mongo, ScriptedIca())
     stages = ["decompose", "flow"]
-    response = client.post(
-        f"/evaluate/questions/{q['_id']}/run", json={"stages": stages, "persist": True}
-    )
+    response = client.post(f"/evaluate/questions/{q['_id']}/run", json={"stages": stages, "persist": True})
     assert response.status_code == 200
     events = lines(response)
     assert [e["stage"] for e in events] == [*stages, "done"]
@@ -184,7 +189,9 @@ def test_a_persisted_run_is_refused_while_a_job_runs():
     )
     assert (response.status_code, response.json()["code"]) == (409, "job_running")
     # A dry run does not take the lock.
-    assert client.post(f"/evaluate/questions/{q['_id']}/run", json={"stages": ["decompose"]}).status_code == 200
+    assert (
+        client.post(f"/evaluate/questions/{q['_id']}/run", json={"stages": ["decompose"]}).status_code == 200
+    )
 
 
 def test_the_held_questions_are_listed_with_the_steps_they_need():

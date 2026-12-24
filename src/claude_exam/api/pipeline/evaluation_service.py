@@ -37,9 +37,7 @@ class EvaluationRunRequest(BaseModel):
         default=False,
         description="a real run: the steps write their records (any step of the full job)",
     )
-    force: bool = Field(
-        default=False, description="with persist: redo steps whose result is current"
-    )
+    force: bool = Field(default=False, description="with persist: redo steps whose result is current")
 
 
 class EvaluationEvent(BaseModel):
@@ -135,9 +133,7 @@ class EvaluationService:
             yield EvaluationEvent(**step, result=result.as_json(doc))
         yield EvaluationEvent(stage="done", status="done", result=result.as_json(doc))
 
-    async def _persist(
-        self, doc: dict, request: EvaluationRunRequest
-    ) -> AsyncIterator[EvaluationEvent]:
+    async def _persist(self, doc: dict, request: EvaluationRunRequest) -> AsyncIterator[EvaluationEvent]:
         """Each step is a one-question job (the path of the import and the backfill), so
         its result is written; after each step the stored records are read back."""
         for stage in request.stages:
@@ -153,9 +149,7 @@ class EvaluationService:
                 detail=error.detail if error else "",
                 result=(await self._stored(doc)).as_json(doc),
             )
-        yield EvaluationEvent(
-            stage="done", status="done", result=(await self._stored(doc)).as_json(doc)
-        )
+        yield EvaluationEvent(stage="done", status="done", result=(await self._stored(doc)).as_json(doc))
 
     async def _stored(self, doc: dict) -> Result:
         stored = await self.records.load(str(doc["_id"]))

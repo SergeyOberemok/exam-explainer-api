@@ -219,12 +219,16 @@ ICONS: tuple[IconDef, ...] = (
     IconDef("effort", "the effort setting, how hard the model works", "dumbbell", pick=False),
     IconDef("model-large", "the largest, most capable model tier (Opus)", "crown", pick=False),
     IconDef("model-small", "the smallest, fastest model tier (Haiku)", "feather", pick=False),
-    IconDef("structured-output", "structured outputs, a reply constrained to a schema", "brackets", pick=False),
+    IconDef(
+        "structured-output", "structured outputs, a reply constrained to a schema", "brackets", pick=False
+    ),
     IconDef("shell", "a shell tool such as Bash", "square-chevron-right", pick=False),
     IconDef("new-file", "create a whole file, the Write tool", "file-plus", pick=False),
     IconDef("edit-file", "change part of a file, the Edit tool", "file-pen-line", pick=False),
     IconDef("thought", "a thinking block, the model's written reasoning", "message-square-more", pick=False),
-    IconDef("thinking-adaptive", "adaptive thinking, the model decides how much to think", "brain-cog", pick=False),
+    IconDef(
+        "thinking-adaptive", "adaptive thinking, the model decides how much to think", "brain-cog", pick=False
+    ),
     # The question-shape patterns (`pattern_catalog.py`); only that catalog gives them.
     IconDef("pattern-version-trap", "a trap that was true on an older version", "history", pick=False),
     IconDef("pattern-near-twin", "two answers that nearly match", "equal-not", pick=False),

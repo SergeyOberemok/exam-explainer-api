@@ -84,12 +84,17 @@ async def main() -> None:
                 for structured in (True, False):
                     tag = "json_schema" if structured else "json_object"
                     print(f"{model} {doc['_id']} {tag}: {await one(ica, model, doc, structured)}", flush=True)
-        bad = {"type": "json_schema", "json_schema": {"name": "bad name!", "strict": True, "schema": {"type": "nonsense"}}}
+        bad = {
+            "type": "json_schema",
+            "json_schema": {"name": "bad name!", "strict": True, "schema": {"type": "nonsense"}},
+        }
         try:
             await ica.chat_model(args.models.split(",")[0], "hi", response_format=bad)
             print("broken schema: ACCEPTED")
         except LlmError as exc:
-            print(f"broken schema: {exc.status_code} refusal-matched={_format_refused(exc)} {str(exc.detail)[:400]}")
+            print(
+                f"broken schema: {exc.status_code} refusal-matched={_format_refused(exc)} {str(exc.detail)[:400]}"
+            )
     finally:
         await ica.aclose()
 

@@ -21,6 +21,7 @@ them.
 --dry-run  lists what would change, writes nothing.
 --check    writes nothing and exits 1 when a note is not up to date.
 """
+
 import json
 import os
 import sys

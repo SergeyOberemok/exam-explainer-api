@@ -30,23 +30,53 @@ def story(many):  # noqa: F811
         {"key": "one", "title": "One", "order": 0, "question_ids": [ids[3], ids[4]]},
         {"key": "two", "title": "Two", "order": 1, "question_ids": [ids[0], ids[1], ids[2]]},
     ]
-    cmap = [{"key": "claude", "domains": [{"key": "cost", "title": "Cost", "order": 0, "capabilities": [
-        {"title": "All", "problem_keys": ["one", "two"]}]}]}]
+    cmap = [
+        {
+            "key": "claude",
+            "domains": [
+                {
+                    "key": "cost",
+                    "title": "Cost",
+                    "order": 0,
+                    "capabilities": [{"title": "All", "problem_keys": ["one", "two"]}],
+                }
+            ],
+        }
+    ]
     door = {"answer": None}
     campaign = {
-        "domain": "cost", "kind": "architect", "title": "T", "goal": "G", "opening": "O",
+        "domain": "cost",
+        "kind": "architect",
+        "title": "T",
+        "goal": "G",
+        "opening": "O",
         "meter": {"name": "Bill", "levels": ["a", "b", "c", "d", "e"]},
         "acts": [
-            {"hub": "one", "title": "Act 1", "intro": "INTRO-1", "outro": "OUTRO-1", "question_ids": [ids[4], ids[3]]},
-            {"hub": "two", "title": "Act 2", "intro": "INTRO-2", "outro": "OUTRO-2", "question_ids": [ids[2], ids[0]]},
+            {
+                "hub": "one",
+                "title": "Act 1",
+                "intro": "INTRO-1",
+                "outro": "OUTRO-1",
+                "question_ids": [ids[4], ids[3]],
+            },
+            {
+                "hub": "two",
+                "title": "Act 2",
+                "intro": "INTRO-2",
+                "outro": "OUTRO-2",
+                "question_ids": [ids[2], ids[0]],
+            },
         ],
         "bridges": ["BRIDGE-1"],
         "endings": {"good": "ENDING-G", "mixed": "ENDING-M", "bad": "ENDING-B"},
-        "doors": {ids[4]: [
-            {**door, "target": ids[3], "type": "NEXT", "line": "NEXT-LINE"},
-            {"answer": 0, "target": ids[2], "type": "REPAIRS", "line": "REPAIR-LINE-0"},
-            {"answer": 2, "target": ids[0], "type": "REPAIRS", "line": "REPAIR-LINE-2"},
-        ], ids[3]: [{**door, "target": ids[0], "type": "LEADS_TO", "line": "LEAD-LINE"}]},
+        "doors": {
+            ids[4]: [
+                {**door, "target": ids[3], "type": "NEXT", "line": "NEXT-LINE"},
+                {"answer": 0, "target": ids[2], "type": "REPAIRS", "line": "REPAIR-LINE-0"},
+                {"answer": 2, "target": ids[0], "type": "REPAIRS", "line": "REPAIR-LINE-2"},
+            ],
+            ids[3]: [{**door, "target": ids[0], "type": "LEADS_TO", "line": "LEAD-LINE"}],
+        },
     }
     app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection(problems)
     app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(cmap)
@@ -76,7 +106,10 @@ def test_the_round_is_served_in_the_campaigns_order(story):
     assert [w["station"] for w in body["walk"]] == ["one", "one", "two", "two", "two"]
     c = body["campaign"]
     assert (c["key"], c["title"], c["meter"]["name"]) == ("cost", "T", "Bill")
-    assert [(a["station"], a["intro"], a["finished"]) for a in c["acts"]] == [("one", "INTRO-1", False), ("two", "", False)]
+    assert [(a["station"], a["intro"], a["finished"]) for a in c["acts"]] == [
+        ("one", "INTRO-1", False),
+        ("two", "", False),
+    ]
 
 
 def test_nothing_the_answers_teach_leaves_before_they_are_given(story):
@@ -92,7 +125,9 @@ def test_a_scored_answer_opens_its_doors_and_only_the_repair_of_its_own_mistake(
     base, _ = start(client)
     wrong = answer(client, base, ids[4], 2)
     assert [(d["type"], d["question_id"], d["line"]) for d in wrong["doors"]] == [
-        ("NEXT", ids[3], "NEXT-LINE"), ("REPAIRS", ids[0], "REPAIR-LINE-2")]
+        ("NEXT", ids[3], "NEXT-LINE"),
+        ("REPAIRS", ids[0], "REPAIR-LINE-2"),
+    ]
     # A retry and a round read back say the same.
     assert answer(client, base, ids[4], 2)["doors"] == wrong["doors"]
     assert client.get(base).json()["answers"][0]["doors"] == wrong["doors"]
@@ -102,12 +137,17 @@ def test_a_scored_answer_opens_its_doors_and_only_the_repair_of_its_own_mistake(
 
 
 def test_a_question_is_offered_once_by_the_line_about_the_mistake():
-    entry = {"doors": [
-        {"target": "b", "type": "NEXT", "answer": None, "line": "on"},
-        {"target": "c", "type": "DEEPENS", "answer": None, "line": "deeper"},
-        {"target": "b", "type": "REPAIRS", "answer": 3, "line": "your mistake"},
-    ]}
-    assert [(d.question_id, d.line) for d in open_doors(entry, [3])] == [("b", "your mistake"), ("c", "deeper")]
+    entry = {
+        "doors": [
+            {"target": "b", "type": "NEXT", "answer": None, "line": "on"},
+            {"target": "c", "type": "DEEPENS", "answer": None, "line": "deeper"},
+            {"target": "b", "type": "REPAIRS", "answer": 3, "line": "your mistake"},
+        ]
+    }
+    assert [(d.question_id, d.line) for d in open_doors(entry, [3])] == [
+        ("b", "your mistake"),
+        ("c", "deeper"),
+    ]
     assert [(d.question_id, d.line) for d in open_doors(entry, [1])] == [("b", "on"), ("c", "deeper")]
 
 
@@ -173,7 +213,9 @@ def test_a_smaller_board_ends_without_telling_of_acts_it_never_reached(story):
     assert "OUTRO-2" not in json.dumps(view)
 
 
-@pytest.mark.parametrize("changes", [{"campaign": False}, {"walk": "story"}, {"ordered": False}, {"kind": ""}])
+@pytest.mark.parametrize(
+    "changes", [{"campaign": False}, {"walk": "story"}, {"ordered": False}, {"kind": ""}]
+)
 def test_any_other_round_has_no_campaign(story, changes):
     ids, client = story
     base, body = start(client, **changes)
@@ -188,7 +230,9 @@ def test_a_domain_without_a_campaign_is_the_plain_walk(story):
     _, body = start(client)
     app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection([])
     _, plain = start(client, campaign=False)
-    assert body["campaign"]["key"] == "" and [c["id"] for c in body["items"]] == [c["id"] for c in plain["items"]]
+    assert body["campaign"]["key"] == "" and [c["id"] for c in body["items"]] == [
+        c["id"] for c in plain["items"]
+    ]
 
 
 def test_the_campaign_of_an_unknown_round_is_404(story):
@@ -199,17 +243,33 @@ def test_the_campaign_of_an_unknown_round_is_404(story):
 
 def test_a_campaign_file_is_stored_under_this_databases_ids():
     finished = {
-        "domain": "cost", "kind": "developer", "status": "approved",
+        "domain": "cost",
+        "kind": "developer",
+        "status": "approved",
         "path": [{"hub": "h", "question_ids": ["old1", "old2", "old3"]}],
         "hashes": {"old1": "h1", "old2": "h2", "old3": "h3"},
-        "doors": {"old1": [{"target": "old2", "type": "NEXT", "answer": None, "line": "l"},
-                           {"target": "old3", "type": "LEADS_TO", "answer": None, "line": "m"}], "old2": []},
+        "doors": {
+            "old1": [
+                {"target": "old2", "type": "NEXT", "answer": None, "line": "l"},
+                {"target": "old3", "type": "LEADS_TO", "answer": None, "line": "m"},
+            ],
+            "old2": [],
+        },
     }
-    texts = {"title": "T", "goal": "G", "opening": "O", "meter": {}, "bridges": {}, "endings": {},
-             "acts": {"h": {"title": "A", "intro": "I", "outro": "X"}}}
+    texts = {
+        "title": "T",
+        "goal": "G",
+        "opening": "O",
+        "meter": {},
+        "bridges": {},
+        "endings": {},
+        "acts": {"h": {"title": "A", "intro": "I", "outro": "X"}},
+    }
     doc, missing = cp.stored(finished, texts, {"h1": "new1", "h3": "new3"})
     assert missing == ["old2"]
-    assert doc["acts"] == [{"hub": "h", "title": "A", "intro": "I", "outro": "X", "question_ids": ["new1", "new3"]}]
+    assert doc["acts"] == [
+        {"hub": "h", "title": "A", "intro": "I", "outro": "X", "question_ids": ["new1", "new3"]}
+    ]
     assert [d["target"] for d in doc["doors"]["new1"]] == ["new3"] and "status" not in doc
     assert doc["hashes"] == {"new1": "h1", "new3": "h3"}
 
@@ -271,7 +331,9 @@ def test_an_edited_or_deleted_question_leaves_the_campaign_without_a_reload():
     now = current_campaign(campaign, {"a": "1", "b": "new", "d": ""})
     assert now["acts"][0]["question_ids"] == ["a", "d"]
     assert now["doors"] == {"a": [{"target": "d"}]}
-    assert current_campaign({k: v for k, v in campaign.items() if k != "hashes"}, {})["acts"] == campaign["acts"]
+    assert (
+        current_campaign({k: v for k, v in campaign.items() if k != "hashes"}, {})["acts"] == campaign["acts"]
+    )
 
 
 def test_a_round_plays_an_edited_question_at_the_end_of_its_act_without_doors(story):
@@ -290,16 +352,47 @@ def test_a_round_plays_an_edited_question_at_the_end_of_its_act_without_doors(st
 def test_a_campaign_of_one_act_ends_with_that_act(many):  # noqa: F811
     ids, client, _ = many
     app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection(
-        [{"key": "one", "title": "One", "order": 0, "question_ids": ids}])
+        [{"key": "one", "title": "One", "order": 0, "question_ids": ids}]
+    )
     app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(
-        [{"key": "claude", "domains": [{"key": "cost", "title": "Cost", "order": 0, "capabilities": [
-            {"title": "All", "problem_keys": ["one"]}]}]}])
-    app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection([{
-        "domain": "cost", "kind": "architect", "title": "T", "goal": "G", "opening": "O",
-        "meter": {"name": "Bill", "levels": ["a", "b", "c", "d", "e"]},
-        "acts": [{"hub": "one", "title": "Act 1", "intro": "INTRO-1", "outro": "OUTRO-1", "question_ids": ids}],
-        "bridges": [], "endings": {"good": "ENDING-G", "mixed": "ENDING-M", "bad": "ENDING-B"}, "doors": {},
-    }])
+        [
+            {
+                "key": "claude",
+                "domains": [
+                    {
+                        "key": "cost",
+                        "title": "Cost",
+                        "order": 0,
+                        "capabilities": [{"title": "All", "problem_keys": ["one"]}],
+                    }
+                ],
+            }
+        ]
+    )
+    app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection(
+        [
+            {
+                "domain": "cost",
+                "kind": "architect",
+                "title": "T",
+                "goal": "G",
+                "opening": "O",
+                "meter": {"name": "Bill", "levels": ["a", "b", "c", "d", "e"]},
+                "acts": [
+                    {
+                        "hub": "one",
+                        "title": "Act 1",
+                        "intro": "INTRO-1",
+                        "outro": "OUTRO-1",
+                        "question_ids": ids,
+                    }
+                ],
+                "bridges": [],
+                "endings": {"good": "ENDING-G", "mixed": "ENDING-M", "bad": "ENDING-B"},
+                "doors": {},
+            }
+        ]
+    )
     base, body = start(client)
     assert [c["id"] for c in body["items"]] == ids
     for qid in ids:
@@ -313,7 +406,9 @@ def test_a_campaign_of_one_act_ends_with_that_act(many):  # noqa: F811
 # --- a part of the campaign -------------------------------------------------------------
 
 SHORT = {
-    "opening": "SHORT-O", "endings": {"good": "SHORT-G", "mixed": "SHORT-M", "bad": "SHORT-B"}, "parts": {},
+    "opening": "SHORT-O",
+    "endings": {"good": "SHORT-G", "mixed": "SHORT-M", "bad": "SHORT-B"},
+    "parts": {},
 }
 
 
@@ -322,11 +417,15 @@ def short(story):
     """`story`, whose campaign can be played in part."""
     ids, client = story
     stored = app.dependency_overrides[get_async_campaigns_collection]().docs[0]
-    app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection([{**stored, "short": SHORT}])
+    app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection(
+        [{**stored, "short": SHORT}]
+    )
     return ids, client
 
 
-@pytest.mark.parametrize("pick", [{"problem": "two"}, {"problems": ["two"]}, {"problems": ["two", "elsewhere"]}])
+@pytest.mark.parametrize(
+    "pick", [{"problem": "two"}, {"problems": ["two"]}, {"problems": ["two", "elsewhere"]}]
+)
 def test_picked_problems_narrow_the_domain_to_a_short_campaign(short, pick):
     ids, client = short
     base, body = start(client, **pick)
@@ -334,7 +433,11 @@ def test_picked_problems_narrow_the_domain_to_a_short_campaign(short, pick):
     c = body["campaign"]
     assert (c["key"], c["opening"], [a["station"] for a in c["acts"]]) == ("cost", "SHORT-O", ["two"])
     # The only act is the first: its intro is there at once, nothing it teaches is.
-    assert c["acts"][0]["intro"] == "INTRO-2" and "OUTRO" not in json.dumps(body) and "SHORT-G" not in json.dumps(body)
+    assert (
+        c["acts"][0]["intro"] == "INTRO-2"
+        and "OUTRO" not in json.dumps(body)
+        and "SHORT-G" not in json.dumps(body)
+    )
     for i in (2, 0):
         answer(client, base, ids[i])
     assert not client.get(f"{base}/campaign").json()["finished"]
@@ -389,6 +492,10 @@ def test_without_a_campaign_problems_still_add_to_the_domain(short):
 
 
 def test_an_edited_question_leaves_the_joins_too():
-    campaign = {"acts": [{"hub": "h", "question_ids": ["a", "b"]}], "hashes": {"a": "1", "b": "2"}, "doors": {},
-                "joins": {"a": [{"target": "b"}], "b": [{"target": "a"}]}}
+    campaign = {
+        "acts": [{"hub": "h", "question_ids": ["a", "b"]}],
+        "hashes": {"a": "1", "b": "2"},
+        "doors": {},
+        "joins": {"a": [{"target": "b"}], "b": [{"target": "a"}]},
+    }
     assert current_campaign(campaign, {"a": "1", "b": "new"})["joins"] == {"a": []}

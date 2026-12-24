@@ -46,7 +46,11 @@ def test_only_reviewed_edges_count_and_a_cycle_gives_no_tiers():
 def test_story_order_sorts_by_tier_inside_a_stage_after_the_seed():
     tiers = {"base": 0, "next": 1}
     doc = lambda qid, order, obj, stage="design": {  # noqa: E731
-        "question_id": qid, "scenario": "", "stage": stage, "order": order, "objectives": [obj]
+        "question_id": qid,
+        "scenario": "",
+        "stage": stage,
+        "order": order,
+        "objectives": [obj],
     }
     docs = [
         doc("hard-base", ICA_ORDER + 3, "base"),
@@ -57,9 +61,7 @@ def test_story_order_sorts_by_tier_inside_a_stage_after_the_seed():
     ordered = [d["question_id"] for d in sorted(docs, key=lambda d: story_order(d, tiers))]
     assert ordered == ["seed", "hard-base", "easy-next", "later-stage"]
     # Without tiers: difficulty (`order`) alone, as before.
-    assert [d["question_id"] for d in sorted(docs, key=story_order)][:3] == [
-        "seed", "easy-next", "hard-base"
-    ]
+    assert [d["question_id"] for d in sorted(docs, key=story_order)][:3] == ["seed", "easy-next", "hard-base"]
 
 
 def test_an_ordered_story_round_serves_prerequisites_first():
@@ -67,19 +69,19 @@ def test_an_ordered_story_round_serves_prerequisites_first():
     objectives = ["agents-loop-control", "agents-orchestration"]
     cards = []
     for n, (main, difficulty) in enumerate([(objectives[1], 1), (objectives[0], 3)]):
-        cards.append({
-            **base,
-            "_id": ObjectId(),
-            "question_id": f"q{n}",
-            "public": {**base["public"], "id": f"q{n}"},
-            "order": ICA_ORDER + difficulty,
-            "objectives": [main],
-        })
+        cards.append(
+            {
+                **base,
+                "_id": ObjectId(),
+                "question_id": f"q{n}",
+                "public": {**base["public"], "id": f"q{n}"},
+                "order": ICA_ORDER + difficulty,
+                "objectives": [main],
+            }
+        )
     relations = {"key": "claude", "hubs": [], "objectives": [edge(objectives[1], objectives[0])]}
     app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(cards)
-    app.dependency_overrides[get_async_knowledge_relations_collection] = lambda: FakeCollection(
-        [relations]
-    )
+    app.dependency_overrides[get_async_knowledge_relations_collection] = lambda: FakeCollection([relations])
     app.dependency_overrides[get_async_collection] = lambda: FakeCollection([MULTI])
     rounds = FakeRounds()
     app.dependency_overrides[get_async_rounds_collection] = lambda: rounds

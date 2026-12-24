@@ -96,7 +96,9 @@ def prompt(cand, a_text, b_text, titles):
     meanings = "\n".join(f"- {t}: {m}" for t, m in kr.HUB_TYPE_MEANINGS.items())
     signals = [f"wrong answers in one hub that would be right in the other: {cand.confusions}"]
     if cand.shared_objectives:
-        signals.append("shared main objectives: " + ", ".join(titles.get(o, o) for o in cand.shared_objectives))
+        signals.append(
+            "shared main objectives: " + ", ".join(titles.get(o, o) for o in cand.shared_objectives)
+        )
     if cand.same_domain:
         signals.append("both sit in the same capability-map domain")
     lo, hi = kr.WHY_WORDS
@@ -122,8 +124,13 @@ async def ask_pair(llm, model, sem, vault, cand, hubs, records, titles):
     b_text, b_ids = hub_text(vault, hubs[cand.b], records)
     async with sem:
         parsed, _ = await ask_validated(
-            llm, model, prompt(cand, a_text, b_text, titles), system=SYSTEM, what="relation",
-            validate=lambda p: kr.hub_reply_errors(p, a_ids, b_ids), label=kr.pair_key(cand.a, cand.b),
+            llm,
+            model,
+            prompt(cand, a_text, b_text, titles),
+            system=SYSTEM,
+            what="relation",
+            validate=lambda p: kr.hub_reply_errors(p, a_ids, b_ids),
+            label=kr.pair_key(cand.a, cand.b),
         )
     return kr.edges_of_reply(parsed, cand.a, cand.b)
 
@@ -146,22 +153,35 @@ async def main(argv):
     candidates = kr.hub_candidates(g, args.per_hub)
     if args.hub:
         candidates = [c for c in candidates if args.hub in (c.a, c.b)]
-    todo = [c for c in candidates
-            if kr.pair_key(c.a, c.b) not in related
-            and (args.recheck or kr.pair_key(c.a, c.b) not in unrelated)]
+    todo = [
+        c
+        for c in candidates
+        if kr.pair_key(c.a, c.b) not in related and (args.recheck or kr.pair_key(c.a, c.b) not in unrelated)
+    ]
     if args.limit:
         todo = todo[: args.limit]
-    print(f"{len(hubs)} hubs, {len(candidates)} candidate pairs, {len(todo)} to ask "
-          f"({len(related)} pairs already related, {len(unrelated)} recorded unrelated)")
+    print(
+        f"{len(hubs)} hubs, {len(candidates)} candidate pairs, {len(todo)} to ask "
+        f"({len(related)} pairs already related, {len(unrelated)} recorded unrelated)"
+    )
     if args.dry_run:
         for c in todo:
-            print(f"  {c.score:>6}  {hubs[c.a]['title']}  <->  {hubs[c.b]['title']}"
-                  f"  (confusions {c.confusions}, shared objectives {len(c.shared_objectives)}"
-                  f"{', same domain' if c.same_domain else ''})")
+            print(
+                f"  {c.score:>6}  {hubs[c.a]['title']}  <->  {hubs[c.b]['title']}"
+                f"  (confusions {c.confusions}, shared objectives {len(c.shared_objectives)}"
+                f"{', same domain' if c.same_domain else ''})"
+            )
         if todo:
             c = todo[0]
-            print("\n--- prompt ---\n" + prompt(c, hub_text(vault, hubs[c.a], records)[0],
-                                              hub_text(vault, hubs[c.b], records)[0], inputs.objective_titles))
+            print(
+                "\n--- prompt ---\n"
+                + prompt(
+                    c,
+                    hub_text(vault, hubs[c.a], records)[0],
+                    hub_text(vault, hubs[c.b], records)[0],
+                    inputs.objective_titles,
+                )
+            )
         return 0
 
     llm = build_llm(get_settings())
@@ -187,20 +207,31 @@ async def main(argv):
             unrelated.discard(kr.pair_key(c.a, c.b))
             for e in result:
                 proposed.append(e)
-                print(f"{e['type']:<15} {hubs[e['source']]['title']} -> {hubs[e['target']]['title']}: {e['why']}")
+                print(
+                    f"{e['type']:<15} {hubs[e['source']]['title']} -> {hubs[e['target']]['title']}: {e['why']}"
+                )
     merged, dropped = kr.merge(current["hubs"], proposed)
     for e, why in dropped:
         print(f"DROPPED  {e['type']} {e['source']} -> {e['target']}: {why}")
     for e in kr.redundant_requires(merged):
-        print(f"REDUNDANT {e['source']} REQUIRES {e['target']} (a longer path implies it; consider deleting it)")
+        print(
+            f"REDUNDANT {e['source']} REQUIRES {e['target']} (a longer path implies it; consider deleting it)"
+        )
     added = len(merged) - len(current["hubs"])
-    print(f"\n{len(todo)} asked: {added} relation(s) proposed, {len(todo) - failed - len({kr.pair_key(e['source'], e['target']) for e in proposed})} none, {failed} failed")
+    print(
+        f"\n{len(todo)} asked: {added} relation(s) proposed, {len(todo) - failed - len({kr.pair_key(e['source'], e['target']) for e in proposed})} none, {failed} failed"
+    )
     if args.write:
         current["hubs"] = [{**e, "extra": e.get("extra", {})} for e in merged]
-        current["extra"] = {**current["extra"], "updated": datetime.date.today().isoformat(),
-                            "unrelated": sorted(unrelated)}
+        current["extra"] = {
+            **current["extra"],
+            "updated": datetime.date.today().isoformat(),
+            "unrelated": sorted(unrelated),
+        }
         qlib.write_relations_file(os.path.join(vault, qlib.RELATIONS_REL), current)
-        print(f"written: {qlib.RELATIONS_REL} (review the proposed ones, then build_wiki.py and push_findings.py)")
+        print(
+            f"written: {qlib.RELATIONS_REL} (review the proposed ones, then build_wiki.py and push_findings.py)"
+        )
     else:
         print("nothing written (add --write)")
     return 1 if failed and not added else 0

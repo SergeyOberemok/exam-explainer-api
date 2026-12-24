@@ -146,9 +146,7 @@ async def _process(
             raise MissingInput("question not found")
         for stage in stages:
             if _NEEDS.get(stage) in blocked:
-                logger.warning(
-                    "step %s not tried: %s did not finish", stage, _NEEDS[stage]
-                )
+                logger.warning("step %s not tried: %s did not finish", stage, _NEEDS[stage])
                 blocked.add(stage)
                 continue
             try:

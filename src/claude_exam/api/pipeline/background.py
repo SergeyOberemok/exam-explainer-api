@@ -152,9 +152,7 @@ def messages(q: KeyFreeQuestion, decomposition: QuestionDecomposition) -> tuple[
         {"id": e.id, "name": e.name, "type": e.type, "aliases": list(e.aliases)}
         for e in scenario_view(decomposition, q).entities
     ]
-    blocks.append(
-        f"ENTITIES:\n{json.dumps(entities, ensure_ascii=False, separators=(',', ':'))}"
-    )
+    blocks.append(f"ENTITIES:\n{json.dumps(entities, ensure_ascii=False, separators=(',', ':'))}")
     return system, "\n\n".join(blocks)
 
 
@@ -163,9 +161,7 @@ def input_key(doc: dict, decomposition: QuestionDecomposition) -> str:
     return step_key(CODE_VERSION, *messages(key_free(doc), decomposition))
 
 
-def fact_errors(
-    text: str, q: KeyFreeQuestion, decomposition: QuestionDecomposition
-) -> list[str]:
+def fact_errors(text: str, q: KeyFreeQuestion, decomposition: QuestionDecomposition) -> list[str]:
     """Why one fact's text may not be shown before answering ([] when it may): the text
     rules of the gate, shared with the briefing's last check."""
     paragraph, stem, _ = source_parts(q)
@@ -193,9 +189,7 @@ def fact_errors(
     return errors
 
 
-def background_errors(
-    doc: dict, decomposition: QuestionDecomposition, parsed: dict
-) -> list[str]:
+def background_errors(doc: dict, decomposition: QuestionDecomposition, parsed: dict) -> list[str]:
     """The gate of a background, as sentences the model can act on (empty when it
     passes). See the module doc for the rules."""
     background, errors = parsed_model(Background, parsed)
@@ -294,4 +288,3 @@ async def background_and_store(
         conflict="decomposition changed while the background was written; retry",
     )
     return DecompositionRecord(**stored)
-

@@ -73,8 +73,10 @@ async def section_ids(db, args) -> list[str]:
     if args.ids:
         return [i.strip() for i in args.ids.split(",") if i.strip()]
     if args.chapter:
-        cursor = db[collections.STORY].find({"scenario": args.chapter}).sort(
-            [("stage", 1), ("order", 1), ("question_id", 1)]
+        cursor = (
+            db[collections.STORY]
+            .find({"scenario": args.chapter})
+            .sort([("stage", 1), ("order", 1), ("question_id", 1)])
         )
         return [r["question_id"] async for r in cursor]
     stored = await db[collections.CAPABILITY_MAP].find_one({}) or {}
@@ -126,13 +128,23 @@ async def main(argv: list[str]) -> int:
         llm = build_llm(get_settings())
         try:
             await run_simplification_job(
-                stores, jobs, llm, asyncio.Semaphore(1), job_id, ids, args.model, "case",
-                not args.force, args.concurrency,
+                stores,
+                jobs,
+                llm,
+                asyncio.Semaphore(1),
+                job_id,
+                ids,
+                args.model,
+                "case",
+                not args.force,
+                args.concurrency,
             )
         finally:
             await llm.aclose()
         job = await jobs.read(job_id)
-        print(f"job {job.id}: {job.status}, wrote {job.succeeded}, skipped {job.skipped}, failed {job.failed}")
+        print(
+            f"job {job.id}: {job.status}, wrote {job.succeeded}, skipped {job.skipped}, failed {job.failed}"
+        )
         for e in job.errors:
             print(f"  {e.question_id}: {e.status_code} {e.detail[:300]}")
         texts = []

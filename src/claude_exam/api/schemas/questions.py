@@ -137,9 +137,7 @@ class QuestionCreate(BaseModel):
     source: str = Field(default="api", min_length=1, max_length=300)
     kind: QuestionKind = ARCHITECT
     question: str = Field(min_length=1, max_length=20_000)
-    answers: list[Annotated[str, Field(min_length=1, max_length=5_000)]] = Field(
-        min_length=2, max_length=10
-    )
+    answers: list[Annotated[str, Field(min_length=1, max_length=5_000)]] = Field(min_length=2, max_length=10)
     # One per answer, or none.
     feedbacks: list[Annotated[str, Field(max_length=5_000)]] = []
     # Answer letters ("a" is the first answer).
@@ -151,9 +149,7 @@ class QuestionCreate(BaseModel):
     def _aligned(self) -> "QuestionCreate":
         if self.feedbacks and len(self.feedbacks) != len(self.answers):
             raise ValueError("feedbacks must have one entry per answer, or none")
-        out_of_range = [
-            c for c in self.correct_response if ord(c) - ord("a") >= len(self.answers)
-        ]
+        out_of_range = [c for c in self.correct_response if ord(c) - ord("a") >= len(self.answers)]
         if out_of_range:
             raise ValueError(f"correct_response names no answer: {', '.join(out_of_range)}")
         return self

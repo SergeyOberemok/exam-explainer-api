@@ -51,9 +51,13 @@ async def snapshot(stores: Stores) -> dict[str, dict[str, list]]:
 def differences(before: dict, now: dict) -> list[str]:
     """What moved, one line per question and step. A step only one side has (it was added
     or removed) is not a difference of its keys."""
-    lines = [f"{q}: not in the {side}" for q, side in
-             [*((q, "bank any more") for q in before.keys() - now.keys()),
-              *((q, "snapshot") for q in now.keys() - before.keys())]]
+    lines = [
+        f"{q}: not in the {side}"
+        for q, side in [
+            *((q, "bank any more") for q in before.keys() - now.keys()),
+            *((q, "snapshot") for q in now.keys() - before.keys()),
+        ]
+    ]
     for question_id in sorted(before.keys() & now.keys()):
         then, today = before[question_id], now[question_id]
         lines += [

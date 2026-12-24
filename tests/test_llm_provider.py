@@ -54,7 +54,20 @@ async def test_another_provider_drives_a_full_job_to_a_game_document():
     assert isinstance(llm, InterrogationService)
     job = await run_job(mongo, llm, [q["_id"]], "full")
     assert (job.status, job.succeeded, job.failed) == ("completed", 1, 0)
-    assert llm.script.calls == ["objectives", "story", "decompose", "background", "analogy", "frame", "beat", "flow", "option_flows", "resolve", "playout", "highlights"]
+    assert llm.script.calls == [
+        "objectives",
+        "story",
+        "decompose",
+        "background",
+        "analogy",
+        "frame",
+        "beat",
+        "flow",
+        "option_flows",
+        "resolve",
+        "playout",
+        "highlights",
+    ]
     # The schema is passed as a type; how to honour it is the provider's business.
     assert any(r.schema is not None for r in llm.requests)
     db = mongo.get_default_database()
@@ -80,8 +93,14 @@ async def test_a_reply_the_provider_marks_unfinished_is_a_bad_reply():
 
 @pytest.mark.parametrize(
     "status, body, error",
-    [(401, "no", "LlmRejected"), (400, "bad", "LlmRejected"), (400, "RateLimitError", "LlmRateLimited"),
-     (429, "", "LlmRateLimited"), (500, "", "LlmUnavailable"), (503, "", "LlmUnavailable")],
+    [
+        (401, "no", "LlmRejected"),
+        (400, "bad", "LlmRejected"),
+        (400, "RateLimitError", "LlmRateLimited"),
+        (429, "", "LlmRateLimited"),
+        (500, "", "LlmUnavailable"),
+        (503, "", "LlmUnavailable"),
+    ],
 )
 async def test_the_ica_client_marks_refused_requests_not_retryable(status, body, error):
     import httpx

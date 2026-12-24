@@ -188,9 +188,7 @@ async def test_an_evaluation_dry_run_writes_nothing_and_a_persisted_one_writes()
     assert [e.stage for e in dry] == ["decompose", "done"] and dry[0].status == "ok"
     assert dry[-1].result["decomposition"] is not None and written(mongo) == {}
 
-    saved = [
-        e async for e in evaluate.run(q, EvaluationRunRequest(stages=["decompose"], persist=True))
-    ]
+    saved = [e async for e in evaluate.run(q, EvaluationRunRequest(stages=["decompose"], persist=True))]
     assert [(e.stage, e.status) for e in saved] == [("decompose", "ok or current"), ("done", "done")]
     assert written(mongo)["question_decomposition"] == 1
     view = await evaluate.view(q)
@@ -229,9 +227,7 @@ def test_the_ica_chat_route_asks_the_assistant_or_refuses_without_one():
     refused = client.post("/ica/chat", json={"prompt": "hello"})
     assert (refused.status_code, refused.json()["code"]) == (400, "no_assistant")
     reply = client.post("/ica/chat", json={"prompt": "hello", "assistant": "tutor"}).json()
-    assert reply == {
-        "reply": "hi", "finish_reason": "stop", "total_tokens": 7, "assistant_id": "id-of-tutor"
-    }
+    assert reply == {"reply": "hi", "finish_reason": "stop", "total_tokens": 7, "assistant_id": "id-of-tutor"}
     assert ica.asked == [("id-of-tutor", "hello")]
 
 
@@ -245,9 +241,7 @@ def _ica_answering(status, body="", exc=None):
         return httpx.Response(status, text=body)
 
     ica = IcaClient("https://ica.test", "key")
-    ica._http = httpx.AsyncClient(
-        base_url="https://ica.test", transport=httpx.MockTransport(handler)
-    )
+    ica._http = httpx.AsyncClient(base_url="https://ica.test", transport=httpx.MockTransport(handler))
     return ica
 
 

@@ -33,23 +33,42 @@ lc = script("load_campaign")
 
 def cafe(campaigns=()):
     """A made-up theme with every chapter, and texts for the campaigns given (key -> acts)."""
-    return themes.Theme.model_validate({
-        "key": "cafe", "status": "approved", "company": "Beanhouse", "intro": "Beanhouse sells coffee.",
-        "chapters": {k: {"title": f"Cafe {k}", "district": "Bar", "intro": f"In {k}.", "outro": f"Out {k}."} for k in BY_KEY},
-        "campaigns": {key: texts(acts) for key, acts in dict(campaigns).items()},
-    })
+    return themes.Theme.model_validate(
+        {
+            "key": "cafe",
+            "status": "approved",
+            "company": "Beanhouse",
+            "intro": "Beanhouse sells coffee.",
+            "chapters": {
+                k: {"title": f"Cafe {k}", "district": "Bar", "intro": f"In {k}.", "outro": f"Out {k}."}
+                for k in BY_KEY
+            },
+            "campaigns": {key: texts(acts) for key, acts in dict(campaigns).items()},
+        }
+    )
 
 
 def texts(acts, tone="cafe", parts=("a", "c")):
     return {
-        "status": "approved", "title": f"{tone} title", "goal": f"{tone} goal", "opening": f"{tone} opening",
+        "status": "approved",
+        "title": f"{tone} title",
+        "goal": f"{tone} goal",
+        "opening": f"{tone} opening",
         "meter": {"name": tone, "levels": ["a", "b", "c", "d", "e"]},
-        "acts": {a: {"title": f"{tone} {a}", "intro": f"{tone} intro {a}", "outro": f"{tone} outro {a}"} for a in acts},
+        "acts": {
+            a: {"title": f"{tone} {a}", "intro": f"{tone} intro {a}", "outro": f"{tone} outro {a}"}
+            for a in acts
+        },
         "bridges": {a: f"{tone} bridge {a}" for a in acts[:-1]},
         "endings": {k: f"{tone} {k}" for k in ("good", "mixed", "bad")},
         "short": {
-            "status": "approved", "opening": f"{tone} short", "endings": {k: f"{tone} part {k}" for k in ("good", "mixed", "bad")},
-            "parts": {h: {"title": f"{tone} {h}", "intro": f"{tone} in {h}", "outro": f"{tone} out {h}"} for h in parts},
+            "status": "approved",
+            "opening": f"{tone} short",
+            "endings": {k: f"{tone} part {k}" for k in ("good", "mixed", "bad")},
+            "parts": {
+                h: {"title": f"{tone} {h}", "intro": f"{tone} in {h}", "outro": f"{tone} out {h}"}
+                for h in parts
+            },
             "acts": {a: {"intro": f"{tone} alone in {a}", "outro": f"{tone} alone out {a}"} for a in acts},
         },
     }
@@ -75,14 +94,27 @@ def test_what_a_campaign_plays_names_no_company():
     assert files()
     for key, campaign in files().items():
         assert not themes.names_of(json.dumps(campaign, ensure_ascii=False), companies), key
-        assert set(campaign) == {"domain", "kind", "status", "goal_brief", "meter_brief", "path", "ica", "doors", "joins", "hashes"}
+        assert set(campaign) == {
+            "domain",
+            "kind",
+            "status",
+            "goal_brief",
+            "meter_brief",
+            "path",
+            "ica",
+            "doors",
+            "joins",
+            "hashes",
+        }
         ids = [i for act in campaign["path"] for i in act["question_ids"]]
         assert len(ids) == len(set(ids)) and set(ids) == set(campaign["hashes"]) == set(campaign["doors"])
         # Every step inside an act has a line, whoever answers and however.
         for act in campaign["path"]:
             for a, b in zip(act["question_ids"], act["question_ids"][1:]):
                 assert campaign["doors"][a][0]["target"] == b and campaign["doors"][a][0]["line"], (key, a)
-        assert all(j["line"] and {a, j["target"]} <= set(ids) for a, js in campaign["joins"].items() for j in js)
+        assert all(
+            j["line"] and {a, j["target"]} <= set(ids) for a, js in campaign["joins"].items() for j in js
+        )
 
 
 def test_a_key_is_no_path():
@@ -97,11 +129,20 @@ def test_a_key_is_no_path():
         (lambda t: t["campaigns"].pop("x-dev"), "no texts for the campaign x-dev"),
         (lambda t: t["campaigns"]["x-dev"]["acts"].pop("b"), "its acts are a, b"),
         (lambda t: t["campaigns"]["x-dev"]["bridges"].clear(), "one bridge after each act"),
-        (lambda t: t["campaigns"]["x-dev"].update(goal="Copperline grows"), "campaigns.x-dev.goal names another theme's company"),
+        (
+            lambda t: t["campaigns"]["x-dev"].update(goal="Copperline grows"),
+            "campaigns.x-dev.goal names another theme's company",
+        ),
         (lambda t: t["campaigns"]["x-dev"].update(short=None), "x-dev: no short texts"),
         (lambda t: t["campaigns"]["x-dev"]["short"]["parts"].pop("c"), "short texts need parts for a, c"),
-        (lambda t: t["campaigns"]["x-dev"]["short"].update(opening="Copperline"), "short.opening names another"),
-        (lambda t: t["campaigns"]["x-dev"]["short"]["acts"].pop("b"), "short texts need every act alone: a, b"),
+        (
+            lambda t: t["campaigns"]["x-dev"]["short"].update(opening="Copperline"),
+            "short.opening names another",
+        ),
+        (
+            lambda t: t["campaigns"]["x-dev"]["short"]["acts"].pop("b"),
+            "short texts need every act alone: a, b",
+        ),
         (lambda t: t["chapters"]["support"].update(intro=" "), "chapters.support.intro is empty"),
     ],
 )
@@ -110,7 +151,9 @@ def test_an_incomplete_theme_is_refused(change, expected):
     acts, parts = {"x-dev": ["a", "b"]}, {"x-dev": ["a", "c"]}
     assert themes.theme_errors(themes.Theme.model_validate(data), BY_KEY, acts, ["Copperline"], parts) == []
     change(data)
-    assert expected in "\n".join(themes.theme_errors(themes.Theme.model_validate(data), BY_KEY, acts, ["Copperline"], parts))
+    assert expected in "\n".join(
+        themes.theme_errors(themes.Theme.model_validate(data), BY_KEY, acts, ["Copperline"], parts)
+    )
 
 
 # --- loading ----------------------------------------------------------------------------
@@ -143,10 +186,20 @@ QUESTIONS = [{"_id": f"new-{n}", "prompt": {"question": f"Q{n}", "answers": ["a"
 
 def small_campaign():
     hashes = {f"old-{n}": text_hash(q) for n, q in enumerate(QUESTIONS)}
-    return {"domain": "x", "kind": "dev", "path": [
-        {"hub": "a", "hubs": ["a", "c"], "question_ids": ["old-1", "old-0"]}, {"hub": "b", "question_ids": ["old-2"]}],
-        "doors": {"old-1": [{"target": "old-0", "type": "NEXT", "answer": None, "line": "On."}], "old-0": [], "old-2": []},
-        "hashes": hashes}
+    return {
+        "domain": "x",
+        "kind": "dev",
+        "path": [
+            {"hub": "a", "hubs": ["a", "c"], "question_ids": ["old-1", "old-0"]},
+            {"hub": "b", "question_ids": ["old-2"]},
+        ],
+        "doors": {
+            "old-1": [{"target": "old-0", "type": "NEXT", "answer": None, "line": "On."}],
+            "old-0": [],
+            "old-2": [],
+        },
+        "hashes": hashes,
+    }
 
 
 def test_loading_another_theme_replaces_only_the_texts():
@@ -162,13 +215,22 @@ def test_loading_another_theme_replaces_only_the_texts():
         assert "campaigns" not in db.writes[1][1][0] and db.writes[1][1][0]["company"] == "Beanhouse"
         stored[tone] = db.writes[0][1][0]
     one, two = stored["cafe"], stored["bar"]
-    assert one["short"]["opening"] == "cafe short" and set(two["short"]) == {"opening", "endings", "parts", "acts"}
+    assert one["short"]["opening"] == "cafe short" and set(two["short"]) == {
+        "opening",
+        "endings",
+        "parts",
+        "acts",
+    }
     assert one["title"] == "cafe title" and two["bridges"] == ["bar bridge a"]
     assert [a["question_ids"] for a in one["acts"]] == [["new-1", "new-0"], ["new-2"]]
     assert one["acts"][0]["hubs"] == ["a", "c"] and one["doors"]["new-1"][0]["target"] == "new-0"
 
     def played(doc):
-        return doc["doors"], doc["hashes"], [(a["hub"], a.get("hubs"), a["question_ids"]) for a in doc["acts"]]
+        return (
+            doc["doors"],
+            doc["hashes"],
+            [(a["hub"], a.get("hubs"), a["question_ids"]) for a in doc["acts"]],
+        )
 
     assert played(one) == played(two)
 
@@ -181,7 +243,9 @@ def test_a_faulty_or_unapproved_theme_writes_nothing():
     assert "not approved" in lc.load(db, unread, {"x-dev": small_campaign()})[0]
     # The vault names a campaign's page by its title.
     twice = {k: {**small_campaign(), "kind": k[2:]} for k in ("x-dev", "x-arch")}
-    assert lc.load(db, cafe({k: ["a", "b"] for k in twice}), twice) == ["x-dev and x-arch have the same title"]
+    assert lc.load(db, cafe({k: ["a", "b"] for k in twice}), twice) == [
+        "x-dev and x-arch have the same title"
+    ]
     unread = cafe({"x-dev": ["a", "b"]})
     unread.campaigns["x-dev"].short.status = "proposed"
     assert lc.load(db, unread, {"x-dev": small_campaign()}) == ["x-dev: its short texts are not approved"]
@@ -193,7 +257,19 @@ def test_a_faulty_or_unapproved_theme_writes_nothing():
 
 # What differs between any two rounds: the secret crates are drawn at random.
 LUCK = {"round_id", "secret_ids", "skill_earned", "reveal_remaining"}
-TEXT_FIELDS = {"title", "goal", "opening", "intro", "outro", "bridge", "levels", "name", "good", "mixed", "bad"}
+TEXT_FIELDS = {
+    "title",
+    "goal",
+    "opening",
+    "intro",
+    "outro",
+    "bridge",
+    "levels",
+    "name",
+    "good",
+    "mixed",
+    "bad",
+}
 
 
 def without_texts(value):
@@ -225,8 +301,13 @@ def test_a_newer_question_of_any_of_an_acts_problems_closes_that_act(story):  # 
     ids, client = story
     stored = app.dependency_overrides[get_async_campaigns_collection]().docs[0]
     # One act of both problems: the newer question is of the second.
-    both = {**stored, "acts": [{**stored["acts"][0], "hubs": ["one", "two"], "question_ids": [ids[4], ids[2], ids[3], ids[0]]}],
-            "bridges": []}
+    both = {
+        **stored,
+        "acts": [
+            {**stored["acts"][0], "hubs": ["one", "two"], "question_ids": [ids[4], ids[2], ids[3], ids[0]]}
+        ],
+        "bridges": [],
+    }
     app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection([both])
     base, body = start(client)
     assert [c["id"] for c in body["items"]] == [ids[4], ids[2], ids[3], ids[0], ids[1]]
@@ -239,15 +320,22 @@ def test_a_newer_question_of_any_of_an_acts_problems_closes_that_act(story):  # 
 def test_the_story_shows_the_loaded_theme(many):  # noqa: F811
     _, client, _ = many
     built_in = client.get("/v2/game/story").json()
-    assert built_in["company"] == COMPANY and built_in["chapters"][0]["title"] == SKIN[built_in["chapters"][0]["key"]].title
+    assert (
+        built_in["company"] == COMPANY
+        and built_in["chapters"][0]["title"] == SKIN[built_in["chapters"][0]["key"]].title
+    )
     shown = themes.ShownTheme.model_validate(cafe().model_dump()).model_dump()
     # A chapter added after the theme was loaded falls back to the built-in text.
     shown["chapters"].pop("support")
-    app.dependency_overrides[get_async_game_theme_collection] = lambda: FakeCollection([{"_id": "active", **shown}])
+    app.dependency_overrides[get_async_game_theme_collection] = lambda: FakeCollection(
+        [{"_id": "active", **shown}]
+    )
     story_ = client.get("/v2/game/story").json()
     assert (story_["company"], story_["intro"]) == ("Beanhouse", "Beanhouse sells coffee.")
     by_key = {c["key"]: c for c in story_["chapters"]}
-    assert by_key["pipeline"]["title"] == "Cafe pipeline" and by_key["support"]["title"] == SKIN["support"].title
+    assert (
+        by_key["pipeline"]["title"] == "Cafe pipeline" and by_key["support"]["title"] == SKIN["support"].title
+    )
     assert without_texts(story_["chapters"][0]["stages"]) == without_texts(built_in["chapters"][0]["stages"])
     route = client.get("/v2/game/routes/pipeline").json()
     assert (route["title"], route["district"]) == ("Cafe pipeline", "Bar")
@@ -260,12 +348,20 @@ def draft():
     model = themes.load_theme()
     places = [f"Corner {a}{b}" for a in "abc" for b in "wxyz"]
     return {
-        "company": "Beanhouse", "intro": "Beanhouse " + "roasts and serves coffee in many towns " * 5,
-        "chapters": [{
-            "key": k, "title": f"Brew Batch {n}", "district": places[n],
-            "intro": "The bar team wants help with " + " ".join(td.fixed_terms(c.intro)) + " and more" * 9,
-            "outro": "The bar runs well and nobody waits for long.",
-        } for n, (k, c) in enumerate(model.chapters.items())],
+        "company": "Beanhouse",
+        "intro": "Beanhouse " + "roasts and serves coffee in many towns " * 5,
+        "chapters": [
+            {
+                "key": k,
+                "title": f"Brew Batch {n}",
+                "district": places[n],
+                "intro": "The bar team wants help with "
+                + " ".join(td.fixed_terms(c.intro))
+                + " and more" * 9,
+                "outro": "The bar runs well and nobody waits for long.",
+            }
+            for n, (k, c) in enumerate(model.chapters.items())
+        ],
     }
 
 
@@ -285,8 +381,16 @@ def test_a_good_draft_becomes_a_proposed_theme():
     ("change", "expected"),
     [
         (lambda d: d["chapters"].pop(), "write each of these chapters once"),
-        (lambda d: next(c for c in d["chapters"] if c["key"] == "support").update(intro="The bar team wants help " * 6), "support intro lost get_customer"),
-        (lambda d: d["chapters"][0].update(outro="Copperline is happy and nobody waits for long."), "names another setting's company"),
+        (
+            lambda d: next(c for c in d["chapters"] if c["key"] == "support").update(
+                intro="The bar team wants help " * 6
+            ),
+            "support intro lost get_customer",
+        ),
+        (
+            lambda d: d["chapters"][0].update(outro="Copperline is happy and nobody waits for long."),
+            "names another setting's company",
+        ),
         (lambda d: d["chapters"][1].update(title=d["chapters"][0]["title"]), "is used already"),
         (lambda d: d["chapters"][0].update(title="The Front Desk"), "is used already"),
         (lambda d: d.update(intro="Someone roasts and serves coffee " * 7), "does not name the company"),

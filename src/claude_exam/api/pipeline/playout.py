@@ -31,7 +31,12 @@ from claude_exam.api.llm.ask import ask_validated
 from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
-from claude_exam.api.pipeline.decompose import NO_HIGHLIGHTS, has_resolution, invented_numbers, read_decomposition
+from claude_exam.api.pipeline.decompose import (
+    NO_HIGHLIGHTS,
+    has_resolution,
+    invented_numbers,
+    read_decomposition,
+)
 from claude_exam.api.pipeline.errors import MissingInput, NotProcessable
 from claude_exam.api.pipeline.flow import (
     compact,
@@ -282,9 +287,7 @@ def playout_errors(
     for option in playout.options:
         letter = chr(65 + option.index)
         if not MIN_BEATS <= len(option.beats) <= MAX_BEATS:
-            errors.append(
-                f"option {letter}: {MIN_BEATS} to {MAX_BEATS} beats, got {len(option.beats)}"
-            )
+            errors.append(f"option {letter}: {MIN_BEATS} to {MAX_BEATS} beats, got {len(option.beats)}")
         if option.beats and option.beats[0].kind != "action":
             errors.append(f'option {letter}: the first beat must be an "action"')
         if not any(beat.kind == "signal" for beat in option.beats):
@@ -387,9 +390,7 @@ async def playout_and_store(
     resolution = read_resolution(record)
     if resolution is None:
         raise MissingInput("question has no current resolution")
-    playout, meta = await playout_item(
-        llm, doc, decomposition, resolution, model_id, max_tokens, place=place
-    )
+    playout, meta = await playout_item(llm, doc, decomposition, resolution, model_id, max_tokens, place=place)
     stored = await store.set_if_unchanged(
         record,
         {

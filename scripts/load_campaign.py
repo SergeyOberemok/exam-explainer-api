@@ -50,8 +50,16 @@ def faults(theme: themes.Theme, campaigns: dict[str, dict]) -> list[str]:
     """What keeps the theme from being loaded."""
     others = [themes.load_theme(k).company for k in themes.theme_keys() if k != theme.key]
     found = themes.theme_errors(
-        theme, BY_KEY, {k: [p["hub"] for p in c["path"]] for k, c in campaigns.items()}, others,
-        {k: cp.shared_hubs(c["path"]) for k, c in campaigns.items() if sum(len(cp.hubs_of(p)) for p in c["path"]) > 1})
+        theme,
+        BY_KEY,
+        {k: [p["hub"] for p in c["path"]] for k, c in campaigns.items()},
+        others,
+        {
+            k: cp.shared_hubs(c["path"])
+            for k, c in campaigns.items()
+            if sum(len(cp.hubs_of(p)) for p in c["path"]) > 1
+        },
+    )
     # The vault names a campaign's page by its title.
     titled: dict[str, list[str]] = {}
     for k in campaigns:
@@ -60,9 +68,14 @@ def faults(theme: themes.Theme, campaigns: dict[str, dict]) -> list[str]:
     found += [f"{' and '.join(ks)} have the same title" for ks in titled.values() if len(ks) > 1]
     if theme.status != "approved":
         found.append('the theme is not approved: read it, then set its "status" to "approved"')
-    found += [f"{k}: its texts are not approved" for k, t in theme.campaigns.items() if t.status != "approved"]
-    found += [f"{k}: its short texts are not approved" for k, t in theme.campaigns.items()
-              if t.short and t.short.status != "approved"]
+    found += [
+        f"{k}: its texts are not approved" for k, t in theme.campaigns.items() if t.status != "approved"
+    ]
+    found += [
+        f"{k}: its short texts are not approved"
+        for k, t in theme.campaigns.items()
+        if t.short and t.short.status != "approved"
+    ]
     return found
 
 
@@ -79,13 +92,19 @@ def load(db, theme: themes.Theme, campaigns: dict[str, dict], dry_run: bool = Fa
         print(f"{key}: {doc['title']!r}, {count} questions, {sum(map(len, doc['doors'].values()))} doors")
         for i in missing:
             print(f"  not here or edited: {i}")
-        writes.append(ReplaceOne({"domain": doc["domain"], "kind": doc["kind"]}, {**doc, "updated_at": now}, upsert=True))
+        writes.append(
+            ReplaceOne(
+                {"domain": doc["domain"], "kind": doc["kind"]}, {**doc, "updated_at": now}, upsert=True
+            )
+        )
     if dry_run:
         return []
     if writes:
         db[collections.CAMPAIGNS].bulk_write(writes)
     shown = themes.ShownTheme.model_validate(theme.model_dump()).model_dump()
-    db[collections.GAME_THEME].replace_one({"_id": ThemeRepository.KEY}, {**shown, "updated_at": now}, upsert=True)
+    db[collections.GAME_THEME].replace_one(
+        {"_id": ThemeRepository.KEY}, {**shown, "updated_at": now}, upsert=True
+    )
     return []
 
 

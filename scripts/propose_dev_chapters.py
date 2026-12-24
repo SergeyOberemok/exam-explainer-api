@@ -117,7 +117,9 @@ async def main(argv: list[str]) -> int:
     g = kg.build_graph(graph_report.load(db))
     cmap = db["capability_map"].find_one({"key": "claude"}) or {}
     domains = {d["key"]: d for d in cmap.get("domains") or []}
-    groups = [[k.strip() for k in part.split(",") if k.strip()] for part in args.groups.split(";") if part.strip()]
+    groups = [
+        [k.strip() for k in part.split(",") if k.strip()] for part in args.groups.split(";") if part.strip()
+    ]
     unknown = [k for grp in groups for k in grp if k not in domains]
     if unknown:
         print(f"unknown domain keys: {', '.join(unknown)} (known: {', '.join(domains)})")
@@ -136,24 +138,37 @@ async def main(argv: list[str]) -> int:
 
     taken = {v.lower() for s in SCENARIOS for v in (s.key, s.title, s.district)}
     llm = None if args.dry_run else build_llm(get_settings())
-    print(f"{len(docs)} developer questions; groups: {len(groups)}"
-          + (f"; domains in no group: {', '.join(missing)}" if missing else ""))
+    print(
+        f"{len(docs)} developer questions; groups: {len(groups)}"
+        + (f"; domains in no group: {', '.join(missing)}" if missing else "")
+    )
     try:
         for number, grp in enumerate(groups, 1):
             qids = [q for k in grp for q in by_domain.get(k, [])]
             hubs = Counter(g.nodes[h]["title"] for q in qids for h in kg.targets(g, kg.node("q", q), "POSES"))
-            print(f"\n=== {number}. {' + '.join(domains[k]['title'] for k in grp)}: {len(qids)} questions, {len(hubs)} hubs")
+            print(
+                f"\n=== {number}. {' + '.join(domains[k]['title'] for k in grp)}: {len(qids)} questions, {len(hubs)} hubs"
+            )
             for title, n in hubs.most_common():
                 print(f"   {n:>3}  {title}")
             step = max(1, len(qids) // args.samples)
-            user = prompt([domains[k] for k in grp], hubs.most_common(), [stem(docs[q]) for q in qids[::step][: args.samples]])
+            user = prompt(
+                [domains[k] for k in grp],
+                hubs.most_common(),
+                [stem(docs[q]) for q in qids[::step][: args.samples]],
+            )
             if args.dry_run:
                 if number == 1:
                     print("\n--- prompt ---\n" + user)
                 continue
             parsed, _ = await ask_validated(
-                llm, args.model, user, system=SYSTEM, what="chapter",
-                validate=lambda p: errors_of(p, taken), label=f"group {number}",
+                llm,
+                args.model,
+                user,
+                system=SYSTEM,
+                what="chapter",
+                validate=lambda p: errors_of(p, taken),
+                label=f"group {number}",
             )
             taken.update(parsed[f].lower() for f in ("key", "title", "district"))
             print(

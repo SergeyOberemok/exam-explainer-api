@@ -83,7 +83,11 @@ async def candidates(stores: Stores, args: argparse.Namespace) -> list[tuple[dic
 
 async def probe(stores, llm, args, doc, record, gate) -> dict:
     """The stage the key-free frame gives the question now (nothing stored)."""
-    row = {"id": str(doc["_id"]), "chapter": record.get("scenario") or "", "before": record.get("stage") or ""}
+    row = {
+        "id": str(doc["_id"]),
+        "chapter": record.get("scenario") or "",
+        "before": record.get("stage") or "",
+    }
     async with gate:
         try:
             inputs = await frame_inputs(stores, doc)
@@ -118,8 +122,10 @@ def report(rows: list[dict], write: bool) -> None:
         line = "  ".join(f"{s} {before[s]}→{after[s]}" for s in order)
         print(f"{chapter:16} {len(mine):4}  {line}")
     moved = [r for r in done if r["before"] != r["after"]]
-    print(f"\n{len(done)} framed, {len(moved)} {'moved' if write else 'would move'}, "
-          f"{sum('error' in r for r in rows)} failed")
+    print(
+        f"\n{len(done)} framed, {len(moved)} {'moved' if write else 'would move'}, "
+        f"{sum('error' in r for r in rows)} failed"
+    )
     for r in moved:
         print(f"  {r['id']}  {r['chapter']:16} {r['before']} → {r['after']}")
     for r in rows:

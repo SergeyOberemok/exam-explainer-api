@@ -2,7 +2,6 @@
 game text, the entities derived from a decomposition, structured outputs with their
 fallback, and the jobs and routes over them."""
 
-
 import pytest
 from fakes import OverIca
 from test_jobs import (
@@ -94,7 +93,9 @@ def explicit(**kw):
     d["entities"][0].update(
         name="Review Agent", source_status="explicit", evidence="your review agent posts findings"
     )
-    d["context"]["description"] = "A review agent posts findings; in 12% of reviews the guidelines are silent."
+    d["context"]["description"] = (
+        "A review agent posts findings; in 12% of reviews the guidelines are silent."
+    )
     d.update(kw)
     return d
 
@@ -121,8 +122,17 @@ def test_decomposition_ids_references_options_and_numbers_are_checked():
     d = explicit()
     d["entities"][1]["id"] = "e1"
     d["events"] = [
-        {"id": "ev1", "name": "Post finding", "actor_id": "e9", "target_id": None, "input_ids": [],
-         "output_ids": [], "sequence": 1, "source_status": "inferred", "evidence": ""}
+        {
+            "id": "ev1",
+            "name": "Post finding",
+            "actor_id": "e9",
+            "target_id": None,
+            "input_ids": [],
+            "output_ids": [],
+            "sequence": 1,
+            "source_status": "inferred",
+            "evidence": "",
+        }
     ]
     d["answer_options"] = d["answer_options"][:3]
     d["question_summary"] = "In 15% of reviews the agent is wrong."
@@ -148,8 +158,14 @@ def test_every_value_the_question_states_is_named_by_a_fact_the_briefing_may_sho
     # An entity's name or alias is not shown as a sentence, nor is an inferred condition.
     d["entities"][0]["aliases"] = ["stop_reason", "max_tokens"]
     d["conditions"] = [
-        {"id": "c1", "description": "Calls end with stop_reason max_tokens", "condition_type": "state",
-         "evaluation": "true_false", "source_status": "inferred", "evidence": ""}
+        {
+            "id": "c1",
+            "description": "Calls end with stop_reason max_tokens",
+            "condition_type": "state",
+            "evaluation": "true_false",
+            "source_status": "inferred",
+            "evidence": "",
+        }
     ]
     assert any("stop_reason" in e for e in decomposition_errors(q, d))
 
@@ -270,11 +286,18 @@ def test_scenario_facts_may_not_quote_an_answer_option():
     q = review_question()
     d = explicit()
     d["conditions"] = [
-        {"id": "c1", "description": "Uncovered cases go to a human", "condition_type": "policy",
-         "evaluation": "true_false", "source_status": "explicit",
-         "evidence": "Route findings the guidelines do not cover to a human reviewer"}
+        {
+            "id": "c1",
+            "description": "Uncovered cases go to a human",
+            "condition_type": "policy",
+            "evaluation": "true_false",
+            "source_status": "explicit",
+            "evidence": "Route findings the guidelines do not cover to a human reviewer",
+        }
     ]
-    d["entities"][1].update(type="actor", name="Human Reviewer", source_status="explicit", evidence="a human reviewer")
+    d["entities"][1].update(
+        type="actor", name="Human Reviewer", source_status="explicit", evidence="a human reviewer"
+    )
     errors = decomposition_errors(q, d)
     assert len(errors) == 1 and "condition c1 quotes an answer option" in errors[0]
 
@@ -282,7 +305,12 @@ def test_scenario_facts_may_not_quote_an_answer_option():
 def test_the_question_node_says_what_the_question_asks():
     q = review_question()
     assert the_ask(q) == "Which design routes such cases?"
-    named = question(prompt={**question()["prompt"], "question": "It fails. Which line of .claude/rules/a.md applies? Pick one."})
+    named = question(
+        prompt={
+            **question()["prompt"],
+            "question": "It fails. Which line of .claude/rules/a.md applies? Pick one.",
+        }
+    )
     assert the_ask(named) == "Which line of .claude/rules/a.md applies?"
     hinted = flow_reply()
     hinted["nodes"][2]["label"] = "Is it caused by the guidelines?"
@@ -364,7 +392,9 @@ def test_strict_schema_closes_every_object_and_requires_every_field():
 
 async def test_ask_json_sends_the_schema_and_falls_back_when_it_is_refused():
     ica = ScriptedIca()
-    await ask_json(ica, MODEL, "x", system="question decomposition engine", what="d", schema=QuestionDecomposition)
+    await ask_json(
+        ica, MODEL, "x", system="question decomposition engine", what="d", schema=QuestionDecomposition
+    )
     assert ica.formats == ["json_schema"]
 
     class Refusing(ScriptedIca):
@@ -377,7 +407,12 @@ async def test_ask_json_sends_the_schema_and_falls_back_when_it_is_refused():
     refusing = Refusing()
     for _ in range(2):
         parsed, _meta = await ask_json(
-            refusing, MODEL, "x", system="question decomposition engine", what="d", schema=QuestionDecomposition
+            refusing,
+            MODEL,
+            "x",
+            system="question decomposition engine",
+            what="d",
+            schema=QuestionDecomposition,
         )
     # Refused once, then remembered: the second call goes straight to json_object.
     assert refusing.formats == ["refused", "json_object", "json_object"]
@@ -391,7 +426,10 @@ async def test_a_tool_calls_reply_to_a_schema_is_asked_again_without_it_for_that
                 self.formats.append("garbled")
                 return {
                     "choices": [
-                        {"message": {"content": '{"a": "<parameter name=\\"x\\">'}, "finish_reason": "tool_calls"}
+                        {
+                            "message": {"content": '{"a": "<parameter name=\\"x\\">'},
+                            "finish_reason": "tool_calls",
+                        }
                     ]
                 }
             return await super().chat_model(*args, **kwargs)
@@ -440,8 +478,15 @@ def test_derived_entities_keep_refs_drop_concepts_and_follow_the_answer_options(
     d = explicit()
     d["entities"][0]["aliases"] = ["agent"]
     d["entities"].append(
-        {"id": "e3", "name": "Human Reviewer", "type": "actor", "aliases": [], "description": "Judges",
-         "source_status": "inferred", "evidence": ""}
+        {
+            "id": "e3",
+            "name": "Human Reviewer",
+            "type": "actor",
+            "aliases": [],
+            "description": "Judges",
+            "source_status": "inferred",
+            "evidence": "",
+        }
     )
     d["answer_options"][1]["entity_ids"] = ["e3"]
     entities = derive_entities(QuestionDecomposition.model_validate(d), key_free(q))
@@ -459,7 +504,14 @@ async def test_decompose_job_stores_flow_and_resolution_and_resumes():
     q = review_question()
     mongo, ica = FakeMongo([q]), ScriptedIca(flow=[ApiError("x")])
     job = await run_job(mongo, ica, [q["_id"]], "decompose")
-    assert ica.calls == ["decompose", "background", "analogy", "frame", "flow", "option_flows"] and job.stages_failed == {"flow": 1}
+    assert ica.calls == [
+        "decompose",
+        "background",
+        "analogy",
+        "frame",
+        "flow",
+        "option_flows",
+    ] and job.stages_failed == {"flow": 1}
     db = mongo.get_default_database()
     record = await db["question_decomposition"].find_one({"question_id": str(q["_id"])})
     assert record["semantic"]["question_intent"]["question_task"] and record["flow"] is None
@@ -470,7 +522,10 @@ async def test_decompose_job_stores_flow_and_resolution_and_resumes():
     record = await db["question_decomposition"].find_one({"question_id": str(q["_id"])})
     assert record["flow"]["nodes"][-1]["is_question"] is True
     assert [o["verdict"] for o in record["resolution"]["options"]] == [
-        "incorrect", "correct", "incorrect", "incorrect"
+        "incorrect",
+        "correct",
+        "incorrect",
+        "incorrect",
     ]
     # Every new step asked for a strict json_schema reply.
     assert set(ica.formats[-2:]) == {"json_schema"}
@@ -481,12 +536,35 @@ async def test_decompose_job_stores_flow_and_resolution_and_resumes():
     class Spy(ScriptedIca):
         async def chat_model(self, model_id, prompt, system=None, **kwargs):
             system = system or ""
-            kind = "decompose" if "decomposition engine" in system else "flow" if "draw the flow" in system else "steps" if "draw the steps of each answer" in system else "icons" if "icon catalog" in system else "background" if "background knowledge" in system else "analogy" if "everyday analogy" in system else "frame" if "You frame one" in system else "resolve"
+            kind = (
+                "decompose"
+                if "decomposition engine" in system
+                else "flow"
+                if "draw the flow" in system
+                else "steps"
+                if "draw the steps of each answer" in system
+                else "icons"
+                if "icon catalog" in system
+                else "background"
+                if "background knowledge" in system
+                else "analogy"
+                if "everyday analogy" in system
+                else "frame"
+                if "You frame one" in system
+                else "resolve"
+            )
             seen.setdefault(kind, prompt)
             return await super().chat_model(model_id, prompt, system=system, **kwargs)
 
     await run_job(FakeMongo([q]), Spy(), [q["_id"]], "decompose")
-    pre_answer = seen["decompose"] + seen["flow"] + seen["steps"] + seen["background"] + seen["analogy"] + seen["frame"]
+    pre_answer = (
+        seen["decompose"]
+        + seen["flow"]
+        + seen["steps"]
+        + seen["background"]
+        + seen["analogy"]
+        + seen["frame"]
+    )
     assert "[CORRECT]" not in pre_answer and "Correct. b" not in pre_answer
     assert "[CORRECT]" in seen["resolve"]
 
@@ -508,7 +586,16 @@ async def test_a_new_decomposition_replaces_its_parts_and_clears_what_was_built_
     ica.calls.clear()
     await run_job(mongo, ica, [q["_id"]], "full", only_missing=True)
     # (The story step, which keeps failing for this question, is left out.)
-    assert [c for c in ica.calls if c != "story"] == ["decompose", "background", "analogy", "flow", "option_flows", "resolve", "playout", "highlights"]
+    assert [c for c in ica.calls if c != "story"] == [
+        "decompose",
+        "background",
+        "analogy",
+        "flow",
+        "option_flows",
+        "resolve",
+        "playout",
+        "highlights",
+    ]
     record = await db["question_decomposition"].find_one({"question_id": str(q["_id"])})
     assert record["parts"][0]["text"] == "Another reading."
 
@@ -570,7 +657,9 @@ def test_a_leaking_inferred_fact_is_dropped_before_the_gate_and_an_explicit_one_
     assert decompose.drop_leaking_inferred(q, copy.deepcopy(clean)) == clean
     # An explicit fact that leaks is not dropped: the gate still names it.
     d["context"]["desired_state"][0]["source_status"] = "explicit"
-    assert decompose.drop_leaking_inferred(q, copy.deepcopy(d))["context"]["desired_state"][0]["text"].startswith("A human")
+    assert decompose.drop_leaking_inferred(q, copy.deepcopy(d))["context"]["desired_state"][0][
+        "text"
+    ].startswith("A human")
 
 
 def test_the_view_drops_open_questions_that_name_an_answer_only_entity():
@@ -633,7 +722,9 @@ async def test_a_reply_that_is_no_json_is_sent_back_with_what_is_wrong():
     def call(stubborn):
         ica = Ica()
         ica.stubborn = stubborn
-        return ask.ask_validated(ica, MODEL, "go", system="s", what="x", validate=lambda p: [], max_attempts=2)
+        return ask.ask_validated(
+            ica, MODEL, "go", system="s", what="x", validate=lambda p: [], max_attempts=2
+        )
 
     parsed, meta = await call(False)
     assert parsed == {"why": "fine"} and meta.attempts == 2
@@ -680,23 +771,25 @@ def test_single_question_routes_answer_404_for_an_unknown_question():
 def _branching_flow():
     """A pre-answer flow whose decision posts a finding anyway on one branch (the
     problem) and reaches the question on the other."""
-    return DecisionFlow.model_validate({
-        "visualization": {"primary": "decision_flow", "secondary": [], "reason": "Routing."},
-        "trigger": "Work starts",
-        "nodes": [
-            _node("n1", "start", "Work starts"),
-            _node("n2", "decision", "Covered by the rules?"),
-            _node("n3", "process", "Posted anyway"),
-            _node("n4", "end", "Developers contest it"),
-            _node("n5", "decision", "Which mode?", is_question=True),
-        ],
-        "edges": [
-            _edge("n1", "n2"),
-            _edge("n2", "n3", type="no", label="Not covered"),
-            _edge("n2", "n5", type="yes", label="Covered"),
-            _edge("n3", "n4"),
-        ],
-    })
+    return DecisionFlow.model_validate(
+        {
+            "visualization": {"primary": "decision_flow", "secondary": [], "reason": "Routing."},
+            "trigger": "Work starts",
+            "nodes": [
+                _node("n1", "start", "Work starts"),
+                _node("n2", "decision", "Covered by the rules?"),
+                _node("n3", "process", "Posted anyway"),
+                _node("n4", "end", "Developers contest it"),
+                _node("n5", "decision", "Which mode?", is_question=True),
+            ],
+            "edges": [
+                _edge("n1", "n2"),
+                _edge("n2", "n3", type="no", label="Not covered"),
+                _edge("n2", "n5", type="yes", label="Covered"),
+                _edge("n3", "n4"),
+            ],
+        }
+    )
 
 
 def _resolved(keep_old: bool):
@@ -754,8 +847,9 @@ def test_a_decision_continued_by_one_added_branch_keeps_a_dead_end_branch():
     before.edges = [e for e in before.edges if e.source != "n3" and e.target != "n3"]
     before.nodes = [n for n in before.nodes if n.id != "n3"]
     before.edges.append(FlowEdge.model_validate(_edge("n2", "n4", type="no", label="Not covered")))
-    after = _one_added_branch([_edge("n2", "n4", type="no", label="Not covered")],
-                              [_node("n4", "end", "Not this case")])
+    after = _one_added_branch(
+        [_edge("n2", "n4", type="no", label="Not covered")], [_node("n4", "end", "Not this case")]
+    )
     assert replaced_errors(before, after) == []
 
 
@@ -783,7 +877,12 @@ def test_the_path_the_fix_replaced_is_pruned_in_code():
     flow = DecisionFlow.model_validate(pruned["flow"])
     assert replaced_errors(_branching_flow(), flow) == []
     q = question()
-    assert resolution_errors(q, QuestionDecomposition.model_validate(decomposition_reply()), pruned, before=_branching_flow()) == []
+    assert (
+        resolution_errors(
+            q, QuestionDecomposition.model_validate(decomposition_reply()), pruned, before=_branching_flow()
+        )
+        == []
+    )
 
 
 def test_a_resolution_keeps_the_start_and_where_the_learner_chose():
@@ -798,7 +897,13 @@ def test_a_resolution_keeps_the_start_and_where_the_learner_chose():
 def test_an_unknown_flow_icon_is_blanked_instead_of_refusing_the_reply():
     from claude_exam.api.pipeline.flow import blank_unknown_icons
 
-    flow = {"nodes": [{"id": "n1", "icon": "architecture_diagram"}, {"id": "n2", "icon": "tool"}, {"id": "n3", "icon": ""}]}
+    flow = {
+        "nodes": [
+            {"id": "n1", "icon": "architecture_diagram"},
+            {"id": "n2", "icon": "tool"},
+            {"id": "n3", "icon": ""},
+        ]
+    }
     assert [n["icon"] for n in blank_unknown_icons(flow)["nodes"]] == ["", "tool", ""]
     resolution = {"flow": {"nodes": [{"id": "n1", "icon": "made-up"}]}}
     assert blank_unknown_icons(resolution)["flow"]["nodes"][0]["icon"] == ""

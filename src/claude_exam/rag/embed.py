@@ -79,18 +79,12 @@ class OllamaEmbedder:
                 f"Ollama is not reachable at {self._url} ({exc}). Is `ollama serve` running?"
             ) from exc
         if response.status_code == 404:
-            raise EmbedError(
-                f"Ollama has no model {self.model!r}: run `ollama pull {self.model}`"
-            )
+            raise EmbedError(f"Ollama has no model {self.model!r}: run `ollama pull {self.model}`")
         if response.status_code != 200:
-            raise EmbedError(
-                f"Ollama answered {response.status_code}: {response.text[:300]}"
-            )
+            raise EmbedError(f"Ollama answered {response.status_code}: {response.text[:300]}")
         vectors = response.json().get("embeddings")
         if not isinstance(vectors, list) or len(vectors) != len(texts):
-            raise EmbedError(
-                f"Ollama returned {len(vectors or [])} embeddings for {len(texts)} texts"
-            )
+            raise EmbedError(f"Ollama returned {len(vectors or [])} embeddings for {len(texts)} texts")
         if any(len(v) != self.dims for v in vectors):
             raise EmbedError(
                 f"{self.model} returned {len(vectors[0])} dimensions, not {self.dims}; "

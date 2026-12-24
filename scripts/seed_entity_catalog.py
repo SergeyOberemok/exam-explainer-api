@@ -33,16 +33,26 @@ def main(argv: list[str] | None = None) -> int:
         seed = json.load(fh)
     entities = [
         {
-            "key": e["key"], "name": e["name"], "kind": "claude", "type": e["type"],
-            "icons": [e["icon"]], "aliases": list(e["aliases"]), "summary": "",
+            "key": e["key"],
+            "name": e["name"],
+            "kind": "claude",
+            "type": e["type"],
+            "icons": [e["icon"]],
+            "aliases": list(e["aliases"]),
+            "summary": "",
         }
         for e in seed
     ]
-    qlib.write_entities_file(path, {
-        "entities": entities,
-        "extra": {"updated": datetime.date.today().isoformat(),
-                  "method": "seeded from entity_registry.py (af9bce3); curated with the entity-linker skill"},
-    })
+    qlib.write_entities_file(
+        path,
+        {
+            "entities": entities,
+            "extra": {
+                "updated": datetime.date.today().isoformat(),
+                "method": "seeded from entity_registry.py (af9bce3); curated with the entity-linker skill",
+            },
+        },
+    )
     print(f"wrote {len(entities)} entities into {qlib.ENTITIES_REL}")
     return 0
 

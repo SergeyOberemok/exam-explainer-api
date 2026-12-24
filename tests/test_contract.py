@@ -101,8 +101,16 @@ DECOMPOSITION = [
         "text_hash": text_hash(EXAM[0]),
         "parts": [
             {"role": "context", "text": "A support agent calls the API.", "entity_ids": ["e1"]},
-            {"role": "background", "text": "The API authenticates each request before it processes it.", "entity_ids": ["e1"]},
-            {"role": "analogy", "text": "A guard stops a visitor who holds the pass the wrong way.", "entity_ids": ["e1"]},
+            {
+                "role": "background",
+                "text": "The API authenticates each request before it processes it.",
+                "entity_ids": ["e1"],
+            },
+            {
+                "role": "analogy",
+                "text": "A guard stops a visitor who holds the pass the wrong way.",
+                "entity_ids": ["e1"],
+            },
             {"role": "ask", "text": "Which header carries the API key?", "entity_ids": ["e1"]},
         ],
         "entities": {
@@ -115,7 +123,12 @@ DECOMPOSITION = [
                 {
                     "icon": "permission",
                     "entities": [
-                        {"name": "Authorization", "kind": "object", "aliases": ["auth header"], "icon": "retired-key"}
+                        {
+                            "name": "Authorization",
+                            "kind": "object",
+                            "aliases": ["auth header"],
+                            "icon": "retired-key",
+                        }
                     ],
                 },
                 {"entities": [{"name": "x-api-key", "kind": "object", "aliases": []}]},
@@ -189,7 +202,15 @@ def test_icon_catalog():
 V2_SEMANTIC = decomposition_reply(3)
 V2_SEMANTIC["entities"][0].update({"name": "API Key", "type": "artifact", "aliases": ["key"]})
 V2_SEMANTIC["entities"].append(
-    {"id": "e3", "name": "x-api-key", "type": "concept", "aliases": [], "description": "A header", "source_status": "inferred", "evidence": ""}
+    {
+        "id": "e3",
+        "name": "x-api-key",
+        "type": "concept",
+        "aliases": [],
+        "description": "A header",
+        "source_status": "inferred",
+        "evidence": "",
+    }
 )
 V2_SEMANTIC["answer_options"] = [
     {"index": 0, "mechanism": "Send the key as a bearer token", "entity_ids": ["e1"]},
@@ -197,8 +218,17 @@ V2_SEMANTIC["answer_options"] = [
     {"index": 2, "mechanism": "Send the key in a custom header", "entity_ids": ["e1"]},
 ]
 V2_SEMANTIC["events"] = [
-    {"id": "v1", "name": "sends a request with the key", "actor_id": None, "target_id": "e1", "input_ids": [],
-     "output_ids": [], "sequence": 1, "source_status": "inferred", "evidence": ""}
+    {
+        "id": "v1",
+        "name": "sends a request with the key",
+        "actor_id": None,
+        "target_id": "e1",
+        "input_ids": [],
+        "output_ids": [],
+        "sequence": 1,
+        "source_status": "inferred",
+        "evidence": "",
+    }
 ]
 V2_ICONS = {
     "question": "api",
@@ -236,16 +266,19 @@ V2_DECOMPOSITION = {
 V2_ENTITY_CATALOG = {
     "entities": [
         {"key": "api-key", "name": "API key", "kind": "claude", "type": "object", "icons": ["credential"]},
-        {"key": "send", "name": "Send", "kind": "action", "icons": ["send"],
-         "aliases": ["sends a request with the key"]},
+        {
+            "key": "send",
+            "name": "Send",
+            "kind": "action",
+            "icons": ["send"],
+            "aliases": ["sends a request with the key"],
+        },
     ]
 }
 
 
 def v2_cards() -> list[dict]:
-    composed, lacks = compose.compose(
-        EXAM[0], TAGS[0], STORY[0], V2_DECOMPOSITION, V2_ENTITY_CATALOG
-    )
+    composed, lacks = compose.compose(EXAM[0], TAGS[0], STORY[0], V2_DECOMPOSITION, V2_ENTITY_CATALOG)
     assert lacks == []
     return [{**composed, "_id": ObjectId("65f0000000000000000000f1"), "question_id": str(Q1), "held": False}]
 
@@ -258,39 +291,95 @@ def client_v2():
     app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
     # The vault's pushed findings; the game sees only a problem's key, title, order and
     # colour and a question's tags.
-    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection([
-        {"key": "api-keys-leak", "title": "API keys leak into requests", "order": 0,
-         "summary": "s", "question_ids": [str(Q1)], "see": ["Isolation comes from scoping"], "synthesis": "s"},
-        {"key": "empty-problem", "title": "A problem with no served question", "order": 1,
-         "summary": "", "question_ids": [str(Q2)], "see": [], "synthesis": ""},
-    ])
+    app.dependency_overrides[get_async_problems_collection] = lambda: FakeCollection(
+        [
+            {
+                "key": "api-keys-leak",
+                "title": "API keys leak into requests",
+                "order": 0,
+                "summary": "s",
+                "question_ids": [str(Q1)],
+                "see": ["Isolation comes from scoping"],
+                "synthesis": "s",
+            },
+            {
+                "key": "empty-problem",
+                "title": "A problem with no served question",
+                "order": 1,
+                "summary": "",
+                "question_ids": [str(Q2)],
+                "see": [],
+                "synthesis": "",
+            },
+        ]
+    )
     # Each problem's crate colour: a slot of its own, not its order.
-    app.dependency_overrides[get_async_problem_colours_collection] = lambda: FakeCollection([
-        {"key": "api-keys-leak", "colour": 3},
-        {"key": "empty-problem", "colour": 30},
-    ])
+    app.dependency_overrides[get_async_problem_colours_collection] = lambda: FakeCollection(
+        [
+            {"key": "api-keys-leak", "colour": 3},
+            {"key": "empty-problem", "colour": 30},
+        ]
+    )
     # The capability map: problems by key under capabilities and domains.
-    app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection([{
-        "key": "claude", "root": "Claude",
-        "domains": [
-            {"key": "security", "title": "Security and data", "summary": "Control outside the model.",
-             "order": 0, "capabilities": [
-                 {"title": "API keys, workspaces and federation", "problem_keys": ["api-keys-leak"]}]},
-            {"key": "api", "title": "Messages API", "summary": "One endpoint.", "order": 1,
-             "capabilities": [{"title": "Request contract", "problem_keys": ["empty-problem"]}]},
-        ],
-        "relations": [{"source": "api", "target": "security", "label": "keys authenticate requests"}],
-    }])
+    app.dependency_overrides[get_async_capability_map_collection] = lambda: FakeCollection(
+        [
+            {
+                "key": "claude",
+                "root": "Claude",
+                "domains": [
+                    {
+                        "key": "security",
+                        "title": "Security and data",
+                        "summary": "Control outside the model.",
+                        "order": 0,
+                        "capabilities": [
+                            {
+                                "title": "API keys, workspaces and federation",
+                                "problem_keys": ["api-keys-leak"],
+                            }
+                        ],
+                    },
+                    {
+                        "key": "api",
+                        "title": "Messages API",
+                        "summary": "One endpoint.",
+                        "order": 1,
+                        "capabilities": [{"title": "Request contract", "problem_keys": ["empty-problem"]}],
+                    },
+                ],
+                "relations": [{"source": "api", "target": "security", "label": "keys authenticate requests"}],
+            }
+        ]
+    )
     # The curated relations: the reviewed one joins a problem with no question in Q1's
     # chapter, so the chapter's route has no link.
-    app.dependency_overrides[get_async_knowledge_relations_collection] = lambda: FakeCollection([{
-        "key": "claude", "objectives": [],
-        "hubs": [{"source": "api-keys-leak", "target": "empty-problem", "type": "CONTRASTS_WITH",
-                  "why": "w", "evidence": [], "status": "reviewed"}],
-    }])
-    app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection([
-        {"question_id": str(Q1), "title": "Send the key in a header", "tags": ["tools-and-mcps", "domain-2", "pattern/partial", "pattern/near-twin"]},
-    ])
+    app.dependency_overrides[get_async_knowledge_relations_collection] = lambda: FakeCollection(
+        [
+            {
+                "key": "claude",
+                "objectives": [],
+                "hubs": [
+                    {
+                        "source": "api-keys-leak",
+                        "target": "empty-problem",
+                        "type": "CONTRASTS_WITH",
+                        "why": "w",
+                        "evidence": [],
+                        "status": "reviewed",
+                    }
+                ],
+            }
+        ]
+    )
+    app.dependency_overrides[get_async_question_findings_collection] = lambda: FakeCollection(
+        [
+            {
+                "question_id": str(Q1),
+                "title": "Send the key in a header",
+                "tags": ["tools-and-mcps", "domain-2", "pattern/partial", "pattern/near-twin"],
+            },
+        ]
+    )
     return TestClient(app)
 
 
@@ -304,24 +393,29 @@ def test_game_v2_flow_responses(client_v2):
     # Before answering, only the keywords that add context: "request header" is shown
     # nowhere before answering.
     check("v2_highlights_context.json", client.get(f"{base}/highlights/{Q1}").json())
-    check("v2_answer.json", client.post(
-        f"{base}/answers", json={"question_id": str(Q1), "answer_index": 1}
-    ).json())
+    check(
+        "v2_answer.json",
+        client.post(f"{base}/answers", json={"question_id": str(Q1), "answer_index": 1}).json(),
+    )
     check("v2_highlights.json", client.get(f"{base}/highlights/{Q1}").json())
     conflict = client.post(f"{base}/answers", json={"question_id": str(Q1), "answer_index": 2})
     assert conflict.status_code == 409
     check("error_already_answered.json", conflict.json())
     other = client.post("/v2/game/rounds", json={"count": 1}).json()["round_id"]
-    check("v2_answer_wrong.json", client.post(
-        f"/v2/game/rounds/{other}/answers", json={"question_id": str(Q1), "answer_index": 2}
-    ).json())
+    check(
+        "v2_answer_wrong.json",
+        client.post(
+            f"/v2/game/rounds/{other}/answers", json={"question_id": str(Q1), "answer_index": 2}
+        ).json(),
+    )
     # A Reveal, with a charge as if a secret crate had earned it.
     revealing = client.post("/v2/game/rounds", json={"count": 1}).json()["round_id"]
     rounds = app.dependency_overrides[get_async_rounds_collection]()
     rounds.docs[ObjectId(revealing)]["reveal_remaining"] = 1
-    check("v2_reveal.json", client.post(
-        f"/v2/game/rounds/{revealing}/reveal", json={"question_id": str(Q1)}
-    ).json())
+    check(
+        "v2_reveal.json",
+        client.post(f"/v2/game/rounds/{revealing}/reveal", json={"question_id": str(Q1)}).json(),
+    )
     check("v2_round_state.json", {**client.get(base).json(), "round_id": ROUND_ID})
     gone = client.get(f"/v2/game/rounds/{'0' * 24}")
     assert gone.status_code == 404
@@ -337,58 +431,119 @@ def test_game_v2_flow_responses(client_v2):
     check("v2_route.json", client.get("/v2/game/routes/support").json())
     check("v2_tags.json", client.get("/v2/game/tags").json())
     check("v2_objectives.json", client.get("/v2/game/objectives").json())
-    check("v2_round_problem.json", {
-        **client.post("/v2/game/rounds", json={"count": 50, "problem": "api-keys-leak"}).json(),
-        "round_id": ROUND_ID,
-    })
+    check(
+        "v2_round_problem.json",
+        {
+            **client.post("/v2/game/rounds", json={"count": 50, "problem": "api-keys-leak"}).json(),
+            "round_id": ROUND_ID,
+        },
+    )
     # A selection of several problems on the capability map, and a whole map domain, as the
     # game sends them (every field, the unused ones empty).
     picked = {"count": 50, "problem": "", "domain": "", "tag": ""}
-    check("v2_round_problems.json", {
-        **client.post("/v2/game/rounds", json={
-            **picked, "problems": ["api-keys-leak", "empty-problem", "unknown-problem"]}).json(),
-        "round_id": ROUND_ID,
-    })
-    check("v2_round_domain.json", {
-        **client.post("/v2/game/rounds", json={**picked, "problems": [], "domain": "security"}).json(),
-        "round_id": ROUND_ID,
-    })
+    check(
+        "v2_round_problems.json",
+        {
+            **client.post(
+                "/v2/game/rounds",
+                json={**picked, "problems": ["api-keys-leak", "empty-problem", "unknown-problem"]},
+            ).json(),
+            "round_id": ROUND_ID,
+        },
+    )
+    check(
+        "v2_round_domain.json",
+        {
+            **client.post("/v2/game/rounds", json={**picked, "problems": [], "domain": "security"}).json(),
+            "round_id": ROUND_ID,
+        },
+    )
     assert client.post("/v2/game/rounds", json={**picked, "problems": [], "domain": "api"}).status_code == 404
     # The same selection as a story walk: in story order, each card with its chapter and
     # station; its read-back carries the walk too.
-    walked = client.post("/v2/game/rounds", json={
-        **picked, "problems": ["api-keys-leak", "empty-problem"], "ordered": True, "walk": "route"}).json()
+    walked = client.post(
+        "/v2/game/rounds",
+        json={**picked, "problems": ["api-keys-leak", "empty-problem"], "ordered": True, "walk": "route"},
+    ).json()
     check("v2_round_walk.json", {**walked, "round_id": ROUND_ID})
-    check("v2_round_state_walk.json", {
-        **client.get(f"/v2/game/rounds/{walked['round_id']}").json(), "round_id": ROUND_ID})
+    check(
+        "v2_round_state_walk.json",
+        {**client.get(f"/v2/game/rounds/{walked['round_id']}").json(), "round_id": ROUND_ID},
+    )
 
 
 def test_game_v2_campaign_responses(client_v2):
     """A map domain's campaign: the round, a scored answer with its doors, the campaign
     once its only act is finished, and the round read back."""
     client = client_v2
-    app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection([{
-        "domain": "security", "kind": "architect", "title": "The Locked Door",
-        "goal": "Get the support agent through the door.", "opening": "Nothing answers this morning.",
-        "meter": {"name": "Trust", "levels": ["Full", "Good", "Shaky", "Low", "Gone"]},
-        "acts": [{"hub": "api-keys-leak", "title": "Knocking", "intro": "The first call fails.",
-                  "outro": "The door opens for the right header.", "question_ids": [str(Q1)]}],
-        "bridges": [],
-        "endings": {"good": "Every call is let in.", "mixed": "Most calls are let in.", "bad": "The door stays shut."},
-        "doors": {str(Q1): [
-            {"target": str(Q2), "type": "LEADS_TO", "answer": None, "line": "With the door open, the next queue forms."},
-            {"target": "65f0000000000000000000a3", "type": "REPAIRS", "answer": 0, "line": "The refused calls pile up somewhere else."},
-            {"target": str(Q2), "type": "REPAIRS", "answer": 2, "line": "Never sent for answer 0."},
-        ]},
-    }])
-    body = {"count": 50, "problem": "", "problems": [], "domain": "security", "tag": "", "kind": "architect",
-            "ordered": True, "walk": "route", "campaign": True}
+    app.dependency_overrides[get_async_campaigns_collection] = lambda: FakeCollection(
+        [
+            {
+                "domain": "security",
+                "kind": "architect",
+                "title": "The Locked Door",
+                "goal": "Get the support agent through the door.",
+                "opening": "Nothing answers this morning.",
+                "meter": {"name": "Trust", "levels": ["Full", "Good", "Shaky", "Low", "Gone"]},
+                "acts": [
+                    {
+                        "hub": "api-keys-leak",
+                        "title": "Knocking",
+                        "intro": "The first call fails.",
+                        "outro": "The door opens for the right header.",
+                        "question_ids": [str(Q1)],
+                    }
+                ],
+                "bridges": [],
+                "endings": {
+                    "good": "Every call is let in.",
+                    "mixed": "Most calls are let in.",
+                    "bad": "The door stays shut.",
+                },
+                "doors": {
+                    str(Q1): [
+                        {
+                            "target": str(Q2),
+                            "type": "LEADS_TO",
+                            "answer": None,
+                            "line": "With the door open, the next queue forms.",
+                        },
+                        {
+                            "target": "65f0000000000000000000a3",
+                            "type": "REPAIRS",
+                            "answer": 0,
+                            "line": "The refused calls pile up somewhere else.",
+                        },
+                        {
+                            "target": str(Q2),
+                            "type": "REPAIRS",
+                            "answer": 2,
+                            "line": "Never sent for answer 0.",
+                        },
+                    ]
+                },
+            }
+        ]
+    )
+    body = {
+        "count": 50,
+        "problem": "",
+        "problems": [],
+        "domain": "security",
+        "tag": "",
+        "kind": "architect",
+        "ordered": True,
+        "walk": "route",
+        "campaign": True,
+    }
     started = client.post("/v2/game/rounds", json=body).json()
     base = f"/v2/game/rounds/{started['round_id']}"
     check("v2_round_campaign.json", {**started, "round_id": ROUND_ID})
     assert "The door opens" not in json.dumps(started) and "queue" not in json.dumps(started)
-    check("v2_answer_campaign.json", client.post(
-        f"{base}/answers", json={"question_id": str(Q1), "answer_index": 0}).json())
+    check(
+        "v2_answer_campaign.json",
+        client.post(f"{base}/answers", json={"question_id": str(Q1), "answer_index": 0}).json(),
+    )
     check("v2_campaign.json", client.get(f"{base}/campaign").json())
     check("v2_round_state_campaign.json", {**client.get(base).json(), "round_id": ROUND_ID})
 
@@ -405,15 +560,23 @@ MULTI = {
     "assessment_type": "multi-select",
     "correct_response": ["a", "c"],
 }
-MULTI_STORY = {**STORY[0], "_id": ObjectId("65f0000000000000000000d4"), "question_id": str(Q4),
-               "text_hash": text_hash(MULTI)}
+MULTI_STORY = {
+    **STORY[0],
+    "_id": ObjectId("65f0000000000000000000d4"),
+    "question_id": str(Q4),
+    "text_hash": text_hash(MULTI),
+}
 MULTI_TAGS = {
     "_id": ObjectId("65f0000000000000000000c4"),
     "question_id": str(Q4),
     "objectives": ["tools-mcp-config"],
     "difficulty": 2,
-    "distractors": [None, {"confused_with": None, "misconception": "Logs are private."}, None,
-                    {"confused_with": None, "misconception": "Printing is harmless."}],
+    "distractors": [
+        None,
+        {"confused_with": None, "misconception": "Logs are private."},
+        None,
+        {"confused_with": None, "misconception": "Printing is harmless."},
+    ],
 }
 MULTI_DECOMPOSITION = {
     "_id": ObjectId("65f0000000000000000000e4"),
@@ -422,8 +585,12 @@ MULTI_DECOMPOSITION = {
     "parts": [{"role": "ask", "text": "Which TWO settings keep the key out of logs?", "entity_ids": []}],
     "entities": {"question_icon": "credential", "question": [], "answers": []},
     "semantic": decomposition_reply(4),
-    "icons": {"question": "credential", "answers": ["permission", "file", "credential", "terminal"],
-              "entities": {"e1": "credential", "e2": "idea"}, "actions": {}},
+    "icons": {
+        "question": "credential",
+        "answers": ["permission", "file", "credential", "terminal"],
+        "entities": {"e1": "credential", "e2": "idea"},
+        "actions": {},
+    },
     "flow": flow_reply(),
     "resolution": resolution_reply(4, (0, 2)),
     "playout": playout_reply(4),
@@ -450,10 +617,17 @@ def test_game_v2_multi_select_responses(client_multi):
     assert game_round["items"][0]["pick_count"] == 2
     base = f"/v2/game/rounds/{game_round['round_id']}"
     pick = {"question_id": str(Q4)}
-    check("v2_answer_multi_first_pick.json", client.post(f"{base}/answers", json={**pick, "answer_index": 2}).json())
+    check(
+        "v2_answer_multi_first_pick.json",
+        client.post(f"{base}/answers", json={**pick, "answer_index": 2}).json(),
+    )
     check("v2_round_state_multi_picking.json", {**client.get(base).json(), "round_id": ROUND_ID})
-    check("v2_answer_multi_scored.json", client.post(f"{base}/answers", json={**pick, "answer_index": 1}).json())
-    check("v2_answer_multi_solved.json", client.post(f"{base}/answers", json={**pick, "answer_index": 0}).json())
+    check(
+        "v2_answer_multi_scored.json", client.post(f"{base}/answers", json={**pick, "answer_index": 1}).json()
+    )
+    check(
+        "v2_answer_multi_solved.json", client.post(f"{base}/answers", json={**pick, "answer_index": 0}).json()
+    )
 
 
 # Q5: a developer question (no chapter, a stage only) with five answers, "Select TWO"
@@ -491,19 +665,29 @@ DEVELOPER_TAGS = {
     "question_id": str(Q5),
     "objectives": ["dev-apps-requirements"],
     "difficulty": 2,
-    "distractors": [None, None, {"confused_with": None, "misconception": "A strong model is a requirement."},
-                    {"confused_with": None, "misconception": "Reviewers agree by themselves."},
-                    {"confused_with": None, "misconception": "A narrow set still measures the workload."}],
+    "distractors": [
+        None,
+        None,
+        {"confused_with": None, "misconception": "A strong model is a requirement."},
+        {"confused_with": None, "misconception": "Reviewers agree by themselves."},
+        {"confused_with": None, "misconception": "A narrow set still measures the workload."},
+    ],
 }
 DEVELOPER_DECOMPOSITION = {
     "_id": ObjectId("65f0000000000000000000e5"),
     "question_id": str(Q5),
     "text_hash": text_hash(DEVELOPER),
-    "parts": [{"role": "ask", "text": "Which TWO additions make the requirement testable?", "entity_ids": []}],
+    "parts": [
+        {"role": "ask", "text": "Which TWO additions make the requirement testable?", "entity_ids": []}
+    ],
     "entities": {"question_icon": "test", "question": [], "answers": []},
     "semantic": decomposition_reply(5),
-    "icons": {"question": "test", "answers": ["test", "clock", "model", "user", "file"],
-              "entities": {"e1": "test", "e2": "idea"}, "actions": {}},
+    "icons": {
+        "question": "test",
+        "answers": ["test", "clock", "model", "user", "file"],
+        "entities": {"e1": "test", "e2": "idea"},
+        "actions": {},
+    },
     "flow": flow_reply(),
     "resolution": resolution_reply(5, (0, 1)),
     "playout": playout_reply(5),
@@ -527,13 +711,15 @@ DEVELOPER_EXPLAINER = {
     "tests": ["Does it set a number the system can miss?", "Does it cover the real workload?"],
     "options": [
         {"index": i, "results": [{"passes": a, "result": x}, {"passes": b, "result": y}]}
-        for i, (a, x, b, y) in enumerate([
-            (True, "A minimum score", True, "Labeled examples of it"),
-            (True, "A time at a percentile", True, "Measured at a stated load"),
-            (False, "A model is no limit", False, "Nothing is measured"),
-            (False, "An opinion each time", True, "Reviewers see real output"),
-            (True, "A score on one layout", False, "The rest is left out"),
-        ])
+        for i, (a, x, b, y) in enumerate(
+            [
+                (True, "A minimum score", True, "Labeled examples of it"),
+                (True, "A time at a percentile", True, "Measured at a stated load"),
+                (False, "A model is no limit", False, "Nothing is measured"),
+                (False, "An opinion each time", True, "Reviewers see real output"),
+                (True, "A score on one layout", False, "The rest is left out"),
+            ]
+        )
     ],
     "trap": {
         "index": 4,
@@ -549,8 +735,12 @@ DEVELOPER_EXPLAINER = {
 @pytest.fixture
 def client_developer():
     composed, lacks = compose.compose(
-        DEVELOPER, DEVELOPER_TAGS, DEVELOPER_STORY, DEVELOPER_DECOMPOSITION,
-        case=DEVELOPER_CASE, explainer=DEVELOPER_EXPLAINER,
+        DEVELOPER,
+        DEVELOPER_TAGS,
+        DEVELOPER_STORY,
+        DEVELOPER_DECOMPOSITION,
+        case=DEVELOPER_CASE,
+        explainer=DEVELOPER_EXPLAINER,
     )
     assert lacks == []
     cards = [
@@ -579,7 +769,10 @@ def test_game_v2_developer_responses(client_developer):
     base = f"/v2/game/rounds/{game_round['round_id']}"
     pick = {"question_id": str(Q5)}
     client.post(f"{base}/answers", json={**pick, "answer_index": 0})
-    check("v2_answer_developer_scored.json", client.post(f"{base}/answers", json={**pick, "answer_index": 1}).json())
+    check(
+        "v2_answer_developer_scored.json",
+        client.post(f"{base}/answers", json={**pick, "answer_index": 1}).json(),
+    )
     architect = client.post(
         "/v2/game/rounds", json={"count": 5, "assessment_type": "any", "kind": "architect", "max_answers": 6}
     ).json()
@@ -614,7 +807,10 @@ def test_game_v2_empty_round_responses(client_developer):
     check("v2_round_empty.json", {**started, "round_id": ROUND_ID})
     base = f"/v2/game/rounds/{started['round_id']}"
     assert client.post(f"{base}/batches", json={"batch_index": 1}).json() == {
-        "batch_index": 1, "items": [], "remaining": 0, "walk": []
+        "batch_index": 1,
+        "items": [],
+        "remaining": 0,
+        "walk": [],
     }
     for added in (Q5, Q1):
         assert client.post(f"{base}/questions", json={"question_id": str(added)}).status_code == 200
@@ -647,9 +843,10 @@ def test_game_v2_learned_responses(client_v2):
     assert (fresh.status_code, fresh.json()["code"]) == (404, "no_questions")
     counts = client.get("/v2/game/story", params={"player_id": PLAYER, "new_only": True}).json()
     assert sum(c["count"] for c in counts["chapters"]) == 0
-    check("v2_learned_reset.json", client.post(
-        f"/v2/game/players/{PLAYER}/learned/reset", json={"kind": ""}
-    ).json())
+    check(
+        "v2_learned_reset.json",
+        client.post(f"/v2/game/players/{PLAYER}/learned/reset", json={"kind": ""}).json(),
+    )
 
 
 def test_game_v2_device_save_responses(client_v2):
@@ -663,9 +860,14 @@ def test_game_v2_device_save_responses(client_v2):
     check("v2_round_device_saved.json", {"round_id": ROUND_ID, "saved_at": "2026-12-18T10:00:00.000Z"})
     listed = client.get(f"/v2/game/players/{PLAYER}/rounds").json()
     assert [(i["round_id"], i["progress"]) for i in listed["items"]] == [(rid, progress)]
-    check("v2_saved_rounds.json", {
-        "items": [{**i, "round_id": ROUND_ID, "saved_at": "2026-12-18T10:00:00.000Z"} for i in listed["items"]]
-    })
+    check(
+        "v2_saved_rounds.json",
+        {
+            "items": [
+                {**i, "round_id": ROUND_ID, "saved_at": "2026-12-18T10:00:00.000Z"} for i in listed["items"]
+            ]
+        },
+    )
 
 
 def test_validation_error_response(client_v2):

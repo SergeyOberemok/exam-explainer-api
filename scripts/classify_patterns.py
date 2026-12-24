@@ -118,9 +118,7 @@ def message(d):
     opts = []
     for a in d["answers"]:
         mark = "CORRECT" if a["letter"] in correct else "WRONG"
-        opts.append(
-            f"{a['letter']}) [{mark}] {a['text']}\n   feedback: {_clip(a.get('feedback'), 600)}"
-        )
+        opts.append(f"{a['letter']}) [{mark}] {a['text']}\n   feedback: {_clip(a.get('feedback'), 600)}")
     parts.append("OPTIONS:\n" + "\n".join(opts))
     parts.append("EXPLANATION:\n" + _clip(d.get("explanation"), 2000))
     return "\n\n".join(parts)
@@ -190,10 +188,7 @@ def select(docs, ledger, only=None, every=False):
         return sorted(i for i in docs if i in only)
     if every:
         return sorted(docs)
-    return sorted(
-        i for i, d in docs.items()
-        if i not in ledger or ledger[i].get("hash") != content_hash(d)
-    )
+    return sorted(i for i, d in docs.items() if i not in ledger or ledger[i].get("hash") != content_hash(d))
 
 
 PATTERN = "pattern/"
@@ -261,10 +256,10 @@ def edit_tags(text, add=(), remove=()):
     items = [r for _, r in kept] + new
     block = "tags:\n" + "".join(f"{indent}- {r}\n" for r in items) if items else "tags: []\n"
     if field:
-        front = front[: field[0]] + block + front[field[1]:]
+        front = front[: field[0]] + block + front[field[1] :]
     else:
         front = front + block
-    body = "---\n" + front + "---\n" + body[m.end():]
+    body = "---\n" + front + "---\n" + body[m.end() :]
     return (body.replace("\n", "\r\n") if crlf else body), len(new), len(removed)
 
 

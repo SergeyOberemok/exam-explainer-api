@@ -123,7 +123,9 @@ def capability_map_faults(cmap, key_of_ref: dict[str, str]) -> list[str]:
         if (r.source, r.target) in seen:
             faults.append(f"{where}: listed twice")
         elif (r.target, r.source) in seen and r.source != r.target:
-            faults.append(f"{where}: the opposite relation is listed too (a domain builds on the other, not both)")
+            faults.append(
+                f"{where}: the opposite relation is listed too (a domain builds on the other, not both)"
+            )
         seen.add((r.source, r.target))
     return faults
 
@@ -200,9 +202,7 @@ def entity_link_faults(links, catalog, known_ids: set[str]) -> list[str]:
             if entity.kind == "claude":
                 other = icons.setdefault(entity.icons[0], entity.key)
                 if other != entity.key:
-                    faults.append(
-                        f"{where}: {entity.key!r} and {other!r} share the icon {entity.icons[0]!r}"
-                    )
+                    faults.append(f"{where}: {entity.key!r} and {other!r} share the icon {entity.icons[0]!r}")
     return faults
 
 
@@ -219,7 +219,7 @@ def _cycle(edges: list[tuple[str, str]]) -> list[str] | None:
         path.append(n)
         for m in succ.get(n, []):
             if state.get(m) == 1:
-                return path[path.index(m):] + [m]
+                return path[path.index(m) :] + [m]
             if m not in state:
                 found = visit(m)
                 if found:

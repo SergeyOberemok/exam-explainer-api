@@ -8,6 +8,7 @@ Usage: python -I scripts/backfill_props.py [vault] [--dry-run]
 - Never touches notes that already have the property; keeps CRLF/LF as is.
 - domain_num / scenario / stage are NOT guessed (they come from raw data only).
 """
+
 import glob
 import os
 import re
@@ -41,7 +42,7 @@ def main():
             continue
         changed += 1
         if not dry:
-            out = t[:m.end(2)] + nl + nl.join(add) + t[m.end(2):]
+            out = t[: m.end(2)] + nl + nl.join(add) + t[m.end(2) :]
             with open(f, "w", encoding="utf8", newline="") as fh:
                 fh.write(out)
     print(("DRY RUN: " if dry else "") + f"notes changed={changed}")

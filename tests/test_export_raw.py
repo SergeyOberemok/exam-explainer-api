@@ -123,7 +123,14 @@ def game_doc(question_id, held=False):
     common = {"entity_ids": [], "condition_id": "", "source_status": "explicit", "added": False}
     node = {"id": "n1", "type": "start", "label": "Start", "is_question": False, **common}
     ask = {"id": "n2", "type": "decision", "label": "Which?", "is_question": True, **common}
-    edge = {"source": "n1", "target": "n2", "type": "next", "label": "", "source_status": "explicit", "added": False}
+    edge = {
+        "source": "n1",
+        "target": "n2",
+        "type": "next",
+        "label": "",
+        "source_status": "explicit",
+        "added": False,
+    }
     return {
         "question_id": question_id,
         "held": held,
@@ -138,8 +145,15 @@ def game_doc(question_id, held=False):
             "answer_requirements": ["needs two"],
             "resolution_flow": {"nodes": [], "edges": []},
             "outcomes": [
-                {"index": 0, "verdict": "wrong", "impact": "failure", "consequence": "Breaks.",
-                 "beats": [{"kind": "action", "text": "They try one."}], "finding": "f", "next_move": "n"},
+                {
+                    "index": 0,
+                    "verdict": "wrong",
+                    "impact": "failure",
+                    "consequence": "Breaks.",
+                    "beats": [{"kind": "action", "text": "They try one."}],
+                    "finding": "f",
+                    "next_move": "n",
+                },
             ],
         },
     }
@@ -162,33 +176,85 @@ def test_the_cast_and_actions_are_exported_with_their_catalog_entities(tmp_path)
     qid = str(doc["_id"])
     game = game_doc(qid)
     game["public"]["cast"] = [
-        {"ref": "e1", "name": "PreToolUse Hook", "type": "system", "aliases": [], "icon": "before-tool",
-         "entity": "hook-pre-tool-use", "scene": True},
-        {"ref": "e2", "name": "Refund", "type": "object", "aliases": ["refund"], "icon": "object", "entity": "", "scene": False},
+        {
+            "ref": "e1",
+            "name": "PreToolUse Hook",
+            "type": "system",
+            "aliases": [],
+            "icon": "before-tool",
+            "entity": "hook-pre-tool-use",
+            "scene": True,
+        },
+        {
+            "ref": "e2",
+            "name": "Refund",
+            "type": "object",
+            "aliases": ["refund"],
+            "icon": "object",
+            "entity": "",
+            "scene": False,
+        },
     ]
-    game["public"]["actions"] = [{"ref": "ev1", "name": "spawns", "actor": "e1", "icon": "delegate", "entity": "delegate"}]
-    decomposition = {"question_id": qid, "text_hash": "h1",
-                     "semantic": {"entities": [{"id": "e1", "description": "Runs before a tool"}]}}
+    game["public"]["actions"] = [
+        {"ref": "ev1", "name": "spawns", "actor": "e1", "icon": "delegate", "entity": "delegate"}
+    ]
+    decomposition = {
+        "question_id": qid,
+        "text_hash": "h1",
+        "semantic": {"entities": [{"id": "e1", "description": "Runs before a tool"}]},
+    }
     item = mod.build_export(doc, game=game, decomposition=decomposition)["game"]
-    assert item["cast"][0] == {"ref": "e1", "name": "PreToolUse Hook", "type": "system", "aliases": [],
-                               "description": "Runs before a tool", "scene": True, "icon": "before-tool",
-                               "entity": "hook-pre-tool-use"}
+    assert item["cast"][0] == {
+        "ref": "e1",
+        "name": "PreToolUse Hook",
+        "type": "system",
+        "aliases": [],
+        "description": "Runs before a tool",
+        "scene": True,
+        "icon": "before-tool",
+        "entity": "hook-pre-tool-use",
+    }
     assert item["cast"][1]["description"] == "" and item["cast"][1]["scene"] is False
-    assert item["actions"] == [{"ref": "ev1", "name": "spawns", "actor": "e1", "target": "", "icon": "delegate",
-                                "entity": "delegate"}]
+    assert item["actions"] == [
+        {
+            "ref": "ev1",
+            "name": "spawns",
+            "actor": "e1",
+            "target": "",
+            "icon": "delegate",
+            "entity": "delegate",
+        }
+    ]
     # A decomposition of another text: its ids may name other things, no descriptions.
     stale = {**decomposition, "text_hash": "old"}
     assert mod.build_export(doc, game=game, decomposition=stale)["game"]["cast"][0]["description"] == ""
 
     # The pushed catalog and links land in raw/ in the vault files' shapes.
-    catalog = {"key": "claude", "entities": [{"key": "hook-pre-tool-use", "name": "PreToolUse hook", "kind": "claude",
-                                              "type": "system", "icons": ["before-tool"], "aliases": []}]}
+    catalog = {
+        "key": "claude",
+        "entities": [
+            {
+                "key": "hook-pre-tool-use",
+                "name": "PreToolUse hook",
+                "kind": "claude",
+                "type": "system",
+                "icons": ["before-tool"],
+                "aliases": [],
+            }
+        ],
+    }
     links = [{"ref": "e1", "name": "PreToolUse Hook", "key": "hook-pre-tool-use"}]
-    db = FakeDb(examination=[doc], entity_catalog=[catalog], question_findings=[{"question_id": qid, "entities": links}])
+    db = FakeDb(
+        examination=[doc],
+        entity_catalog=[catalog],
+        question_findings=[{"question_id": qid, "entities": links}],
+    )
     mod.export(db, tmp_path)
     entities = json.loads((tmp_path / "_entities.json").read_text(encoding="utf-8"))
     assert entities["entities"][0] == {**catalog["entities"][0], "summary": ""}
-    assert json.loads((tmp_path / "_entity_links.json").read_text(encoding="utf-8")) == {"questions": {qid: links}}
+    assert json.loads((tmp_path / "_entity_links.json").read_text(encoding="utf-8")) == {
+        "questions": {qid: links}
+    }
     assert mod.export(db, tmp_path)["written"] == 0
 
 
@@ -211,7 +277,9 @@ def test_export_skips_held_and_cleans(tmp_path):
     counts = mod.export(db, tmp_path, clean=True)
     assert counts == {"exported": 1, "written": 1, "removed": 1}
     assert {p.name for p in tmp_path.glob("*.json")} == {
-        "_catalog.json", "_problems.json", f"{keep['_id']}.json"
+        "_catalog.json",
+        "_problems.json",
+        f"{keep['_id']}.json",
     }
     catalog = json.loads((tmp_path / "_catalog.json").read_text(encoding="utf-8"))
     assert catalog["company"] and catalog["scenarios"] and catalog["objectives"]
@@ -228,10 +296,24 @@ def test_findings_of_the_last_push_are_exported(tmp_path):
         examination=[one, other],
         question_findings=[{"question_id": qid, "title": "Fresh reviewer", "tags": ["support"]}],
         problems=[
-            {"key": "second", "order": 1, "title": "Second", "summary": "", "question_ids": [qid],
-             "see": [], "synthesis": ""},
-            {"key": "first", "order": 0, "title": "First", "summary": "S.", "question_ids": [qid],
-             "see": ["Page"], "synthesis": "Why it recurs."},
+            {
+                "key": "second",
+                "order": 1,
+                "title": "Second",
+                "summary": "",
+                "question_ids": [qid],
+                "see": [],
+                "synthesis": "",
+            },
+            {
+                "key": "first",
+                "order": 0,
+                "title": "First",
+                "summary": "S.",
+                "question_ids": [qid],
+                "see": ["Page"],
+                "synthesis": "Why it recurs.",
+            },
         ],
     )
     mod.export(db, tmp_path)
@@ -242,8 +324,16 @@ def test_findings_of_the_last_push_are_exported(tmp_path):
     assert bare["title"] is None and bare["tags"] == [] and bare["problems"] == []
     problems = json.loads((tmp_path / "_problems.json").read_text(encoding="utf-8"))["problems"]
     assert [p["key"] for p in problems] == ["first", "second"]
-    assert problems[0] == {"key": "first", "title": "First", "summary": "S.", "questions": [qid],
-                           "see": ["Page"], "synthesis": "Why it recurs.", "colour": -1, "hex": ""}
+    assert problems[0] == {
+        "key": "first",
+        "title": "First",
+        "summary": "S.",
+        "questions": [qid],
+        "see": ["Page"],
+        "synthesis": "Why it recurs.",
+        "colour": -1,
+        "hex": "",
+    }
     assert not (tmp_path / "_capability_map.json").exists()  # none pushed
 
 
@@ -255,19 +345,34 @@ def test_colours_and_the_capability_map_are_exported(tmp_path):
     qid = str(one["_id"])
     db = FakeDb(
         examination=[one],
-        problems=[{"key": "first", "order": 0, "title": "First", "question_ids": [qid]},
-                  {"key": "second", "order": 1, "title": "Second", "question_ids": [qid]}],
+        problems=[
+            {"key": "first", "order": 0, "title": "First", "question_ids": [qid]},
+            {"key": "second", "order": 1, "title": "Second", "question_ids": [qid]},
+        ],
         problem_colours=[{"key": "first", "colour": 7}],
-        capability_map=[{
-            "key": "claude", "root": "Claude",
-            "domains": [
-                {"key": "tools", "title": "Tool use", "summary": "T.", "order": 1,
-                 "capabilities": [{"title": "Errors", "problem_keys": ["second"]}]},
-                {"key": "api", "title": "Messages API", "summary": "", "order": 0,
-                 "capabilities": [{"title": "Requests", "problem_keys": ["first"]}]},
-            ],
-            "relations": [{"source": "api", "target": "tools", "label": "rides on"}],
-        }],
+        capability_map=[
+            {
+                "key": "claude",
+                "root": "Claude",
+                "domains": [
+                    {
+                        "key": "tools",
+                        "title": "Tool use",
+                        "summary": "T.",
+                        "order": 1,
+                        "capabilities": [{"title": "Errors", "problem_keys": ["second"]}],
+                    },
+                    {
+                        "key": "api",
+                        "title": "Messages API",
+                        "summary": "",
+                        "order": 0,
+                        "capabilities": [{"title": "Requests", "problem_keys": ["first"]}],
+                    },
+                ],
+                "relations": [{"source": "api", "target": "tools", "label": "rides on"}],
+            }
+        ],
     )
     mod.export(db, tmp_path)
     problems = json.loads((tmp_path / "_problems.json").read_text(encoding="utf-8"))["problems"]
@@ -276,10 +381,18 @@ def test_colours_and_the_capability_map_are_exported(tmp_path):
     assert cmap == {
         "root": "Claude",
         "domains": [
-            {"key": "api", "title": "Messages API", "summary": "",
-             "capabilities": [{"title": "Requests", "problems": ["first"]}]},
-            {"key": "tools", "title": "Tool use", "summary": "T.",
-             "capabilities": [{"title": "Errors", "problems": ["second"]}]},
+            {
+                "key": "api",
+                "title": "Messages API",
+                "summary": "",
+                "capabilities": [{"title": "Requests", "problems": ["first"]}],
+            },
+            {
+                "key": "tools",
+                "title": "Tool use",
+                "summary": "T.",
+                "capabilities": [{"title": "Errors", "problems": ["second"]}],
+            },
         ],
         "relations": [{"source": "api", "target": "tools", "label": "rides on"}],
     }
@@ -300,9 +413,14 @@ def test_the_explainer_is_exported_by_letter_only_for_the_text_it_was_written_fo
     mod, doc = script(), question()
     results = [{"passes": False, "result": "No"}]
     record = {
-        "text_hash": mod.text_hash(doc), "fact": "", "tests": ["Does it?"], "rule": "When x, do y.",
+        "text_hash": mod.text_hash(doc),
+        "fact": "",
+        "tests": ["Does it?"],
+        "rule": "When x, do y.",
         "options": [{"index": 0, "results": results}],
-        "trap": {"index": 2, "shared": "Both.", "difference": "One."}, "terms": [], "ignore": [],
+        "trap": {"index": 2, "shared": "Both.", "difference": "One."},
+        "terms": [],
+        "ignore": [],
     }
     item = mod.build_export(doc, explainer=record)["explainer"]
     assert item["options"] == [{"answer": "a", "results": results}] and item["trap"]["answer"] == "c"

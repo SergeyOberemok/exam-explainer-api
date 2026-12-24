@@ -61,9 +61,7 @@ from claude_exam.api.schemas.questions import SEARCH_TEXT_MAX
 from claude_exam.api.security import round_rate_limit, search_rate_limit
 
 router = APIRouter(prefix="/game", tags=["game v2"])
-search_router = APIRouter(
-    prefix="/search", tags=["game v2"], dependencies=[Depends(search_rate_limit)]
-)
+search_router = APIRouter(prefix="/search", tags=["game v2"], dependencies=[Depends(search_rate_limit)])
 
 QuestionIdPath = Annotated[str, Path(pattern=OBJECT_ID_PATTERN)]
 Count = Annotated[int, Query(ge=1, le=50)]
@@ -114,7 +112,9 @@ async def create_round(body: GameRoundRequest, service: CardServiceDep) -> GameC
 async def get_round_campaign(
     round_oid: RoundObjectIdDep,
     service: CardServiceDep,
-    board: Annotated[int, Query(ge=0, le=500, description="Crates on the client's board; 0: the whole round")] = 0,
+    board: Annotated[
+        int, Query(ge=0, le=500, description="Crates on the client's board; 0: the whole round")
+    ] = 0,
 ) -> GameCampaign:
     """The campaign of a round as far as it has come: ask again when an act's last
     question is scored, for what the act taught and the line into the next. `board` says
@@ -236,9 +236,7 @@ async def list_questions(
     max_answers: MaxAnswers = 4,
 ) -> GameCardList:
     """Served questions without their answer keys. To play, start a round."""
-    return await service.list_questions(
-        count, section, assessment_type, shuffle, kind, max_answers
-    )
+    return await service.list_questions(count, section, assessment_type, shuffle, kind, max_answers)
 
 
 @router.get("/questions/{question_id}")

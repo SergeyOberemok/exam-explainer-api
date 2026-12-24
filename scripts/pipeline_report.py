@@ -195,9 +195,7 @@ def main() -> int:
             except ValueError:
                 steps = None
             if steps is not None:
-                telling += [
-                    (question_id, w) for w in option_flows_warnings(steps, correct_indices(doc))
-                ]
+                telling += [(question_id, w) for w in option_flows_warnings(steps, correct_indices(doc))]
         found = decompose.read_decomposition(record, doc)
         stored = read_background(record) if found is not None else None
         if found is not None and record.get("background_check"):
@@ -211,8 +209,7 @@ def main() -> int:
             with_background += 1
             if has_valid_key(doc):
                 telling_background += [
-                    (question_id, w)
-                    for w in background_warnings(doc, stored, correct_indices(doc))
+                    (question_id, w) for w in background_warnings(doc, stored, correct_indices(doc))
                 ]
         # Read the setups of a backfill: no word check can tell a paraphrase of the fix.
         with_analogy += found is not None and read_analogy(record) is not None
@@ -238,9 +235,14 @@ def main() -> int:
             paragraphs[" ".join(paragraph.split())[:70]] += 1
         difficulty[(tags.get(question_id) or {}).get("difficulty", 0)] += 1
 
-    print(f"{len(docs)} questions" + (f" from {source}" if source else "") + f", {unplayable} the game cannot play"
-          + (f", {held} held for manual processing (not played yet)" if held else "")
-          + (f", {not_composed} without a game document (not served)" if not_composed else "") + "\n")
+    print(
+        f"{len(docs)} questions"
+        + (f" from {source}" if source else "")
+        + f", {unplayable} the game cannot play"
+        + (f", {held} held for manual processing (not played yet)" if held else "")
+        + (f", {not_composed} without a game document (not served)" if not_composed else "")
+        + "\n"
+    )
     print(f"  {'step':<16}{'current':>9}{'outdated':>10}{'missing':>9}")
     for stage in REPORTED:
         c = states[stage]
@@ -288,8 +290,7 @@ def main() -> int:
     for keyword, count in common:
         print(f"    {keyword!r}: {count} questions")
     print(
-        f"  keyword warnings: {len({q for q, _ in loose_keywords})} questions, "
-        f"{len(loose_keywords)} warnings"
+        f"  keyword warnings: {len({q for q, _ in loose_keywords})} questions, {len(loose_keywords)} warnings"
     )
     for question_id, warning in loose_keywords[:shown]:
         print(f"    {question_id}: {warning}")

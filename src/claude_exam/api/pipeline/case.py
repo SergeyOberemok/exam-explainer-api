@@ -55,7 +55,9 @@ MIN_WORDS = 4
 _LETTERS = re.compile(r"\b(?i:option|answer|choice)s? +[A-J]\b")
 # A capitalised word that is followed by a possessive or a verb of running a business in
 # the scenario paragraph's first sentence names the setting ("Swiftway Travel's ...").
-_NAME = re.compile(r"\b([A-Z][a-z]{3,})(?:\s+[A-Z][A-Za-z]+)*(?:['\u2019]s?\b|,\s+(?:an?|the)\b|\s+(?:runs|has|gives|offers|classifies|uses)\b)")
+_NAME = re.compile(
+    r"\b([A-Z][a-z]{3,})(?:\s+[A-Z][A-Za-z]+)*(?:['\u2019]s?\b|,\s+(?:an?|the)\b|\s+(?:runs|has|gives|offers|classifies|uses)\b)"
+)
 # Words a sentence may start with, and products every question may name.
 _NOT_SETTING = frozenset(
     "claude anthropic code team teams the this that each every when their there these those "
@@ -120,7 +122,7 @@ def messages(doc: dict) -> tuple[str, str]:
         "{{SKELETON}}", schema_skeleton(CaseReply)
     )
     wrong = ", ".join(chr(65 + i) for i in range(len(answers)) if i not in correct)
-    return system, f"{key_block(doc)}\n\nWRONG ANSWERS, one \"if_wrong\" item each: {wrong}"
+    return system, f'{key_block(doc)}\n\nWRONG ANSWERS, one "if_wrong" item each: {wrong}'
 
 
 def input_key(doc: dict) -> str | None:
@@ -188,7 +190,9 @@ def case_errors(doc: dict, parsed: dict) -> list[str]:
             f"names the question's own setting ({', '.join(names)}): describe it in general "
             "terms, such as 'the assistant' or 'the service'"
         )
-    if normalize(case.symptom) == normalize(case.fixed) or normalize(case.leaves_open) == normalize(case.symptom):
+    if normalize(case.symptom) == normalize(case.fixed) or normalize(case.leaves_open) == normalize(
+        case.symptom
+    ):
         errors.append("the symptom, the fixed state and what is left open must differ")
     return errors
 
@@ -203,10 +207,7 @@ def record_fields(doc: dict, reply: CaseReply, meta: CallMeta) -> dict:
         "fixed": reply.fixed.strip(),
         "leaves_open": reply.leaves_open.strip(),
         "if_wrong": sorted(
-            (
-                {"index": ord(w.answer.strip().upper()) - 65, "then": w.then.strip()}
-                for w in reply.if_wrong
-            ),
+            ({"index": ord(w.answer.strip().upper()) - 65, "then": w.then.strip()} for w in reply.if_wrong),
             key=lambda w: w["index"],
         ),
         "input_key": input_key(doc),

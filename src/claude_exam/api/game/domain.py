@@ -121,13 +121,7 @@ def answers_of(doc: dict) -> list:
 
 def correct_indices(doc: dict) -> list[int]:
     count = len(answers_of(doc))
-    return sorted(
-        {
-            i
-            for i in map(letter_to_index, doc.get("correct_response") or [])
-            if 0 <= i < count
-        }
-    )
+    return sorted({i for i in map(letter_to_index, doc.get("correct_response") or []) if 0 <= i < count})
 
 
 def is_multi_select(doc: dict) -> bool:
@@ -319,10 +313,7 @@ def to_review(doc: dict) -> GameReview:
     feedbacks = prompt.get("feedbacks") or []
     return GameReview(
         explanation=prompt.get("explanation") or "",
-        feedbacks=[
-            (feedbacks[i] or "") if i < len(feedbacks) else ""
-            for i in range(len(answers_of(doc)))
-        ],
+        feedbacks=[(feedbacks[i] or "") if i < len(feedbacks) else "" for i in range(len(answers_of(doc)))],
     )
 
 

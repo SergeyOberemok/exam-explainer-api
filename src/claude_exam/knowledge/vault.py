@@ -47,14 +47,16 @@ def problems(vault: str | Path) -> list[dict]:
     out = []
     for order, p in enumerate(data.get("problems") or []):
         if isinstance(p, dict) and p.get("key"):
-            out.append({
-                "key": p["key"],
-                "title": p.get("title") or p["key"],
-                "summary": p.get("summary") or "",
-                "question_ids": list(p.get("questions") or p.get("question_ids") or []),
-                "see": list(p.get("see") or []),
-                "order": order,
-            })
+            out.append(
+                {
+                    "key": p["key"],
+                    "title": p.get("title") or p["key"],
+                    "summary": p.get("summary") or "",
+                    "question_ids": list(p.get("questions") or p.get("question_ids") or []),
+                    "see": list(p.get("see") or []),
+                    "order": order,
+                }
+            )
     return out
 
 
@@ -137,7 +139,8 @@ def graph_inputs(vault: str | Path, reviewed_only: bool = False) -> GraphInputs:
         tags[qid] = list(d.get("tags") or [])
         game = d.get("game") or {}
         entities[qid] = [
-            m.get("entity") for m in [*(game.get("cast") or []), *(game.get("actions") or [])]
+            m.get("entity")
+            for m in [*(game.get("cast") or []), *(game.get("actions") or [])]
             if isinstance(m, dict) and m.get("entity")
         ]
     return GraphInputs(

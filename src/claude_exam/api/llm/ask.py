@@ -1,6 +1,6 @@
 """One model call that must answer with a JSON object.
 
-Every pipeline step (objectives, story, decomposition, icons, flow, resolution, beat)
+Every pipeline step (objectives, decomposition, flow, frame, ...)
 sends a system message and one user message and reads one JSON object back. This is that
 call: it rejects a reply the model did not finish and parses the rest, so a step only has
 to validate what the object says. It talks to an `InterrogationService` only, so it does
@@ -22,12 +22,12 @@ from collections.abc import Callable
 
 from pydantic import BaseModel
 
-from claude_exam.api.errors import ApiError
+from claude_exam.api.core.errors import ApiError
+from claude_exam.api.core.logging_config import clip
 from claude_exam.api.llm.errors import LlmBadReply, LlmCutOff, LlmNotJson, ReplyRejected
 from claude_exam.api.llm.json_reply import extract_json
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ChatRequest
-from claude_exam.api.logging_config import clip
 
 logger = logging.getLogger(__name__)
 
@@ -67,13 +67,12 @@ async def ask_json(
     )
     if reply.stopped_early:
         # Only a token-limit stop repeats; any other early stop is worth another try.
-        cut = (LlmCutOff if reply.finish_reason == "length" else LlmBadReply)(
+        cut = (LlmCutOff if reply.finish_reason in ("length", "max_tokens") else LlmBadReply)(
             f"model stopped with finish_reason={reply.finish_reason!r} — cannot parse {what}"
         )
         cut.reply = reply.text
         logger.warning(
-            "%s: reply stopped early (finish_reason=%r, max_tokens=%d, reply_chars=%d, "
-            "tokens=%s)%s",
+            "%s: reply stopped early (finish_reason=%r, max_tokens=%d, reply_chars=%d, tokens=%s)%s",
             what,
             reply.finish_reason,
             max_tokens or DEFAULT_MAX_TOKENS,

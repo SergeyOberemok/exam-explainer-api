@@ -10,7 +10,7 @@ This prints, per group of domains, how many developer questions it would hold, i
 hubs, and a `ScenarioDef(...)` drafted by ICA in the style of the existing chapters
 (title, district, intro, outro; no people, no marker: these chapters are placed by
 domain, not by a paragraph). Nothing is written: a chapter is what a person approves
-into `src/claude_exam/api/scenario_catalog.py`.
+into `src/claude_exam/api/catalogs/scenarios.py`.
 
 Usage: uv run python scripts/propose_dev_chapters.py [DATABASE_URL]
            [--groups "api,cost;eval,output,prompts;..."] [--samples N] [--model M] [--dry-run]
@@ -21,23 +21,20 @@ Usage: uv run python scripts/propose_dev_chapters.py [DATABASE_URL]
 """
 
 import argparse
-import asyncio
+import contextlib
 import re
 import sys
 from collections import Counter
 
-from pymongo import MongoClient
-
-from claude_exam.api.config import database_url, get_settings
-from claude_exam.api.kinds import DEVELOPER, kind_of
+from claude_exam.api.catalogs.kinds import DEVELOPER, kind_of
+from claude_exam.api.catalogs.scenarios import COMPANY, COMPANY_INTRO, SCENARIOS
 from claude_exam.api.llm.ask import ask_validated
-from claude_exam.api.llm.providers import build_llm
 from claude_exam.api.llm.types import DEFAULT_MODEL
-from claude_exam.api.scenario_catalog import COMPANY, COMPANY_INTRO, SCENARIOS
+from claude_exam.cli.session import open_llm, run, sync_database
 from claude_exam.knowledge import graph as kg
 
 sys.path.insert(0, __file__.rsplit("scripts", 1)[0] + "scripts")
-import graph_report  # noqa: E402  (the loader of the graph's records)
+import graph_report
 
 # Domains merged into chapters (graph_report 2026-12-20: Leiden at resolution 1.5 on the
 # domain graph, with Tool use (36 questions) joined to agents and context, and the
@@ -113,11 +110,13 @@ def stem(doc: dict) -> str:
 
 async def main(argv: list[str]) -> int:
     args = parse_args(argv)
-    db = MongoClient(database_url(args.database_url)).get_default_database()
+    db = sync_database(args.database_url)
     g = kg.build_graph(graph_report.load(db))
     cmap = db["capability_map"].find_one({"key": "claude"}) or {}
     domains = {d["key"]: d for d in cmap.get("domains") or []}
-    groups = [[k.strip() for k in part.split(",") if k.strip()] for part in args.groups.split(";") if part.strip()]
+    groups = [
+        [k.strip() for k in part.split(",") if k.strip()] for part in args.groups.split(";") if part.strip()
+    ]
     unknown = [k for grp in groups for k in grp if k not in domains]
     if unknown:
         print(f"unknown domain keys: {', '.join(unknown)} (known: {', '.join(domains)})")
@@ -135,25 +134,37 @@ async def main(argv: list[str]) -> int:
                 by_domain.setdefault(g.nodes[dom]["key"], []).append(qid)
 
     taken = {v.lower() for s in SCENARIOS for v in (s.key, s.title, s.district)}
-    llm = None if args.dry_run else build_llm(get_settings())
-    print(f"{len(docs)} developer questions; groups: {len(groups)}"
-          + (f"; domains in no group: {', '.join(missing)}" if missing else ""))
-    try:
+    print(
+        f"{len(docs)} developer questions; groups: {len(groups)}"
+        + (f"; domains in no group: {', '.join(missing)}" if missing else "")
+    )
+    async with contextlib.nullcontext() if args.dry_run else open_llm() as llm:
         for number, grp in enumerate(groups, 1):
             qids = [q for k in grp for q in by_domain.get(k, [])]
             hubs = Counter(g.nodes[h]["title"] for q in qids for h in kg.targets(g, kg.node("q", q), "POSES"))
-            print(f"\n=== {number}. {' + '.join(domains[k]['title'] for k in grp)}: {len(qids)} questions, {len(hubs)} hubs")
+            print(
+                f"\n=== {number}. {' + '.join(domains[k]['title'] for k in grp)}: {len(qids)} questions, {len(hubs)} hubs"
+            )
             for title, n in hubs.most_common():
                 print(f"   {n:>3}  {title}")
             step = max(1, len(qids) // args.samples)
-            user = prompt([domains[k] for k in grp], hubs.most_common(), [stem(docs[q]) for q in qids[::step][: args.samples]])
+            user = prompt(
+                [domains[k] for k in grp],
+                hubs.most_common(),
+                [stem(docs[q]) for q in qids[::step][: args.samples]],
+            )
             if args.dry_run:
                 if number == 1:
                     print("\n--- prompt ---\n" + user)
                 continue
             parsed, _ = await ask_validated(
-                llm, args.model, user, system=SYSTEM, what="chapter",
-                validate=lambda p: errors_of(p, taken), label=f"group {number}",
+                llm,
+                args.model,
+                user,
+                system=SYSTEM,
+                what="chapter",
+                validate=lambda p: errors_of(p, taken),
+                label=f"group {number}",
             )
             taken.update(parsed[f].lower() for f in ("key", "title", "district"))
             print(
@@ -165,11 +176,8 @@ async def main(argv: list[str]) -> int:
                 f"        domains=({', '.join(repr(k) for k in grp)},),\n"
                 "    ),"
             )
-    finally:
-        if llm is not None:
-            await llm.aclose()
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main(sys.argv[1:])))
+    run(main)

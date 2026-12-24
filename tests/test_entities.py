@@ -1,16 +1,16 @@
+"""The visual entities: parsing a catalog reply (grounding, stable actors, limits) and
+deriving them from a decomposition, with no model call."""
+
 import json
 
 import pytest
 from bson import ObjectId
+
+from claude_exam.api.content.question_view import key_free
+from claude_exam.api.content.schemas import PromptEntities, QuestionDecomposition
+from claude_exam.api.core.errors import ApiError
+from claude_exam.api.pipeline.steps.entities import derive_entities, parse_entities
 from fakes import OverIca
-
-"""The visual entities: parsing a catalog reply (grounding, stable actors, limits) and
-deriving them from a decomposition, with no model call."""
-
-from claude_exam.api.errors import ApiError
-from claude_exam.api.pipeline.entities import derive_entities, parse_entities
-from claude_exam.api.pipeline.question_view import key_free
-from claude_exam.api.schemas.decomposition import PromptEntities, QuestionDecomposition
 
 pytestmark = pytest.mark.anyio
 
@@ -55,6 +55,7 @@ GOOD_ICONS = {
     "question": "mode",
     "answers": ["write", "plan"],
 }
+
 
 def names(entities):
     return [e.name for e in entities]
@@ -103,9 +104,7 @@ class FakeCollection:
         self.docs = list(docs)
 
     def _match(self, query):
-        return next(
-            (d for d in self.docs if all(d.get(k) == v for k, v in query.items())), None
-        )
+        return next((d for d in self.docs if all(d.get(k) == v for k, v in query.items())), None)
 
     async def find_one(self, query):
         doc = self._match(query)
@@ -134,18 +133,19 @@ def test_parse_valid_output():
 
 
 def test_parse_ignores_unreferenced_entity():
-    data = {**GOOD_ENTITIES, "entities": GOOD_ENTITIES["entities"] + [
-        {"id": "e4", "name": "Orphan", "kind": "object"}
-    ]}
+    data = {
+        **GOOD_ENTITIES,
+        "entities": GOOD_ENTITIES["entities"] + [{"id": "e4", "name": "Orphan", "kind": "object"}],
+    }
     result = parse_entities(data, 2)
-    assert "Orphan" not in names(result.question) + [
-        n for a in result.answers for n in names(a.entities)
-    ]
+    assert "Orphan" not in names(result.question) + [n for a in result.answers for n in names(a.entities)]
 
 
 def test_parse_repeats_entity_where_mentioned_and_drops_self_alias():
     data = {
-        "entities": [{"id": "e1", "name": "MCP", "kind": "object", "aliases": ["mcp", "Model Context Protocol", "MCP"]}],
+        "entities": [
+            {"id": "e1", "name": "MCP", "kind": "object", "aliases": ["mcp", "Model Context Protocol", "MCP"]}
+        ],
         "question_entities": ["e1"],
         "answers_entities": [["e1"], []],
     }
@@ -215,8 +215,12 @@ def test_parse_grounding_drops_entity_not_in_that_answer():
 def test_parse_grounding_prunes_aliases_not_in_text():
     data = {
         "entities": [
-            {"id": "e1", "name": "process_refund", "kind": "object",
-             "aliases": ["refund requests", "process refund"]},
+            {
+                "id": "e1",
+                "name": "process_refund",
+                "kind": "object",
+                "aliases": ["refund requests", "process refund"],
+            },
         ],
         "question_entities": ["e1"],
         "answers_entities": [[], []],
@@ -229,8 +233,12 @@ def test_parse_grounding_prunes_aliases_not_in_text():
 def test_parse_prunes_generic_one_word_aliases_but_keeps_phrases():
     data = {
         "entities": [
-            {"id": "e1", "name": "Refund Decision", "kind": "object",
-             "aliases": ["refund", "proposed refund decision"]},
+            {
+                "id": "e1",
+                "name": "Refund Decision",
+                "kind": "object",
+                "aliases": ["refund", "proposed refund decision"],
+            },
         ],
         "question_entities": ["e1"],
         "answers_entities": [[], []],
@@ -305,7 +313,15 @@ def _decomposition(**entities_by_id):
 
     d = decomposition_reply(2)
     d["entities"] = [
-        {"id": i, "name": name, "type": kind, "aliases": [], "description": "", "source_status": "inferred", "evidence": ""}
+        {
+            "id": i,
+            "name": name,
+            "type": kind,
+            "aliases": [],
+            "description": "",
+            "source_status": "inferred",
+            "evidence": "",
+        }
         for i, (name, kind) in entities_by_id.items()
     ]
     d["answer_options"][0]["entity_ids"] = ["e2"]
@@ -314,9 +330,7 @@ def _decomposition(**entities_by_id):
 
 
 def test_derived_entities_keep_their_ids_and_follow_the_answer_options():
-    d = _decomposition(
-        e1=("mode", "concept"), e2=("acceptEdits mode", "object"), e3=("plan mode", "object")
-    )
+    d = _decomposition(e1=("mode", "concept"), e2=("acceptEdits mode", "object"), e3=("plan mode", "object"))
     result = derive_entities(d, VIEW)
     # Each answer lists what its option relies on; the concept is not in the scene.
     assert [(e.name, e.ref) for e in result.answers[0].entities] == [("acceptEdits mode", "e2")]
@@ -326,7 +340,9 @@ def test_derived_entities_keep_their_ids_and_follow_the_answer_options():
 
 
 def test_derived_scene_keeps_an_explicit_entity_whose_evidence_the_question_quotes():
-    d = _decomposition(e1=("Mode Picker", "system"), e2=("acceptEdits mode", "object"), e3=("plan mode", "object"))
+    d = _decomposition(
+        e1=("Mode Picker", "system"), e2=("acceptEdits mode", "object"), e3=("plan mode", "object")
+    )
     # "Which mode?" does not name "Mode Picker", but its checked evidence is in the text.
     assert all(e.ref != "e1" for e in derive_entities(d, VIEW).question)
     d.entities[0].source_status, d.entities[0].evidence = "explicit", "Which mode"
@@ -360,8 +376,8 @@ def test_answer_keeps_its_options_entities_without_the_text_naming_them():
 
 
 def test_rebuilt_entities_take_the_options_entities_and_are_drawn_with_the_picks():
-    from claude_exam.api.pipeline.entities import with_picks
-    from claude_exam.api.schemas.decomposition import QuestionIcons
+    from claude_exam.api.content.entity_catalog import with_picks
+    from claude_exam.api.content.schemas import QuestionIcons
 
     d = _decomposition(e1=("Shared Runner", "system"), e2=("--continue Flag", "concept"))
     d.answer_options[0].entity_ids = ["e2"]
@@ -373,7 +389,9 @@ def test_rebuilt_entities_take_the_options_entities_and_are_drawn_with_the_picks
     assert all(e.icon is None for a in built.answers for e in a.entities)
     assert built.question_icon is None and all(a.icon is None for a in built.answers)
     # Drawn for display: the picks by ref, the question's and the answers'.
-    picks = QuestionIcons(question="idea", answers=["cli-flag", "server"], entities={"e1": "server", "e2": "cli-flag"})
+    picks = QuestionIcons(
+        question="idea", answers=["cli-flag", "server"], entities={"e1": "server", "e2": "cli-flag"}
+    )
     shown = with_picks(built, picks)
     assert [(e.ref, e.icon) for e in shown.answers[0].entities] == [("e2", "cli-flag")]
     assert [(e.ref, e.icon) for e in shown.answers[1].entities] == [("e1", "server")]

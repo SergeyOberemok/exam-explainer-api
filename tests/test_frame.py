@@ -1,19 +1,15 @@
 """The frame step (`frame.py`, key-free: the beat and the place in the story) and the
-game document while the steps whose results were barely read are switched off
-(2026-12-20: story, beat, resolve, play-out, keywords)."""
+game document a full job composes with it."""
 
 import pytest
-from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, in_chapter, question, reply, run_job
 
-from claude_exam.api.game.domain import difficulty_of
-from claude_exam.api.pipeline import frame, hold
+from claude_exam.api.catalogs.scenarios import COMPANY, COMPANY_INTRO, text_hash
+from claude_exam.api.content.question_view import key_free
+from claude_exam.api.content.records import ICA_ORDER, difficulty_of
 from claude_exam.api.pipeline.keys import is_current
-from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.pipeline.records import Records
-from claude_exam.api.pipeline.story import ICA_ORDER
-from claude_exam.api.scenario_catalog import COMPANY, COMPANY_INTRO, text_hash
-
-OFF = frozenset({"highlights", "story", "beat", "resolve", "playout"})
+from claude_exam.api.pipeline.steps import frame
+from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, in_chapter, question, reply, run_job
 
 
 def sentinel_question(**kw):
@@ -104,12 +100,11 @@ def test_a_seed_record_with_a_beat_needs_no_frame():
     assert not is_current("frame", q, Records(story={**seed, "beat": ""}))
 
 
-# ---------- a job with the steps switched off ----------
+# ---------- a full job ----------
 
 
 @pytest.mark.anyio
-async def test_a_full_job_frames_the_question_and_composes_verdicts_from_the_key(monkeypatch):
-    monkeypatch.setattr(hold, "DISABLED", OFF)
+async def test_a_full_job_frames_the_question_and_composes_verdicts_from_the_key():
     q = sentinel_question(section=TAGGABLE)
     mongo, ica = FakeMongo([q]), ScriptedIca()
     job = await run_job(mongo, ica, [q["_id"]], "full")
@@ -145,23 +140,20 @@ async def test_a_full_job_frames_the_question_and_composes_verdicts_from_the_key
 
 
 @pytest.mark.anyio
-async def test_a_usable_story_record_keeps_its_place_and_gets_the_beat(monkeypatch):
+async def test_a_usable_story_record_keeps_its_place_and_gets_the_beat():
     q = in_chapter(section=TAGGABLE)
     mongo = FakeMongo([q])
-    # Written with every step on: the story step placed it.
     await run_job(mongo, ScriptedIca(), [q["_id"]], "full")
     db = mongo.get_default_database()
+    # As the old story step placed it.
+    db["question_story"].docs[0]["origin"] = "ica"
     placed = dict(db["question_story"].docs[0])
-    assert placed["origin"] == "ica"
 
-    monkeypatch.setattr(hold, "DISABLED", OFF)
     ica = ScriptedIca(frame=[reply({"stage": "incident", "beat": "Runs keep editing files before review."})])
     await run_job(mongo, ica, [q["_id"]], "frame")
     story = db["question_story"].docs[0]
     assert ica.calls == ["frame"]
-    assert (story["stage"], story["order"], story["origin"]) == (
-        placed["stage"], placed["order"], "ica"
-    )
+    assert (story["stage"], story["order"], story["origin"]) == (placed["stage"], placed["order"], "ica")
     assert story["beat"] == "Runs keep editing files before review."
     assert db["game_question"].docs[0]["public"]["beat"] == story["beat"]
 
@@ -169,8 +161,11 @@ async def test_a_usable_story_record_keeps_its_place_and_gets_the_beat(monkeypat
 def test_restage_lets_the_key_free_frame_replace_a_model_written_stage_only():
     dev = question(kind="developer", section="Applications and Integration")
     framed = {"stage": "design", "beat": "x"}
-    written = {**frame.placement(dev, None, {"stage": "incident", "beat": "x"}, chapter="dev-api",
-                                 difficulty=2), "origin": "ica", "beat": "x"}
+    written = {
+        **frame.placement(dev, None, {"stage": "incident", "beat": "x"}, chapter="dev-api", difficulty=2),
+        "origin": "ica",
+        "beat": "x",
+    }
     kept = frame.placement(dev, written, framed, chapter="dev-api")
     assert (kept["stage"], kept["origin"]) == ("incident", "ica")
     moved = frame.placement(dev, written, framed, chapter="dev-api", restage=True)

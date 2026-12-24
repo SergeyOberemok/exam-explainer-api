@@ -25,8 +25,7 @@ def schema_skeleton(model: type[BaseModel]) -> str:
         pad = "  " * (indent + 1)
         if kind == "object" and "properties" in node:
             fields = ",\n".join(
-                f'{pad}"{name}": {render(value, indent + 1)}'
-                for name, value in node["properties"].items()
+                f'{pad}"{name}": {render(value, indent + 1)}' for name, value in node["properties"].items()
             )
             return "{\n" + fields + "\n" + "  " * indent + "}"
         if kind == "array":

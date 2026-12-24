@@ -12,35 +12,27 @@ import logging
 import os
 import re
 import secrets
+from functools import partial
 from types import SimpleNamespace
 
-import fakes
 import pytest
 from bson import ObjectId
-from fakes import MISSING, OverIca, get_path, matches, set_path
 from fastapi.testclient import TestClient
 from pymongo import AsyncMongoClient
 
-from claude_exam.api.dependencies import (
-    get_async_collection,
-    get_async_decomposition_collection,
-    get_async_entity_catalog_collection,
-    get_async_game_question_collection,
-    get_async_jobs_collection,
-    get_async_objectives_collection,
-    get_async_question_findings_collection,
-    get_async_story_collection,
-    get_llm,
-    get_simplification_lock,
-)
-from claude_exam.api.errors import ApiError
+import fakes
+from claude_exam.api.catalogs.scenarios import text_hash
+from claude_exam.api.content.question_view import KeyFreeQuestion, stated_values
+from claude_exam.api.content.records import ICA_ORDER as STORY_ORDER
+from claude_exam.api.content.schemas import DecompositionRecord, PromptEntities
+from claude_exam.api.core import collections
+from claude_exam.api.core.errors import ApiError
+from claude_exam.api.llm.dependencies import get_llm
 from claude_exam.api.llm.errors import LlmRateLimited
 from claude_exam.api.main import app
 from claude_exam.api.pipeline import batch
-from claude_exam.api.pipeline.question_view import KeyFreeQuestion, stated_values
-from claude_exam.api.pipeline.story import ICA_ORDER as STORY_ORDER
-from claude_exam.api.scenario_catalog import text_hash
-from claude_exam.api.schemas.decomposition import DecompositionRecord, PromptEntities
+from claude_exam.api.pipeline.dependencies import get_simplification_lock
+from fakes import DB, MISSING, OverIca, get_path, matches, set_path
 
 pytestmark = pytest.mark.anyio
 MONGO_URL = os.environ.get("TEST_MONGO_URL")
@@ -126,6 +118,10 @@ class Coll:
         if doc is not None:
             self._apply(doc, update)
 
+    async def update_many(self, query, update):
+        for doc in [d for d in self.docs if matches(d, query)]:
+            self._apply(doc, update)
+
     async def delete_one(self, query):
         doc = self._first(query)
         if doc is not None:
@@ -181,15 +177,10 @@ def objectives_reply():
         "secondary": [],
         "level": "apply",
         "tempting": [],
-        "distractors": [{"misconception": "Auto-accepting edits keeps files unchanged.", "confused_with": None}, None],
-    }
-
-
-def story_reply():
-    return {
-        "stage": "build",
-        "win": "Reviews happen before edits.",
-        "fail": "Edits land unreviewed.",
+        "distractors": [
+            {"misconception": "Auto-accepting edits keeps files unchanged.", "confused_with": None},
+            None,
+        ],
     }
 
 
@@ -197,13 +188,9 @@ _LETTER_LINE = re.compile(r"^  ([A-Z])\. (.*)$", re.MULTILINE)
 
 
 def answer_letters(prompt):
-    """The answer letters of the first answer list in a user message, and which of them
-    is marked [CORRECT] (the resolution step's input)."""
-    block = prompt.split("ANSWER", 1)[-1]
-    lines = _LETTER_LINE.findall(block)
-    letters = list(dict.fromkeys(letter for letter, _ in lines))
-    correct = [ord(l) - 65 for l, text in lines if "[CORRECT]" in text]
-    return letters, correct
+    """The answer letters of the first answer list in a user message."""
+    lines = _LETTER_LINE.findall(prompt.split("ANSWER", 1)[-1])
+    return list(dict.fromkeys(letter for letter, _ in lines))
 
 
 def _fact(text):
@@ -215,7 +202,9 @@ def prompt_values(prompt):
     (`question_view.stated_values`), as a model that follows the gate carries them."""
     # The section line comes first and is not the question's.
     text = prompt.split("ANSWER OPTIONS")[0].split("\n\n", 1)[-1]
-    view = KeyFreeQuestion(id="", section="", paragraph="", stem=text, question=text, answers=(), shared=False)
+    view = KeyFreeQuestion(
+        id="", section="", paragraph="", stem=text, question=text, answers=(), shared=False
+    )
     return stated_values(view)
 
 
@@ -245,15 +234,43 @@ def _decomposition_reply(n_answers):
             "desired_state": [],
         },
         "entities": [
-            {"id": "e1", "name": "Agent", "type": "actor", "aliases": [], "description": "Does the work", "source_status": "inferred", "evidence": ""},
-            {"id": "e2", "name": "Ambiguity", "type": "concept", "aliases": [], "description": "Unclear rules", "source_status": "inferred", "evidence": ""},
+            {
+                "id": "e1",
+                "name": "Agent",
+                "type": "actor",
+                "aliases": [],
+                "description": "Does the work",
+                "source_status": "inferred",
+                "evidence": "",
+            },
+            {
+                "id": "e2",
+                "name": "Ambiguity",
+                "type": "concept",
+                "aliases": [],
+                "description": "Unclear rules",
+                "source_status": "inferred",
+                "evidence": "",
+            },
         ],
         "events": [],
         "relationships": [],
-        "problem": {"symptoms": [_fact("Edits land unreviewed.")], "root_causes": [], "consequences": [], "affected_entities": ["e1"]},
+        "problem": {
+            "symptoms": [_fact("Edits land unreviewed.")],
+            "root_causes": [],
+            "consequences": [],
+            "affected_entities": ["e1"],
+        },
         "conditions": [],
-        "goals_and_requirements": {"business_goals": [], "behavioral_requirements": [], "quality_requirements": [], "constraints": []},
-        "answer_options": [{"index": i, "mechanism": "a proposal", "entity_ids": []} for i in range(n_answers)],
+        "goals_and_requirements": {
+            "business_goals": [],
+            "behavioral_requirements": [],
+            "quality_requirements": [],
+            "constraints": [],
+        },
+        "answer_options": [
+            {"index": i, "mechanism": "a proposal", "entity_ids": []} for i in range(n_answers)
+        ],
         "ambiguities_and_unknowns": [],
     }
 
@@ -263,18 +280,44 @@ def decomposition_with_plan_mode(n_answers=2):
     entities have one to draw (the default ones are not in the question's words)."""
     d = decomposition_reply(n_answers)
     d["entities"].append(
-        {"id": "e3", "name": "plan mode", "type": "object", "aliases": [], "description": "A mode", "source_status": "inferred", "evidence": ""}
+        {
+            "id": "e3",
+            "name": "plan mode",
+            "type": "object",
+            "aliases": [],
+            "description": "A mode",
+            "source_status": "inferred",
+            "evidence": "",
+        }
     )
     d["answer_options"][1]["entity_ids"] = ["e3"]
     return d
 
 
 def _node(id, type, label, **kw):
-    return {"id": id, "type": type, "label": label, "entity_ids": [], "condition_id": "", "source_status": "inferred", "is_question": False, "added": False, **kw}
+    return {
+        "id": id,
+        "type": type,
+        "label": label,
+        "entity_ids": [],
+        "condition_id": "",
+        "source_status": "inferred",
+        "is_question": False,
+        "added": False,
+        **kw,
+    }
 
 
 def _edge(source, target, **kw):
-    return {"source": source, "target": target, "type": "next", "label": "", "source_status": "inferred", "added": False, **kw}
+    return {
+        "source": source,
+        "target": target,
+        "type": "next",
+        "label": "",
+        "source_status": "inferred",
+        "added": False,
+        **kw,
+    }
 
 
 VIEW = {"primary": "process_flow", "secondary": [], "reason": "No branching."}
@@ -290,54 +333,6 @@ def flow_reply():
             _node("n3", "decision", "Which mode?", is_question=True),
         ],
         "edges": [_edge("n1", "n2"), _edge("n2", "n3")],
-    }
-
-
-def resolution_reply(n_answers=2, correct=(1,)):
-    return {
-        "answer_requirements": ["No edit before review"],
-        "flow": {
-            "visualization": VIEW,
-            "trigger": "Work starts",
-            "nodes": [
-                _node("n1", "start", "Work starts"),
-                _node("n2", "process", "Edits happen"),
-                _node("n4", "process", "Plan before editing", added=True),
-                _node("n5", "end", "Reviewed changes", added=True),
-            ],
-            "edges": [_edge("n1", "n2"), _edge("n2", "n4", added=True), _edge("n4", "n5", added=True)],
-        },
-        "options": [
-            {
-                "index": i,
-                "verdict": "correct" if i in correct else "incorrect",
-                "supported_requirements": ["No edit before review"] if i in correct else [],
-                "gaps": [] if i in correct else ["Edits before review"],
-                "reason": "Because.",
-                "consequence": "The review goes well." if i in correct else "The edits land unreviewed.",
-                "impact": "success" if i in correct else "failure",
-            }
-            for i in range(n_answers)
-        ],
-        "rule": "Plan first when edits need review.",
-    }
-
-
-def playout_reply(n_answers=2):
-    """A play-out that passes `playout_errors` for any question."""
-    return {
-        "options": [
-            {
-                "index": i,
-                "beats": [
-                    {"kind": "action", "text": "The team tries it."},
-                    {"kind": "signal", "text": "The review log shows the result."},
-                ],
-                "finding": "Reviews need to come before edits.",
-                "next_move": "Look at when the review happens.",
-            }
-            for i in range(n_answers)
-        ]
     }
 
 
@@ -360,40 +355,6 @@ def option_flows_reply(n_answers=2):
     }
 
 
-def highlights_reply(prompt):
-    """Phrases that pass the highlights gate for the question in `prompt`: a word the
-    question shares with its correct answer, explanation or resolution, and one more."""
-    import re as _re
-
-    blocks = {}
-    for chunk in prompt.split("\n\n"):
-        title, _, body = chunk.partition(":\n")
-        blocks[title.split(" (")[0].strip()] = body
-    briefing = "\n".join(line.partition(": ")[2] for line in blocks.get("BRIEFING", "").splitlines())
-    question = "\n".join([blocks.get("SCENARIO", ""), blocks.get("QUESTION", ""), briefing])
-    correct = " ".join(line for line in blocks.get("ANSWERS", "").splitlines() if "[CORRECT]" in line)
-    resolving = " ".join([correct.replace("[CORRECT]", ""), blocks.get("OFFICIAL EXPLANATION", ""), blocks.get("RESOLUTION", "")])
-
-    small = {"which", "what", "this", "that", "with", "from", "rule", "requirement", "consequence", "correct", "incorrect", "feedback", "the", "a", "an", "of", "to", "in", "on", "and", "is", "its"}
-
-    def runs(text):
-        # Per line, so a run never straddles two texts the prompt lists apart.
-        out = []
-        for line in text.splitlines():
-            for piece in _re.split(r"[.;:!?\"()]", line):
-                words = _re.findall(r"[A-Za-z][A-Za-z_]+", piece)
-                out += [f"{a} {b}" for a, b in zip(words, words[1:]) if a.lower() not in small and b.lower() not in small]
-        return out
-
-    def has(text, phrase):
-        return _re.search(r"(?<!\w)" + r"\s+".join(map(_re.escape, phrase.split())) + r"(?!\w)", text, _re.I)
-
-    shared = [r for r in runs(question) if has(resolving, r)]
-    first = shared[0] if shared else (runs(question) or ["the question"])[0]
-    second = next((r for r in runs(question) + runs(resolving) if r.lower() != first.lower() and not has(first, r) and not has(r, first)), first)
-    return {"phrases": [first, second]}
-
-
 def background_check_reply(prompt):
     """Keeps every fact the check is asked about (the numbered lines after FACTS TO CHECK)."""
     listed = prompt.split("FACTS TO CHECK:", 1)[-1]
@@ -409,8 +370,6 @@ class ScriptedIca(OverIca):
     DEFAULTS = {
         "icons": icons_reply,
         "objectives": objectives_reply,
-        "story": lambda: story_reply(),
-        "beat": lambda: {"beat": "The team cannot agree on a working mode."},
         # No facts: always passes the gate, and leaves the briefing as it was.
         "background": lambda: {"facts": []},
         # No analogy: passes the gate, the payoff then makes no call.
@@ -418,42 +377,32 @@ class ScriptedIca(OverIca):
         "analogy_payoff": lambda: {"text": ""},
     }
     # Kinds whose default reply is built from the prompt.
-    FROM_PROMPT = {"highlights": highlights_reply, "background_check": background_check_reply}
+    FROM_PROMPT = {"background_check": background_check_reply}
 
     def __init__(
         self,
         icons=(),
         objectives=(),
-        story=(),
-        beat=(),
         frame=(),
         decompose=(),
         flow=(),
-        resolve=(),
-        playout=(),
         option_flows=(),
         background=(),
         analogy=(),
         analogy_payoff=(),
-        highlights=(),
         background_check=(),
     ):
         self.queues = {
             "icons": list(icons),
             "objectives": list(objectives),
-            "story": list(story),
-            "beat": list(beat),
             "frame": list(frame),
             "decompose": list(decompose),
             "flow": list(flow),
-            "resolve": list(resolve),
-            "playout": list(playout),
             "option_flows": list(option_flows),
             "background": list(background),
             "background_check": list(background_check),
             "analogy": list(analogy),
             "analogy_payoff": list(analogy_payoff),
-            "highlights": list(highlights),
         }
         self.calls = []
         self.prompts = []
@@ -461,7 +410,7 @@ class ScriptedIca(OverIca):
         self.formats = []
 
     def default(self, kind, prompt, system):
-        letters, correct = answer_letters(prompt)
+        letters = answer_letters(prompt)
         if kind == "frame":
             # The chapter only when the prompt asks for one (no scenario paragraph: the
             # paragraph chapters, "support" among them; a developer question in no hub:
@@ -476,10 +425,6 @@ class ScriptedIca(OverIca):
             return decomposition_reply(len(letters), states=prompt_values(prompt))
         if kind == "flow":
             return flow_reply()
-        if kind == "resolve":
-            return resolution_reply(len(letters), correct)
-        if kind == "playout":
-            return playout_reply(len(letters))
         if kind == "option_flows":
             return option_flows_reply(len(letters))
         if kind in self.FROM_PROMPT:
@@ -496,21 +441,26 @@ class ScriptedIca(OverIca):
         system = system or ""
         self.formats.append((response_format or {}).get("type") or ("json_object" if json_object else None))
         kind = (
-            "decompose" if "question decomposition engine" in system
-            else "flow" if "You draw the flow" in system
-            else "resolve" if "You explain the resolution" in system
-            else "playout" if "You play out the strategies" in system
-            else "option_flows" if "You draw the steps of each answer" in system
-            else "background" if "You write the background knowledge" in system
-            else "background_check" if "You check the background facts" in system
-            else "analogy" if "You write one everyday analogy" in system
-            else "analogy_payoff" if "You write its payoff" in system
-            else "highlights" if "You mark the keywords" in system
-            else "icons" if "icon catalog" in system
-            else "objectives" if "learning objective" in system
-            else "story" if "story of a quiz game" in system
-            else "frame" if "You frame one multiple-choice" in system
-            else "beat" if "the line shown just BEFORE" in system
+            "decompose"
+            if "question decomposition engine" in system
+            else "flow"
+            if "You draw the flow" in system
+            else "option_flows"
+            if "You draw the steps of each answer" in system
+            else "background"
+            if "You write the background knowledge" in system
+            else "background_check"
+            if "You check the background facts" in system
+            else "analogy"
+            if "You write one everyday analogy" in system
+            else "analogy_payoff"
+            if "You write its payoff" in system
+            else "icons"
+            if "icon catalog" in system
+            else "objectives"
+            if "learning objective" in system
+            else "frame"
+            if "You frame one multiple-choice" in system
             else None
         )
         assert kind is not None, f"unexpected ICA call: {system[:80]!r}"
@@ -554,12 +504,19 @@ async def decomposed(mongo, doc):
 # --- job modes ---------------------------------------------------------------------
 
 
-async def test_decompose_mode_stores_parts_entities_flow_and_resolution():
+async def test_decompose_mode_stores_parts_entities_and_flow():
     q = question()
     mongo, ica = FakeMongo([q]), ScriptedIca(decompose=[reply(decomposition_with_plan_mode())])
     job = await run_job(mongo, ica, [q["_id"]], "decompose")
     # No icon call: compose draws every icon from the entity catalog.
-    assert ica.calls == ["decompose", "background", "analogy", "frame", "flow", "option_flows", "resolve", "playout", "highlights"]
+    assert ica.calls == [
+        "decompose",
+        "background",
+        "analogy",
+        "frame",
+        "flow",
+        "option_flows",
+    ]
     assert (job.mode, job.status, job.succeeded, job.failed) == ("decompose", "completed", 1, 0)
     record = await decomposed(mongo, q)
     # Parts and entities are built in code: no call of their own.
@@ -570,17 +527,17 @@ async def test_decompose_mode_stores_parts_entities_flow_and_resolution():
         "icon": None,
     }
     assert record["icons"] is None
-    assert record["flow"] and record["resolution"]
+    assert record["flow"] and record["option_flows"]
 
 
 async def test_a_failed_step_is_reported_with_its_stage_and_what_needs_it_is_not_tried():
     q = in_chapter(section=TAGGABLE)
     mongo = FakeMongo([q])
-    ica = ScriptedIca(story=[ApiError("bad key")])
-    job = await run_job(mongo, ica, [q["_id"]], "story")
-    assert ica.calls == ["story"]  # no beat without a story
+    ica = ScriptedIca(decompose=[ApiError("bad key")])
+    job = await run_job(mongo, ica, [q["_id"]], "decompose")
+    assert ica.calls == ["decompose"]  # nothing is built without a decomposition
     assert (job.status, job.failed) == ("failed", 1)
-    assert job.errors[0].stage == "story"
+    assert job.errors[0].stage == "decompose"
 
 
 async def test_a_step_retries_transient_errors():
@@ -673,7 +630,7 @@ async def test_objectives_job_skips_current_records_and_redoes_outdated_ones(mon
     assert (job.skipped, job.succeeded) == (1, 0) and ica.calls == ["objectives"]
 
     # The prompt changed since (no version bumped): the record is outdated, tagged again.
-    from claude_exam.api.pipeline import objectives
+    from claude_exam.api.pipeline.steps import objectives
 
     monkeypatch.setattr(objectives, "_SYSTEM_MESSAGE", objectives._SYSTEM_MESSAGE + "\nNew rule.")
     db = mongo.get_default_database()
@@ -710,7 +667,12 @@ def test_objectives_backfill_and_single_question_route():
     assert rest.json()["total"] == 1
     job = client.get(f"/examination/jobs/{rest.json()['job_id']}").json()
     assert (job["status"], job["errors"][0]["status_code"]) == ("failed", 422)
-    assert client.post("/examination/objectives/backfill", params={"only_missing": "false", "limit": 1}).json()["total"] == 1
+    assert (
+        client.post("/examination/objectives/backfill", params={"only_missing": "false", "limit": 1}).json()[
+            "total"
+        ]
+        == 1
+    )
 
     single = client.post(f"/examination/{a['_id']}/objectives")
     assert single.status_code == 200 and single.json()["objectives"] == ["claude-code-planning"]
@@ -739,69 +701,41 @@ def outsider(**kw):
 
 
 async def story_record(mongo, doc):
-    return await mongo.get_default_database()["question_story"].find_one(
-        {"question_id": str(doc["_id"])}
-    )
+    return await mongo.get_default_database()["question_story"].find_one({"question_id": str(doc["_id"])})
 
 
-async def test_story_job_writes_a_record_and_skips_what_is_done(monkeypatch):
+async def test_frame_job_writes_a_record_and_skips_what_is_done(monkeypatch):
+    from claude_exam.api.pipeline.steps import frame
+
     q, plain = in_chapter(), outsider()
     mongo, ica = FakeMongo([q, plain]), ScriptedIca()
-    job = await run_job(mongo, ica, [q["_id"], plain["_id"]], "story")
-    # The story, then its key-free beat; none for the question of an unknown scenario.
-    assert ica.calls == ["story", "beat"]
-    assert (job.mode, job.succeeded, job.failed) == ("story", 1, 1)
-    assert (job.errors[0].stage, job.errors[0].status_code) == ("story", 422)
+    # The game document needs more than a frame, so only the step itself is run.
+    run = partial(fakes.run_job, mongo.get_default_database(), ica, mode="full", stages=("frame",))
+    await run_job(mongo, ica, [q["_id"]], "decompose")
+    ica.calls.clear()
+    await mongo.get_default_database()["question_story"].delete_one({"question_id": str(q["_id"])})
+    job = await run([q["_id"], plain["_id"]])
+    # None for the question of an unknown scenario.
+    assert ica.calls == ["frame"] and (job.succeeded, job.failed) == (1, 1)
+    assert (job.errors[0].stage, job.errors[0].status_code) == ("frame", 422)
     record = await story_record(mongo, q)
-    assert (record["scenario"], record["stage"], record["origin"]) == ("pipeline", "build", "ica")
+    assert (record["scenario"], record["stage"], record["origin"]) == ("pipeline", "build", "frame")
     assert (record["order"], record["text_hash"]) == (STORY_ORDER, text_hash(q))
-    assert record["beat"] and record["ica"]["total_tokens"] == 7
-    assert record["beat_ica"]["total_tokens"] == 7 and record["beat_input_key"]
+    assert record["beat"] and record["frame_ica"]["total_tokens"] == 7 and record["frame_input_key"]
     assert await story_record(mongo, plain) is None
 
-    job = await run_job(mongo, ica, [q["_id"]], "story", only_missing=True)
-    assert (job.skipped, job.succeeded) == (1, 0) and ica.calls == ["story", "beat"]
+    job = await run([q["_id"]], only_missing=True)
+    assert job.skipped == 1 and ica.calls == ["frame"]
 
     # A changed prompt: redone, unless the record is a hand-written seed one.
-    from claude_exam.api.pipeline import story
-
+    monkeypatch.setattr(frame, "_SYSTEM_MESSAGE", frame._SYSTEM_MESSAGE + "\nNew rule.")
+    job = await run([q["_id"]], only_missing=True)
+    assert (job.skipped, job.succeeded) == (0, 1) and ica.calls == ["frame"] * 2
+    monkeypatch.setattr(frame, "_SYSTEM_MESSAGE", frame._SYSTEM_MESSAGE + "\nAnother rule.")
     db = mongo.get_default_database()
-    monkeypatch.setattr(story, "_SYSTEM_MESSAGE", story._SYSTEM_MESSAGE + "\nNew rule.")
-    job = await run_job(mongo, ica, [q["_id"]], "story", only_missing=True)
-    # The new story clears the beat, written for the old one: it is written again.
-    assert (job.skipped, job.succeeded) == (0, 1) and ica.calls == ["story", "beat"] * 2
-    monkeypatch.setattr(story, "_SYSTEM_MESSAGE", story._SYSTEM_MESSAGE + "\nAnother rule.")
-    await db["question_story"].update_one(
-        {"question_id": str(q["_id"])}, {"$set": {"origin": "seed"}}
-    )
-    job = await run_job(mongo, ica, [q["_id"]], "story", only_missing=True)
-    assert job.skipped == 1 and ica.calls == ["story", "beat"] * 2
-
-
-async def test_story_job_retries_a_rejected_reply():
-    q = in_chapter()
-    bad = reply({**story_reply(), "stage": "finale"})
-    mongo, ica = FakeMongo([q]), ScriptedIca(story=[bad])
-    job = await run_job(mongo, ica, [q["_id"]], "story")
-    assert ica.calls == ["story", "story", "beat"] and job.succeeded == 1
-
-
-def test_story_backfill_and_single_question_route():
-    a, b = in_chapter(), outsider()
-    mongo, ica = FakeMongo([a, b]), ScriptedIca()
-    client = client_for(mongo, ica)
-
-    first = client.post("/examination/story/backfill")
-    assert first.status_code == 202 and first.json()["total"] == 2
-    job = client.get(f"/examination/jobs/{first.json()['job_id']}").json()
-    assert (job["mode"], job["succeeded"], job["failed"]) == ("story", 1, 1)
-    assert client.post("/examination/story/backfill").json()["total"] == 1  # only `b` is left
-    assert client.post("/examination/story/backfill", params={"only_missing": "false", "limit": 1}).json()["total"] == 1
-
-    single = client.post(f"/examination/{a['_id']}/story")
-    assert single.status_code == 200 and single.json()["stage"] == "build"
-    assert client.post(f"/examination/{b['_id']}/story").status_code == 422
-    assert client.post(f"/examination/{ObjectId()}/story").status_code == 404
+    await db["question_story"].update_one({"question_id": str(q["_id"])}, {"$set": {"origin": "seed"}})
+    job = await run([q["_id"]], only_missing=True)
+    assert job.skipped == 1 and ica.calls == ["frame"] * 2
 
 
 # --- routes ------------------------------------------------------------------------
@@ -810,14 +744,14 @@ def test_story_backfill_and_single_question_route():
 def client_for(mongo, ica, lock=None):
     db = mongo.get_default_database()
     lock = lock or asyncio.Semaphore(1)
-    app.dependency_overrides[get_async_collection] = lambda: db["examination"]
-    app.dependency_overrides[get_async_objectives_collection] = lambda: db["question_objectives"]
-    app.dependency_overrides[get_async_story_collection] = lambda: db["question_story"]
-    app.dependency_overrides[get_async_decomposition_collection] = lambda: db["question_decomposition"]
-    app.dependency_overrides[get_async_game_question_collection] = lambda: db["game_question"]
-    app.dependency_overrides[get_async_jobs_collection] = lambda: db["simplification_jobs"]
-    app.dependency_overrides[get_async_question_findings_collection] = lambda: db["question_findings"]
-    app.dependency_overrides[get_async_entity_catalog_collection] = lambda: db["entity_catalog"]
+    DB[collections.EXAMINATION] = db["examination"]
+    DB[collections.OBJECTIVES] = db["question_objectives"]
+    DB[collections.STORY] = db["question_story"]
+    DB[collections.DECOMPOSITION] = db["question_decomposition"]
+    DB[collections.GAME_QUESTION] = db["game_question"]
+    DB[collections.JOBS] = db["simplification_jobs"]
+    DB[collections.QUESTION_FINDINGS] = db["question_findings"]
+    DB[collections.ENTITY_CATALOG] = db["entity_catalog"]
     app.dependency_overrides[get_llm] = lambda: ica
     app.dependency_overrides[get_simplification_lock] = lambda: lock
     return TestClient(app)  # background tasks run before the call returns
@@ -826,9 +760,7 @@ def client_for(mongo, ica, lock=None):
 def upload(client, item=None, name="architect-x.json", **params):
     item = {k: v for k, v in (item or in_chapter(section=TAGGABLE)).items() if k != "_id"}
     body = json.dumps({"results": [item]}).encode()
-    return client.post(
-        "/examination/import", params=params, files={"file": (name, body, "application/json")}
-    )
+    return client.post("/examination/import", params=params, files={"file": (name, body, "application/json")})
 
 
 def test_an_import_takes_its_kind_from_the_uploader_or_the_file_name():
@@ -849,7 +781,18 @@ def test_an_import_takes_its_kind_from_the_uploader_or_the_file_name():
 @pytest.mark.parametrize(
     ("params", "calls"),
     [
-        ({}, ["objectives", "story", "decompose", "background", "analogy", "frame", "beat", "flow", "option_flows", "resolve", "playout", "highlights"]),
+        (
+            {},
+            [
+                "objectives",
+                "decompose",
+                "background",
+                "analogy",
+                "frame",
+                "flow",
+                "option_flows",
+            ],
+        ),
         ({"simplify": "false"}, []),
     ],
 )
@@ -876,7 +819,11 @@ def test_a_manual_import_holds_the_questions_and_starts_no_job():
     assert mongo.get_default_database()["examination"].docs[0]["pipeline_mode"] == "manual"
     assert ica.calls == []
     # An ordinary import stores nothing extra.
-    other = upload(client, in_chapter(section=TAGGABLE, prompt={"question": "Other?", "answers": ["a", "b"]}), simplify="false")
+    other = upload(
+        client,
+        in_chapter(section=TAGGABLE, prompt={"question": "Other?", "answers": ["a", "b"]}),
+        simplify="false",
+    )
     assert other.json()["manual"] is False
     assert "pipeline_mode" not in mongo.get_default_database()["examination"].docs[1]
 
@@ -885,7 +832,7 @@ def test_backfills_skip_held_questions_unless_asked():
     held = in_chapter(section=TAGGABLE, pipeline_mode="manual")
     mongo, ica = FakeMongo([held]), ScriptedIca()
     client = client_for(mongo, ica)
-    for route in ("pipeline", "objectives", "story"):
+    for route in ("pipeline", "objectives", "frame"):
         assert client.post(f"/examination/{route}/backfill").json()["total"] == 0, route
     assert ica.calls == []
     resp = client.post("/examination/pipeline/backfill", params={"include_manual": "true"})
@@ -903,18 +850,6 @@ def test_a_held_question_stays_held_while_a_required_step_is_missing():
     assert mongo.get_default_database()["examination"].docs[0]["pipeline_mode"] == "manual"
 
 
-def test_a_held_question_waits_for_its_resolution():
-    # Without a resolution there is no game document, so releasing it would serve nothing.
-    held = in_chapter(section=TAGGABLE, pipeline_mode="manual")
-    ica = ScriptedIca(resolve=[ApiError("x")])
-    mongo = FakeMongo([held])
-    client = client_for(mongo, ica)
-    client.post("/examination/pipeline/backfill", params={"include_manual": "true"})
-    db = mongo.get_default_database()
-    assert db["examination"].docs[0]["pipeline_mode"] == "manual"
-    assert db["game_question"].docs == []
-
-
 def test_a_held_question_is_released_once_composed():
     held = in_chapter(section=TAGGABLE, pipeline_mode="manual")
     mongo, ica = FakeMongo([held]), ScriptedIca()
@@ -930,7 +865,7 @@ def test_a_held_question_is_released_once_composed():
 
 
 def test_malformed_stored_entities_read_as_none():
-    from claude_exam.api.pipeline.entities import stored_entities
+    from claude_exam.api.content.stored import stored_entities
 
     for bad in ({"entities": [{"name": "no id"}]}, {"entities": [], "answers": "x"}, {"question": 5}):
         assert stored_entities({"entities": bad}) == PromptEntities()
@@ -946,15 +881,16 @@ async def test_pipeline_against_mongodb():
     """The decomposition, then the flow job updates its record in place; the conditional
     write matches the `updated_at` Mongo read back (stored to the millisecond)."""
     name = f"claude_exam_test_{secrets.token_hex(6)}"
-    mongo = AsyncMongoClient(f"{MONGO_URL.rstrip('/')}/{name}", serverSelectionTimeoutMS=3000)
+    mongo = AsyncMongoClient(MONGO_URL, serverSelectionTimeoutMS=3000)
     try:
-        db = mongo.get_default_database()
+        db = mongo[name]
         q = question()
         await db["examination"].insert_one(q)
         ica = ScriptedIca(
             decompose=[reply(decomposition_with_plan_mode())],
             flow=[ApiError("x")],
         )
+
         async def job(mode, only_missing=False):
             done = await fakes.run_job(db, ica, [q["_id"]], mode, only_missing, model=MODEL)
             return done.model_dump()
@@ -963,7 +899,7 @@ async def test_pipeline_against_mongodb():
         before = await db["question_decomposition"].find_one({"question_id": str(q["_id"])})
         assert (await job("flow", True))["succeeded"] == 1
         after = await db["question_decomposition"].find_one({"question_id": str(q["_id"])})
-        assert after["flow"] and after["resolution"]
+        assert after["flow"]
         assert (after["semantic"], after["parts"], after["created_at"]) == (
             before["semantic"],
             before["parts"],
@@ -976,26 +912,6 @@ async def test_pipeline_against_mongodb():
         await mongo.close()
 
 
-async def test_beat_and_story_send_their_reply_schema_and_keep_their_input_keys():
-    from claude_exam.api.pipeline import beat, story
-
-    q = question(section=TAGGABLE)
-    mongo, ica = FakeMongo([q]), ScriptedIca()
-    await run_job(mongo, ica, [q["_id"]], "story")
-    assert ica.formats.count("json_schema") >= 2  # the story and the beat
-    # The schema is flat (no $defs) and not part of the input key: the key is the hash of
-    # the messages alone, so a record written before the schema existed stays current.
-    from claude_exam.api.llm.providers.ica.service import strict_schema
-    from claude_exam.api.pipeline.step_key import step_key
-
-    assert "$defs" not in strict_schema(story.StoryReply)
-    assert story.input_key(q) == step_key(story.CODE_VERSION, *story.messages(q))
-    names = {m.__name__ for m in (story.StoryReply, story.StoryPickReply, beat.BeatReply)}
-    assert names == {"StoryReply", "StoryPickReply", "BeatReply"}
-    assert set(story.StoryReply.model_json_schema()["properties"]) == {"stage", "win", "fail"}
-    assert "scenario" in story.StoryPickReply.model_json_schema()["properties"]
-
-
 # --- logging ----------------------------------------------------------------------
 
 
@@ -1004,7 +920,7 @@ def _records(caplog, text):
 
 
 async def test_a_failed_step_is_logged_with_its_job_question_stage_and_code(caplog):
-    from claude_exam.api import logging_config
+    from claude_exam.api.core import logging_config
 
     caplog.set_level("INFO", logger="claude_exam")
     caplog.handler.addFilter(logging_config.ContextFilter())  # what configure_logging adds
@@ -1044,7 +960,9 @@ async def test_a_cut_off_reply_is_logged_with_its_finish_reason_and_limit(caplog
 async def test_a_reply_a_parser_rejects_is_kept_on_the_jobs_error(caplog):
     q = question(section=TAGGABLE)
     bad = reply({**objectives_reply(), "primary": "no-such-objective"})
-    job = await run_job(FakeMongo([q]), ScriptedIca(objectives=[bad, bad, bad, bad]), [q["_id"]], "objectives")
+    job = await run_job(
+        FakeMongo([q]), ScriptedIca(objectives=[bad, bad, bad, bad]), [q["_id"]], "objectives"
+    )
     assert job.failed == 1
     assert "no-such-objective" in job.errors[0].reply
     assert _records(caplog, "rejected by its parser")
@@ -1054,7 +972,7 @@ def test_logging_config_binds_fields_and_formats_json():
     import io
     import sys
 
-    from claude_exam.api import logging_config as lc
+    from claude_exam.api.core import logging_config as lc
 
     buffer = io.StringIO()
     real = sys.stdout

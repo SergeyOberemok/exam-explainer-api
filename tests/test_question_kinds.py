@@ -6,17 +6,20 @@ lays out, up to six)."""
 
 import copy
 import json
+from datetime import UTC
 from pathlib import Path
 
 import pytest
-from fakes import matches
 from pydantic import ValidationError
-from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, in_chapter, question, run_job
 
-from claude_exam.api.game import domain
+from claude_exam.api.catalogs.kinds import ARCHITECT, DEVELOPER, has_chapters, kind_of
+from claude_exam.api.catalogs.scenarios import scenario_of, stem_of, unknown_paragraph
+from claude_exam.api.content import records
+from claude_exam.api.content.question_view import key_free
 from claude_exam.api.game.card_repository import SERVED, served_query
-from claude_exam.api.kinds import ARCHITECT, DEVELOPER, has_chapters, kind_of
-from claude_exam.api.pipeline import batch, compose, story
+from claude_exam.api.pipeline import batch
+from claude_exam.api.pipeline.steps import compose, frame, story_record
+from claude_exam.api.questions import domain
 from claude_exam.api.questions.errors import InvalidImport
 from claude_exam.api.questions.import_plan import plan_import
 from claude_exam.api.questions.mappers import (
@@ -27,13 +30,14 @@ from claude_exam.api.questions.mappers import (
     to_documents,
 )
 from claude_exam.api.questions.normalization import normalize_result
-from claude_exam.api.scenario_catalog import scenario_of, stem_of, unknown_paragraph
-from claude_exam.api.schemas.questions import (
+from claude_exam.api.questions.schemas import (
     EXAM_QUESTION,
     ArchitectQuestion,
     DeveloperQuestion,
     QuestionCreate,
 )
+from fakes import matches
+from test_jobs import TAGGABLE, FakeMongo, ScriptedIca, in_chapter, question, run_job
 
 PUBLIC = Path(__file__).resolve().parent.parent / "public"
 
@@ -164,20 +168,24 @@ def test_a_developer_explanation_becomes_one_feedback_per_answer():
 
 
 def test_a_developer_section_spelled_differently_takes_the_catalogs_spelling():
-    from claude_exam.api.objective_catalog import DEV_TOOLS, for_section
+    from claude_exam.api.catalogs.objectives import DEV_TOOLS, for_section
     from claude_exam.api.questions.mappers import map_item
 
     item = developer_item()
     item["section"] = "Tools and MCP"
     mapped, _ = map_item(item, DEVELOPER)
     assert mapped["section"] == DEV_TOOLS and for_section(mapped["section"])
-    assert normalize_result(mapped, "x.json")["text_hash"] == normalize_result(developer_item(), "x.json")["text_hash"]
+    assert (
+        normalize_result(mapped, "x.json")["text_hash"]
+        == normalize_result(developer_item(), "x.json")["text_hash"]
+    )
 
 
 def test_every_correct_answer_of_a_multi_select_is_in_the_explanation():
     answers = [*ANSWERS, "Fix one layout. The design would use this.", "Skip the tests. The team would."]
     explanation, feedbacks = split_explanation(
-        "Correct options:" + "".join(f"<strong>{a}</strong><br><br>why {i}<br><br>" for i, a in enumerate(answers)),
+        "Correct options:"
+        + "".join(f"<strong>{a}</strong><br><br>why {i}<br><br>" for i, a in enumerate(answers)),
         answers,
         [0, 2],
     )
@@ -273,26 +281,23 @@ def test_a_developer_question_has_no_chapter_and_is_all_stem():
     assert stem_of(q) == "Which mode?"
     # An architect question without a paragraph keeps its old rules.
     assert stem_of(question()) == ""
-    assert story.needs_chapter_pick(question()) and not story.needs_chapter_pick(q)
+    assert story_record.needs_chapter_pick(question()) and not story_record.needs_chapter_pick(q)
 
 
-def test_the_story_of_a_developer_question_asks_for_a_stage_only():
-    system, user = story.messages(developer())
-    assert "no chapter" in system and "CHAPTERS" not in system and '"scenario"' not in system
-    assert "QUESTION:\nWhich mode?" in user
-    fields = story.parse_story(
-        {"stage": "build", "win": "It works.", "fail": "It breaks."}, ["a", "b"], correct=[1]
-    )
-    record = story.record_fields(developer(), fields, "ica", 1001)
+def test_a_developer_question_placed_by_its_hub_is_asked_for_a_stage_only():
+    q = developer()
+    system, _ = frame.messages(key_free(q), frame.chapter_pick(q, DOMAIN_SCENARIOS[0].key))
+    assert '"scenario"' not in system
+    fields = {"stage": "build", "beat": "A beat."}
+    record = story_record.record_fields(q, fields, "frame", 1001)
     assert (record["scenario"], record["scenario_origin"], record["stage"]) == ("", "none", "build")
 
 
-def test_architect_story_messages_are_unchanged_by_kinds():
-    """The input keys of the stored stories must not move: an architect question's
-    messages do not depend on the field being stored."""
-    q = in_chapter()
-    assert story.messages(q) == story.messages({**q, "kind": ARCHITECT})
-    assert story.messages(question()) == story.messages({**question(), "kind": ARCHITECT})
+def test_architect_frame_messages_are_unchanged_by_kinds():
+    """The input keys of the stored frames must not move: an architect question's key does
+    not depend on the field being stored."""
+    for q in (in_chapter(), question()):
+        assert frame.input_key(q) == frame.input_key({**q, "kind": ARCHITECT})
 
 
 def test_a_developer_question_is_placed_by_its_stage():
@@ -305,11 +310,20 @@ def test_a_developer_question_is_placed_by_its_stage():
         "scenario": "",
         "text_hash": normalize_result(q, "x")["text_hash"],
     }
-    assert domain.chapter_of(q, record) == ""
-    assert domain.story_of(q, record) == {"scenario": "", "stem": "Which mode?", "stage": "build", "beat": "A beat."}
-    assert domain.outcomes_of(q, record) == {"win": "w", "fail": "f"}
+    assert records.chapter_of(q, record) == ""
+    assert records.story_of(q, record) == {
+        "scenario": "",
+        "stem": "Which mode?",
+        "stage": "build",
+        "beat": "A beat.",
+    }
     # The same record means nothing for an architect question without a chapter.
-    assert domain.story_of(question(), {**record, "text_hash": normalize_result(question(), "x")["text_hash"]})["stage"] == ""
+    assert (
+        records.story_of(question(), {**record, "text_hash": normalize_result(question(), "x")["text_hash"]})[
+            "stage"
+        ]
+        == ""
+    )
 
 
 @pytest.fixture
@@ -391,7 +405,7 @@ def test_architect_questions_are_tagged_from_the_architect_objectives_only():
     """The tagging prompt lists every other section's objectives: the developer ones
     must not reach an architect question's prompt, or every stored tag would be
     outdated. A developer question reads both exams' objectives."""
-    from claude_exam.api.pipeline import objectives
+    from claude_exam.api.pipeline.steps import objectives
 
     arch_system, _ = objectives.messages(question(section=TAGGABLE))
     assert "dev-apps-messages" not in arch_system and "agents-hooks" in arch_system
@@ -403,8 +417,8 @@ def test_architect_questions_are_tagged_from_the_architect_objectives_only():
 
 # --- chapters placed by domain (developer questions) ---------------------------------
 
-from claude_exam.api.kinds import has_domain_chapters  # noqa: E402
-from claude_exam.api.scenario_catalog import (  # noqa: E402
+from claude_exam.api.catalogs.kinds import has_domain_chapters  # noqa: E402
+from claude_exam.api.catalogs.scenarios import (  # noqa: E402
     BY_KEY,
     DOMAIN_SCENARIOS,
     PARAGRAPH_SCENARIOS,
@@ -443,40 +457,23 @@ def test_the_first_hub_whose_domain_a_chapter_holds_decides():
     assert domain_chapter([{"key": "h-lost"}], MAP) == "" and domain_chapter(None, MAP) == ""
 
 
-def test_a_developer_story_is_written_in_its_domain_chapter():
+def test_a_developer_story_is_placed_in_its_domain_chapter():
     q = developer()
     chapter = DOMAIN_SCENARIOS[0]
     assert has_domain_chapters(q) and not has_domain_chapters(question())
-    system, _ = story.messages(q, chapter.key)
-    assert f'THIS QUESTION\'S CHAPTER - "{chapter.title}"' in system and chapter.intro in system
-    assert '"scenario"' not in system and "CHAPTERS" not in system
-    # Without a chapter, and for a chapter that claims a paragraph, nothing changes.
-    assert story.messages(q, "") == story.messages(q)
-    assert story.messages(q, PARAGRAPH_SCENARIOS[0].key) == story.messages(q)
-    assert story.input_key(q, chapter.key) != story.input_key(q)
-    fields = story.parse_story({"stage": "build", "win": "It works.", "fail": "It breaks."}, ["a", "b"], correct=[1])
-    record = story.record_fields(q, fields, "ica", 1001, chapter.key)
+    # A chapter that claims a paragraph is no place for it.
+    other = story_record.record_fields(
+        q, {"stage": "build", "beat": "A beat."}, "frame", 1001, PARAGRAPH_SCENARIOS[0].key
+    )
+    assert other["scenario"] == ""
+    record = story_record.record_fields(q, {"stage": "build", "beat": "A beat."}, "frame", 1001, chapter.key)
     assert (record["scenario"], record["scenario_origin"]) == (chapter.key, "map")
     # The stored record reads back (the job validates it after writing).
-    from datetime import datetime, timezone
+    from datetime import datetime
 
-    from claude_exam.api.schemas.records import QuestionStory
+    from claude_exam.api.pipeline.schemas.records import QuestionStory
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     QuestionStory(**record, question_id="q", created_at=now, updated_at=now)
-    assert domain.chapter_of(q, record) == chapter.key
-    assert domain.story_of(q, record)["scenario"] == chapter.key
-
-
-def test_an_architect_question_ignores_a_domain_chapter():
-    q = in_chapter()
-    assert story.messages(q, DOMAIN_SCENARIOS[0].key) == story.messages(q)
-    assert story.messages(question(), DOMAIN_SCENARIOS[0].key) == story.messages(question())
-
-
-def test_the_model_never_picks_a_domain_chapter():
-    with pytest.raises(Exception):
-        story.parse_story(
-            {"stage": "build", "win": "w", "fail": "f", "scenario": DOMAIN_SCENARIOS[0].key},
-            ["a", "b"], correct=[1], pick_chapter=True,
-        )
+    assert records.chapter_of(q, record) == chapter.key
+    assert records.story_of(q, record)["scenario"] == chapter.key

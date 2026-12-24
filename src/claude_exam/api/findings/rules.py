@@ -1,24 +1,25 @@
 """The rules a finding follows (pure). Titles are Obsidian page names in the vault, so they
-follow `scripts/qlib.py` `safe_filename`/`page_name` (`tests/test_findings.py` pins the two
+follow `scripts/qlib/text.py` `safe_filename`/`page_name` (`tests/test_findings.py` pins the two
 together), and a question title may not be the name of a page the vault builds."""
 
 import re
 from typing import get_args
 
-from claude_exam.api.objective_catalog import OBJECTIVES
-from claude_exam.api.scenario_catalog import COMPANY, SCENARIOS
-from claude_exam.api.schemas.findings import (
+from claude_exam.api.catalogs.objectives import OBJECTIVES
+from claude_exam.api.catalogs.scenarios import COMPANY, SCENARIOS
+from claude_exam.api.core.cycles import find_cycle
+from claude_exam.api.findings.schemas import (
     ORDERED_RELATIONS,
     SYMMETRIC_RELATIONS,
     HubRelationType,
     ObjectiveRelationType,
 )
 
-# Characters `qlib.safe_filename` removes: illegal on Windows or awkward in wikilinks.
+# Characters `qlib.text.safe_filename` removes: illegal on Windows or awkward in wikilinks.
 _FORBIDDEN = re.compile(r'[\\/:*?"<>|\[\]#^\x00-\x1f]')
 # A tag as the vault writes them: kebab-case, optionally nested with "/".
 _TAG = re.compile(r"[a-z0-9]+(?:[-/][a-z0-9]+)*")
-# Pages `build_wiki.py` always writes (`qlib.WIKI_FIXED_PAGES`).
+# Pages `build_wiki.py` always writes (`qlib.pages.WIKI_FIXED_PAGES`).
 FIXED_PAGES = ("index", "log", "Misconceptions", "CLAUDE")
 
 
@@ -123,7 +124,9 @@ def capability_map_faults(cmap, key_of_ref: dict[str, str]) -> list[str]:
         if (r.source, r.target) in seen:
             faults.append(f"{where}: listed twice")
         elif (r.target, r.source) in seen and r.source != r.target:
-            faults.append(f"{where}: the opposite relation is listed too (a domain builds on the other, not both)")
+            faults.append(
+                f"{where}: the opposite relation is listed too (a domain builds on the other, not both)"
+            )
         seen.add((r.source, r.target))
     return faults
 
@@ -133,8 +136,8 @@ def entity_catalog_faults(catalog) -> list[str]:
     keys are kebab-case and unique, every icon is in the icon catalog, a spelling (a name
     or an alias, after `text.normalize`) names one entity of its side (actions apart from
     the cast), and a `claude` entity has one icon."""
-    from claude_exam.api.icon_catalog import ICON_KEYS
-    from claude_exam.api.text import normalize
+    from claude_exam.api.catalogs.icons import ICON_KEYS
+    from claude_exam.api.core.text import normalize
 
     faults: list[str] = []
     keys: set[str] = set()
@@ -200,40 +203,8 @@ def entity_link_faults(links, catalog, known_ids: set[str]) -> list[str]:
             if entity.kind == "claude":
                 other = icons.setdefault(entity.icons[0], entity.key)
                 if other != entity.key:
-                    faults.append(
-                        f"{where}: {entity.key!r} and {other!r} share the icon {entity.icons[0]!r}"
-                    )
+                    faults.append(f"{where}: {entity.key!r} and {other!r} share the icon {entity.icons[0]!r}")
     return faults
-
-
-def _cycle(edges: list[tuple[str, str]]) -> list[str] | None:
-    """One cycle of the directed graph `edges` (its nodes, first repeated last), or None."""
-    succ: dict[str, list[str]] = {}
-    for s, t in edges:
-        succ.setdefault(s, []).append(t)
-    state: dict[str, int] = {}  # 1 on the path, 2 done
-    path: list[str] = []
-
-    def visit(n: str) -> list[str] | None:
-        state[n] = 1
-        path.append(n)
-        for m in succ.get(n, []):
-            if state.get(m) == 1:
-                return path[path.index(m):] + [m]
-            if m not in state:
-                found = visit(m)
-                if found:
-                    return found
-        state[n] = 2
-        path.pop()
-        return None
-
-    for n in sorted(succ):
-        if n not in state:
-            found = visit(n)
-            if found:
-                return found
-    return None
 
 
 def relation_faults(relations, hub_questions: dict[str, set[str]], objective_keys: set[str]) -> list[str]:
@@ -274,7 +245,9 @@ def relation_faults(relations, hub_questions: dict[str, set[str]], objective_key
             elif side == "objective" and e.evidence:
                 faults.append(f"{where}: an objective relation carries no evidence")
         for kind in ORDERED_RELATIONS:
-            cycle = _cycle([(e.source, e.target) for e in edges if e.type == kind and e.source != e.target])
+            cycle = find_cycle(
+                [(e.source, e.target) for e in edges if e.type == kind and e.source != e.target]
+            )
             if cycle:
                 faults.append(f"{side} relations {kind} form a cycle: {' -> '.join(cycle)}")
     return faults

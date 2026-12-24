@@ -14,7 +14,7 @@
   <ul class="mt-2 max-h-[360px] overflow-y-auto">
     {#each ui.held.items as q (q.id)}
       <li>
-        <button type="button" class="pick block w-full text-left" class:pick-current={q.id === ui.question}
+        <button type="button" class={["pick block w-full text-left", { "pick-current": q.id === ui.question }]}
           title={q.question} onclick={() => loadQuestion(q.id)}>
           <div class="text-xs text-muted">{q.section || "no section"} · {q.source} · {q.id}</div>
           {q.question}

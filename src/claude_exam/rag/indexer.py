@@ -152,18 +152,14 @@ def status_report(vault: Path, index: VaultIndex, model: str, dims: int) -> dict
     }
 
 
-def _claim_ids(
-    notes: list[Note], taken: dict[str, str], previous_files: dict[str, dict]
-) -> list[str]:
+def _claim_ids(notes: list[Note], taken: dict[str, str], previous_files: dict[str, dict]) -> list[str]:
     """Give each note id to one file; another file with the same id is indexed by its
     path (its `note_id` set to it), with a warning. `taken` already holds the ids of the
     unchanged files. Among the changed files, the one that held the id in the index before
     keeps it, so which copy keeps it never depends on path order (after a rebuild or a
     chunker bump every file is changed); a new id goes to the first file by path."""
     held_before = {
-        r["note_id"]: path
-        for path, r in previous_files.items()
-        if r.get("note_id") and r["note_id"] != path
+        r["note_id"]: path for path, r in previous_files.items() if r.get("note_id") and r["note_id"] != path
     }
     for note in notes:
         if note.note_id not in taken and held_before.get(note.note_id) == note.path:
@@ -172,9 +168,7 @@ def _claim_ids(
     for note in notes:
         holder = taken.setdefault(note.note_id, note.path)
         if holder != note.path:
-            warnings.append(
-                f"{note.path}: id {note.note_id} is also {holder}; indexed by path"
-            )
+            warnings.append(f"{note.path}: id {note.note_id} is also {holder}; indexed by path")
             note.note_id = note.path
     return warnings
 
@@ -203,26 +197,16 @@ def sync(
     stored_files = {} if report.rebuilt else previous_files
     report.files_seen = len(current)
     report.files_changed = [
-        p
-        for p, h in current.items()
-        if rechunk_all or stored_files.get(p, {}).get("file_hash") != h
+        p for p, h in current.items() if rechunk_all or stored_files.get(p, {}).get("file_hash") != h
     ]
     report.files_removed = sorted(set(stored_files) - set(current))
 
     # Note ids that unchanged files hold: a changed file may not take one of them.
     changed_set = set(report.files_changed)
-    taken = {
-        r["note_id"]: p
-        for p, r in stored_files.items()
-        if p in current and p not in changed_set
-    }
+    taken = {r["note_id"]: p for p, r in stored_files.items() if p in current and p not in changed_set}
 
     existing = [] if report.rebuilt else index.rows()
-    old_ids = {
-        r["id"]
-        for r in existing
-        if r["path"] in changed_set or r["path"] in report.files_removed
-    }
+    old_ids = {r["id"] for r in existing if r["path"] in changed_set or r["path"] in report.files_removed}
     # A renamed question note: its chunks are stored under the old path but keep their ids.
 
     notes = [read_note(vault, relpath) for relpath in report.files_changed]
@@ -233,20 +217,14 @@ def sync(
     for note in notes:
         relpath = note.path
         for chunk in chunk_note(note):
-            produced.append(
-                (note, chunk, chunk_hash(embedder.model, embedder.dims, chunk.text))
-            )
-        file_rows.append(
-            {"path": relpath, "file_hash": current[relpath], "note_id": note.note_id}
-        )
+            produced.append((note, chunk, chunk_hash(embedder.model, embedder.dims, chunk.text)))
+        file_rows.append({"path": relpath, "file_hash": current[relpath], "note_id": note.note_id})
 
     new_ids = {c.id for _, c, _ in produced}
     stale_ids = old_ids - new_ids
     # Ids of chunks that changed files produce and that still exist under another path
     # (a moved note) are overwritten by the upsert, so nothing of the old path is left.
-    reusable = (
-        {} if report.rebuilt else index.vectors_by_hash(h for _, _, h in produced)
-    )
+    reusable = {} if report.rebuilt else index.vectors_by_hash(h for _, _, h in produced)
     to_embed = [(n, c, h) for n, c, h in produced if h not in reusable]
     unique_texts = {h: c.text for _, c, h in to_embed}
     report.chunks_reused = len(produced) - len(to_embed)
@@ -254,9 +232,7 @@ def sync(
     report.chunks_deleted = len(stale_ids)
 
     if dry_run:
-        report.chunks_total = (
-            len(existing) - len(stale_ids) + len(new_ids - {r["id"] for r in existing})
-        )
+        report.chunks_total = len(existing) - len(stale_ids) + len(new_ids - {r["id"] for r in existing})
         report.seconds = round(time.monotonic() - started, 2)
         return report
 

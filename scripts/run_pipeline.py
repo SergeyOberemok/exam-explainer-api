@@ -6,16 +6,13 @@ one question by hand.
 - Default (a real run): starts a job for that one question exactly as
   `POST /examination/pipeline/backfill` would (`batch.run_simplification_job`, same code
   path, visible under `GET /examination/jobs/{job_id}`), so it UPDATES the question's
-  records in the database: its objectives, story, decomposition (with its parts,
-  entities), flow, resolution, play-out and game document (compose, which draws the icons
-  from the entity catalog), as far as the
-  chosen steps go. Without `--force` a step whose result is current is skipped
+  records in the database: its objectives, decomposition and what is built on
+  it, its beat and the game document, as far as the chosen steps go. Without `--force` a step whose result is current is skipped
   (`only_missing`).
 - `--dry-run`: calls the steps' compute functions only, feeding each step's result to the
   next in memory, and writes NOTHING. A step that is not run uses what is stored
-  (`--stages flow` draws the flow of the stored decomposition). The objectives and story
-  steps have no dry form: their stored records are used (a dry beat is written on the
-  stored story's stage).
+  (`--stages flow` draws the flow of the stored decomposition). The objectives step
+  has no dry form: its stored record is used.
 
 Usage:
   uv run python scripts/run_pipeline.py QUESTION_ID [DATABASE_URL]
@@ -26,7 +23,7 @@ Usage:
   --mode      a job mode (`stages.STAGES`), default "full"
   --force     a real run redoes every chosen step, current or not
   --show      print the question, its beat, decomposition, parts (with their roles),
-              entities with their icons, the resolution, the strategies and the game card
+              entities with their icons, the answer steps and the game card
   --mermaid   print the flows as Mermaid `flowchart TD`, to paste into any Mermaid viewer
   --out FILE  write everything as JSON
 
@@ -38,28 +35,24 @@ and the step fails (run it again). Do not run it while `fastapi dev` reloads.
 import argparse
 import asyncio
 import json
-import sys
 from typing import get_args
 
-from pymongo import AsyncMongoClient
-
-from claude_exam.api.config import get_settings
-from claude_exam.api.game.domain import answers_of, correct_indices
-from claude_exam.api.ids import object_id_or_none
-from claude_exam.api.llm.providers import build_llm
+from claude_exam.api.core.config import get_settings
+from claude_exam.api.core.ids import object_id_or_none
+from claude_exam.api.core.logging_config import configure_logging
+from claude_exam.api.evaluation.preview import run_dry
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import DEFAULT_MODEL, ModelId
-from claude_exam.api.logging_config import configure_logging
-from claude_exam.api.pipeline.flow import mermaid
-from claude_exam.api.pipeline.highlights import contrast_of, occurs, texts_of
+from claude_exam.api.pipeline.draft import Draft
+from claude_exam.api.pipeline.flowchart import as_flow, mermaid
 from claude_exam.api.pipeline.jobs import JobRepository
-from claude_exam.api.pipeline.option_flows import as_flow
-from claude_exam.api.pipeline.preview import Result, run_dry
+from claude_exam.api.pipeline.schemas.jobs import JobMode, JobStage
 from claude_exam.api.pipeline.service import PipelineService
 from claude_exam.api.pipeline.stages import STAGES, stages_of
 from claude_exam.api.pipeline.stores import Stores
+from claude_exam.api.questions.domain import answers_of, correct_indices
 from claude_exam.api.questions.normalization import clean_plain, clean_question
-from claude_exam.api.schemas.jobs import JobMode, JobStage
+from claude_exam.cli.session import open_database, open_llm, run
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -86,18 +79,17 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     return args
 
 
-# --- a dry run (claude_exam.api.pipeline.preview) or a real job ----------------------
+# --- a dry run (claude_exam.api.evaluation.preview) or a real job ----------------------
 
 
-async def dry_run(args, llm: InterrogationService, db, doc: dict) -> Result:
+async def dry_run(args, llm: InterrogationService, db, doc: dict) -> Draft:
     records = await Stores.from_db(db).records.load(str(doc["_id"]))
     story = records.story
-    result = Result.from_records(
+    result = Draft.from_records(
         doc,
         records.decomposition,
         entity_catalog=records.entity_catalog,
         entity_links=records.entity_links,
-        contrast=contrast_of(records.problems, records.title),
         case=records.case,
         explainer=records.explainer,
     )
@@ -110,7 +102,7 @@ async def dry_run(args, llm: InterrogationService, db, doc: dict) -> Result:
     return result
 
 
-async def real_run(args, llm: InterrogationService, db, doc: dict) -> Result:
+async def real_run(args, llm: InterrogationService, db, doc: dict) -> Draft:
     mode: JobMode = args.mode
     stores = Stores.from_db(db)
     pipeline = PipelineService(stores, JobRepository.from_db(db), llm, asyncio.Semaphore(1))
@@ -120,13 +112,12 @@ async def real_run(args, llm: InterrogationService, db, doc: dict) -> Result:
     )
     print(f"  job {job.id}: {job.status}")
     records = await stores.records.load(str(doc["_id"]))
-    result = Result.from_records(
+    result = Draft.from_records(
         doc,
         records.decomposition,
         records.game_question,
         records.entity_catalog,
         records.entity_links,
-        contrast_of(records.problems, records.title),
     )
     result.beat = (records.story or {}).get("beat") or ""
     failed = {e.stage: e for e in job.errors}
@@ -157,7 +148,7 @@ def print_step(step: dict) -> None:
         print(f"      {step['detail'][:600]}")
 
 
-def show(doc: dict, result: Result) -> None:
+def show(doc: dict, result: Draft) -> None:
     correct = correct_indices(doc)
     prompt = doc.get("prompt") or {}
     print("\nORIGINAL")
@@ -230,34 +221,6 @@ def show(doc: dict, result: Result) -> None:
             for edge in o.edges:
                 label = f" [{edge.label}]" if edge.label else ""
                 print(f"      {edge.source} -> {edge.target}{label}")
-    if result.resolution is not None:
-        r = result.resolution
-        print("\nRESOLUTION")
-        for requirement in r.answer_requirements:
-            print(f"  needs: {requirement}")
-        for o in r.options:
-            gaps = f" gaps: {'; '.join(o.gaps)}" if o.gaps else ""
-            print(f"  {chr(65 + o.index)} {o.verdict}: {o.reason}{gaps}")
-            print(f"      {o.impact}: {o.consequence or '(no consequence)'}")
-        print(f"  rule: {r.rule}")
-    if result.playout is not None:
-        print("\nSTRATEGIES (play-out)")
-        for o in result.playout.options:
-            print(f"  {chr(65 + o.index)}{' *' if o.index in correct else ''}")
-            for beat in o.beats:
-                print(f"      {beat.kind:<8}{beat.text}")
-            print(f"      {'finding':<8}{o.finding}")
-            print(f"      {'next':<8}{o.next_move}")
-    if result.contrast:
-        print("\nCONTRAST (problem hubs)")
-        for line in result.contrast:
-            print(f"  {line}")
-    if result.highlights:
-        print("\nHIGHLIGHTS (after answering)")
-        texts = texts_of(doc, result.decomposition_record(doc))
-        for phrase in result.highlights:
-            where = [t.where for t in texts if occurs(t.text, phrase)]
-            print(f"  {phrase!r}: {', '.join(where) or '(nowhere)'}")
     if result.game:
         card = result.game["public"]
         print("\nGAME CARD (compose)")
@@ -273,7 +236,7 @@ def show(doc: dict, result: Result) -> None:
             parts = ", ".join(names.get(r, r) for r in tool["components"])
             print(f"  tool {chr(65 + tool['index'])} <{tool['icon']}> {tool['label']}  [{parts}]")
         for outcome in result.game["key"]["outcomes"]:
-            print(f"  outcome {chr(65 + outcome['index'])} {outcome['impact']}: {outcome['consequence']}")
+            print(f"  outcome {chr(65 + outcome['index'])} {outcome['impact']}")
     elif result.game_missing:
         print(f"\nGAME CARD: not composed, missing {', '.join(result.game_missing)}")
 
@@ -284,10 +247,7 @@ async def main(argv: list[str]) -> int:
     # Same setup as the API (`LOG_LEVEL`, `LOG_FORMAT`); the gate rejections and repair
     # notes of the steps are what to read first.
     configure_logging(settings.log_level, settings.log_format)
-    mongo = AsyncMongoClient(args.database_url or settings.database_url)
-    llm = build_llm(settings)
-    try:
-        db = mongo.get_default_database()
+    async with open_database(args.database_url) as db, open_llm() as llm:
         doc = await Stores.from_db(db).examination.get(args.object_id)
         if doc is None:
             print(f"no question {args.question_id}")
@@ -305,8 +265,6 @@ async def main(argv: list[str]) -> int:
             answers = [clean_plain(a) for a in answers_of(doc)]
             if result.flow is not None:
                 print("\nFLOW BEFORE ANSWERING (Mermaid)\n" + mermaid(result.flow, answers))
-            if result.resolution is not None:
-                print("\nRESOLVED FLOW (Mermaid)\n" + mermaid(result.resolution.flow))
             if result.option_flows is not None:
                 for o in result.option_flows.options:
                     print(f"\nSTEPS OF ANSWER {chr(65 + o.index)} (Mermaid)\n" + mermaid(as_flow(o)))
@@ -315,10 +273,7 @@ async def main(argv: list[str]) -> int:
                 json.dump(result.as_json(doc), handle, ensure_ascii=False, indent=1, default=str)
             print(f"\nwritten to {args.out}")
         return 1 if any(s["status"].startswith("failed") for s in result.steps) else 0
-    finally:
-        await llm.aclose()
-        await mongo.close()
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main(sys.argv[1:])))
+    run(main)

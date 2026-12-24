@@ -7,9 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from fakes import FakeCollection
-
 from claude_exam.knowledge import question_links as ql
+from fakes import FakeCollection
 
 
 def question(i, *, hubs=("h",), difficulty=2, paragraph="", objectives=(), confused=None, **case):
@@ -23,16 +22,26 @@ def question(i, *, hubs=("h",), difficulty=2, paragraph="", objectives=(), confu
             "correct_response": ["b"],
             "prompt": {
                 "question": text,
-                "answers": ["Drop the oldest turns", "Set cache_control on the repeated system instructions", "Lower the output limit"],
+                "answers": [
+                    "Drop the oldest turns",
+                    "Set cache_control on the repeated system instructions",
+                    "Lower the output limit",
+                ],
             },
         },
         case={
-            "starts_from": f"start {i}", "symptom": f"symptom {i}", "cause": f"cause {i}",
-            "fixed": f"fixed {i}", "leaves_open": f"open {i}",
+            "starts_from": f"start {i}",
+            "symptom": f"symptom {i}",
+            "cause": f"cause {i}",
+            "fixed": f"fixed {i}",
+            "leaves_open": f"open {i}",
             "if_wrong": [{"index": 0, "then": f"wrong a {i}"}, {"index": 2, "then": f"wrong c {i}"}],
             **case,
         },
-        hubs=hubs, difficulty=difficulty, objectives=objectives, confused=confused or {},
+        hubs=hubs,
+        difficulty=difficulty,
+        objectives=objectives,
+        confused=confused or {},
     )
 
 
@@ -64,7 +73,10 @@ def test_each_signal_names_its_own_best_candidate():
 
 
 def test_an_easier_question_does_not_deepen_and_a_confused_objective_nominates():
-    hard, easy = question("a", difficulty=3, hubs=("x",), confused={0: "obj"}), question("b", difficulty=1, objectives=("obj",))
+    hard, easy = (
+        question("a", difficulty=3, hubs=("x",), confused={0: "obj"}),
+        question("b", difficulty=1, objectives=("obj",)),
+    )
     found = ql.signals(hard, easy, {"a": {"fixed": [1.0]}, "b": {"fixed": [1.0]}})
     assert found["deepens"] == 0 and found["confused"] > 0 and found["hub"] == 0
 
@@ -87,7 +99,10 @@ def test_a_good_reply_and_an_empty_one_pass():
         ([link(line="Costs climb again.")], "words"),
         ([link(line="After option B the bill still climbs on quiet days.")], "answer letter"),
         ([link(line="The bill still climbs by 40 dollars on every quiet day.")], "number"),
-        ([link(line="The team now wonders where to put cache_control in its requests.")], "answer of the next question"),
+        (
+            [link(line="The team now wonders where to put cache_control in its requests.")],
+            "answer of the next question",
+        ),
     ],
 )
 def test_the_gate_names_what_is_wrong(links, expected):
@@ -102,7 +117,9 @@ def test_a_link_may_not_lead_two_ways_too_often_nor_deepen_downwards():
 
 def test_a_company_is_not_named():
     q = question("a", paragraph="Threadwell, a community forum platform, uses Claude to classify posts.")
-    assert "company (Threadwell)" in errors(link(line="Threadwell now sees the bill climb again on quiet days."), q=q)
+    assert "company (Threadwell)" in errors(
+        link(line="Threadwell now sees the bill climb again on quiet days."), q=q
+    )
 
 
 def test_an_inward_call_makes_the_candidate_the_source():
@@ -130,9 +147,13 @@ def test_one_company_is_a_chain_and_only_fills_unlinked_pairs():
 
 
 def test_gaps_and_contradictions():
-    found = ql.gaps(list("abcde"), [edge("a", "b"), edge("b", "a"), edge("b", "c"), edge("d", "e"), edge("a", "gone")])
+    found = ql.gaps(
+        list("abcde"), [edge("a", "b"), edge("b", "a"), edge("b", "c"), edge("d", "e"), edge("a", "gone")]
+    )
     assert found == {"no_way_in": ["d"], "no_way_out": ["c", "e"], "cut_off": ["d", "e"]}
-    assert ql.contradictions([edge("b", "a"), edge("a", "b"), edge("a", "c", "CONTRASTS_WITH"), edge("c", "a", "CONTRASTS_WITH")]) == [("a", "b", "LEADS_TO")]
+    assert ql.contradictions(
+        [edge("b", "a"), edge("a", "b"), edge("a", "c", "CONTRASTS_WITH"), edge("c", "a", "CONTRASTS_WITH")]
+    ) == [("a", "b", "LEADS_TO")]
 
 
 @pytest.mark.parametrize(
@@ -211,13 +232,19 @@ def test_a_section_asks_again_only_what_is_outdated_up_to_its_rounds():
 
 def test_a_smaller_selection_keeps_the_replies_about_questions_outside_it(monkeypatch):
     spec = importlib.util.spec_from_file_location(
-        "link_questions", Path(__file__).resolve().parents[1] / "scripts" / "link_questions.py")
+        "link_questions", Path(__file__).resolve().parents[1] / "scripts" / "link_questions.py"
+    )
     script = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(script)
     asked = ["b", "c"]
-    record = {"question_id": "a", "direction": "out", "round": 1, "asked": asked,
-              "input_key": script.step_key(ql.CODE_VERSION, *ql.messages(A, [B, C], "out")),
-              "links": [edge("a", "b"), edge("a", "c")]}
+    record = {
+        "question_id": "a",
+        "direction": "out",
+        "round": 1,
+        "asked": asked,
+        "input_key": script.step_key(ql.CODE_VERSION, *ql.messages(A, [B, C], "out")),
+        "links": [edge("a", "b"), edge("a", "c")],
+    }
 
     class Links(FakeCollection):
         def find(self, query=None, projection=None):
@@ -246,7 +273,12 @@ def test_a_smaller_selection_keeps_the_replies_about_questions_outside_it(monkey
 
 
 def test_of_two_links_that_lead_both_ways_the_one_against_the_teaching_order_goes():
-    both = [edge("b", "a", "DEEPENS"), edge("a", "b", "DEEPENS"), edge("a", "c"), edge("c", "b", "CONTRASTS_WITH")]
+    both = [
+        edge("b", "a", "DEEPENS"),
+        edge("a", "b", "DEEPENS"),
+        edge("a", "c"),
+        edge("c", "b", "CONTRASTS_WITH"),
+    ]
     assert ql.against_order(both, ["a", "b", "c"]) == {("b", "a", "DEEPENS")}
     assert ql.against_order(both, ["b", "a", "c"]) == {("a", "b", "DEEPENS")}
     assert ql.against_order(both[1:], ["b", "a"]) == set()
@@ -262,7 +294,10 @@ def reply(links=(), gone=()):
 
 def test_only_a_pair_dropped_for_its_type_and_not_joined_since_is_asked_about_again():
     records = [
-        reply([edge("c", "a")], [dropped("a", "b"), dropped("a", "c"), dropped("a", "d", verdict="NONE", holds=())]),
+        reply(
+            [edge("c", "a")],
+            [dropped("a", "b"), dropped("a", "c"), dropped("a", "d", verdict="NONE", holds=())],
+        ),
         # The same pair the other way round, and one asked about before.
         reply((), [dropped("b", "a"), dropped("d", "b"), dropped("b", "d", relabelled=True)]),
     ]
@@ -278,12 +313,18 @@ def test_a_relabelled_link_must_be_of_a_type_the_audit_found():
     assert ql.relabel_errors({"links": []}, A, B, holds) == []
     assert "type must be one of" in ql.relabel_errors({"links": [link()]}, A, B, holds)[0]
     # The gate of every reply still applies.
-    assert ql.relabel_errors({"links": [link(type="DEEPENS", line="Set cache_control on it and the bill goes down for good.")]}, A, B, holds)
+    assert ql.relabel_errors(
+        {"links": [link(type="DEEPENS", line="Set cache_control on it and the bill goes down for good.")]},
+        A,
+        B,
+        holds,
+    )
 
 
 def test_a_relabelled_link_comes_back_without_an_audit_and_is_asked_about_once(monkeypatch):
     spec = importlib.util.spec_from_file_location(
-        "link_questions", Path(__file__).resolve().parents[1] / "scripts" / "link_questions.py")
+        "link_questions", Path(__file__).resolve().parents[1] / "scripts" / "link_questions.py"
+    )
     script = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(script)
     record = {"_id": 1, "asked": ["b"], **reply((), [dropped("a", "b")])}

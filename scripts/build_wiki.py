@@ -28,7 +28,7 @@ Writes, under the vault:
 - index.md                       the catalog of every page, one line each
 - log.md                         one line appended per run that changed something
 
-Only the part between the generated markers (qlib.GENERATED_START / END) is rewritten:
+Only the part between the generated markers (GENERATED_START / END) is rewritten:
 anything written around it (Claude's synthesis, your notes) is kept. A page is written only
 when it changes, so a second run writes nothing. Question notes are linked by file name, found
 by the `id` in their frontmatter (renaming a note is fine; run this again afterwards).
@@ -49,6 +49,7 @@ Prints STALE for a problem page the mapping no longer names (never deleted), UNG
 question in no problem and UNMAPPED for each problem the capability map places nowhere, and
 STALE for an entity page the catalog no longer has.
 """
+
 import collections
 import datetime
 import json
@@ -58,7 +59,39 @@ import sys
 from urllib.parse import quote
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I removes it
-import qlib  # noqa: E402
+from qlib.capability_map import (
+    CAPABILITY_MAP_PAGE,
+    CAPABILITY_MAP_PAGE_REL,
+    CAPABILITY_MAP_REL,
+    RAW_CAPABILITY_MAP_REL,
+    capability_map_placement,
+    load_capability_map,
+    write_capability_map_file,
+)
+from qlib.entities import (
+    ENTITIES_DIR,
+    ENTITIES_REL,
+    ENTITY_LINKS_REL,
+    RAW_ENTITIES_REL,
+    RAW_ENTITY_LINKS_REL,
+    load_entities,
+    load_entity_links,
+    write_entities_file,
+    write_entity_links_file,
+)
+from qlib.notes import validate
+from qlib.pages import replace_generated, with_hub_synthesis
+from qlib.problems import (
+    PROBLEMS_DIR,
+    PROBLEMS_REL,
+    RAW_PROBLEMS_REL,
+    load_problems,
+    resolve_problem_ref,
+    write_problems_file,
+)
+from qlib.relations import RAW_RELATIONS_REL, RELATIONS_REL, load_relations, write_relations_file
+from qlib.text import link, md, page_name
+from qlib.vault import CATALOG_FILE, existing_ids, load_catalog, parse_flags, raw_paths, resolve_vault
 
 DIFFICULTY = {1: "Easy", 2: "Medium", 3: "Hard"}
 # How a relation reads from each end: (from the source, from the target).
@@ -73,28 +106,47 @@ RELATION_WORDS = {
 
 # How a question's link reads from its source.
 LINK_WORDS = {
-    "NEXT": "Goes on to (unrelated)", "LEADS_TO": "Its fix exposes", "REPAIRS": "The mistake shows up in",
-    "CONTRASTS_WITH": "Looks alike, but isn't", "DEEPENS": "Harder version", "SAME_CASE": "Same company, next problem",
+    "NEXT": "Goes on to (unrelated)",
+    "LEADS_TO": "Its fix exposes",
+    "REPAIRS": "The mistake shows up in",
+    "CONTRASTS_WITH": "Looks alike, but isn't",
+    "DEEPENS": "Harder version",
+    "SAME_CASE": "Same company, next problem",
 }
 
 
 def _summary(d, limit=110):
     text = re.sub(r"\s+", " ", ((d.get("game") or {}).get("ask") or d["stem"]).strip())
-    return qlib.md(text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…")
+    return md(text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "…")
 
 
 class Wiki:
-    def __init__(self, vault, catalog, records, notes, problems=(), capability_map=None, hexes=None,
-                 entities=None, relations=None, campaigns=(), links=()):
-        self.campaigns, self.links = list(campaigns), list(links)  # raw/_campaigns.json, raw/_question_links.json
+    def __init__(
+        self,
+        vault,
+        catalog,
+        records,
+        notes,
+        problems=(),
+        capability_map=None,
+        hexes=None,
+        entities=None,
+        relations=None,
+        campaigns=(),
+        links=(),
+    ):
+        self.campaigns, self.links = (
+            list(campaigns),
+            list(links),
+        )  # raw/_campaigns.json, raw/_question_links.json
         self.vault, self.catalog, self.records = vault, catalog, records
-        self.relations = relations or {"hubs": [], "objectives": []}  # qlib.load_relations
-        self.entities = entities  # qlib.load_entities, or None
-        self.capability_map = capability_map  # qlib.load_capability_map, or None
+        self.relations = relations or {"hubs": [], "objectives": []}  # load_relations
+        self.entities = entities  # load_entities, or None
+        self.capability_map = capability_map  # load_capability_map, or None
         self.hexes = hexes or {}  # problem key -> crate colour (raw/_problems.json)
         self.unmapped = []  # problems the capability map places nowhere
         self.notes = notes  # id -> note name (file name without .md)
-        self.problem_defs = list(problems)  # qlib.load_problems
+        self.problem_defs = list(problems)  # load_problems
         self.by_id = {d["id"]: d for d in records}
         self.errors = []  # problems.json ids raw/ does not have
         self.stages = catalog["stages"]
@@ -110,7 +162,7 @@ class Wiki:
 
     def obj_link(self, key):
         o = self.objectives.get(key)
-        return qlib.link(o["title"]) if o else f"`{key}`"
+        return link(o["title"]) if o else f"`{key}`"
 
     def obj_title(self, key):
         """An objective's title as plain text (no link)."""
@@ -135,7 +187,7 @@ class Wiki:
         if diff:
             bits.append(DIFFICULTY.get(diff, str(diff)).lower())
         if with_chapter and (d.get("scenario") or {}).get("title"):
-            bits.append(qlib.link(d["scenario"]["title"]))
+            bits.append(link(d["scenario"]["title"]))
         return "- " + " · ".join(bits) + f": {_summary(d)}"
 
     # ---------- pages ----------
@@ -143,26 +195,47 @@ class Wiki:
     def company(self):
         c = self.catalog
         by_chapter = collections.Counter((d.get("scenario") or {}).get("key") for d in self.records)
-        lines = [c["company_intro"], "", "## Stages", "Every chapter goes through the same stages, in this order:"]
+        lines = [
+            c["company_intro"],
+            "",
+            "## Stages",
+            "Every chapter goes through the same stages, in this order:",
+        ]
         lines += [f"1. **{s['title']}**: {s['description']}" for s in self.stages]
         lines += ["", "## Chapters"]
         for s in c["scenarios"]:
-            lines.append(f"1. {qlib.link(s['title'])} ({s['district']}): {by_chapter.get(s['key'], 0)} questions")
-        unclaimed = sum(1 for d in self.records if not (d.get("scenario") or {}).get("key") and d.get("kind") != "developer")
+            lines.append(f"1. {link(s['title'])} ({s['district']}): {by_chapter.get(s['key'], 0)} questions")
+        unclaimed = sum(
+            1
+            for d in self.records
+            if not (d.get("scenario") or {}).get("key") and d.get("kind") != "developer"
+        )
         developer = sum(1 for d in self.records if d.get("kind") == "developer")
         if developer:
-            lines += ["", f"{developer} developer-exam questions have no chapter by design: they play in a stage only."]
+            lines += [
+                "",
+                f"{developer} developer-exam questions have no chapter by design: they play in a stage only.",
+            ]
         if unclaimed:
-            lines += ["", f"{unclaimed} questions belong to no chapter (a scenario paragraph no chapter claims)."]
-        self.add(f"Wiki/Story/{qlib.page_name(c['company'])}.md", {"type": "story"}, c["company"], lines)
+            lines += [
+                "",
+                f"{unclaimed} questions belong to no chapter (a scenario paragraph no chapter claims).",
+            ]
+        self.add(f"Wiki/Story/{page_name(c['company'])}.md", {"type": "story"}, c["company"], lines)
 
     def chapters(self):
         stage_title = {s["key"]: s["title"] for s in self.stages}
         for s in self.catalog["scenarios"]:
             qs = [d for d in self.records if (d.get("scenario") or {}).get("key") == s["key"]]
-            lines = [f"Part of {qlib.link(self.catalog['company'])} · district: {s['district']}", "",
-                     f"> [!abstract] Intro\n> {s['intro']}", "", f"> [!quote] Outro\n> {s['outro']}", "",
-                     f"## Questions ({len(qs)})"]
+            lines = [
+                f"Part of {link(self.catalog['company'])} · district: {s['district']}",
+                "",
+                f"> [!abstract] Intro\n> {s['intro']}",
+                "",
+                f"> [!quote] Outro\n> {s['outro']}",
+                "",
+                f"## Questions ({len(qs)})",
+            ]
             if not qs:
                 lines.append("No questions yet.")
             by_stage = collections.defaultdict(list)
@@ -178,16 +251,28 @@ class Wiki:
             objs = collections.Counter(self.main_objective(d) for d in qs if self.main_objective(d))
             if objs:
                 lines += ["", "## Objectives practised here"]
-                lines += [f"- {self.obj_link(k)}: {n}" for k, n in sorted(objs.items(), key=lambda x: (-x[1], x[0]))]
+                lines += [
+                    f"- {self.obj_link(k)}: {n}" for k, n in sorted(objs.items(), key=lambda x: (-x[1], x[0]))
+                ]
             props = {"type": "chapter", "key": s["key"], "district": s["district"], "questions": len(qs)}
-            self.add(f"Wiki/Chapters/{qlib.page_name(s['title'])}.md", props, s["title"], lines)
+            self.add(f"Wiki/Chapters/{page_name(s['title'])}.md", props, s["title"], lines)
 
     def objective_pages(self):
         for key, o in self.objectives.items():
             main = [d for d in self.records if self.main_objective(d) == key]
-            also = [d for d in self.records if self.main_objective(d) != key
-                    and key in [k["key"] for k in (d.get("objectives") or {}).get("keys") or []]]
-            lines = [f"**Section:** {o['section']}", "", f"> {o['statement']}", "", f"## Questions ({len(main)})"]
+            also = [
+                d
+                for d in self.records
+                if self.main_objective(d) != key
+                and key in [k["key"] for k in (d.get("objectives") or {}).get("keys") or []]
+            ]
+            lines = [
+                f"**Section:** {o['section']}",
+                "",
+                f"> {o['statement']}",
+                "",
+                f"## Questions ({len(main)})",
+            ]
             if not main:
                 lines.append("No question has this as its main objective yet.")
             for diff in (1, 2, 3, None):
@@ -196,23 +281,45 @@ class Wiki:
                     lines += ["", f"### {DIFFICULTY.get(diff, 'Not rated')}"]
                     lines += [self.question_line(d, with_chapter=True) for d in group]
             if also:
-                lines += ["", "### Also practised in"] + [self.question_line(d, True) for d in sorted(also, key=lambda d: d["id"])]
-            wrong = [(d, x) for d in main for x in (d.get("objectives") or {}).get("distractors") or [] if x.get("misconception")]
+                lines += ["", "### Also practised in"] + [
+                    self.question_line(d, True) for d in sorted(also, key=lambda d: d["id"])
+                ]
+            wrong = [
+                (d, x)
+                for d in main
+                for x in (d.get("objectives") or {}).get("distractors") or []
+                if x.get("misconception")
+            ]
             if wrong:
-                lines += ["", "## Misconceptions", "What learners who pick a wrong answer to these questions believe:"]
+                lines += [
+                    "",
+                    "## Misconceptions",
+                    "What learners who pick a wrong answer to these questions believe:",
+                ]
                 for d, x in wrong:
-                    tail = f" · confused with {self.obj_link(x['confused_with'])}" if x.get("confused_with") else ""
-                    lines.append(f"- {qlib.md(x['misconception'])} ({self.q(d)}, answer {x['answer']}){tail}")
-            confused = [(d, x) for d in self.records for x in (d.get("objectives") or {}).get("distractors") or []
-                        if x.get("confused_with") == key]
+                    tail = (
+                        f" · confused with {self.obj_link(x['confused_with'])}"
+                        if x.get("confused_with")
+                        else ""
+                    )
+                    lines.append(f"- {md(x['misconception'])} ({self.q(d)}, answer {x['answer']}){tail}")
+            confused = [
+                (d, x)
+                for d in self.records
+                for x in (d.get("objectives") or {}).get("distractors") or []
+                if x.get("confused_with") == key
+            ]
             if confused:
-                lines += ["", "## Mistaken for this objective",
-                          "Wrong answers that would be right if the question were about this objective:"]
+                lines += [
+                    "",
+                    "## Mistaken for this objective",
+                    "Wrong answers that would be right if the question were about this objective:",
+                ]
                 for d, x in confused:
-                    lines.append(f"- {self.q(d)}, answer {x['answer']}: {qlib.md(x['misconception'])}")
+                    lines.append(f"- {self.q(d)}, answer {x['answer']}: {md(x['misconception'])}")
             lines += self.relation_lines(key, "objectives", self.obj_link, "Learning order")
             props = {"type": "objective", "key": key, "section": o["section"], "questions": len(main)}
-            self.add(f"Wiki/Objectives/{qlib.page_name(o['title'])}.md", props, o["title"], lines)
+            self.add(f"Wiki/Objectives/{page_name(o['title'])}.md", props, o["title"], lines)
 
     def misconceptions(self):
         by_obj = collections.defaultdict(list)
@@ -226,7 +333,11 @@ class Wiki:
                         pairs[(main, x["confused_with"])] += 1
         lines = ["Every misconception behind a wrong answer, from the objectives step of the pipeline.", ""]
         if pairs:
-            lines += ["## Most frequent confusions", "| Question is about | Mistaken for | Times |", "| --- | --- | --- |"]
+            lines += [
+                "## Most frequent confusions",
+                "| Question is about | Mistaken for | Times |",
+                "| --- | --- | --- |",
+            ]
             for (a, b), n in pairs.most_common(15):
                 lines.append(f"| {self.obj_link(a)} | {self.obj_link(b)} | {n} |")
             lines.append("")
@@ -234,9 +345,11 @@ class Wiki:
         for key in sorted(by_obj, key=lambda k: (k is None, (self.objectives.get(k) or {}).get("title", ""))):
             lines += ["", f"### {self.obj_link(key) if key else 'Untagged questions'}"]
             for d, x in by_obj[key]:
-                lines.append(f"- {qlib.md(x['misconception'])} ({self.q(d)}, answer {x['answer']})")
+                lines.append(f"- {md(x['misconception'])} ({self.q(d)}, answer {x['answer']})")
         total = sum(len(v) for v in by_obj.values())
-        self.add("Wiki/Misconceptions.md", {"type": "overview", "misconceptions": total}, "Misconceptions", lines)
+        self.add(
+            "Wiki/Misconceptions.md", {"type": "overview", "misconceptions": total}, "Misconceptions", lines
+        )
 
     @property
     def hub_titles(self):
@@ -255,7 +368,7 @@ class Wiki:
             words = RELATION_WORDS.get(e["type"], (e["type"], e["type"]))[0 if out else 1]
             other = e["target"] if out else e["source"]
             mark = " _(proposed)_" if e["status"] != "reviewed" else ""
-            lines.append(f"- {words} **{name(other)}**{mark}: {qlib.md(e['why'])}")
+            lines.append(f"- {words} **{name(other)}**{mark}: {md(e['why'])}")
         return ["", f"## {heading}", *lines] if lines else []
 
     def relation_errors(self):
@@ -263,9 +376,11 @@ class Wiki:
         known = {"hubs": set(self.hub_titles), "objectives": set(self.objectives)}
         what = {"hubs": "problem key", "objectives": "objective"}
         return [
-            f"{qlib.RELATIONS_REL} {side}: no {what[side]} '{k}' ({e['source']} -{e['type']}-> {e['target']})"
-            for side in ("hubs", "objectives") for e in self.relations[side]
-            for k in (e["source"], e["target"]) if k not in known[side]
+            f"{RELATIONS_REL} {side}: no {what[side]} '{k}' ({e['source']} -{e['type']}-> {e['target']})"
+            for side in ("hubs", "objectives")
+            for e in self.relations[side]
+            for k in (e["source"], e["target"])
+            if k not in known[side]
         ]
 
     def problems(self):
@@ -279,7 +394,7 @@ class Wiki:
                     members.append(self.by_id[i])
                 else:
                     self.errors.append(
-                        f"{qlib.PROBLEMS_REL} '{p['title']}': no raw question {i} (held or gone "
+                        f"{PROBLEMS_REL} '{p['title']}': no raw question {i} (held or gone "
                         "from the bank? remove it from the problem, or export_raw.py --include-held)"
                     )
             lines = [p["summary"], ""] if p["summary"] else []
@@ -293,7 +408,10 @@ class Wiki:
             objs = collections.Counter(self.main_objective(d) for d in members if self.main_objective(d))
             if objs:
                 lines += ["", "## Objectives involved"]
-                lines += [f"- {self.obj_title(k)}: {n}" for k, n in sorted(objs.items(), key=lambda x: (-x[1], x[0]))]
+                lines += [
+                    f"- {self.obj_title(k)}: {n}"
+                    for k, n in sorted(objs.items(), key=lambda x: (-x[1], x[0]))
+                ]
             chapters = collections.Counter((d.get("scenario") or {}).get("title") for d in members)
             chapters.pop(None, None)
             if chapters:
@@ -301,10 +419,16 @@ class Wiki:
                 lines += [f"- {t}: {n}" for t, n in sorted(chapters.items(), key=lambda x: (-x[1], x[0]))]
             if p["see"]:
                 lines += ["", "See also: " + ", ".join(p["see"])]
-            lines += self.relation_lines(p.get("key"), "hubs", lambda k: self.hub_titles.get(k, f"`{k}`"),
-                                         "Related problems")
+            lines += self.relation_lines(
+                p.get("key"), "hubs", lambda k: self.hub_titles.get(k, f"`{k}`"), "Related problems"
+            )
             props = {"type": "problem", "questions": len(members)}
-            self.add(os.path.join(qlib.PROBLEMS_DIR, f"{p['title']}.md").replace(os.sep, "/"), props, p["title"], lines)
+            self.add(
+                os.path.join(PROBLEMS_DIR, f"{p['title']}.md").replace(os.sep, "/"),
+                props,
+                p["title"],
+                lines,
+            )
 
     def campaign_pages(self):
         """One page per campaign: its path act by act, and for each question its inputs and
@@ -313,39 +437,64 @@ class Wiki:
         for c in self.campaigns:
             order = [(a, i) for a in c["acts"] for i in a["question_ids"] if i in self.by_id]
             at = {i: n for n, (_, i) in enumerate(order, 1)}
-            name = lambda i: f"{at[i]}. {self.q(self.by_id[i])}" if i in at else (  # noqa: E731
-                self.q(self.by_id[i]) if i in self.by_id else f"`{i}`")
-            lines = [f"**Goal:** {qlib.md(c['goal'])}", "", f"> {qlib.md(c['opening'])}", "",
-                     f"**{c['meter']['name']}:** {' · '.join(c['meter']['levels'])} (a right answer moves it left, a wrong one right)",
-                     "", "Read this to see why the game offers a door: the link's reason and line, and the case at each end."]
+
+            def name(i, at=at):
+                shown = self.q(self.by_id[i]) if i in self.by_id else f"`{i}`"
+                return f"{at[i]}. {shown}" if i in at else shown
+
+            lines = [
+                f"**Goal:** {md(c['goal'])}",
+                "",
+                f"> {md(c['opening'])}",
+                "",
+                f"**{c['meter']['name']}:** {' · '.join(c['meter']['levels'])} (a right answer moves it left, a wrong one right)",
+                "",
+                "Read this to see why the game offers a door: the link's reason and line, and the case at each end.",
+            ]
             for n, a in enumerate(c["acts"], 1):
-                lines += ["", f"## Act {n}: {a['title']}", f"Problem: {self.hub_titles.get(a['hub'], a['hub'])}", "",
-                          f"> [!abstract] Intro\n> {qlib.md(a['intro'])}", "", f"> [!quote] Outro\n> {qlib.md(a['outro'])}"]
+                lines += [
+                    "",
+                    f"## Act {n}: {a['title']}",
+                    f"Problem: {self.hub_titles.get(a['hub'], a['hub'])}",
+                    "",
+                    f"> [!abstract] Intro\n> {md(a['intro'])}",
+                    "",
+                    f"> [!quote] Outro\n> {md(a['outro'])}",
+                ]
                 for i in a["question_ids"]:
                     if i in at:
                         lines += self.campaign_question(i, at, name)
                 if n <= len(c["bridges"]):
-                    lines += ["", f"**Bridge to act {n + 1}:** {qlib.md(c['bridges'][n - 1])}"]
-            lines += ["", "## Endings", *(f"- **{k}**: {qlib.md(t)}" for k, t in c["endings"].items())]
+                    lines += ["", f"**Bridge to act {n + 1}:** {md(c['bridges'][n - 1])}"]
+            lines += ["", "## Endings", *(f"- **{k}**: {md(t)}" for k, t in c["endings"].items())]
             props = {"type": "campaign", "domain": c["domain"], "exam": c["kind"], "questions": len(order)}
-            self.add(f"Wiki/Campaigns/{qlib.page_name(c['title'])}.md", props, c["title"], lines)
+            self.add(f"Wiki/Campaigns/{page_name(c['title'])}.md", props, c["title"], lines)
 
     def campaign_question(self, i, at, name):
         d = self.by_id[i]
         lines = ["", f"### {at[i]}. {self.notes.get(i, i)}", f"{self.q(d)} · `{i}`"]
         case = d.get("case") or {}
-        for field, label in (("starts_from", "Starts from"), ("symptom", "Seen"), ("cause", "Cause"),
-                             ("fixed", "Fixed"), ("leaves_open", "Leaves open")):
+        for field, label in (
+            ("starts_from", "Starts from"),
+            ("symptom", "Seen"),
+            ("cause", "Cause"),
+            ("fixed", "Fixed"),
+            ("leaves_open", "Leaves open"),
+        ):
             if case.get(field):
-                lines.append(f"- **{label}:** {qlib.md(case[field])}")
-        lines += [f"- **If {w['answer']}:** {qlib.md(w['then'])}" for w in case.get("if_wrong") or []]
-        out = sorted((e for e in self.links if e["source"] == i), key=lambda e: at.get(e["target"], 0) != at[i] + 1)
+                lines.append(f"- **{label}:** {md(case[field])}")
+        lines += [f"- **If {w['answer']}:** {md(w['then'])}" for w in case.get("if_wrong") or []]
+        out = sorted(
+            (e for e in self.links if e["source"] == i), key=lambda e: at.get(e["target"], 0) != at[i] + 1
+        )
         for e in out:
             answer = f" (after answer {e['answer']})" if e.get("answer") else ""
-            lines += [f"- → **{LINK_WORDS.get(e['type'], e['type'])}**{answer} {name(e['target'])}",
-                      f"    - line: {qlib.md(e['line'])}"]
+            lines += [
+                f"- → **{LINK_WORDS.get(e['type'], e['type'])}**{answer} {name(e['target'])}",
+                f"    - line: {md(e['line'])}",
+            ]
             if e.get("why"):
-                lines.append(f"    - why: {qlib.md(e['why'])}")
+                lines.append(f"    - why: {md(e['why'])}")
         into = [name(e["source"]) for e in self.links if e["target"] == i]
         if into:
             lines.append("- ← Reached from " + ", ".join(into))
@@ -374,15 +523,22 @@ class Wiki:
         for e in self.entities["entities"]:
             members = drawn.get(e["key"], [])
             lines = [e["summary"], ""] if e.get("summary") else []
-            lines.append(f"{e['kind']} entity · icon `{'`, `'.join(e['icons'])}`"
-                         + (f" · also called {', '.join(e['aliases'])}" if e.get("aliases") else ""))
+            lines.append(
+                f"{e['kind']} entity · icon `{'`, `'.join(e['icons'])}`"
+                + (f" · also called {', '.join(e['aliases'])}" if e.get("aliases") else "")
+            )
             lines += ["", f"## Questions ({len(members)})"]
             for d, names in members:
-                as_ = ", ".join(qlib.md(n) for n in names if n and n.lower() != e["name"].lower())
+                as_ = ", ".join(md(n) for n in names if n and n.lower() != e["name"].lower())
                 lines.append(self.question_line(d) + (f" (as {as_})" if as_ else ""))
-            props = {"type": "entity", "kind": e["kind"], "icon": e["icons"][0] if e["icons"] else "",
-                     "aliases": [e["name"]], "questions": len(members)}
-            self.add(f"{qlib.ENTITIES_DIR}/{e['key']}.md".replace(os.sep, "/"), props, e["name"], lines)
+            props = {
+                "type": "entity",
+                "kind": e["kind"],
+                "icon": e["icons"][0] if e["icons"] else "",
+                "aliases": [e["name"]],
+                "questions": len(members),
+            }
+            self.add(f"{ENTITIES_DIR}/{e['key']}.md".replace(os.sep, "/"), props, e["name"], lines)
 
     def entity_index_lines(self):
         if not self.entities:
@@ -392,8 +548,10 @@ class Wiki:
         for kind in ("claude", "scene", "action"):
             items = [e for e in self.entities["entities"] if e["kind"] == kind]
             if items:
-                lines.append(f"- {kind}: " + ", ".join(
-                    f"[[{e['key']}|{e['name']}]] ({len(drawn.get(e['key'], []))})" for e in items))
+                lines.append(
+                    f"- {kind}: "
+                    + ", ".join(f"[[{e['key']}|{e['name']}]] ({len(drawn.get(e['key'], []))})" for e in items)
+                )
         return lines
 
     # --- the capability map ------------------------------------------------------------
@@ -402,7 +560,12 @@ class Wiki:
     MAP_PRINCIPLE_STYLE = "fill:#fff7e0,stroke:#b8860b,color:#3d2c00"
 
     def _href(self, page):
-        return "obsidian://open?vault=" + quote(os.path.basename(os.path.normpath(self.vault))) + "&file=" + quote(page, safe="")
+        return (
+            "obsidian://open?vault="
+            + quote(os.path.basename(os.path.normpath(self.vault)))
+            + "&file="
+            + quote(page, safe="")
+        )
 
     @staticmethod
     def _quoted(text):
@@ -421,7 +584,7 @@ class Wiki:
         cmap = self.capability_map
         if cmap is None:
             return
-        placed, errors, self.unmapped = qlib.capability_map_placement(cmap, self.problem_defs)
+        placed, errors, self.unmapped = capability_map_placement(cmap, self.problem_defs)
         if errors:
             self.errors += errors
             return
@@ -436,13 +599,15 @@ class Wiki:
             resolve.setdefault(p["title"].lower(), p["key"] or p["title"])
 
         def ident_of(ref):
-            return qlib.resolve_problem_ref(resolve, ref)
+            return resolve_problem_ref(resolve, ref)
 
         def count(ident):
             return sum(1 for i in by_ref[ident]["questions"] if i in self.by_id)
 
-        domains = [{**d, "caps": [(c["title"], [ident_of(r) for r in c["problems"]]) for c in d["capabilities"]]}
-                   for d in cmap["domains"]]
+        domains = [
+            {**d, "caps": [(c["title"], [ident_of(r) for r in c["problems"]]) for c in d["capabilities"]]}
+            for d in cmap["domains"]
+        ]
         dom_of = {i: d["key"] for d in domains for _, ids in d["caps"] for i in ids}
         principles = sorted({s for i in dom_of for s in by_ref[i]["see"]})
         sid = {s: f"s{n}" for n, s in enumerate(principles)}
@@ -453,7 +618,7 @@ class Wiki:
         shared = collections.Counter()
         for idents in members.values():
             for x, a in enumerate(idents):
-                for b in idents[x + 1:]:
+                for b in idents[x + 1 :]:
                     shared[(a, b)] += 1
 
         def node(i):
@@ -470,16 +635,28 @@ class Wiki:
             for cap, ids in d["caps"]:
                 lines.append(f"      {self._plain(cap)}")
                 lines += [f"        {self._plain(by_ref[i]['title'])} · {count(i)}" for i in ids]
-        lines += ["```", "", "## How the domains relate", "",
-                  "Solid arrows are dependencies between the domains, drawn by judgement: a domain builds on "
-                  "the one it points from. Dotted arrows run from a domain to a principle; the number on each "
-                  "is how many of the domain's problems rest on that principle (`see` on the hubs). The "
-                  "principles cut across the domains, which is why the same wrong belief turns up in several "
-                  "of them.", "", "```mermaid", "flowchart LR"]
+        lines += [
+            "```",
+            "",
+            "## How the domains relate",
+            "",
+            "Solid arrows are dependencies between the domains, drawn by judgement: a domain builds on "
+            "the one it points from. Dotted arrows run from a domain to a principle; the number on each "
+            "is how many of the domain's problems rest on that principle (`see` on the hubs). The "
+            "principles cut across the domains, which is why the same wrong belief turns up in several "
+            "of them.",
+            "",
+            "```mermaid",
+            "flowchart LR",
+        ]
         lines += [f"  {dnode(d['key'])}[{self._quoted(d['title'])}]" for d in domains]
         lines += [f"  {sid[s]}([{self._quoted(s)}])" for s in principles]
-        lines += [f"  {dnode(r['source'])} -->|{self._quoted(r['label'])}| {dnode(r['target'])}" if r["label"]
-                  else f"  {dnode(r['source'])} --> {dnode(r['target'])}" for r in cmap["relations"]]
+        lines += [
+            f"  {dnode(r['source'])} -->|{self._quoted(r['label'])}| {dnode(r['target'])}"
+            if r["label"]
+            else f"  {dnode(r['source'])} --> {dnode(r['target'])}"
+            for r in cmap["relations"]
+        ]
         per = collections.Counter((dom_of[i], s) for i in dom_of for s in by_ref[i]["see"])
         lines += [f"  {dnode(d)} -.->|{n}| {sid[s]}" for (d, s), n in sorted(per.items())]
         lines.append(f"  classDef domain {self.MAP_DOMAIN_STYLE}")
@@ -493,9 +670,14 @@ class Wiki:
             ids = [i for _, cids in d["caps"] for i in cids]
             total = sum(count(i) for i in ids)
             head = f"{d['summary']} " if d["summary"] else ""
-            lines += [f"### {d['title']}", "",
-                      f"{head}{len(ids)} problem{'s' if len(ids) != 1 else ''}, {total} question placements.", "",
-                      "```mermaid", "flowchart LR"]
+            lines += [
+                f"### {d['title']}",
+                "",
+                f"{head}{len(ids)} problem{'s' if len(ids) != 1 else ''}, {total} question placements.",
+                "",
+                "```mermaid",
+                "flowchart LR",
+            ]
             for c, (cap, cids) in enumerate(d["caps"]):
                 lines.append(f"  subgraph {dnode(d['key'])}_c{c}[{self._quoted(cap)}]")
                 lines += [f"    {node(i)}[{self._quoted(by_ref[i]['title'])}]" for i in cids]
@@ -508,7 +690,9 @@ class Wiki:
             mine = [(a, b, n) for (a, b), n in shared.items() if a in ids or b in ids]
             ext = sorted({x for a, b, _ in mine for x in (a, b) if x not in ids}, key=lambda i: num[i])
             for a, b, n in mine:
-                lines.append(f"  {node(a)} <-->|{self._quoted(f'{n} shared question' + ('s' if n > 1 else ''))}| {node(b)}")
+                lines.append(
+                    f"  {node(a)} <-->|{self._quoted(f'{n} shared question' + ('s' if n > 1 else ''))}| {node(b)}"
+                )
             lines += [f"  {node(x)}[{self._quoted(by_ref[x]['title'])}]" for x in ext]
             lines += [f"  {sid[s]}([{self._quoted(s)}])" for s in sorted(used)]
             drawn = sorted(set(ids) | set(ext), key=lambda i: num[i])
@@ -519,19 +703,26 @@ class Wiki:
             if used:
                 lines.append(f"  classDef principle {self.MAP_PRINCIPLE_STYLE}")
                 lines.append(f"  class {','.join(sid[s] for s in sorted(used))} principle")
-            lines += [f'  click {node(i)} href "{self._href(qlib.PROBLEMS_DIR.replace(os.sep, "/") + "/" + by_ref[i]["title"])}"' for i in drawn]
+            lines += [
+                f'  click {node(i)} href "{self._href(PROBLEMS_DIR.replace(os.sep, "/") + "/" + by_ref[i]["title"])}"'
+                for i in drawn
+            ]
             lines += [f'  click {sid[s]} href "{self._href("Wiki/Synthesis/" + s)}"' for s in sorted(used)]
             lines += ["```", ""]
             for cap, cids in d["caps"]:
-                lines.append(f"- **{cap}:** " + ", ".join(f"[[{by_ref[i]['title']}]] ({count(i)})" for i in cids))
+                lines.append(
+                    f"- **{cap}:** " + ", ".join(f"[[{by_ref[i]['title']}]] ({count(i)})" for i in cids)
+                )
             if used:
                 lines.append("- **Principles:** " + ", ".join(f"[[{s}]]" for s in sorted(used)))
             if mine:
-                lines.append("- **Shared with other hubs:** " + "; ".join(
-                    f"[[{by_ref[a]['title']}]] and [[{by_ref[b]['title']}]]" for a, b, _ in mine))
+                lines.append(
+                    "- **Shared with other hubs:** "
+                    + "; ".join(f"[[{by_ref[a]['title']}]] and [[{by_ref[b]['title']}]]" for a, b, _ in mine)
+                )
             lines.append("")
         props = {"type": "synthesis"}
-        self.add(qlib.CAPABILITY_MAP_PAGE_REL.replace(os.sep, "/"), props, qlib.CAPABILITY_MAP_PAGE, lines)
+        self.add(CAPABILITY_MAP_PAGE_REL.replace(os.sep, "/"), props, CAPABILITY_MAP_PAGE, lines)
 
     def ungrouped(self):
         """The questions no problem lists (only meaningful once there are problems)."""
@@ -542,31 +733,50 @@ class Wiki:
 
     def index(self):
         c = self.catalog
-        lines = ["The catalog of the wiki. Read this first, then open the pages it points to.", "",
-                 "## Story", f"- {qlib.link(c['company'])}: the company, its stages and chapters"]
+        lines = [
+            "The catalog of the wiki. Read this first, then open the pages it points to.",
+            "",
+            "## Story",
+            f"- {link(c['company'])}: the company, its stages and chapters",
+        ]
         lines += ["", "## Chapters"]
         for s in c["scenarios"]:
             n = sum(1 for d in self.records if (d.get("scenario") or {}).get("key") == s["key"])
-            lines.append(f"- {qlib.link(s['title'])}: {n} questions. {s['intro'].split('. ')[0].rstrip('.')}.")
+            lines.append(f"- {link(s['title'])}: {n} questions. {s['intro'].split('. ')[0].rstrip('.')}.")
         lines += ["", "## Objectives"]
         for key, o in sorted(self.objectives.items(), key=lambda x: (x[1]["section"], x[1]["title"])):
             n = sum(1 for d in self.records if self.main_objective(d) == key)
-            lines.append(f"- {qlib.link(o['title'])} ({o['section']}, {n} questions): {o['statement']}")
+            lines.append(f"- {link(o['title'])} ({o['section']}, {n} questions): {o['statement']}")
         if self.problem_defs:
             lines += ["", "## Problems", "Questions grouped by the problem they pose, across chapters:"]
             for p in self.problem_defs:
                 n = sum(1 for i in p["questions"] if i in self.by_id)
-                lines.append(f"- [[{p['title']}]] ({n} questions)" + (f": {p['summary']}" if p["summary"] else ""))
+                lines.append(
+                    f"- [[{p['title']}]] ({n} questions)" + (f": {p['summary']}" if p["summary"] else "")
+                )
         if self.campaigns:
-            lines += ["", "## Campaigns", "A section of the bank played as one story, with the links between its questions:"]
-            lines += [f"- {qlib.link(c['title'])} ({c['domain']}, {c['kind']}): {c['goal']}" for c in self.campaigns]
+            lines += [
+                "",
+                "## Campaigns",
+                "A section of the bank played as one story, with the links between its questions:",
+            ]
+            lines += [
+                f"- {link(c['title'])} ({c['domain']}, {c['kind']}): {c['goal']}" for c in self.campaigns
+            ]
         lines += self.entity_index_lines()
-        lines += ["", "## Overviews", "- [[Misconceptions]]: every misconception, the most frequent confusions",
-                  "- [[Questions.base]]: all question notes as a table (by chapter, stage, difficulty, status)"]
+        lines += [
+            "",
+            "## Overviews",
+            "- [[Misconceptions]]: every misconception, the most frequent confusions",
+            "- [[Questions.base]]: all question notes as a table (by chapter, stage, difficulty, status)",
+        ]
         lines += ["", "## Synthesis (written by Claude)"]
         lines += self.synthesis_lines() or ["None yet."]
         lines += ["", f"## Questions ({len(self.records)})"]
-        for d in sorted(self.records, key=lambda d: ((d.get("scenario") or {}).get("title") or "~", self.notes.get(d["id"], d["id"]))):
+        for d in sorted(
+            self.records,
+            key=lambda d: ((d.get("scenario") or {}).get("title") or "~", self.notes.get(d["id"], d["id"])),
+        ):
             lines.append(self.question_line(d, with_chapter=True))
         self.add("index.md", {"type": "index"}, "Index", lines)
 
@@ -600,36 +810,38 @@ class Wiki:
 def restore_problems(vault, dry):
     """Write Wiki/problems.json from raw/_problems.json when the vault has none; returns
     the raw problems ([] without the file). Exits on a malformed raw file."""
-    raw, errors = qlib.load_problems(vault, qlib.RAW_PROBLEMS_REL)
+    raw, errors = load_problems(vault, RAW_PROBLEMS_REL)
     if errors:
         print("\n".join(f"ERROR  {e}" for e in errors))
         sys.exit("aborted: fix raw/_problems.json (run export_raw.py), nothing written")
-    path = os.path.join(vault, qlib.PROBLEMS_REL)
+    path = os.path.join(vault, PROBLEMS_REL)
     if raw and not os.path.exists(path):
-        print(f"RESTORE {qlib.PROBLEMS_REL} from {qlib.RAW_PROBLEMS_REL} ({len(raw)} problems)")
+        print(f"RESTORE {PROBLEMS_REL} from {RAW_PROBLEMS_REL} ({len(raw)} problems)")
         if not dry:
             os.makedirs(os.path.dirname(path), exist_ok=True)
-            extra = {"method": f"restored from {qlib.RAW_PROBLEMS_REL} (the last push)",
-                     "updated": datetime.date.today().isoformat()}
-            qlib.write_problems_file(path, raw, extra)
+            extra = {
+                "method": f"restored from {RAW_PROBLEMS_REL} (the last push)",
+                "updated": datetime.date.today().isoformat(),
+            }
+            write_problems_file(path, raw, extra)
     return raw
 
 
 def restore_capability_map(vault, dry):
     """Write Wiki/capability_map.json from raw/_capability_map.json when the vault has none.
     Exits on a malformed raw file."""
-    path = os.path.join(vault, qlib.CAPABILITY_MAP_REL)
+    path = os.path.join(vault, CAPABILITY_MAP_REL)
     if os.path.exists(path):
         return None
-    raw, errors = qlib.load_capability_map(vault, qlib.RAW_CAPABILITY_MAP_REL)
+    raw, errors = load_capability_map(vault, RAW_CAPABILITY_MAP_REL)
     if errors:
         print("\n".join(f"ERROR  {e}" for e in errors))
         sys.exit("aborted: fix raw/_capability_map.json (run export_raw.py), nothing written")
     if raw is not None:
-        print(f"RESTORE {qlib.CAPABILITY_MAP_REL} from {qlib.RAW_CAPABILITY_MAP_REL}")
+        print(f"RESTORE {CAPABILITY_MAP_REL} from {RAW_CAPABILITY_MAP_REL}")
         if not dry:
             raw["extra"] = {"updated": datetime.date.today().isoformat()}
-            qlib.write_capability_map_file(path, raw)
+            write_capability_map_file(path, raw)
     return raw
 
 
@@ -637,9 +849,15 @@ def restore_entities(vault, dry):
     """Write Wiki/entities.json and Wiki/entity_links.json from raw/ when the vault lacks
     them. Exits on a malformed raw file."""
     pairs = (
-        (qlib.ENTITIES_REL, qlib.RAW_ENTITIES_REL, qlib.load_entities, qlib.write_entities_file),
-        (qlib.ENTITY_LINKS_REL, qlib.RAW_ENTITY_LINKS_REL, qlib.load_entity_links,
-         lambda path, links: qlib.write_entity_links_file(path, links, {"updated": datetime.date.today().isoformat()})),
+        (ENTITIES_REL, RAW_ENTITIES_REL, load_entities, write_entities_file),
+        (
+            ENTITY_LINKS_REL,
+            RAW_ENTITY_LINKS_REL,
+            load_entity_links,
+            lambda path, links: write_entity_links_file(
+                path, links, {"updated": datetime.date.today().isoformat()}
+            ),
+        ),
     )
     for rel, raw_rel, load, write in pairs:
         path = os.path.join(vault, rel)
@@ -657,30 +875,36 @@ def restore_entities(vault, dry):
 def restore_relations(vault, dry):
     """Write Wiki/relations.json from raw/_relations.json when the vault has none; returns
     what it restored (None when nothing). Exits on a malformed raw file."""
-    path = os.path.join(vault, qlib.RELATIONS_REL)
-    if os.path.exists(path) or not os.path.exists(os.path.join(vault, qlib.RAW_RELATIONS_REL)):
+    path = os.path.join(vault, RELATIONS_REL)
+    if os.path.exists(path) or not os.path.exists(os.path.join(vault, RAW_RELATIONS_REL)):
         return None
-    raw, errors = qlib.load_relations(vault, qlib.RAW_RELATIONS_REL)
+    raw, errors = load_relations(vault, RAW_RELATIONS_REL)
     if errors or raw is None:
         print("\n".join(f"ERROR  {e}" for e in errors))
-        sys.exit(f"aborted: fix {qlib.RAW_RELATIONS_REL} (run export_raw.py), nothing written")
-    print(f"RESTORE {qlib.RELATIONS_REL} from {qlib.RAW_RELATIONS_REL}")
+        sys.exit(f"aborted: fix {RAW_RELATIONS_REL} (run export_raw.py), nothing written")
+    print(f"RESTORE {RELATIONS_REL} from {RAW_RELATIONS_REL}")
     if not dry:
         raw["extra"] = {"updated": datetime.date.today().isoformat()}
-        qlib.write_relations_file(path, raw)
+        write_relations_file(path, raw)
     return raw
 
 
 def raw_hexes(vault):
     """Each pushed problem's crate colour (raw/_problems.json `hex`, by key)."""
-    path = os.path.join(vault, qlib.RAW_PROBLEMS_REL)
+    path = os.path.join(vault, RAW_PROBLEMS_REL)
     try:
         with open(path, encoding="utf-8-sig") as fh:
             items = json.load(fh).get("problems") or []
     except (OSError, ValueError, AttributeError):
         return {}
-    return {p["key"]: p["hex"] for p in items
-            if isinstance(p, dict) and isinstance(p.get("key"), str) and isinstance(p.get("hex"), str) and p["hex"]}
+    return {
+        p["key"]: p["hex"]
+        for p in items
+        if isinstance(p, dict)
+        and isinstance(p.get("key"), str)
+        and isinstance(p.get("hex"), str)
+        and p["hex"]
+    }
 
 
 def raw_list(vault, name, key):
@@ -695,18 +919,24 @@ def raw_list(vault, name, key):
 def pushed_synthesis(raw, problem):
     """The synthesis the last push stored for `problem` (by key, else by title), or ""."""
     for r in raw:
-        if (problem["key"] and r["key"] == problem["key"]) or (not problem["key"] and r["title"] == problem["title"]):
+        if (problem["key"] and r["key"] == problem["key"]) or (
+            not problem["key"] and r["title"] == problem["title"]
+        ):
             return r["synthesis"]
     return ""
 
 
 def new_page(props, title, body):
     fm = "\n".join(f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in props.items())
-    synthesis = "" if title in ("Index",) else (
-        "\n## Synthesis\n_Claude keeps this part: connections, patterns and open questions across "
-        "the pages above. See CLAUDE.md._\n"
+    synthesis = (
+        ""
+        if title in ("Index",)
+        else (
+            "\n## Synthesis\n_Claude keeps this part: connections, patterns and open questions across "
+            "the pages above. See CLAUDE.md._\n"
+        )
     )
-    return f"---\n{fm}\n---\n\n# {title}\n\n{qlib.replace_generated('', body)}{synthesis}"
+    return f"---\n{fm}\n---\n\n# {title}\n\n{replace_generated('', body)}{synthesis}"
 
 
 def with_props(text, props):
@@ -728,17 +958,17 @@ def with_props(text, props):
 
 
 def main():
-    args, flags = qlib.parse_flags(sys.argv[1:], {"--dry-run"})
+    args, flags = parse_flags(sys.argv[1:], {"--dry-run"})
     if len(args) > 1:
         sys.exit(__doc__)
     dry = "--dry-run" in flags
-    vault = qlib.resolve_vault(args[0] if args else None)
-    catalog = qlib.load_catalog(vault)
+    vault = resolve_vault(args[0] if args else None)
+    catalog = load_catalog(vault)
     if not catalog:
-        sys.exit(f"no raw/{qlib.CATALOG_FILE}: run scripts/export_raw.py first")
+        sys.exit(f"no raw/{CATALOG_FILE}: run scripts/export_raw.py first")
 
     records, errors = [], 0
-    for path in qlib.raw_paths(vault):
+    for path in raw_paths(vault):
         try:
             with open(path, encoding="utf8") as fh:
                 d = json.load(fh)
@@ -746,62 +976,87 @@ def main():
             print(f"ERROR  {os.path.basename(path)}: {e}")
             errors += 1
             continue
-        err = qlib.validate(d)
+        err = validate(d)
         if err:
             print(f"ERROR  {os.path.basename(path)}: {err}")
             errors += 1
             continue
         records.append(d)
-    notes = {i: os.path.splitext(os.path.basename(p))[0] for i, p in qlib.existing_ids(vault).items()}
+    notes = {i: os.path.splitext(os.path.basename(p))[0] for i, p in existing_ids(vault).items()}
     raw_problems = restore_problems(vault, dry)
-    problems, problem_errors = qlib.load_problems(vault)
-    if dry and raw_problems and not os.path.exists(os.path.join(vault, qlib.PROBLEMS_REL)):
+    problems, problem_errors = load_problems(vault)
+    if dry and raw_problems and not os.path.exists(os.path.join(vault, PROBLEMS_REL)):
         problems = raw_problems  # what the restore would write
-    hubs = {os.path.join(qlib.PROBLEMS_DIR, f"{p['title']}.md").replace(os.sep, "/"): p for p in problems}
+    hubs = {os.path.join(PROBLEMS_DIR, f"{p['title']}.md").replace(os.sep, "/"): p for p in problems}
     raw_map = restore_capability_map(vault, dry)
-    capability_map, map_errors = qlib.load_capability_map(vault)
+    capability_map, map_errors = load_capability_map(vault)
     if dry and raw_map is not None and capability_map is None and not map_errors:
         capability_map = raw_map  # what the restore would write
     problem_errors += map_errors
     restore_entities(vault, dry)
-    entities, entity_errors = qlib.load_entities(vault)
-    if dry and entities is None and not entity_errors and os.path.exists(os.path.join(vault, qlib.RAW_ENTITIES_REL)):
-        entities, entity_errors = qlib.load_entities(vault, rel=qlib.RAW_ENTITIES_REL)  # what the restore writes
+    entities, entity_errors = load_entities(vault)
+    if (
+        dry
+        and entities is None
+        and not entity_errors
+        and os.path.exists(os.path.join(vault, RAW_ENTITIES_REL))
+    ):
+        entities, entity_errors = load_entities(vault, rel=RAW_ENTITIES_REL)  # what the restore writes
     problem_errors += entity_errors
     raw_relations = restore_relations(vault, dry)
-    relations, relation_errors = qlib.load_relations(vault)
+    relations, relation_errors = load_relations(vault)
     if dry and relations is None and raw_relations is not None:
         relations = raw_relations  # what the restore would write
     problem_errors += relation_errors
 
-    wiki = Wiki(vault, catalog, records, notes, problems, capability_map, raw_hexes(vault), entities, relations,
-                raw_list(vault, "_campaigns.json", "campaigns"), raw_list(vault, "_question_links.json", "links"))
+    wiki = Wiki(
+        vault,
+        catalog,
+        records,
+        notes,
+        problems,
+        capability_map,
+        raw_hexes(vault),
+        entities,
+        relations,
+        raw_list(vault, "_campaigns.json", "campaigns"),
+        raw_list(vault, "_question_links.json", "links"),
+    )
     pages = wiki.build()
     problem_errors += wiki.errors
     if problem_errors:
         print("\n".join(f"ERROR  {e}" for e in problem_errors))
-        sys.exit("aborted: fix Wiki/problems.json, Wiki/capability_map.json, Wiki/entities.json or "
-                 "Wiki/relations.json, nothing written")
+        sys.exit(
+            "aborted: fix Wiki/problems.json, Wiki/capability_map.json, Wiki/entities.json or "
+            "Wiki/relations.json, nothing written"
+        )
     names = collections.Counter(os.path.splitext(os.path.basename(rel))[0].lower() for rel in pages)
     synth_dir = os.path.join(vault, "Wiki", "Synthesis")
-    synthesis = [os.path.splitext(f)[0] for f in (os.listdir(synth_dir) if os.path.isdir(synth_dir) else []) if f.endswith(".md")]
+    synthesis = [
+        os.path.splitext(f)[0]
+        for f in (os.listdir(synth_dir) if os.path.isdir(synth_dir) else [])
+        if f.endswith(".md")
+    ]
     # The capability map page lives with the synthesis pages but its diagrams are built here.
-    synthesis = [n for n in synthesis if n != qlib.CAPABILITY_MAP_PAGE or capability_map is None]
-    clash = sorted({n for n in [*notes.values(), *synthesis] if n.lower() in names} | {n for n, c in names.items() if c > 1})
+    synthesis = [n for n in synthesis if n != CAPABILITY_MAP_PAGE or capability_map is None]
+    clash = sorted(
+        {n for n in [*notes.values(), *synthesis] if n.lower() in names}
+        | {n for n, c in names.items() if c > 1}
+    )
     if clash:
         print("Page names shared by a question note or by two pages (Obsidian links by name):")
         print("\n".join(f"  {n}" for n in clash))
         sys.exit("aborted: rename the note(s), nothing written")
-    folder = os.path.join(vault, qlib.PROBLEMS_DIR)
+    folder = os.path.join(vault, PROBLEMS_DIR)
     for f in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
-        rel = f"{qlib.PROBLEMS_DIR}/{f}".replace(os.sep, "/")
+        rel = f"{PROBLEMS_DIR}/{f}".replace(os.sep, "/")
         if f.endswith(".md") and rel not in pages:
-            print(f"STALE  {rel} (no longer in {qlib.PROBLEMS_REL}; delete it or add it back)")
-    folder = os.path.join(vault, qlib.ENTITIES_DIR)
+            print(f"STALE  {rel} (no longer in {PROBLEMS_REL}; delete it or add it back)")
+    folder = os.path.join(vault, ENTITIES_DIR)
     for f in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
-        rel = f"{qlib.ENTITIES_DIR}/{f}".replace(os.sep, "/")
+        rel = f"{ENTITIES_DIR}/{f}".replace(os.sep, "/")
         if f.endswith(".md") and rel not in pages:
-            print(f"STALE  {rel} (no longer in {qlib.ENTITIES_REL}; delete it or add it back)")
+            print(f"STALE  {rel} (no longer in {ENTITIES_REL}; delete it or add it back)")
     folder = os.path.join(vault, "Wiki", "Campaigns")
     for f in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
         if f.endswith(".md") and f"Wiki/Campaigns/{f}" not in pages:
@@ -809,7 +1064,7 @@ def main():
     for d in wiki.ungrouped():
         print(f"UNGROUPED  {notes.get(d['id'], d['id'])}")
     for title in wiki.unmapped:
-        print(f"UNMAPPED  {title} (place it in {qlib.CAPABILITY_MAP_REL})")
+        print(f"UNMAPPED  {title} (place it in {CAPABILITY_MAP_REL})")
 
     changed = []
     for rel, (props, title, body) in sorted(pages.items()):
@@ -817,14 +1072,14 @@ def main():
         if os.path.exists(path):
             with open(path, encoding="utf8") as fh:
                 old = fh.read().replace("\r\n", "\n")
-            content = with_props(qlib.replace_generated(old, body), props)
+            content = with_props(replace_generated(old, body), props)
         else:
             old, content = None, new_page(props, title, body)
         # Only a hub page being created (a vault rebuilt from raw/, or a renamed hub, by key)
         # gets the pushed synthesis: one the vault cleared stays cleared.
         restored = pushed_synthesis(raw_problems, hubs[rel]) if rel in hubs and old is None else ""
         if restored:
-            content = qlib.with_hub_synthesis(content, restored)
+            content = with_hub_synthesis(content, restored)
         if content == old:
             continue
         changed.append(rel)
@@ -836,11 +1091,19 @@ def main():
 
     if changed and not dry:
         log = os.path.join(vault, "log.md")
-        head = "" if os.path.exists(log) else "# Log\n\nAppend-only. `grep \"^## \\[\" log.md | tail -5` shows the last entries.\n"
+        head = (
+            ""
+            if os.path.exists(log)
+            else '# Log\n\nAppend-only. `grep "^## \\[" log.md | tail -5` shows the last entries.\n'
+        )
         with open(log, "a", encoding="utf8", newline="\n") as fh:
-            fh.write(f"{head}\n## [{datetime.date.today().isoformat()}] build | "
-                     f"{len(records)} questions, {len(changed)} pages changed\n")
-    print(f"{'DRY RUN: ' if dry else ''}pages={len(pages)} changed={len(changed)} questions={len(records)} errors={errors}")
+            fh.write(
+                f"{head}\n## [{datetime.date.today().isoformat()}] build | "
+                f"{len(records)} questions, {len(changed)} pages changed\n"
+            )
+    print(
+        f"{'DRY RUN: ' if dry else ''}pages={len(pages)} changed={len(changed)} questions={len(records)} errors={errors}"
+    )
     sys.exit(1 if errors else 0)
 
 

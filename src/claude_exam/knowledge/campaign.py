@@ -25,10 +25,10 @@ from itertools import combinations, permutations
 
 from pydantic import BaseModel, ValidationError
 
-from claude_exam.api.game.domain import correct_indices
-from claude_exam.api.pipeline.case import _NOT_SETTING
-from claude_exam.api.pipeline.leaks import answer_only, answer_words, leak, names_entity, points_at_correct
-from claude_exam.api.text import normalize
+from claude_exam.api.content.leaks import answer_only, answer_words, leak, names_entity, points_at_correct
+from claude_exam.api.content.settings import NOT_SETTING
+from claude_exam.api.core.text import normalize
+from claude_exam.api.questions.domain import correct_indices
 from claude_exam.knowledge.question_links import SAME_CASE, LinkQuestion, line_errors
 
 # What a step along a link is worth. REPAIRS counts for nothing: its line is only for a
@@ -148,7 +148,9 @@ def act_orders(
         rest = [(best[:i] + best[i + 1 :], a) for i, a in enumerate(best)]
         moved = (r[:j] + (a,) + r[j:] for r, a in rest for j in range(len(best)))
         orders = dict.fromkeys([best, *moved])
-    return sorted(((crossing(edges, act, o), o) for o in orders), key=lambda x: (len(broken_needs(x[1], needs)), -x[0]))
+    return sorted(
+        ((crossing(edges, act, o), o) for o in orders), key=lambda x: (len(broken_needs(x[1], needs)), -x[0])
+    )
 
 
 def _best_order(
@@ -213,8 +215,16 @@ class CampaignReply(BaseModel):
 
 
 METER_LEVELS = 5
-LIMITS = {"title": (2, 6), "goal": (5, 20), "opening": (20, 70), "act title": (2, 6),
-          "intro": (15, 55), "outro": (10, 45), "bridge": (8, 32), "ending": (15, 55)}
+LIMITS = {
+    "title": (2, 6),
+    "goal": (5, 20),
+    "opening": (20, 70),
+    "act title": (2, 6),
+    "intro": (15, 55),
+    "outro": (10, 45),
+    "bridge": (8, 32),
+    "ending": (15, 55),
+}
 
 _SYSTEM = """\
 You write the frame story of one section of a certification exam game about building on \
@@ -259,20 +269,27 @@ Reply with ONLY one JSON object, no markdown fences:
 """
 
 
-def messages(company: str, chapter: dict, goal: str, meter: str, acts: Sequence[dict], skeleton: str) -> tuple[str, str]:
+def messages(
+    company: str, chapter: dict, goal: str, meter: str, acts: Sequence[dict], skeleton: str
+) -> tuple[str, str]:
     """`chapter`: title, intro, outro. `goal`, `meter`: what the user set for the section.
     `acts`: per act its `problem` title, `count`,
     key-free `symptoms`, and `learned` (what its fixes made true, for the outro)."""
     system = _SYSTEM
     for name, value in {
-        "COMPANY": company, "LEVELS": METER_LEVELS, "BRIDGES": len(acts) - 1, "SKELETON": skeleton,
+        "COMPANY": company,
+        "LEVELS": METER_LEVELS,
+        "BRIDGES": len(acts) - 1,
+        "SKELETON": skeleton,
         "LIMITS": ", ".join(f"{k} {lo}-{hi}" for k, (lo, hi) in LIMITS.items()),
     }.items():
         system = system.replace("{{" + name + "}}", str(value))
     blocks = [
         f"ACT {n}: {a['problem']} ({a['count']} questions)\n"
-        "What is seen in its cases:\n" + "\n".join(f"- {s}" for s in a["symptoms"])
-        + "\nWhat the player knows after it (for its outro only):\n" + "\n".join(f"- {s}" for s in a["learned"])
+        "What is seen in its cases:\n"
+        + "\n".join(f"- {s}" for s in a["symptoms"])
+        + "\nWhat the player knows after it (for its outro only):\n"
+        + "\n".join(f"- {s}" for s in a["learned"])
         for n, a in enumerate(acts, 1)
     ]
     return system, (
@@ -304,7 +321,9 @@ def _given_away(where: str, text: str, questions: Sequence[LinkQuestion]) -> lis
             named = normalize(names_entity(unframed, terms.entities))
             if named and (said := re.search(rf"\b{re.escape(named)}\w*", normalize(unframed))):
                 what += f" (the text says {said.group()!r})"
-            return [f"{where} gives away a question ({q.stem[:80]!r}): {what}. Say only what is seen or wanted"]
+            return [
+                f"{where} gives away a question ({q.stem[:80]!r}): {what}. Say only what is seen or wanted"
+            ]
     return []
 
 
@@ -330,7 +349,9 @@ def reply_errors(parsed: dict, act_questions: Sequence[Sequence[LinkQuestion]]) 
     return errors
 
 
-def _text_errors(where: str, text: str, limit: tuple[int, int], unanswered: Sequence[LinkQuestion]) -> list[str]:
+def _text_errors(
+    where: str, text: str, limit: tuple[int, int], unanswered: Sequence[LinkQuestion]
+) -> list[str]:
     errors = []
     lo, hi = limit
     words = len(text.split())
@@ -346,12 +367,18 @@ def _text_errors(where: str, text: str, limit: tuple[int, int], unanswered: Sequ
 def _texts(c: CampaignReply, act_questions: Sequence[Sequence[LinkQuestion]]) -> list[tuple]:
     """(where, text, limit, the questions still unanswered when it is read) of each text."""
     every = [q for qs in act_questions for q in qs]
-    texts = [("title", c.title, "title", every), ("goal", c.goal, "goal", every), ("opening", c.opening, "opening", every)]
+    texts = [
+        ("title", c.title, "title", every),
+        ("goal", c.goal, "goal", every),
+        ("opening", c.opening, "opening", every),
+    ]
     for n, a in enumerate(c.acts):
         later = [q for qs in act_questions[n + 1 :] for q in qs]
-        texts += [(f"act {n + 1} title", a.title, "act title", every),
-                  (f"act {n + 1} intro", a.intro, "intro", [*act_questions[n], *later]),
-                  (f"act {n + 1} outro", a.outro, "outro", later)]
+        texts += [
+            (f"act {n + 1} title", a.title, "act title", every),
+            (f"act {n + 1} intro", a.intro, "intro", [*act_questions[n], *later]),
+            (f"act {n + 1} outro", a.outro, "outro", later),
+        ]
         if n:
             texts.append((f"bridge {n}", c.bridges[n - 1], "bridge", [*act_questions[n], *later]))
     texts += [(f"{k} ending", v, "ending", []) for k, v in c.endings.model_dump().items()]
@@ -379,7 +406,13 @@ class ShortReply(BaseModel):
     parts: list[ActText]
 
 
-SHORT_LIMITS = {"opening": (15, 50), "act title": (2, 6), "intro": (15, 45), "outro": (10, 35), "ending": (12, 45)}
+SHORT_LIMITS = {
+    "opening": (15, 50),
+    "act title": (2, 6),
+    "intro": (15, 45),
+    "outro": (10, 35),
+    "ending": (12, 45),
+}
 
 _SHORT = """\
 You write texts for one section of a certification exam game about building on Claude. \
@@ -426,13 +459,18 @@ def short_messages(company: str, texts: dict, parts: Sequence[dict], skeleton: s
     that shares an act its `problem` title, `symptoms` and `learned`, as in `messages`."""
     system = _SHORT
     for name, value in {
-        "COMPANY": company, "PARTS": len(parts), "NONE": "" if parts else " (an empty list)", "SKELETON": skeleton,
+        "COMPANY": company,
+        "PARTS": len(parts),
+        "NONE": "" if parts else " (an empty list)",
+        "SKELETON": skeleton,
         "LIMITS": ", ".join(f"{k} {lo}-{hi}" for k, (lo, hi) in SHORT_LIMITS.items()),
     }.items():
         system = system.replace("{{" + name + "}}", str(value))
     blocks = [
-        f"TOPIC {n}: {p['problem']}\nWhat is seen in its cases:\n" + "\n".join(f"- {s}" for s in p["symptoms"])
-        + "\nWhat the player knows after it (for its outro only):\n" + "\n".join(f"- {s}" for s in p["learned"])
+        f"TOPIC {n}: {p['problem']}\nWhat is seen in its cases:\n"
+        + "\n".join(f"- {s}" for s in p["symptoms"])
+        + "\nWhat the player knows after it (for its outro only):\n"
+        + "\n".join(f"- {s}" for s in p["learned"])
         for n, p in enumerate(parts, 1)
     ]
     return system, (
@@ -440,7 +478,9 @@ def short_messages(company: str, texts: dict, parts: Sequence[dict], skeleton: s
         f"THE METER: {texts['meter']['name']} ({', '.join(texts['meter']['levels'])})\n"
         f"THE OPENING OF THE WHOLE SECTION, for the setting only: {texts['opening']}\n"
         "ITS TOPICS, which the opening and endings never name: "
-        + "; ".join(a["title"] for a in texts["acts"].values()) + "\n\n" + "\n\n".join(blocks)
+        + "; ".join(a["title"] for a in texts["acts"].values())
+        + "\n\n"
+        + "\n\n".join(blocks)
     ).rstrip()
 
 
@@ -458,13 +498,22 @@ def short_errors(
         return [f"{len(c.parts)} parts, exactly {len(later)} are needed, in the order given"]
     texts = [("opening", c.opening, "opening", every)]
     for n, (part, after) in enumerate(zip(c.parts, later), 1):
-        texts += [(f"part {n} title", part.title, "act title", every), (f"part {n} intro", part.intro, "intro", every),
-                  (f"part {n} outro", part.outro, "outro", after)]
+        texts += [
+            (f"part {n} title", part.title, "act title", every),
+            (f"part {n} intro", part.intro, "intro", every),
+            (f"part {n} outro", part.outro, "outro", after),
+        ]
     texts += [(f"{k} ending", v, "ending", every) for k, v in c.endings.model_dump().items()]
-    told = [f"{k} ending names the meter: tell how things stand instead" for k, v in c.endings.model_dump().items()
-            if re.search(rf"\bmeter\b|\b{re.escape(meter)}\b", v, re.IGNORECASE)]
-    return told + [e for where, text, limit, unanswered in texts
-                   for e in _text_errors(where, text, SHORT_LIMITS[limit], unanswered)]
+    told = [
+        f"{k} ending names the meter: tell how things stand instead"
+        for k, v in c.endings.model_dump().items()
+        if re.search(rf"\bmeter\b|\b{re.escape(meter)}\b", v, re.IGNORECASE)
+    ]
+    return told + [
+        e
+        for where, text, limit, unanswered in texts
+        for e in _text_errors(where, text, SHORT_LIMITS[limit], unanswered)
+    ]
 
 
 # --- an act without its neighbours -----------------------------------------------------
@@ -521,15 +570,20 @@ def alone_messages(company: str, texts: dict, acts: Sequence[dict], skeleton: st
     act's `key`, `symptoms` and `learned`."""
     system = _ALONE
     for name, value in {
-        "COMPANY": company, "ACTS": len(acts), "SKELETON": skeleton,
-        "LIMITS": ", ".join(f"{k} {lo}-{hi}" for k, (lo, hi) in SHORT_LIMITS.items() if k in ("intro", "outro")),
+        "COMPANY": company,
+        "ACTS": len(acts),
+        "SKELETON": skeleton,
+        "LIMITS": ", ".join(
+            f"{k} {lo}-{hi}" for k, (lo, hi) in SHORT_LIMITS.items() if k in ("intro", "outro")
+        ),
     }.items():
         system = system.replace("{{" + name + "}}", str(value))
     blocks = [
         f"ACT {n}: {texts['acts'][a['key']]['title']}\nINTRO: {texts['acts'][a['key']]['intro']}\n"
         f"OUTRO: {texts['acts'][a['key']]['outro']}\nSEEN IN ITS CASES:\n"
         + "\n".join(f"- {s}" for s in a["symptoms"])
-        + "\nKNOWS AFTER IT:\n" + "\n".join(f"- {s}" for s in a["learned"])
+        + "\nKNOWS AFTER IT:\n"
+        + "\n".join(f"- {s}" for s in a["learned"])
         for n, a in enumerate(acts, 1)
     ]
     return system, f"THE SECTION: {texts['title']}\nTHE GOAL: {texts['goal']}\n\n" + "\n\n".join(blocks)
@@ -538,13 +592,18 @@ def alone_messages(company: str, texts: dict, acts: Sequence[dict], skeleton: st
 # What only makes sense with the act before or after.
 _LEANS_BACK = re.compile(
     r"\b(in hand|by now|previous(ly)?|earlier (act|work|step)s?|(is|are) in place|last step|last,|comes? first)\b"
-    r"|(^|[.!?] )(Now|Next|Last|Finally|Then)\b", re.IGNORECASE)
+    r"|(^|[.!?] )(Now|Next|Last|Finally|Then)\b",
+    re.IGNORECASE,
+)
 _LEANS_ON = re.compile(
     r"\b(still|remains?|not yet|yet to|untouched|undecided|unsolved|comes? next|up next|next (step|act)|every later)\b",
-    re.IGNORECASE)
+    re.IGNORECASE,
+)
 
 
-def alone_errors(parsed: dict, every: Sequence[LinkQuestion], later: Sequence[Sequence[LinkQuestion]]) -> list[str]:
+def alone_errors(
+    parsed: dict, every: Sequence[LinkQuestion], later: Sequence[Sequence[LinkQuestion]]
+) -> list[str]:
     """The gate of `alone_messages`. `every` and `later` as in `short_errors`, by act."""
     try:
         c = AloneReply.model_validate(parsed)
@@ -560,7 +619,9 @@ def alone_errors(parsed: dict, every: Sequence[LinkQuestion], later: Sequence[Se
         ):
             errors += _text_errors(f"act {n} {where}", text, SHORT_LIMITS[where], unanswered)
             if found := leans.search(text):
-                errors.append(f"act {n} {where} points at {to} ({found.group().strip(' .!?')!r}), which may not be played")
+                errors.append(
+                    f"act {n} {where} points at {to} ({found.group().strip(' .!?')!r}), which may not be played"
+                )
     return errors
 
 
@@ -606,7 +667,7 @@ def _named(line: str, q: LinkQuestion) -> str | None:
     """The company a line names, when the scenario opens with it ("Dunmore Bank adds
     ..."): `setting_names` knows only the forms a case may not repeat."""
     first = re.match(r"[A-Z][a-z]{3,}\b", q.paragraph)
-    if first and first.group().lower() not in _NOT_SETTING and re.search(rf"\b{first.group()}\b", line):
+    if first and first.group().lower() not in NOT_SETTING and re.search(rf"\b{first.group()}\b", line):
         return first.group()
     return None
 
@@ -628,8 +689,16 @@ def passage_errors(parsed: dict, pairs: Sequence[tuple[LinkQuestion, LinkQuestio
             errors.append(f'step {n}: tell the scene, without "the player" or "you"')
         if name := next((x for q in pairs[n - 1] if (x := _named(line, q))), None):
             errors.append(f"step {n}: names a company ({name}): say what kind of place it is")
-    errors += [f"steps {', '.join(map(str, ns))} all start with {o!r}: vary them" for o, ns in openings.items() if len(ns) > 2]
-    return errors + [f"step {n}: {e}" for n, (line, (a, b)) in enumerate(zip(lines, pairs), 1) for e in line_errors(line, a, b)]
+    errors += [
+        f"steps {', '.join(map(str, ns))} all start with {o!r}: vary them"
+        for o, ns in openings.items()
+        if len(ns) > 2
+    ]
+    return errors + [
+        f"step {n}: {e}"
+        for n, (line, (a, b)) in enumerate(zip(lines, pairs), 1)
+        for e in line_errors(line, a, b)
+    ]
 
 
 # The type of a line written for a step of the path that no link joins.
@@ -680,7 +749,9 @@ def shared_hubs(acts: Sequence[dict]) -> list[str]:
     return [h for a in acts if len(hubs_of(a)) > 1 for h in hubs_of(a)]
 
 
-def picked_acts(acts: Sequence[dict], picked: Collection[str], members: Mapping[str, Collection[str]]) -> list[dict]:
+def picked_acts(
+    acts: Sequence[dict], picked: Collection[str], members: Mapping[str, Collection[str]]
+) -> list[dict]:
     """The acts a pick of problems leaves, each with its picked problems (`hubs`, the first
     is its key) and their questions in the campaign's order. `members`: each problem's
     questions. A question played in an act that is not picked closes the one of its
@@ -726,7 +797,9 @@ def missing_joins(
     return sorted(found, key=lambda step: (at[step[0]], at[step[1]]))
 
 
-def short_campaign(campaign: dict, picked: Collection[str], members: Mapping[str, Collection[str]]) -> dict | None:
+def short_campaign(
+    campaign: dict, picked: Collection[str], members: Mapping[str, Collection[str]]
+) -> dict | None:
     """A stored campaign for a player who picked only some of its problems: their
     questions and the doors among them, with the short opening and endings. A step no door
     takes gets its line from `joins`. An act played in part is told with its picked
@@ -765,8 +838,7 @@ def short_campaign(campaign: dict, picked: Collection[str], members: Mapping[str
                 a["title"] = parts[0]["title"]
         acts.append(a)
     bridges = [
-        (campaign.get("bridges") or [])[place[a["hub"]]] if on else ""
-        for a, on in zip(acts[:-1], runs_on)
+        (campaign.get("bridges") or [])[place[a["hub"]]] if on else "" for a, on in zip(acts[:-1], runs_on)
     ]
     kept = {i for a in acts for i in a["question_ids"]}
     follows = {a: b for act in acts for a, b in zip(act["question_ids"], act["question_ids"][1:])}
@@ -774,15 +846,25 @@ def short_campaign(campaign: dict, picked: Collection[str], members: Mapping[str
     for i in kept:
         target = follows.get(i)
         items = [
-            d for d in (campaign.get("doors") or {}).get(i) or []
+            d
+            for d in (campaign.get("doors") or {}).get(i) or []
             if d["target"] in kept and (d["type"] != NEXT or d["target"] == target)
         ]
         if target and not _leads_on(items, target):
-            items += [{"target": target, "type": NEXT, "answer": None, "line": j["line"]}
-                      for j in (campaign.get("joins") or {}).get(i) or [] if j["target"] == target]
+            items += [
+                {"target": target, "type": NEXT, "answer": None, "line": j["line"]}
+                for j in (campaign.get("joins") or {}).get(i) or []
+                if j["target"] == target
+            ]
         doors_[i] = sorted(items, key=lambda d: d["target"] != target)
-    return {**campaign, "opening": short["opening"], "endings": short["endings"],
-            "acts": acts, "bridges": bridges, "doors": doors_}
+    return {
+        **campaign,
+        "opening": short["opening"],
+        "endings": short["endings"],
+        "acts": acts,
+        "bridges": bridges,
+        "doors": doors_,
+    }
 
 
 def stored(finished: dict, texts: dict, id_of: dict[str, str]) -> tuple[dict, list[str]]:
@@ -794,17 +876,23 @@ def stored(finished: dict, texts: dict, id_of: dict[str, str]) -> tuple[dict, li
     key and station."""
     here = {i: id_of[h] for i, h in finished["hashes"].items() if h in id_of}
     acts = [
-        {**p, "question_ids": [here[i] for i in p["question_ids"] if i in here]}
-        for p in finished["path"]
+        {**p, "question_ids": [here[i] for i in p["question_ids"] if i in here]} for p in finished["path"]
     ]
 
     def moved(steps: dict[str, list[dict]]) -> dict[str, list[dict]]:
         return {
             here[a]: [{**d, "target": here[d["target"]]} for d in items if d["target"] in here]
-            for a, items in steps.items() if a in here
+            for a, items in steps.items()
+            if a in here
         }
 
     hashes = {here[i]: h for i, h in finished["hashes"].items() if i in here}
-    doc = {"domain": finished["domain"], "kind": finished["kind"], "acts": acts, "doors": moved(finished["doors"]),
-           "joins": moved(finished.get("joins") or {}), "hashes": hashes}
+    doc = {
+        "domain": finished["domain"],
+        "kind": finished["kind"],
+        "acts": acts,
+        "doors": moved(finished["doors"]),
+        "joins": moved(finished.get("joins") or {}),
+        "hashes": hashes,
+    }
     return with_texts(doc, texts), [i for i in finished["hashes"] if i not in here]

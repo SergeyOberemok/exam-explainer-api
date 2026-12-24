@@ -5,11 +5,10 @@ import pytest
 
 pytest.importorskip("lancedb")
 
-from rag_fixtures import FakeEmbedder, make_vault
-
 from claude_exam.rag import __main__ as cli
 from claude_exam.rag import indexer
 from claude_exam.rag.store import VaultIndex
+from rag_fixtures import FakeEmbedder, make_vault
 
 
 @pytest.fixture
@@ -63,9 +62,7 @@ def test_no_sync_refuses_an_index_of_another_model(indexed, capsys, model, dims)
     assert "needs a rebuild" in capsys.readouterr().err
 
 
-def test_similar_on_a_shared_title_is_an_error_not_a_traceback(
-    indexed, capsys, tmp_path
-):
+def test_similar_on_a_shared_title_is_an_error_not_a_traceback(indexed, capsys, tmp_path):
     indexed()
     story = tmp_path / "vault/Wiki/Story/Subagents start with nothing.md"
     story.parent.mkdir(parents=True)

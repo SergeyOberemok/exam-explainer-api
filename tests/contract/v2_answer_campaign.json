@@ -219,7 +219,8 @@
     },
     "terms": [],
     "ignore": [],
-    "rule": ""
+    "rule": "",
+    "plain": false
   },
   "patterns": [
     "pattern/near-twin",

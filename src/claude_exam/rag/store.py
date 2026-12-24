@@ -160,9 +160,7 @@ class VaultIndex:
 
     def set_meta(self, values: dict[str, str]) -> None:
         rows = [{"key": k, "value": str(v)} for k, v in values.items()]
-        self.meta_table.merge_insert(
-            "key"
-        ).when_matched_update_all().when_not_matched_insert_all().execute(
+        self.meta_table.merge_insert("key").when_matched_update_all().when_not_matched_insert_all().execute(
             pa.Table.from_pylist(rows, schema=META_SCHEMA)
         )
 
@@ -173,9 +171,7 @@ class VaultIndex:
 
     def save_files(self, rows: list[dict]) -> None:
         if rows:
-            self.files.merge_insert(
-                "path"
-            ).when_matched_update_all().when_not_matched_insert_all().execute(
+            self.files.merge_insert("path").when_matched_update_all().when_not_matched_insert_all().execute(
                 pa.Table.from_pylist(rows, schema=FILES_SCHEMA)
             )
 
@@ -215,9 +211,7 @@ class VaultIndex:
 
     def upsert_chunks(self, rows: list[dict]) -> None:
         if rows:
-            self.chunks.merge_insert(
-                "id"
-            ).when_matched_update_all().when_not_matched_insert_all().execute(
+            self.chunks.merge_insert("id").when_matched_update_all().when_not_matched_insert_all().execute(
                 pa.Table.from_pylist(rows, schema=chunks_schema(self.dims))
             )
 
@@ -231,9 +225,7 @@ class VaultIndex:
         after the last build would otherwise be searched unindexed)."""
         table = self.chunks
         if table.count_rows():
-            table.create_index(
-                "text", config=FTS(stem=True, remove_stop_words=True), replace=True
-            )
+            table.create_index("text", config=FTS(stem=True, remove_stop_words=True), replace=True)
 
     def has_text_index(self) -> bool:
         return any("text" in (i.columns or []) for i in self.chunks.list_indices())

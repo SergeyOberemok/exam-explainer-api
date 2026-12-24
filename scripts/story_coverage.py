@@ -16,24 +16,13 @@ import sys
 from collections import Counter
 from types import SimpleNamespace
 
-from pymongo import MongoClient
-
-from claude_exam.api.config import database_url
-from claude_exam.api.kinds import has_chapters
-from claude_exam.api.game.domain import (
-    chapter_of,
-    is_playable,
-    objectives_of,
-    usable_story,
-)
-from claude_exam.api.pipeline import hold
+from claude_exam.api.catalogs.kinds import has_chapters
+from claude_exam.api.catalogs.scenarios import SCENARIOS, STAGES, unknown_paragraph
+from claude_exam.api.content.records import chapter_of, objectives_of, usable_story
 from claude_exam.api.pipeline import keys as pipeline_keys
 from claude_exam.api.pipeline.records import Records
-from claude_exam.api.scenario_catalog import (
-    SCENARIOS,
-    STAGES,
-    unknown_paragraph,
-)
+from claude_exam.api.questions.domain import is_playable
+from claude_exam.cli.session import sync_database
 
 # The row of the questions of a kind without chapters (`kinds.py`: developer questions).
 NO_CHAPTER = SimpleNamespace(key="(none)")
@@ -44,7 +33,7 @@ def main() -> int:
     minimum = int(argv[argv.index("--min") + 1]) if "--min" in argv else 2
     skip = {argv.index("--min") + 1} if "--min" in argv else set()
     args = [a for i, a in enumerate(argv) if not a.startswith("--") and i not in skip]
-    db = MongoClient(database_url(args[0] if args else None)).get_default_database()
+    db = sync_database(args[0] if args else None)
 
     questions = {str(d["_id"]): d for d in db["examination"].find() if is_playable(d)}
     records = {r["question_id"]: r for r in db["question_story"].find()}
@@ -67,7 +56,6 @@ def main() -> int:
     unclaimed: Counter = Counter()
     no_story: list[str] = []
     outdated: list[str] = []
-    no_beat: list[str] = []
     picked = 0
 
     for question_id, doc in questions.items():
@@ -76,7 +64,7 @@ def main() -> int:
             unclaimed[" ".join(paragraph.split())[:70]] += 1
             continue
         # The chapter the text names, or the one the model picked for a question
-        # without a scenario paragraph (it has none until its story is written).
+        # without a scenario paragraph (it has none until it is framed).
         chapter = chapter_of(doc, records.get(question_id))
         record = usable_story(doc, records.get(question_id))
         if (not chapter and has_chapters(doc)) or record is None:
@@ -96,21 +84,14 @@ def main() -> int:
             capability_map=capability_map,
             decomposition=decompositions.get(question_id),
         )
-        if hold.is_disabled("story"):
-            # The frame step (`frame.py`) writes the beat and places new questions.
-            if not pipeline_keys.is_current("frame", doc, placing):
-                outdated.append(question_id)
-        elif not pipeline_keys.is_current("story", doc, placing):
+        # The frame step (`frame.py`) writes the beat and places new questions.
+        if not pipeline_keys.is_current("frame", doc, placing):
             outdated.append(question_id)
-        elif not pipeline_keys.is_current(
-            "beat", doc, Records(story=record, decomposition=decompositions.get(question_id))
-        ):
-            no_beat.append(question_id)
 
     print(
         f"{len(questions)} playable "
         f"questions, {sum(nodes.values())} with a story "
-        f"({origins['seed']} seed, {origins['ica']} written by the story step, "
+        f"({origins['seed']} seed, {origins['ica']} placed by the old story step, "
         f"{origins['frame']} placed by the frame step; "
         f"{picked} in a chapter the model picked)\n"
     )
@@ -128,20 +109,21 @@ def main() -> int:
     print("\nNEEDS WORK")
     for name, count in sorted(unclaimed.items()):
         print(f"  scenario no chapter claims: {name!r} ({count} questions)")
-    print(f"  stages with fewer than {minimum} questions: {len(thin)}"
-          + (f" ({', '.join(thin)})" if thin else ""))
+    print(
+        f"  stages with fewer than {minimum} questions: {len(thin)}"
+        + (f" ({', '.join(thin)})" if thin else "")
+    )
     print(f"  questions without a usable story record: {len(no_story)}")
     for question_id in no_story[:20]:
         print(f"    {question_id}")
     print(f"  written with an older catalog or prompt: {len(outdated)}")
-    print(f"  current story without a current beat: {len(no_beat)}")
 
     print("\nMAIN OBJECTIVES PER CHAPTER")
     for scenario in SCENARIOS:
         listed = ", ".join(f"{k} {c}" for k, c in objectives[scenario.key].most_common())
         print(f"  {scenario.key}: {listed or '(no tagged questions)'}")
 
-    needs_work = bool(unclaimed or thin or no_story or outdated or no_beat)
+    needs_work = bool(unclaimed or thin or no_story or outdated)
     return 1 if needs_work and "--check" in argv else 0
 
 

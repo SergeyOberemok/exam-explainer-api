@@ -13,7 +13,7 @@ Layout comes from `Templates/Question_Template.md` in the vault:
 - `"{{x}}"`, which renders as a YAML-escaped scalar;
 - repeated or optional blocks between `<!-- name -->` and `<!-- /name -->`; an empty list leaves the block out.
 
-The versioned source of the template is `vault_skeleton/Templates/Question_Template.md`. Shared code is in `qlib.py`.
+The versioned source of the template is `vault_skeleton/Templates/Question_Template.md`. Shared code is in the `qlib` package, by topic.
 
 ## Create the vault
 `python -I scripts/init_vault.py [vault] [--dry-run]` creates `Questions/`, `raw/` and `Wiki/Synthesis/`. It copies the files of `vault_skeleton/` that are missing: the template, `CLAUDE.md`, `Wiki/Questions.base` and `.obsidian/graph.json` (the graph view: colour groups for problem hubs, objectives, chapters, synthesis and each question category; `index`, `log`, `Misconceptions` and `Problems across questions` filtered out, since they link to everything). It never overwrites, so a changed skeleton file has to be copied by hand.
@@ -93,6 +93,6 @@ The vault is where questions are improved; the database keeps each finished pass
 `python -I scripts/backfill_props.py [vault] [--dry-run]` adds `category` (the folder name) and `status` (`reviewed` if rated, else `new`) to notes that lack them. Idempotent.
 
 ## Tags
-`python -I scripts/normalize_tags.py [vault] [--dry-run]` merges synonym tags using `qlib.MAP`.
+`python -I scripts/normalize_tags.py [vault] [--dry-run]` merges synonym tags using `qlib.notes.TAG_SYNONYMS`.
 
 Tests: `tests/test_export_raw.py`, `tests/test_vault_scripts.py`, `tests/test_push_findings.py`.

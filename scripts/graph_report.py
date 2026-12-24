@@ -39,21 +39,18 @@ import os
 import sys
 from collections import Counter
 
-from pymongo import MongoClient
-
-from claude_exam.api.config import database_url
-from claude_exam.api.game.domain import chapter_of, correct_indices, is_playable, objectives_of, usable_story
-from claude_exam.api.objective_catalog import BY_KEY, known
-from claude_exam.api.scenario_catalog import SCENARIOS, STAGES, text_hash
-from claude_exam.knowledge import checks
+from claude_exam.api.catalogs.objectives import BY_KEY, known
+from claude_exam.api.catalogs.scenarios import SCENARIOS, STAGES, text_hash
+from claude_exam.api.content.records import chapter_of, objectives_of, usable_story
+from claude_exam.api.questions.domain import correct_indices, is_playable
+from claude_exam.cli.session import run, sync_database
+from claude_exam.knowledge import checks, link_records, path_checks
 from claude_exam.knowledge import graph as kg
-from claude_exam.knowledge import link_records
-from claude_exam.knowledge import path_checks
 from claude_exam.knowledge import vault as kv
 from claude_exam.knowledge.routes import Route, chapter_routes
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import qlib  # noqa: E402
+from qlib.vault import default_vault
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -64,15 +61,19 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--top", type=int, default=15)
     p.add_argument("--check", action="store_true")
     p.add_argument("--reviewed", action="store_true", help="only reviewed relations (what the game may use)")
-    p.add_argument("--vault", nargs="?", const="", help="compare with the vault's graph (default: qlib.default_vault())")
+    p.add_argument(
+        "--vault", nargs="?", const="", help="compare with the vault's graph (default: default_vault())"
+    )
     return p.parse_args(argv)
 
 
 def load(db, reviewed_only: bool = False) -> kg.GraphInputs:
     return inputs_from(
         examination=db["examination"].find(),
-        stories=db["question_story"].find({}, {"ica": 0, "beat_ica": 0}),
-        game_questions=db["game_question"].find({}, {"question_id": 1, "public.cast.entity": 1, "public.actions.entity": 1}),
+        stories=db["question_story"].find({}, {"ica": 0}),
+        game_questions=db["game_question"].find(
+            {}, {"question_id": 1, "public.cast.entity": 1, "public.actions.entity": 1}
+        ),
         objectives=db["question_objectives"].find({}, {"ica": 0}),
         problems=db["problems"].find({}, {"synthesis": 0}).sort("order", 1),
         capability_map=db["capability_map"].find_one({"key": "claude"}),
@@ -86,8 +87,17 @@ def load(db, reviewed_only: bool = False) -> kg.GraphInputs:
 
 
 def inputs_from(
-    examination, stories, game_questions, objectives, problems, capability_map, findings, relations,
-    cases=(), links=(), campaigns=(),
+    examination,
+    stories,
+    game_questions,
+    objectives,
+    problems,
+    capability_map,
+    findings,
+    relations,
+    cases=(),
+    links=(),
+    campaigns=(),
     reviewed_only: bool = False,
 ) -> kg.GraphInputs:
     """The graph's inputs from the stored documents (iterables of them; `problems` in
@@ -112,7 +122,9 @@ def inputs_from(
         entities[d["question_id"]] = [k for k in keys if k]
     return kg.GraphInputs(
         questions=questions,
-        objectives={r["question_id"]: _known_objectives(r, correct.get(r["question_id"], set())) for r in objectives},
+        objectives={
+            r["question_id"]: _known_objectives(r, correct.get(r["question_id"], set())) for r in objectives
+        },
         problems=list(problems),
         capability_map=capability_map,
         tags={r["question_id"]: r.get("tags") or [] for r in findings},
@@ -120,7 +132,9 @@ def inputs_from(
         objective_titles={k: o.title for k, o in BY_KEY.items()},
         relations=relations,
         question_links=link_records.links_of(
-            links, list(campaigns), {r["question_id"] for r in cases if r.get("text_hash") == hashes.get(r["question_id"])}
+            links,
+            list(campaigns),
+            {r["question_id"] for r in cases if r.get("text_hash") == hashes.get(r["question_id"])},
         )["links"],
         reviewed_only=reviewed_only,
     )
@@ -155,13 +169,21 @@ def relations_section(g, relations: dict | None, reviewed_only: bool) -> int:
     if not check["cycle"] and any(d["type"] == "REQUIRES" for *_, d in kg.curated_edges(g, "obj")):
         print("  objective tiers (REQUIRES; each tier needs only earlier ones)")
         for i, tier in enumerate(check["tiers"]):
-            print(f"    tier {i}: {len(tier)}  " + ", ".join(title(g, o) for o in tier[:8]) + (" …" if len(tier) > 8 else ""))
+            print(
+                f"    tier {i}: {len(tier)}  "
+                + ", ".join(title(g, o) for o in tier[:8])
+                + (" …" if len(tier) > 8 else "")
+            )
         for u, v in check["redundant"]:
             print(f"    redundant (implied by a longer path): {title(g, u)} -> {title(g, v)}")
         # A question's tier is its main objective's: the order of a story round's stage.
         tier = {o: i for i, objs in enumerate(check["tiers"]) for o in objs}
-        mains = Counter(tier.get(v, 0) for _, v, d in g.edges(data=True) if d["type"] == "TEACHES" and d.get("main"))
-        print("    questions by tier (main objective): " + ", ".join(f"{i}: {mains[i]}" for i in sorted(mains)))
+        mains = Counter(
+            tier.get(v, 0) for _, v, d in g.edges(data=True) if d["type"] == "TEACHES" and d.get("main")
+        )
+        print(
+            "    questions by tier (main objective): " + ", ".join(f"{i}: {mains[i]}" for i in sorted(mains))
+        )
     print("\nconsistency of the curated relations (faults fail --check; warnings are for the review)")
     return print_findings(checks.consistency(g, relations, reviewed_only))
 
@@ -206,13 +228,19 @@ def routes_section(g, inputs: kg.GraphInputs) -> dict[str, Route]:
     hubs = [h for h in kg.nodes_of(g, "hub") if g.nodes[h]["key"] not in in_chapters]
     print(f"  hubs on no route: {len(hubs)}  " + ", ".join(title(g, h) for h in hubs[:8]))
     shared = sum(1 for n in in_chapters.values() if n > 1)
-    print(f"  hubs in 2+ chapters (passages): {shared} of {len(kg.nodes_of(g, 'hub'))}; in all {len(routes)}: {sum(1 for n in in_chapters.values() if n == len(routes))}")
+    print(
+        f"  hubs in 2+ chapters (passages): {shared} of {len(kg.nodes_of(g, 'hub'))}; in all {len(routes)}: {sum(1 for n in in_chapters.values() if n == len(routes))}"
+    )
     return routes
 
 
-def paths_section(routes: dict[str, Route], campaigns: list[dict], texts: dict[str, str], relations: dict | None) -> int:
+def paths_section(
+    routes: dict[str, Route], campaigns: list[dict], texts: dict[str, str], relations: dict | None
+) -> int:
     """The consistency of the paths a player walks (`path_checks`). Returns the faults."""
-    print(f"\npath consistency: {len(routes)} chapter routes, {len(campaigns)} campaigns (reviewed relations only)")
+    print(
+        f"\npath consistency: {len(routes)} chapter routes, {len(campaigns)} campaigns (reviewed relations only)"
+    )
     findings = path_checks.relation_findings(relations)
     for route in routes.values():
         findings += path_checks.route_findings(route, relations)
@@ -250,7 +278,7 @@ def vault_section(g, vault: str, reviewed_only: bool) -> None:
 
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
-    db = MongoClient(database_url(args.database_url)).get_default_database()
+    db = sync_database(args.database_url)
     inputs = load(db, args.reviewed)
     g = kg.build_graph(inputs)
     faults = 0
@@ -267,7 +295,9 @@ def main(argv: list[str]) -> int:
     no_chapter = [q for q in questions if kg.question_chapter(g, q) is None]
     multi_hub = [q for q in questions if len(kg.targets(g, q, "POSES")) > 1]
     print("\ncoverage")
-    print(f"  questions: {len(questions)}; in 2+ hubs: {len(multi_hub)}; without a chapter: {len(no_chapter)}")
+    print(
+        f"  questions: {len(questions)}; in 2+ hubs: {len(multi_hub)}; without a chapter: {len(no_chapter)}"
+    )
     print(f"  without a hub: {len(no_hub)}  {' '.join(q[2:] for q in no_hub[:10])}")
     print(f"  without a main objective: {len(no_obj)}  {' '.join(q[2:] for q in no_obj[:10])}")
     # A question in no hub is only listed (some stay ungrouped by choice), as the push does.
@@ -294,7 +324,9 @@ def main(argv: list[str]) -> int:
                 domain_labels[q] = dom
     chapter_labels = {q: c for q in questions if (c := kg.question_chapter(g, q))}
     qg = kg.question_graph(g)
-    print(f"\nLeiden on questions joined without hubs ({qg.number_of_edges()} weighted pairs: main objective, pattern, entity)")
+    print(
+        f"\nLeiden on questions joined without hubs ({qg.number_of_edges()} weighted pairs: main objective, pattern, entity)"
+    )
     print("  resolution  communities  largest  NMI hubs  NMI domains  NMI chapters")
     for r in [float(x) for x in args.resolutions.split(",") if x]:
         parts = kg.communities(qg, resolution=r, seed=args.seed)
@@ -303,7 +335,9 @@ def main(argv: list[str]) -> int:
             f"  {r:>10}  {len(parts):>11}  {len(parts[0]):>7}  {kg.nmi(labels, hub_labels):>8.3f}"
             f"  {kg.nmi(labels, domain_labels):>11.3f}  {kg.nmi(labels, chapter_labels):>12.3f}"
         )
-    print(f"  for scale, NMI hubs vs domains: {kg.nmi(hub_labels, domain_labels):.3f}, hubs vs chapters: {kg.nmi(hub_labels, chapter_labels):.3f}")
+    print(
+        f"  for scale, NMI hubs vs domains: {kg.nmi(hub_labels, domain_labels):.3f}, hubs vs chapters: {kg.nmi(hub_labels, chapter_labels):.3f}"
+    )
 
     routes = routes_section(g, inputs)
 
@@ -311,12 +345,12 @@ def main(argv: list[str]) -> int:
     texts = {str(d["_id"]): text_hash(d) for d in db["examination"].find()}
     faults += paths_section(routes, list(db["campaigns"].find()), texts, inputs.relations)
     if args.vault is not None:
-        vault_section(g, args.vault or qlib.default_vault(), args.reviewed)
+        vault_section(g, args.vault or default_vault(), args.reviewed)
 
-    print(f"\nmost frequent objective confusions (main objective <- a wrong answer right for)")
+    print("\nmost frequent objective confusions (main objective <- a wrong answer right for)")
     for (main, other), n in kg.confusion_pairs(g).most_common(args.top):
         print(f"  {n:>3}  {title(g, main)} <- {title(g, other)}")
-    print(f"\nhub pairs linked by confusions (CONTRASTS_WITH candidates)")
+    print("\nhub pairs linked by confusions (CONTRASTS_WITH candidates)")
     for (a, b), n in kg.hub_confusions(g).most_common(args.top):
         print(f"  {n:>3}  {title(g, a)}  <->  {title(g, b)}")
 
@@ -327,4 +361,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    run(main)

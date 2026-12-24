@@ -22,11 +22,9 @@ Without DATABASE_URL the one from the environment or `.env` is used.
 
 import sys
 
-from pymongo import MongoClient
-
-from claude_exam.api import collections
-from claude_exam.api.config import database_url
-from claude_exam.api.pipeline import hold
+from claude_exam.api.core import collections
+from claude_exam.api.questions import hold
+from claude_exam.cli.session import sync_database
 
 KEPT = collections.EXAMINATION
 # Kept too: what the vault's improvement passes pushed (`scripts/push_findings.py`).
@@ -40,9 +38,14 @@ CURATED = (
     collections.CAMPAIGNS,
     collections.GAME_THEME,
 )
-# Kept too: what the players did (learned questions, their resets, and the rounds a
-# reinstalled game resumes). A round whose question's text changed leaves it out.
-PLAYERS = (collections.LEARNED, collections.LEARNED_RESETS, collections.ROUNDS)
+# Kept too: what the players did (learned questions, their resets, the rounds a
+# reinstalled game resumes, and their marks on texts). A round whose question's text changed leaves it out.
+PLAYERS = (
+    collections.LEARNED,
+    collections.LEARNED_RESETS,
+    collections.ROUNDS,
+    collections.QUESTION_FLAGS,
+)
 
 
 def parse(argv: list[str]) -> tuple[list[str], set[str]]:
@@ -65,7 +68,7 @@ def parse(argv: list[str]) -> tuple[list[str], set[str]]:
 def main() -> int:
     argv = sys.argv[1:]
     args, keep = parse(argv)
-    db = MongoClient(database_url(args[0] if args else None)).get_default_database()
+    db = sync_database(args[0] if args else None)
     kept = {KEPT, *CURATED, *PLAYERS, *keep}
 
     names = sorted(n for n in db.list_collection_names() if not n.startswith("system.") and n not in kept)
@@ -73,10 +76,14 @@ def main() -> int:
     for name in sorted(keep):
         print(f"  kept (--keep): {name}")
     for name in names:
-        print(f"  {'empty' if '--yes' in argv else 'would empty'}: {name} ({db[name].count_documents({})} documents)")
+        print(
+            f"  {'empty' if '--yes' in argv else 'would empty'}: {name} ({db[name].count_documents({})} documents)"
+        )
     held = db[KEPT].count_documents({hold.FIELD: {"$exists": True}})
     if "--unhold" in argv:
-        print(f"  {'release' if '--yes' in argv else 'would release'}: {held} questions held for manual processing")
+        print(
+            f"  {'release' if '--yes' in argv else 'would release'}: {held} questions held for manual processing"
+        )
     elif held:
         print(f"  {held} questions stay held for manual processing (--unhold releases them)")
 

@@ -10,7 +10,7 @@ Each question in `raw/` (`export_raw.py`, key included) is sent to the model (IC
 rejected}}`), then the note's `pattern/*` tags are brought in line with it (`reconcile`).
 Push with `push_findings.py`, then `export_raw.py`, as for any tag. The game shows these
 tags on the card before an answer (a shape, not the fix; title, icon and summary from
-`claude_exam.api.pattern_catalog`, whose keys must match `TAGS`); `options` and `why`
+`claude_exam.api.catalogs.patterns`, whose keys must match `TAGS`); `options` and `why`
 stay in the ledger.
 
 Which questions are sent: those not in the ledger or whose message changed since (`hash`
@@ -44,7 +44,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I removes it
-from qlib import existing_ids, parse_flags, raw_paths, resolve_vault  # noqa: E402
+from qlib.vault import existing_ids, parse_flags, raw_paths, resolve_vault
 
 LEDGER_REL = os.path.join("Wiki", "pattern_labels.json")
 DEFAULT_MODEL = "claude-sonnet-5-5"
@@ -118,9 +118,7 @@ def message(d):
     opts = []
     for a in d["answers"]:
         mark = "CORRECT" if a["letter"] in correct else "WRONG"
-        opts.append(
-            f"{a['letter']}) [{mark}] {a['text']}\n   feedback: {_clip(a.get('feedback'), 600)}"
-        )
+        opts.append(f"{a['letter']}) [{mark}] {a['text']}\n   feedback: {_clip(a.get('feedback'), 600)}")
     parts.append("OPTIONS:\n" + "\n".join(opts))
     parts.append("EXPLANATION:\n" + _clip(d.get("explanation"), 2000))
     return "\n\n".join(parts)
@@ -190,10 +188,7 @@ def select(docs, ledger, only=None, every=False):
         return sorted(i for i in docs if i in only)
     if every:
         return sorted(docs)
-    return sorted(
-        i for i, d in docs.items()
-        if i not in ledger or ledger[i].get("hash") != content_hash(d)
-    )
+    return sorted(i for i, d in docs.items() if i not in ledger or ledger[i].get("hash") != content_hash(d))
 
 
 PATTERN = "pattern/"
@@ -261,10 +256,10 @@ def edit_tags(text, add=(), remove=()):
     items = [r for _, r in kept] + new
     block = "tags:\n" + "".join(f"{indent}- {r}\n" for r in items) if items else "tags: []\n"
     if field:
-        front = front[: field[0]] + block + front[field[1]:]
+        front = front[: field[0]] + block + front[field[1] :]
     else:
         front = front + block
-    body = "---\n" + front + "---\n" + body[m.end():]
+    body = "---\n" + front + "---\n" + body[m.end() :]
     return (body.replace("\n", "\r\n") if crlf else body), len(new), len(removed)
 
 
@@ -335,7 +330,7 @@ async def classify(llm, model, docs, ids, concurrency, on_done):
                     )
                     labels = parse_labels(parsed, d)
                     break
-                except Exception as exc:  # noqa: BLE001 - reported, retried next run
+                except Exception as exc:
                     if attempt == MAX_TRIES - 1:
                         failed.append(qid)
                         print(f"FAIL  {qid}: {str(exc)[:200]}", flush=True)
@@ -377,11 +372,10 @@ def main():
 
     failed = []
     if ids and not dry:
-        from claude_exam.api.config import get_settings
-        from claude_exam.api.llm.providers.ica.service import ica_service
+        from claude_exam.api.core.config import get_settings
+        from claude_exam.api.llm.providers import build_llm
 
-        settings = get_settings()
-        llm = ica_service(settings.ica_url, settings.ica_api_key)
+        llm = build_llm(get_settings())
         done = 0
 
         def on_done(qid, labels):

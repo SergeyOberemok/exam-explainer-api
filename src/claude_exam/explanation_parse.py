@@ -27,7 +27,7 @@ def parse_explanation(explanation_html: str, correct_texts: list[str]) -> tuple[
     incorrect_match = _INCORRECT_MARKER.search(explanation_html)
     references_match = _REFERENCES_MARKER.search(explanation_html)
 
-    correct_segment = explanation_html[:incorrect_match.start()]
+    correct_segment = explanation_html[: incorrect_match.start()]
     correct_segment = _CORRECT_PREFIX.sub("", correct_segment)
     parts = _STRONG.split(correct_segment)
 
@@ -36,7 +36,7 @@ def parse_explanation(explanation_html: str, correct_texts: list[str]) -> tuple[
         blocks = [f"**{text}**  \n  \n{block}" for text, block in zip(correct_texts, blocks)]
     explanation = "  \n  \n".join(blocks)
 
-    references_segment = explanation_html[references_match.end():]
+    references_segment = explanation_html[references_match.end() :]
     urls = []
     for url in _HREF.findall(references_segment):
         if url not in urls:

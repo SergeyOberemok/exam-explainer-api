@@ -8,14 +8,10 @@ from claude_exam.rag.search import Hit
 
 
 class IndexInfo(BaseModel):
-    pending: str = Field(
-        description='What the index still lacks from the vault; "" when it is current.'
-    )
+    pending: str = Field(description='What the index still lacks from the vault; "" when it is current.')
     changed: int = Field(description="Vault files changed or new since the last index.")
     removed: int = Field(description="Indexed files no longer in the vault.")
-    synced: bool = Field(
-        default=False, description="This call brought the index up to date first."
-    )
+    synced: bool = Field(default=False, description="This call brought the index up to date first.")
 
 
 class HitOut(BaseModel):
@@ -78,9 +74,7 @@ class NearOut(BaseModel):
 class DistanceGroupOut(BaseModel):
     group: str
     size: int
-    cohesion: float | None = Field(
-        description="Mean similarity between its items; null for a single item."
-    )
+    cohesion: float | None = Field(description="Mean similarity between its items; null for a single item.")
     nearest: list[NearOut] = Field(description="The other groups nearest its centroid.")
 
 
@@ -133,13 +127,9 @@ class NoteOut(BaseModel):
     note_id: str
     kind: str
     title: str
-    frontmatter: dict[str, Any] = Field(
-        description="Properties, with wikilinks as plain names."
-    )
+    frontmatter: dict[str, Any] = Field(description="Properties, with wikilinks as plain names.")
     headings: list[str] = Field(description="Every heading of the note, in order.")
-    markdown: str = Field(
-        description="The note's body (or only the asked sections) without the frontmatter."
-    )
+    markdown: str = Field(description="The note's body (or only the asked sections) without the frontmatter.")
 
 
 class RawOut(BaseModel):
@@ -229,7 +219,9 @@ class GraphNeighbourOut(BaseModel):
     key: str
     title: str
     score: float
-    confusions: int = Field(description="Wrong answers in one hub that would be right for an objective of the other.")
+    confusions: int = Field(
+        description="Wrong answers in one hub that would be right for an objective of the other."
+    )
     shared_objectives: list[str] = []
     related: bool = Field(description="A curated relation already joins the two.")
 
@@ -240,7 +232,8 @@ class GraphNodeOut(BaseModel):
     title: str
     questions: int = 0
     tier: int | None = Field(
-        default=None, description="Objective learning tier from REQUIRES (0 needs nothing); a hub's is its questions' median."
+        default=None,
+        description="Objective learning tier from REQUIRES (0 needs nothing); a hub's is its questions' median.",
     )
     relations: list[GraphRelationOut] = []
     neighbours: list[GraphNeighbourOut] = Field(
@@ -248,19 +241,29 @@ class GraphNodeOut(BaseModel):
     )
     chapters: dict[str, int] = Field(default={}, description="Questions of this node per chapter key.")
     routes: list["GraphRoutePlaceOut"] = Field(
-        default=[], description="A hub's place on each chapter route it is a station of (reviewed relations unless reviewed_only is false)."
+        default=[],
+        description="A hub's place on each chapter route it is a station of (reviewed relations unless reviewed_only is false).",
     )
 
 
 class QuestionLinkOut(BaseModel):
-    direction: Literal["out", "in"] = Field(description="out: the player goes from this question to the other; in: comes from it.")
-    type: str = Field(description="LEADS_TO, REPAIRS, CONTRASTS_WITH, DEEPENS, SAME_CASE, or NEXT (the path's next question, unrelated).")
+    direction: Literal["out", "in"] = Field(
+        description="out: the player goes from this question to the other; in: comes from it."
+    )
+    type: str = Field(
+        description="LEADS_TO, REPAIRS, CONTRASTS_WITH, DEEPENS, SAME_CASE, or NEXT (the path's next question, unrelated)."
+    )
     other: str = Field(description="The other question's id.")
     other_title: str
-    answer: str | None = Field(default=None, description="REPAIRS: the source's wrong answer it follows from.")
+    answer: str | None = Field(
+        default=None, description="REPAIRS: the source's wrong answer it follows from."
+    )
     line: str = Field(description="What the player reads on the way, before answering the target.")
     why: str = Field(default="", description="Why the two are linked (ICA; names the fixes).")
-    audit: str = Field(default="", description="The blind second opinion: AGREE, or how it differed; empty when never judged.")
+    audit: str = Field(
+        default="",
+        description="The blind second opinion: AGREE, or how it differed; empty when never judged.",
+    )
     audit_reason: str = ""
     served: bool = Field(description="The game offers it as a door (a campaign holds it).")
 
@@ -280,30 +283,50 @@ class GraphQuestionOut(BaseModel):
     id: str
     title: str
     problems: list[str] = Field(default=[], description="Its problem hubs (keys).")
-    case: dict = Field(default={}, description="Its inputs and outputs: starts_from, symptom, cause, fixed, leaves_open, if_wrong.")
-    explainer: dict = Field(default={}, description="The question in simple words, {} when not written: fact, tests, options, trap, terms, ignore, rule.")
-    links: list[QuestionLinkOut] = Field(default=[], description="Links kept, out first, the path's next question at the top.")
-    dropped: list[QuestionLinkOut] = Field(default=[], description="Links ICA proposed and the audit rejected.")
+    case: dict = Field(
+        default={},
+        description="Its inputs and outputs: starts_from, symptom, cause, fixed, leaves_open, if_wrong.",
+    )
+    explainer: dict = Field(
+        default={},
+        description="The question in simple words, {} when not written: fact, tests, options, trap, terms, ignore, rule.",
+    )
+    links: list[QuestionLinkOut] = Field(
+        default=[], description="Links kept, out first, the path's next question at the top."
+    )
+    dropped: list[QuestionLinkOut] = Field(
+        default=[], description="Links ICA proposed and the audit rejected."
+    )
     campaigns: list[CampaignPlaceOut] = []
 
 
 class GraphFindingOut(BaseModel):
-    level: Literal["fault", "warn"] = Field(description="fault: must be fixed before the game uses it; warn: for the review.")
-    code: str = Field(description="UNKNOWN_KEY, CYCLE, EVIDENCE_OUTSIDE, TIERS_DISAGREE, MULTI_TYPE_PAIR, "
-                      "ADVANCED_REQUIRES_CLASH, TIER_INVERTED, NO_SIGNAL, REDUNDANT_REQUIRES, HUB_WITHOUT_RELATION "
-                      "or PROPOSED_LEFT (knowledge/checks.py).")
+    level: Literal["fault", "warn"] = Field(
+        description="fault: must be fixed before the game uses it; warn: for the review."
+    )
+    code: str = Field(
+        description="UNKNOWN_KEY, CYCLE, EVIDENCE_OUTSIDE, TIERS_DISAGREE, MULTI_TYPE_PAIR, "
+        "ADVANCED_REQUIRES_CLASH, TIER_INVERTED, NO_SIGNAL, REDUNDANT_REQUIRES, HUB_WITHOUT_RELATION "
+        "or PROPOSED_LEFT (knowledge/checks.py)."
+    )
     message: str
 
 
 class GraphSummaryOut(BaseModel):
     relations: dict[str, int] = Field(description='Curated relations by "<side> <type> <status>".')
-    question_links: dict[str, int] = Field(default={}, description="Links between questions by type; `dropped` counts those the audit rejected.")
+    question_links: dict[str, int] = Field(
+        default={}, description="Links between questions by type; `dropped` counts those the audit rejected."
+    )
     campaigns: dict[str, int] = Field(default={}, description="Campaign title -> questions on its path.")
-    objective_tiers: list[list[str]] = Field(default=[], description="Objective keys per REQUIRES tier, 0 first.")
+    objective_tiers: list[list[str]] = Field(
+        default=[], description="Objective keys per REQUIRES tier, 0 first."
+    )
     cycles: list[str] = Field(default=[], description="REQUIRES / ADVANCED_OF cycles (must be none).")
     hubs_without_relation: list[str] = []
     unrelated_pairs: int = Field(default=0, description="Hub pairs ICA judged unrelated (not asked again).")
-    findings: list[GraphFindingOut] = Field(default=[], description="Consistency of the relations against the graph.")
+    findings: list[GraphFindingOut] = Field(
+        default=[], description="Consistency of the relations against the graph."
+    )
 
 
 class RouteStationOut(BaseModel):
@@ -312,13 +335,17 @@ class RouteStationOut(BaseModel):
     count: int = Field(description="Its questions in this chapter.")
     tier: int = Field(description="Low median learning tier of those questions (0 needs nothing first).")
     stage: str = Field(description="Low median stage of those questions; empty when none has one.")
-    also_in: dict[str, int] = Field(default={}, description="Other chapters holding this hub, with its questions there (passages).")
+    also_in: dict[str, int] = Field(
+        default={}, description="Other chapters holding this hub, with its questions there (passages)."
+    )
 
 
 class RouteLinkOut(BaseModel):
     source: str
     target: str
-    type: str = Field(description="REQUIRES, ADVANCED_OF, LEADS_TO (these order the walk), CONTRASTS_WITH or SAME_PRINCIPLE.")
+    type: str = Field(
+        description="REQUIRES, ADVANCED_OF, LEADS_TO (these order the walk), CONTRASTS_WITH or SAME_PRINCIPLE."
+    )
     why: str
     status: str = Field(description="reviewed, or proposed (only with reviewed_only false).")
 
@@ -327,7 +354,9 @@ class RouteOut(BaseModel):
     chapter: str
     title: str
     district: str = ""
-    reviewed_only: bool = Field(description="True: the route the game serves; false: a preview with the proposed relations.")
+    reviewed_only: bool = Field(
+        description="True: the route the game serves; false: a preview with the proposed relations."
+    )
     stations: list[RouteStationOut] = Field(default=[], description="The chapter's hubs in walking order.")
     links: list[RouteLinkOut] = Field(default=[], description="Relations whose two ends are both stations.")
     unplaced: int = Field(default=0, description="Questions of the chapter in no hub.")

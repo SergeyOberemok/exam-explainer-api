@@ -7,18 +7,19 @@ from pathlib import Path
 
 import pytest
 from bson import ObjectId
-from fakes import FakeCollection, FakeStore
-from test_vault_scripts import CATALOG, record, run, write_raw
 
 from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
     EntityCatalogRepository,
+    KnowledgeRelationRepository,
     ProblemRepository,
     QuestionFindingsRepository,
-    KnowledgeRelationRepository,
 )
 from claude_exam.api.findings.service import FindingsService
 from claude_exam.api.questions.repository import QuestionRepository
+from fakes import FakeCollection, FakeStore
+from qlib.vault import existing_ids
+from test_vault_scripts import CATALOG, record, run, write_raw
 
 pytestmark = pytest.mark.anyio
 
@@ -77,12 +78,16 @@ def write_problems(vault, problems):
 
 def built(vault):
     """A consistent vault: one problem with both questions, built, its synthesis written."""
-    write_problems(vault, [{"title": HUB, "summary": "A model judging itself.", "questions": [FIRST, SECOND]}])
+    write_problems(
+        vault, [{"title": HUB, "summary": "A model judging itself.", "questions": [FIRST, SECOND]}]
+    )
     result = run("build_wiki.py", vault)
     assert result.returncode == 0, result.stdout + result.stderr
     hub = vault / "Wiki" / "Problems" / f"{HUB}.md"
     text = hub.read_text(encoding="utf-8")
-    hub.write_text(text.split("## Synthesis")[0] + "## Synthesis\nReview needs a fresh context.\n", encoding="utf-8")
+    hub.write_text(
+        text.split("## Synthesis")[0] + "## Synthesis\nReview needs a fresh context.\n", encoding="utf-8"
+    )
     return vault
 
 
@@ -185,8 +190,18 @@ def test_new_notes_take_the_pushed_title_and_tags(tmp_path):
 
 
 def test_build_wiki_restores_the_pushed_problems_and_synthesis(vault):
-    raw = {"problems": [{"key": "self-review", "title": HUB, "summary": "A model judging itself.",
-                         "questions": [FIRST, SECOND], "see": [], "synthesis": "Review needs a fresh context."}]}
+    raw = {
+        "problems": [
+            {
+                "key": "self-review",
+                "title": HUB,
+                "summary": "A model judging itself.",
+                "questions": [FIRST, SECOND],
+                "see": [],
+                "synthesis": "Review needs a fresh context.",
+            }
+        ]
+    }
     (vault / "raw" / "_problems.json").write_text(json.dumps(raw), encoding="utf-8")
 
     dry = run("build_wiki.py", vault, "--dry-run")
@@ -201,7 +216,9 @@ def test_build_wiki_restores_the_pushed_problems_and_synthesis(vault):
     assert "changed=0" in run("build_wiki.py", vault).stdout
 
     # What the vault has wins: an edited synthesis and problems.json are never overwritten.
-    hub.write_text(hub.read_text(encoding="utf-8").replace("a fresh context", "independence"), encoding="utf-8")
+    hub.write_text(
+        hub.read_text(encoding="utf-8").replace("a fresh context", "independence"), encoding="utf-8"
+    )
     assert "changed=0" in run("build_wiki.py", vault).stdout
     assert "independence" in hub.read_text(encoding="utf-8")
     assert "RESTORE" not in run("build_wiki.py", vault).stdout
@@ -239,17 +256,31 @@ def a_map(*refs):
     return {
         "updated": "2026-12-10",
         "root": "Claude",
-        "domains": [{"key": "eval", "title": "Evaluation and release", "summary": "Evidence before trust.",
-                     "capabilities": [{"title": "Independent review", "problems": list(refs)}]}],
+        "domains": [
+            {
+                "key": "eval",
+                "title": "Evaluation and release",
+                "summary": "Evidence before trust.",
+                "capabilities": [{"title": "Independent review", "problems": list(refs)}],
+            }
+        ],
         "relations": [],
     }
 
 
 def two_hubs(vault):
-    write_problems(vault, [
-        {"title": HUB, "summary": "A model judging itself.", "questions": [FIRST], "see": ["Self-assessment"]},
-        {"title": OTHER, "summary": "", "questions": [SECOND, FIRST]},
-    ])
+    write_problems(
+        vault,
+        [
+            {
+                "title": HUB,
+                "summary": "A model judging itself.",
+                "questions": [FIRST],
+                "see": ["Self-assessment"],
+            },
+            {"title": OTHER, "summary": "", "questions": [SECOND, FIRST]},
+        ],
+    )
 
 
 async def test_the_map_is_pushed_its_titles_become_keys_and_unplaced_hubs_are_listed(vault, capsys):
@@ -294,8 +325,20 @@ async def test_a_map_naming_an_unknown_problem_is_refused(vault, capsys):
 def test_build_wiki_draws_the_map_in_the_crate_colours_and_keeps_the_hand_text(vault):
     two_hubs(vault)
     write_map(vault, a_map(HUB, OTHER))
-    raw = {"problems": [{"key": None, "title": HUB, "summary": "", "questions": [FIRST], "see": [],
-                         "synthesis": "", "colour": 5, "hex": "abcdef"}]}
+    raw = {
+        "problems": [
+            {
+                "key": None,
+                "title": HUB,
+                "summary": "",
+                "questions": [FIRST],
+                "see": [],
+                "synthesis": "",
+                "colour": 5,
+                "hex": "abcdef",
+            }
+        ]
+    }
     # Colours come from the last push, by key: give the hub its key first.
     problems = json.loads((vault / "Wiki" / "problems.json").read_text(encoding="utf-8"))
     problems["problems"][0]["key"] = "self-review"
@@ -304,15 +347,20 @@ def test_build_wiki_draws_the_map_in_the_crate_colours_and_keeps_the_hand_text(v
     (vault / "raw" / "_problems.json").write_text(json.dumps(raw), encoding="utf-8")
     page = vault.joinpath(*MAP_PAGE)
     page.parent.mkdir(parents=True, exist_ok=True)
-    page.write_text("---\ntype: synthesis\nsummary: \"The map.\"\n---\n\n# Claude capability map\n\n"
-                    "How to read it, by hand.\n\n<!-- generated:start (build_wiki.py rewrites this part; write outside it) -->\n"
-                    "old\n<!-- generated:end -->\n\n## Open issues\n- by hand\n", encoding="utf-8")
+    page.write_text(
+        '---\ntype: synthesis\nsummary: "The map."\n---\n\n# Claude capability map\n\n'
+        "How to read it, by hand.\n\n<!-- generated:start (build_wiki.py rewrites this part; write outside it) -->\n"
+        "old\n<!-- generated:end -->\n\n## Open issues\n- by hand\n",
+        encoding="utf-8",
+    )
 
     result = run("build_wiki.py", vault)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "UNMAPPED" not in result.stdout
     text = page.read_text(encoding="utf-8")
-    assert "How to read it, by hand." in text and "## Open issues\n- by hand" in text and "\nold\n" not in text
+    assert (
+        "How to read it, by hand." in text and "## Open issues\n- by hand" in text and "\nold\n" not in text
+    )
     assert 'summary: "The map."' in text
     assert "mindmap" in text and f"        {HUB} · 1" in text and f"        {OTHER} · 2" in text
     assert "style p0 fill:#abcdef,stroke:#555,color:#222" in text
@@ -342,8 +390,14 @@ def test_a_domain_key_is_never_a_mermaid_keyword_or_another_node(vault):
     two_hubs(vault)
     cmap = a_map(HUB, OTHER)
     cmap["domains"][0]["key"] = "end"
-    cmap["domains"].append({"key": "s0", "title": "Another", "summary": "",
-                            "capabilities": [{"title": "None yet", "problems": [OTHER]}]})
+    cmap["domains"].append(
+        {
+            "key": "s0",
+            "title": "Another",
+            "summary": "",
+            "capabilities": [{"title": "None yet", "problems": [OTHER]}],
+        }
+    )
     cmap["domains"][0]["capabilities"][0]["problems"] = [HUB]
     cmap["relations"] = [{"source": "end", "target": "s0", "label": ""}]
     write_map(vault, cmap)
@@ -354,12 +408,29 @@ def test_a_domain_key_is_never_a_mermaid_keyword_or_another_node(vault):
     assert "\n  end[" not in text and "\n  s0[" not in text
 
 
-ENTITY_CATALOG = {"updated": "2026-12-16", "entities": [
-    {"key": "subagent", "name": "Subagent", "kind": "claude", "type": "actor", "icons": ["subagent"],
-     "aliases": [], "summary": ""},
-    {"key": "report", "name": "Report", "kind": "scene", "type": "artifact", "icons": ["report", "summary"],
-     "aliases": ["findings report"], "summary": ""},
-]}
+ENTITY_CATALOG = {
+    "updated": "2026-12-16",
+    "entities": [
+        {
+            "key": "subagent",
+            "name": "Subagent",
+            "kind": "claude",
+            "type": "actor",
+            "icons": ["subagent"],
+            "aliases": [],
+            "summary": "",
+        },
+        {
+            "key": "report",
+            "name": "Report",
+            "kind": "scene",
+            "type": "artifact",
+            "icons": ["report", "summary"],
+            "aliases": ["findings report"],
+            "summary": "",
+        },
+    ],
+}
 
 
 async def test_the_entity_catalog_and_links_go_to_the_database_and_back_through_raw(vault, capsys, tmp_path):
@@ -410,8 +481,17 @@ async def test_relations_are_drawn_pushed_and_come_back_through_raw(vault, capsy
     hub, other = "self-review-misses-its-own-mistakes", db.problems.docs[1]["key"]
     relations = {
         "updated": "2026-12-21",
-        "hubs": [{"source": hub, "target": other, "type": "LEADS_TO", "why": "A fresh *reviewer* needs a brief.",
-                  "evidence": [FIRST], "status": "reviewed", "note": "kept"}],
+        "hubs": [
+            {
+                "source": hub,
+                "target": other,
+                "type": "LEADS_TO",
+                "why": "A fresh *reviewer* needs a brief.",
+                "evidence": [FIRST],
+                "status": "reviewed",
+                "note": "kept",
+            }
+        ],
         "objectives": [],
     }
     (vault / "Wiki" / "relations.json").write_text(json.dumps(relations), encoding="utf-8")
@@ -454,7 +534,7 @@ async def test_a_hub_s_questions_are_pushed_in_its_teaching_order(vault, capsys)
     """The order of the hub's "What sets each one apart" list is the order the game walks
     the hub in (`walk: "route"`); questions it does not name follow in problems.json order."""
     built(vault)
-    titles = {i: Path(p).stem for i, p in script().qlib.existing_ids(str(vault)).items()}
+    titles = {i: Path(p).stem for i, p in existing_ids(str(vault)).items()}
     hub = vault / "Wiki" / "Problems" / f"{HUB}.md"
     text = hub.read_text(encoding="utf-8").split("## Synthesis")[0]
     hub.write_text(

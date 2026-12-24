@@ -111,10 +111,7 @@ def search(
         # hybrid query has two, so it selects nothing and the vector is dropped here.
         if score:
             builder = builder.select(columns + [score])
-        return [
-            {k: v for k, v in r.items() if k != "vector"}
-            for r in builder.limit(fetch).to_list()
-        ]
+        return [{k: v for k, v in r.items() if k != "vector"} for r in builder.limit(fetch).to_list()]
 
     # The full-text index reads a query as plain words (no query syntax), so a pasted
     # fragment with "*", a stray quote or "field:" matches nothing there instead of
@@ -139,9 +136,7 @@ def search(
             scored = [(r, r.get("_relevance_score", 0.0)) for r in rows]
         else:
             rows = run(
-                table.search(vector, vector_column_name="vector").distance_type(
-                    "cosine"
-                ),
+                table.search(vector, vector_column_name="vector").distance_type("cosine"),
                 "_distance",
             )
             scored = [(r, 1.0 - r.get("_distance", 1.0)) for r in rows]
@@ -209,14 +204,11 @@ def resolve(index: VaultIndex, ref: str) -> tuple[str, list[dict]]:
     paths = sorted({r["path"] for r in rows})
     if len(paths) > 1:
         raise LookupError(
-            f"{ref!r} is the title of {len(paths)} notes; name one by path: "
-            + ", ".join(paths)
+            f"{ref!r} is the title of {len(paths)} notes; name one by path: " + ", ".join(paths)
         )
     if rows:
         return "note", rows
-    raise LookupError(
-        f"nothing in the index is {ref!r} (a chunk id, note id, vault path or title)"
-    )
+    raise LookupError(f"nothing in the index is {ref!r} (a chunk id, note id, vault path or title)")
 
 
 def similar(
@@ -244,9 +236,7 @@ def similar(
     section_where = where_of(section_kind=section_kind, wrong_only=wrong_only)
     if level == "note" and section_where:
         note_id = source[0]["note_id"]
-        source = index.rows(
-            f"note_id = {sql_str(note_id)} AND ({section_where})", vectors=True
-        )
+        source = index.rows(f"note_id = {sql_str(note_id)} AND ({section_where})", vectors=True)
         if not source:
             raise LookupError(f"{ref!r} has no chunks that pass the section filters")
     (target,) = _items(source, level)
@@ -294,10 +284,7 @@ def similarity_stats(vectors: np.ndarray) -> dict[str, float]:
         "pairs": int(sims.size),
         "mean": round(float(sims.mean()), 4),
         "std": round(float(sims.std()), 4),
-        **{
-            f"p{p}": round(float(np.percentile(sims, p)), 4)
-            for p in (50, 75, 90, 95, 99)
-        },
+        **{f"p{p}": round(float(np.percentile(sims, p)), 4) for p in (50, 75, 90, 95, 99)},
     }
 
 
@@ -386,10 +373,7 @@ def groups(
     stats |= {"items": len(items), "threshold": threshold}
     found = []
     for members in average_linkage(vectors, threshold):
-        if (
-            len(members) < min_size
-            or len({items[m].row["note_id"] for m in members}) < min_notes
-        ):
+        if len(members) < min_size or len({items[m].row["note_id"] for m in members}) < min_notes:
             continue
         sub = vectors[members] @ vectors[members].T
         size = len(members)

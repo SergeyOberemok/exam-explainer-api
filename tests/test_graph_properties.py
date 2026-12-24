@@ -11,16 +11,16 @@ import pytest
 
 pytest.importorskip("hypothesis")
 
-from hypothesis import given, settings  # noqa: E402
-from hypothesis import strategies as st  # noqa: E402
-from test_question_links import edge as link  # noqa: E402
-from test_question_links import question  # noqa: E402
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
-from claude_exam.knowledge import campaign as cp  # noqa: E402
-from claude_exam.knowledge import graph as kg  # noqa: E402
-from claude_exam.knowledge import path_checks as pc  # noqa: E402
-from claude_exam.knowledge.routes import SOURCE_FIRST, TARGET_FIRST, chapter_routes, walk_order  # noqa: E402
-from claude_exam.knowledge.tiers import objective_tiers  # noqa: E402
+from claude_exam.knowledge import campaign as cp
+from claude_exam.knowledge import graph as kg
+from claude_exam.knowledge import path_checks as pc
+from claude_exam.knowledge.routes import SOURCE_FIRST, TARGET_FIRST, chapter_routes, walk_order
+from claude_exam.knowledge.tiers import objective_tiers
+from test_question_links import edge as link
+from test_question_links import question
 
 # Repeatable, no example database in the repository, no failure for a slow first example.
 repeatable = settings(derandomize=True, deadline=None, database=None, max_examples=200)
@@ -34,10 +34,15 @@ def relations_of(keys, types=TYPES, statuses=("reviewed",), max_size=10):
     """Edges between `keys` and one key nothing has."""
     ends = st.sampled_from([*keys, "gone"])
     return st.lists(
-        st.fixed_dictionaries({
-            "source": ends, "target": ends, "type": st.sampled_from(types),
-            "status": st.sampled_from(statuses), "why": st.just("w"),
-        }),
+        st.fixed_dictionaries(
+            {
+                "source": ends,
+                "target": ends,
+                "type": st.sampled_from(types),
+                "status": st.sampled_from(statuses),
+                "why": st.just("w"),
+            }
+        ),
         max_size=max_size,
     )
 
@@ -48,7 +53,9 @@ def ordering(keys, edges, types):
     g.add_nodes_from(keys)
     for e in edges:
         if e["type"] in types and e["source"] in keys and e["target"] in keys and e["source"] != e["target"]:
-            first, then = (e["target"], e["source"]) if e["type"] in TARGET_FIRST else (e["source"], e["target"])
+            first, then = (
+                (e["target"], e["source"]) if e["type"] in TARGET_FIRST else (e["source"], e["target"])
+            )
             g.add_edge(first, then)
     return g
 
@@ -99,23 +106,35 @@ def test_a_prerequisite_is_in_an_earlier_tier(edges):
         assert tiers == {}
         return
     assert all(tiers[u] < tiers[v] for u, v in order.edges)
-    g = kg.build_graph(kg.GraphInputs(
-        questions={k: {} for k in HUBS}, objectives={k: {"objectives": [k]} for k in HUBS},
-        relations=relations, reviewed_only=True,
-    ))
-    in_graph = {g.nodes[n]["key"]: i for i, tier in enumerate(kg.dag_check(kg.requires_dag(g, "obj"))["tiers"]) for n in tier}
+    g = kg.build_graph(
+        kg.GraphInputs(
+            questions={k: {} for k in HUBS},
+            objectives={k: {"objectives": [k]} for k in HUBS},
+            relations=relations,
+            reviewed_only=True,
+        )
+    )
+    in_graph = {
+        g.nodes[n]["key"]: i
+        for i, tier in enumerate(kg.dag_check(kg.requires_dag(g, "obj"))["tiers"])
+        for n in tier
+    }
     assert in_graph == {k: tiers.get(k, 0) for k in HUBS}
 
 
 @st.composite
 def banks(draw):
     ids = [f"q{n}" for n in range(draw(st.integers(1, 8)))]
-    places = {i: (draw(st.sampled_from(["", "one", "two"])), draw(st.sampled_from(["", *STAGES]))) for i in ids}
+    places = {
+        i: (draw(st.sampled_from(["", "one", "two"])), draw(st.sampled_from(["", *STAGES]))) for i in ids
+    }
     objectives = {i: [draw(st.sampled_from("xyz"))] for i in ids}
     problems = [(h, draw(st.lists(st.sampled_from([*ids, "gone"]), max_size=5))) for h in HUBS[:4]]
     relations = {
         "hubs": draw(relations_of(HUBS[:4], statuses=("reviewed", "proposed"))),
-        "objectives": draw(relations_of("xyz", types=["REQUIRES"], statuses=("reviewed", "proposed"), max_size=4)),
+        "objectives": draw(
+            relations_of("xyz", types=["REQUIRES"], statuses=("reviewed", "proposed"), max_size=4)
+        ),
     }
     return places, objectives, problems, relations
 
@@ -128,7 +147,9 @@ def test_the_routes_hold_every_question_and_no_proposal(bank):
     members = {h: set(ids) for h, ids in problems}
     for chapter, route in routes.items():
         here = {i for i, (c, _) in places.items() if c == chapter}
-        assert {s.key: s.count for s in route.stations} == {h: len(m & here) for h, m in members.items() if m & here}
+        assert {s.key: s.count for s in route.stations} == {
+            h: len(m & here) for h, m in members.items() if m & here
+        }
         assert route.unplaced == len(here - set().union(*members.values()))
         for p in route.passages:
             assert any((b.problem, b.chapter) == (p.problem, chapter) for b in routes[p.chapter].passages)
@@ -157,7 +178,9 @@ LINKS = ["LEADS_TO", "DEEPENS", "CONTRASTS_WITH", "REPAIRS"]
 def sections(draw):
     """A section's questions with their hubs (the first is where they are played), its links
     and its acts, each of one or two hubs."""
-    acts = draw(st.sampled_from([[["a"], ["b"]], [["a", "b"], ["c"]], [["a"], ["b", "c"], ["d"]], [["a", "b", "c"]]]))
+    acts = draw(
+        st.sampled_from([[["a"], ["b"]], [["a", "b"], ["c"]], [["a"], ["b", "c"], ["d"]], [["a", "b", "c"]]])
+    )
     hubs = [h for act in acts for h in act]
     ids = [f"q{n}" for n in range(draw(st.integers(1, 7)))]
     held = {i: tuple(draw(st.lists(st.sampled_from(hubs), unique=True, min_size=1, max_size=2))) for i in ids}
@@ -174,7 +197,9 @@ def sections(draw):
 def path_of(section):
     acts, held, links, difficulty = section
     act_of = {h: act[0] for act in acts for h in act}
-    questions = [question(i, hubs=tuple(act_of[h] for h in hubs), difficulty=difficulty[i]) for i, hubs in held.items()]
+    questions = [
+        question(i, hubs=tuple(act_of[h] for h in hubs), difficulty=difficulty[i]) for i, hubs in held.items()
+    ]
     return cp.main_path(questions, links, [act[0] for act in acts])
 
 
@@ -195,19 +220,30 @@ def test_any_pick_of_a_campaign_is_a_whole_path_of_its_own(section, data):
     acts, held, _, _ = section
     path = path_of(section)
     members = {h: [i for i, hubs in held.items() if h in hubs] for act in acts for h in act}
-    lines = {(a, b): "l" for _, ids in path.acts for a, b in zip(ids, ids[1:])
-             if not (e := path.edges.get((a, b))) or e["type"] not in cp.STEP_VALUE}
+    lines = {
+        (a, b): "l"
+        for _, ids in path.acts
+        for a, b in zip(ids, ids[1:])
+        if not (e := path.edges.get((a, b))) or e["type"] not in cp.STEP_VALUE
+    }
     text = {"title": "T", "intro": "I", "outro": "O"}
-    told = [{"hub": act[0], "hubs": act, "question_ids": ids, **text} for act, (_, ids) in zip(acts, path.acts)]
+    told = [
+        {"hub": act[0], "hubs": act, "question_ids": ids, **text} for act, (_, ids) in zip(acts, path.acts)
+    ]
     doors = cp.doors(path, lines)
     joins: dict = {}
     for a, b in cp.missing_joins(told, doors, members):
         joins.setdefault(a, []).append({"target": b, "line": "l"})
     campaign = {
-        "domain": "d", "kind": "k", "acts": told, "bridges": ["B"] * (len(acts) - 1), "doors": doors, "joins": joins,
-        "short": {"opening": "S", "endings": {}, "parts": {h: text for h in members}, "acts": {}},
+        "domain": "d",
+        "kind": "k",
+        "acts": told,
+        "bridges": ["B"] * (len(acts) - 1),
+        "doors": doors,
+        "joins": joins,
+        "short": {"opening": "S", "endings": {}, "parts": dict.fromkeys(members, text), "acts": {}},
     }
-    texts = {i: "" for i in held}
+    texts = dict.fromkeys(held, "")
     codes = lambda c: {f.code for f in pc.campaign_findings(c, texts, None) if f.level == "fault"}  # noqa: E731
     structural = {"QUESTION_TWICE", "DOOR_OUTSIDE", "STEP_WITHOUT_DOOR"}
     assert not codes(campaign) & structural

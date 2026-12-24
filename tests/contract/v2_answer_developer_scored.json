@@ -353,7 +353,8 @@
       }
     ],
     "ignore": [],
-    "rule": "Turn each vague word into a measure, a limit and the conditions it holds under."
+    "rule": "Turn each vague word into a measure, a limit and the conditions it holds under.",
+    "plain": false
   },
   "patterns": [],
   "doors": []

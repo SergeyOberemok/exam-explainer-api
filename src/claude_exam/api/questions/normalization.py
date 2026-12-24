@@ -10,14 +10,13 @@ stored step (input keys), and `normalize_result` feeds `text_hash`: keep them as
 import html
 import re
 
-from claude_exam.api.scenario_catalog import text_hash
+from claude_exam.api.catalogs.scenarios import text_hash
 from claude_exam.html_clean import clean_plain, clean_question
 
 __all__ = ["clean_plain", "clean_question", "normalize_result", "strip_html"]
 
 _HTML_TAG_NAMES = (
-    "a|b|i|u|p|br|hr|code|pre|strong|em|img|"
-    "ul|ol|li|span|div|blockquote|table|thead|tbody|tr|td|th|h[1-6]"
+    "a|b|i|u|p|br|hr|code|pre|strong|em|img|ul|ol|li|span|div|blockquote|table|thead|tbody|tr|td|th|h[1-6]"
 )
 _TAG_RE = re.compile(rf"</?(?:{_HTML_TAG_NAMES})(?:\s+[^>]*)?/?>", re.IGNORECASE)
 

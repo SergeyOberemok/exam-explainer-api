@@ -1,8 +1,18 @@
 """The whole ingest: a repeatable import, the "full" job with resume, the chapter the
 model picks for a question without a scenario paragraph."""
 
-import fakes
 import pytest
+
+import fakes
+from claude_exam.api.catalogs.scenarios import BY_KEY, PARAGRAPH_SCENARIOS
+from claude_exam.api.content.question_view import key_free
+from claude_exam.api.content.records import ICA_ORDER, story_of
+from claude_exam.api.core.errors import ApiError
+from claude_exam.api.pipeline import batch
+from claude_exam.api.pipeline.steps import frame
+from claude_exam.api.pipeline.steps.objectives import difficulty_of
+from claude_exam.api.questions.import_plan import plan_import
+from claude_exam.api.questions.normalization import normalize_result
 from test_jobs import (
     TAGGABLE,
     FakeMongo,
@@ -15,25 +25,22 @@ from test_jobs import (
     reply,
     run_job,
     story_record,
-    story_reply,
     tags,
     upload,
 )
 
-from claude_exam.api.errors import ApiError
-from claude_exam.api.game.domain import story_of
-from claude_exam.api.pipeline import batch
-from claude_exam.api.pipeline.objectives import difficulty_of
-from claude_exam.api.pipeline.story import ICA_ORDER
-from claude_exam.api.pipeline.story import _build_system_message as story_system
-from claude_exam.api.questions.import_plan import plan_import
-from claude_exam.api.questions.normalization import normalize_result
-from claude_exam.api.scenario_catalog import BY_KEY, PARAGRAPH_SCENARIOS
-
 pytestmark = pytest.mark.anyio
 # The ICA calls of a "full" job (the parts and entities are built from the
 # decomposition in code and the game document is composed in code, so they make no call).
-FULL = ["objectives", "story", "decompose", "background", "analogy", "frame", "beat", "flow", "option_flows", "resolve", "playout", "highlights"]
+FULL = [
+    "objectives",
+    "decompose",
+    "background",
+    "analogy",
+    "frame",
+    "flow",
+    "option_flows",
+]
 
 
 @pytest.fixture
@@ -74,10 +81,9 @@ async def test_full_job_run_again_does_only_what_is_missing():
     q = ready()
     mongo, ica = FakeMongo([q]), ScriptedIca(flow=[ApiError("x")])
     first = await run_job(mongo, ica, [q["_id"]], "full")
-    # The flow failed; the answer steps do not need it and ran, the resolution, the
-    # play-out and the keywords do and did not, and the game document could not be
-    # composed without it.
-    assert ica.calls == [c for c in FULL if c not in ("resolve", "playout", "highlights")]
+    # The flow failed; the answer steps do not need it and ran, and the game document
+    # could not be composed without it.
+    assert ica.calls == FULL
     assert first.failed == 1 and first.stages_failed == {"flow": 1, "compose": 1}
     assert [e.stage for e in first.errors] == ["flow", "compose"]
     assert "flow" in first.errors[1].detail
@@ -85,7 +91,10 @@ async def test_full_job_run_again_does_only_what_is_missing():
 
     ica.calls.clear()
     again = await run_job(mongo, ica, [q["_id"]], "full", only_missing=True)
-    assert ica.calls == ["flow", "resolve", "playout", "highlights"] and (again.succeeded, again.skipped) == (1, 0)
+    assert ica.calls == ["flow"] and (again.succeeded, again.skipped) == (
+        1,
+        0,
+    )
 
     ica.calls.clear()
     done = await run_job(mongo, ica, [q["_id"]], "full", only_missing=True)
@@ -94,31 +103,33 @@ async def test_full_job_run_again_does_only_what_is_missing():
 
 async def test_a_failed_step_does_not_stop_the_steps_that_do_not_need_it():
     # No objectives for the section and no chapter for the paragraph: both are refused
-    # without a call, and everything else is still done (the resolution in the company
-    # only); the game document cannot be composed without them.
+    # without a call, and everything else is still done; the game document cannot be composed without them.
     q = outsider()
     mongo, ica = FakeMongo([q]), ScriptedIca()
     job = await run_job(mongo, ica, [q["_id"]], "full")
-    assert ica.calls == ["decompose", "background", "analogy", "flow", "option_flows", "resolve", "playout", "highlights"]
+    assert ica.calls == [
+        "decompose",
+        "background",
+        "analogy",
+        "flow",
+        "option_flows",
+    ]
     assert (job.status, job.failed) == ("completed", 1)
-    assert job.stages_failed == {"objectives": 1, "story": 1, "frame": 1, "compose": 1}
-    assert [e.status_code for e in job.errors] == [422, 422, 422, 422]
+    assert job.stages_failed == {"objectives": 1, "frame": 1, "compose": 1}
+    assert [e.status_code for e in job.errors] == [422, 422, 422]
 
-    # Without a decomposition there is no flow or resolution; the beat does not
-    # need one.
+    # Without a decomposition nothing built on it runs.
     q2 = ready()
     mongo, ica = FakeMongo([q2]), ScriptedIca(decompose=[ApiError("x")])
     job = await run_job(mongo, ica, [q2["_id"]], "full")
-    assert ica.calls == ["objectives", "story", "decompose", "beat"]
+    assert ica.calls == ["objectives", "decompose"]
     assert job.stages_failed == {"decompose": 1, "compose": 1} and job.status == "completed"
 
 
 async def test_questions_are_processed_side_by_side_and_all_counted():
     questions = [ready() for _ in range(7)]
     mongo, ica = FakeMongo(questions), ScriptedIca()
-    job = await fakes.run_job(
-        mongo.get_default_database(), ica, [q["_id"] for q in questions], concurrency=3
-    )
+    job = await fakes.run_job(mongo.get_default_database(), ica, [q["_id"] for q in questions], concurrency=3)
     assert (job.status, job.processed, job.succeeded) == ("completed", 7, 7)
     assert sorted(ica.calls) == sorted(FULL * 7)
 
@@ -176,7 +187,9 @@ def test_pipeline_backfill_starts_only_for_questions_that_need_something():
     rest = client.post("/examination/pipeline/backfill")
     assert rest.json()["total"] == 1
     assert client.post("/examination/pipeline/backfill").json() == {"job_id": None, "total": 0}
-    assert client.post("/examination/pipeline/backfill", params={"only_missing": "false"}).json()["total"] == 2
+    assert (
+        client.post("/examination/pipeline/backfill", params={"only_missing": "false"}).json()["total"] == 2
+    )
     assert client.post("/examination/pipeline/backfill", params={"source": "other.json"}).json()["total"] == 0
 
 
@@ -185,18 +198,18 @@ def test_pipeline_backfill_starts_only_for_questions_that_need_something():
 
 async def test_the_model_picks_the_chapter_of_a_question_without_a_paragraph():
     q = question(section=TAGGABLE)
-    system = story_system(q)
-    assert "CHAPTERS" in system and '"scenario": "dev-tools" | "support"' in system
+    system, _ = frame.messages(key_free(q), frame.chapter_pick(q))
+    assert '"scenario": "dev-tools" | "support"' in system
     # Only the chapters that claim a paragraph are offered; those placed by domain never.
     assert all(f"- {s.key}: " in system for s in PARAGRAPH_SCENARIOS)
     assert not any(f"- {k}: " in system for k, s in BY_KEY.items() if s.domains)
-    assert "CHAPTERS" not in story_system(in_chapter()) and '"scenario"' not in story_system(in_chapter())
 
     # A reply without a chapter is rejected and asked again.
-    picked = reply({**story_reply(), "scenario": "research"})
-    mongo, ica = FakeMongo([q]), ScriptedIca(story=[reply(story_reply()), picked])
+    framed = {"stage": "build", "beat": "Edits land before anyone reads them."}
+    picked = reply({**framed, "scenario": "research"})
+    mongo, ica = FakeMongo([q]), ScriptedIca(frame=[reply(framed), picked])
     job = await run_job(mongo, ica, [q["_id"]], "full")
-    assert job.succeeded == 1 and ica.calls.count("story") == 2
+    assert job.succeeded == 1 and ica.calls.count("frame") == 2
 
     record = await story_record(mongo, q)
     assert (record["scenario"], record["scenario_origin"]) == ("research", "model")
@@ -218,9 +231,11 @@ def test_difficulty_follows_the_tempting_answers_and_the_level():
 
 
 def test_a_rewrite_may_not_widen_a_fact():
-    from claude_exam.api.pipeline.exam_terms import widened
+    from claude_exam.api.content.exam_terms import widened
 
-    assert widened("The agent posts these as definitive.", "The agent posts every finding as definitive.") == ["every"]
+    assert widened(
+        "The agent posts these as definitive.", "The agent posts every finding as definitive."
+    ) == ["every"]
     assert widened("It reads all files.", "It reads all the files.") == []
     # "never" is how a rewrite says "does not": not a wider scope.
     assert widened("It does not edit.", "It never edits.") == []

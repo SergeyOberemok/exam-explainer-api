@@ -22,13 +22,14 @@ import json
 import sys
 from pathlib import Path
 
-from pymongo import MongoClient, ReplaceOne
+from pymongo import ReplaceOne
 
-from claude_exam.api import collections, themes
-from claude_exam.api.clock import utc_now
-from claude_exam.api.config import database_url
+from claude_exam.api.catalogs import themes
+from claude_exam.api.catalogs.scenarios import BY_KEY, text_hash
+from claude_exam.api.core import collections
+from claude_exam.api.core.clock import utc_now
 from claude_exam.api.findings.repository import ThemeRepository
-from claude_exam.api.scenario_catalog import BY_KEY, text_hash
+from claude_exam.cli.session import run, sync_database
 from claude_exam.knowledge import campaign as cp
 
 FILES = Path(__file__).resolve().parents[1] / "data" / "campaigns"
@@ -50,8 +51,16 @@ def faults(theme: themes.Theme, campaigns: dict[str, dict]) -> list[str]:
     """What keeps the theme from being loaded."""
     others = [themes.load_theme(k).company for k in themes.theme_keys() if k != theme.key]
     found = themes.theme_errors(
-        theme, BY_KEY, {k: [p["hub"] for p in c["path"]] for k, c in campaigns.items()}, others,
-        {k: cp.shared_hubs(c["path"]) for k, c in campaigns.items() if sum(len(cp.hubs_of(p)) for p in c["path"]) > 1})
+        theme,
+        BY_KEY,
+        {k: [p["hub"] for p in c["path"]] for k, c in campaigns.items()},
+        others,
+        {
+            k: cp.shared_hubs(c["path"])
+            for k, c in campaigns.items()
+            if sum(len(cp.hubs_of(p)) for p in c["path"]) > 1
+        },
+    )
     # The vault names a campaign's page by its title.
     titled: dict[str, list[str]] = {}
     for k in campaigns:
@@ -60,9 +69,14 @@ def faults(theme: themes.Theme, campaigns: dict[str, dict]) -> list[str]:
     found += [f"{' and '.join(ks)} have the same title" for ks in titled.values() if len(ks) > 1]
     if theme.status != "approved":
         found.append('the theme is not approved: read it, then set its "status" to "approved"')
-    found += [f"{k}: its texts are not approved" for k, t in theme.campaigns.items() if t.status != "approved"]
-    found += [f"{k}: its short texts are not approved" for k, t in theme.campaigns.items()
-              if t.short and t.short.status != "approved"]
+    found += [
+        f"{k}: its texts are not approved" for k, t in theme.campaigns.items() if t.status != "approved"
+    ]
+    found += [
+        f"{k}: its short texts are not approved"
+        for k, t in theme.campaigns.items()
+        if t.short and t.short.status != "approved"
+    ]
     return found
 
 
@@ -79,13 +93,19 @@ def load(db, theme: themes.Theme, campaigns: dict[str, dict], dry_run: bool = Fa
         print(f"{key}: {doc['title']!r}, {count} questions, {sum(map(len, doc['doors'].values()))} doors")
         for i in missing:
             print(f"  not here or edited: {i}")
-        writes.append(ReplaceOne({"domain": doc["domain"], "kind": doc["kind"]}, {**doc, "updated_at": now}, upsert=True))
+        writes.append(
+            ReplaceOne(
+                {"domain": doc["domain"], "kind": doc["kind"]}, {**doc, "updated_at": now}, upsert=True
+            )
+        )
     if dry_run:
         return []
     if writes:
         db[collections.CAMPAIGNS].bulk_write(writes)
     shown = themes.ShownTheme.model_validate(theme.model_dump()).model_dump()
-    db[collections.GAME_THEME].replace_one({"_id": ThemeRepository.KEY}, {**shown, "updated_at": now}, upsert=True)
+    db[collections.GAME_THEME].replace_one(
+        {"_id": ThemeRepository.KEY}, {**shown, "updated_at": now}, upsert=True
+    )
     return []
 
 
@@ -95,25 +115,20 @@ def main(argv: list[str]) -> int:
     p.add_argument("--theme")
     p.add_argument("--dry-run", action="store_true")
     args = p.parse_args(argv)
-    client = MongoClient(database_url(args.database_url))
-    try:
-        db = client.get_default_database()
-        active = (db[collections.GAME_THEME].find_one({"_id": ThemeRepository.KEY}) or {}).get("key")
-        key = args.theme or active or themes.DEFAULT
-        if key not in themes.theme_keys():
-            sys.exit(f"no theme {key!r}; there are: {', '.join(themes.theme_keys())}")
-        theme = themes.load_theme(key)
-        print(f"theme {key} ({theme.company}); the game shows {active or themes.DEFAULT + ' (built in)'}")
-        found = load(db, theme, campaign_files(), args.dry_run)
-        for fault in found:
-            print(f"FAULT {fault}")
-        if found:
-            print("nothing was written")
-        return 1 if found else 0
-    finally:
-        client.close()
+    db = sync_database(args.database_url)
+    active = (db[collections.GAME_THEME].find_one({"_id": ThemeRepository.KEY}) or {}).get("key")
+    key = args.theme or active or themes.DEFAULT
+    if key not in themes.theme_keys():
+        sys.exit(f"no theme {key!r}; there are: {', '.join(themes.theme_keys())}")
+    theme = themes.load_theme(key)
+    print(f"theme {key} ({theme.company}); the game shows {active or themes.DEFAULT + ' (built in)'}")
+    found = load(db, theme, campaign_files(), args.dry_run)
+    for fault in found:
+        print(f"FAULT {fault}")
+    if found:
+        print("nothing was written")
+    return 1 if found else 0
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
-    sys.exit(main(sys.argv[1:]))
+    run(main)

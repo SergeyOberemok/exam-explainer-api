@@ -4,10 +4,8 @@ import copy
 
 import pytest
 from bson import ObjectId
-from test_entities import FakeIca, reply
 
-from claude_exam.api.errors import ApiError
-from claude_exam.api.objective_catalog import (
+from claude_exam.api.catalogs.objectives import (
     BY_KEY,
     DEVELOPER_SECTIONS,
     OBJECTIVES,
@@ -16,12 +14,14 @@ from claude_exam.api.objective_catalog import (
     known,
     normalize_section,
 )
-from claude_exam.api.pipeline.objectives import (
+from claude_exam.api.core.errors import ApiError
+from claude_exam.api.pipeline.steps.objectives import (
     _build_system_message,
     _build_user_message,
     parse_objectives,
     tag_question,
 )
+from test_entities import FakeIca, reply
 
 pytestmark = pytest.mark.anyio
 
@@ -45,7 +45,10 @@ GOOD = {
     "level": "apply",
     "tempting": ["C"],
     "distractors": [
-        {"misconception": "Accepting edits automatically still keeps files unchanged.", "confused_with": None},
+        {
+            "misconception": "Accepting edits automatically still keeps files unchanged.",
+            "confused_with": None,
+        },
         None,
         {"misconception": "A hook is the way to choose a working mode.", "confused_with": "agents-hooks"},
     ],
@@ -92,7 +95,14 @@ def test_parse_trims_only_the_optional_extras():
     wrong = {"misconception": "  x  ", "confused_with": "not-a-key"}
     same = {"misconception": "y", "confused_with": "claude-code-planning"}
     result = parse(
-        secondary=["nope", "claude-code-planning", "tools-errors", "tools-errors", "agents-hooks", "context-facts"],
+        secondary=[
+            "nope",
+            "claude-code-planning",
+            "tools-errors",
+            "tools-errors",
+            "agents-hooks",
+            "context-facts",
+        ],
         distractors=[wrong, None, same],
     )
     # Unknown, repeated and main keys go; at most two secondary objectives stay.
@@ -151,7 +161,7 @@ def test_system_message_separates_the_sections_objectives_from_the_rest():
     assert "- claude-code-planning: " in own and "- tools-errors: " not in own
     assert "- tools-errors: " in others
     # An architect question is tagged from the architect objectives only; a developer
-    # question from all of them (`objective_catalog.catalog_for`).
+    # question from all of them (`catalogs.objectives.catalog_for`).
     assert all(f"- {o.key}: {o.statement}" in message for o in catalog_for("architect"))
     assert not any(f"- {o.key}: " in message for o in OBJECTIVES if o.section in DEVELOPER_SECTIONS)
     developer = _build_system_message(SECTION, 3, [1], "developer")

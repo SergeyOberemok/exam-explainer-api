@@ -1,13 +1,11 @@
 from bson import ObjectId
-from fakes import FakeCollection as BaseFake
 from fastapi.testclient import TestClient
 
-from claude_exam.api.dependencies import (
-    get_async_collection,
-    get_async_game_question_collection,
-)
+from claude_exam.api.core import collections
 from claude_exam.api.main import app
 from claude_exam.api.questions.search import build_filter, plain_terms, to_hit
+from fakes import DB
+from fakes import FakeCollection as BaseFake
 
 
 def doc(**kw):
@@ -55,15 +53,11 @@ class FakeCollection:
         return FakeCursor(list(self.docs))
 
 
-def teardown_function():
-    app.dependency_overrides.clear()
-
-
 def client_with(docs):
     """The study search over `docs`; the game search (`/v2`) serves none of them."""
     fake = FakeCollection(docs)
-    app.dependency_overrides[get_async_collection] = lambda: fake
-    app.dependency_overrides[get_async_game_question_collection] = lambda: BaseFake([])
+    DB[collections.EXAMINATION] = fake
+    DB[collections.GAME_QUESTION] = BaseFake([])
     return TestClient(app), fake
 
 
@@ -108,9 +102,7 @@ def test_to_hit_ignores_bad_letters_and_keeps_multiple():
 
 def test_search_returns_items():
     client, fake = client_with([doc()])
-    r = client.get(
-        "/v1/search/questions", params={"q": "prompt caching", "section": "Tools"}
-    )
+    r = client.get("/v1/search/questions", params={"q": "prompt caching", "section": "Tools"})
     assert r.status_code == 200
     body = r.json()
     assert body["total"] == 1
@@ -130,10 +122,7 @@ def test_search_validates_params():
     client, _ = client_with([])
     assert client.get("/v1/search/questions", params={"q": "a"}).status_code == 422
     assert client.get("/v1/search/questions").status_code == 422
-    assert (
-        client.get("/v1/search/questions", params={"q": "ok", "limit": 51}).status_code
-        == 422
-    )
+    assert client.get("/v1/search/questions", params={"q": "ok", "limit": 51}).status_code == 422
 
 
 def test_game_search_validates_params():
@@ -181,8 +170,6 @@ def test_post_study_search_needs_the_api_key_when_set():
     client, _ = client_with([doc()])
     app.state.api_key = "secret"
     assert client.post("/v1/search/questions", json={"q": "caching"}).status_code == 401
-    ok = client.post(
-        "/v1/search/questions", json={"q": "caching"}, headers={"X-API-Key": "secret"}
-    )
+    ok = client.post("/v1/search/questions", json={"q": "caching"}, headers={"X-API-Key": "secret"})
     assert ok.status_code == 200
     assert client.post("/v2/search/game-questions", json={"q": "caching"}).status_code == 200

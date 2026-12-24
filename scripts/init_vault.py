@@ -10,23 +10,24 @@ index, log, Misconceptions and the entity pages filtered out) into the vault, an
 Wiki/Synthesis/.
 A changed skeleton file does not reach a vault that has it: copy it by hand.
 """
+
 import os
 import shutil
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I removes it
-import qlib  # noqa: E402
+from qlib.vault import default_vault, parse_flags
 
 SKELETON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vault_skeleton")
 FOLDERS = ("Questions", "raw", os.path.join("Wiki", "Synthesis"))
 
 
 def main():
-    args, flags = qlib.parse_flags(sys.argv[1:], {"--dry-run"})
+    args, flags = parse_flags(sys.argv[1:], {"--dry-run"})
     if len(args) > 1:
         sys.exit(__doc__)
     dry = "--dry-run" in flags
-    vault = os.path.abspath(args[0] if args else qlib.default_vault())
+    vault = os.path.abspath(args[0] if args else default_vault())
     created = kept = 0
     for folder in FOLDERS:
         path = os.path.join(vault, folder)

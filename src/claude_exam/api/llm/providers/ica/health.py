@@ -14,7 +14,7 @@ import time
 
 from claude_exam.api.llm.errors import LlmError, LlmRateLimited, LlmTimeout
 from claude_exam.api.llm.providers.ica.client import IcaClient
-from claude_exam.api.schemas.ica import IcaHealth
+from claude_exam.api.llm.providers.ica.schemas import IcaHealth
 
 KEY_STATUSES = frozenset({401, 403})
 

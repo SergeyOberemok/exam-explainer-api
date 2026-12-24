@@ -6,7 +6,7 @@ and a job retries them by status code (`pipeline.batch.RETRIES_BY_STATUS`: 429, 
 keeps its status but is not tried again (a request the provider refused, a reply that
 was cut off at the token limit)."""
 
-from claude_exam.api.errors import ApiError
+from claude_exam.api.core.errors import ApiError
 
 
 class LlmError(ApiError):
@@ -40,10 +40,27 @@ class LlmRejected(LlmUnavailable):
     retryable = False
 
 
+class LlmNotConfigured(LlmUnavailable):
+    """The provider's address or key is not set: nothing can be asked until it is."""
+
+    status_code = 503
+    code = "llm_not_configured"
+    detail = "the model provider is not configured (set ICA_URL and ICA_API_KEY)"
+    retryable = False
+
+
 class LlmRateLimited(LlmError):
     status_code = 429
     code = "llm_rate_limited"
     detail = "the model provider is rate limiting"
+
+
+class LlmUsageLimit(LlmRateLimited):
+    """The account's usage limit is reached: nothing is answered before it resets (hours),
+    so a job does not retry. Same status and code as `LlmRateLimited`."""
+
+    detail = "the usage limit of the model provider is reached"
+    retryable = False
 
 
 class LlmBadReply(LlmError):
@@ -61,7 +78,7 @@ class LlmNotJson(LlmBadReply):
 
 
 class LlmCutOff(LlmBadReply):
-    """The reply was cut off at the token limit (`finish_reason` "length"): asking again
+    """The reply was cut off at the token limit (`finish_reason` "length" or "max_tokens"): asking again
     with the same limit repeats it, so a job does not retry. Same status and code as
     `LlmBadReply`."""
 

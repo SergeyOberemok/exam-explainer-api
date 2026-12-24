@@ -6,12 +6,13 @@ here.
 
 from bson import ObjectId
 
-from claude_exam.api.pipeline import hold
-from claude_exam.api.pipeline.question_view import key_free
+from claude_exam.api.content.question_view import key_free
+from claude_exam.api.core.text import squash, truncate
+from claude_exam.api.pipeline import switches
+from claude_exam.api.pipeline.schemas.jobs import HeldQuestion, HeldQuestionList, HoldState
 from claude_exam.api.pipeline.stages import missing_stages
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.api.schemas.jobs import HeldQuestion, HeldQuestionList, HoldState
-from claude_exam.api.text import squash, truncate
+from claude_exam.api.questions import hold
 
 # Characters of the question text a list item shows.
 SNIPPET = 160
@@ -41,7 +42,7 @@ class HoldService:
         if not hold.is_held(doc):
             return False
         missing = await self.missing(doc)
-        if any(stage not in hold.OPTIONAL_STAGES for stage in missing):
+        if any(stage not in switches.OPTIONAL_STAGES for stage in missing):
             return False
         await self.stores.examination.release(doc["_id"])
         await self.stores.game_question.set_held(str(doc["_id"]), False)

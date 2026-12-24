@@ -4,21 +4,16 @@ a proposal or a cycle never reorders anything, and hand-placed (seed) questions 
 their place."""
 
 from bson import ObjectId
-from fakes import FakeCollection, FakeRounds
 from fastapi.testclient import TestClient
-from test_contract import MULTI
-from test_game_multi import multi_card
 
-from claude_exam.api.dependencies import (
-    get_async_collection,
-    get_async_game_question_collection,
-    get_async_knowledge_relations_collection,
-    get_async_rounds_collection,
-)
+from claude_exam.api.content.records import ICA_ORDER
+from claude_exam.api.core import collections
 from claude_exam.api.game.card_repository import story_order
 from claude_exam.api.main import app
-from claude_exam.api.pipeline.story import ICA_ORDER
 from claude_exam.knowledge.tiers import objective_tiers, tier_of
+from fakes import DB, FakeCollection, FakeRounds
+from test_contract import MULTI
+from test_game_multi import multi_card
 
 
 def edge(source: str, target: str, status: str = "reviewed") -> dict:
@@ -46,7 +41,11 @@ def test_only_reviewed_edges_count_and_a_cycle_gives_no_tiers():
 def test_story_order_sorts_by_tier_inside_a_stage_after_the_seed():
     tiers = {"base": 0, "next": 1}
     doc = lambda qid, order, obj, stage="design": {  # noqa: E731
-        "question_id": qid, "scenario": "", "stage": stage, "order": order, "objectives": [obj]
+        "question_id": qid,
+        "scenario": "",
+        "stage": stage,
+        "order": order,
+        "objectives": [obj],
     }
     docs = [
         doc("hard-base", ICA_ORDER + 3, "base"),
@@ -57,9 +56,7 @@ def test_story_order_sorts_by_tier_inside_a_stage_after_the_seed():
     ordered = [d["question_id"] for d in sorted(docs, key=lambda d: story_order(d, tiers))]
     assert ordered == ["seed", "hard-base", "easy-next", "later-stage"]
     # Without tiers: difficulty (`order`) alone, as before.
-    assert [d["question_id"] for d in sorted(docs, key=story_order)][:3] == [
-        "seed", "easy-next", "hard-base"
-    ]
+    assert [d["question_id"] for d in sorted(docs, key=story_order)][:3] == ["seed", "easy-next", "hard-base"]
 
 
 def test_an_ordered_story_round_serves_prerequisites_first():
@@ -67,22 +64,22 @@ def test_an_ordered_story_round_serves_prerequisites_first():
     objectives = ["agents-loop-control", "agents-orchestration"]
     cards = []
     for n, (main, difficulty) in enumerate([(objectives[1], 1), (objectives[0], 3)]):
-        cards.append({
-            **base,
-            "_id": ObjectId(),
-            "question_id": f"q{n}",
-            "public": {**base["public"], "id": f"q{n}"},
-            "order": ICA_ORDER + difficulty,
-            "objectives": [main],
-        })
+        cards.append(
+            {
+                **base,
+                "_id": ObjectId(),
+                "question_id": f"q{n}",
+                "public": {**base["public"], "id": f"q{n}"},
+                "order": ICA_ORDER + difficulty,
+                "objectives": [main],
+            }
+        )
     relations = {"key": "claude", "hubs": [], "objectives": [edge(objectives[1], objectives[0])]}
-    app.dependency_overrides[get_async_game_question_collection] = lambda: FakeCollection(cards)
-    app.dependency_overrides[get_async_knowledge_relations_collection] = lambda: FakeCollection(
-        [relations]
-    )
-    app.dependency_overrides[get_async_collection] = lambda: FakeCollection([MULTI])
+    DB[collections.GAME_QUESTION] = FakeCollection(cards)
+    DB[collections.KNOWLEDGE_RELATIONS] = FakeCollection([relations])
+    DB[collections.EXAMINATION] = FakeCollection([MULTI])
     rounds = FakeRounds()
-    app.dependency_overrides[get_async_rounds_collection] = lambda: rounds
+    DB[collections.ROUNDS] = rounds
     client = TestClient(app)
     body = {
         "count": 1,

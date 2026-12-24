@@ -1,6 +1,6 @@
 """Suggest learning objectives for one section from its questions (one ICA call).
 
-A helper for editing `src/claude_exam/api/objective_catalog.py` by hand: it reads the
+A helper for editing `src/claude_exam/api/catalogs/objectives.py` by hand: it reads the
 section's questions and explanations, sends them to the model with the objectives the
 catalog already has for that section, and prints `ObjectiveDef(...)` lines to review.
 It changes nothing: the catalog is what a person approves.
@@ -11,20 +11,12 @@ Usage: uv run python scripts/propose_objectives.py "<section>" [--model MODEL] [
 Needs DATABASE_URL, ICA_URL and ICA_API_KEY (environment or `.env`).
 """
 
-import asyncio
 import sys
 
-from pymongo import MongoClient
-
-from claude_exam.api.config import get_settings
-from claude_exam.api.game.domain import answers_of, correct_indices
+from claude_exam.api.catalogs.objectives import KEY_PATTERN, for_section, normalize_section
 from claude_exam.api.llm.ask import ask_json
-from claude_exam.api.llm.providers import build_llm
-from claude_exam.api.objective_catalog import (
-    KEY_PATTERN,
-    for_section,
-    normalize_section,
-)
+from claude_exam.api.questions.domain import answers_of, correct_indices
+from claude_exam.cli.session import open_llm, run, sync_database
 
 SYSTEM = """\
 You design the learning objectives of one section of a certification exam about Claude \
@@ -51,16 +43,15 @@ def option(name: str, default: str) -> str:
     return sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
 
 
-async def main() -> int:
-    if len(sys.argv) < 2 or sys.argv[1].startswith("--"):
+async def main(argv: list[str]) -> int:
+    if not argv or argv[0].startswith("--"):
         print(__doc__)
         return 2
-    section = normalize_section(sys.argv[1])
-    settings = get_settings()
-    db = MongoClient(settings.database_url).get_default_database()
-    docs = [
-        d for d in db["examination"].find() if normalize_section(d.get("section")) == section
-    ][: int(option("--limit", "60"))]
+    section = normalize_section(argv[0])
+    db = sync_database()
+    docs = [d for d in db["examination"].find() if normalize_section(d.get("section")) == section][
+        : int(option("--limit", "60"))
+    ]
     if not docs:
         print(f"no questions in section {section!r}")
         return 1
@@ -68,8 +59,7 @@ async def main() -> int:
     existing = for_section(section)
     parts = [
         f"SECTION: {section}",
-        "EXISTING OBJECTIVES:\n"
-        + ("\n".join(f"- {o.key}: {o.statement}" for o in existing) or "(none)"),
+        "EXISTING OBJECTIVES:\n" + ("\n".join(f"- {o.key}: {o.statement}" for o in existing) or "(none)"),
     ]
     for number, doc in enumerate(docs, 1):
         prompt = doc.get("prompt") or {}
@@ -80,8 +70,7 @@ async def main() -> int:
             f"CORRECT: {right}\nWHY: {prompt.get('explanation') or ''}"
         )
 
-    llm = build_llm(settings)
-    try:
+    async with open_llm() as llm:
         reply, _meta = await ask_json(
             llm,
             option("--model", "claude-sonnet-5-5"),
@@ -89,8 +78,6 @@ async def main() -> int:
             system=SYSTEM,
             what="the objective proposal",
         )
-    finally:
-        await llm.aclose()
 
     print(f"# {section}: {len(docs)} questions, {len(existing)} objectives today\n")
     for item in reply.get("objectives") or []:
@@ -106,4 +93,4 @@ async def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main()))
+    run(main)

@@ -10,9 +10,7 @@ anything left to do, and what kind of thing it is:
   `POST /examination/pipeline/backfill`;
 - a scenario paragraph no chapter claims, or a section without objectives: extend the
   catalog (`propose_scenarios.py`, `propose_objectives.py`), then run the backfill;
-- a question that cannot be composed: the steps it lacks are run by the backfill; a
-  resolution "without a consequence per answer" was written before the resolve step
-  wrote consequences, and the backfill writes it again (its prompt changed);
+- a question that cannot be composed: the steps it lacks are run by the backfill;
 - a pre-answer flow that may point at the correct answer (`flow.leak_warning`): look at
   it with `scripts/run_pipeline.py ID --stages flow --dry-run --mermaid` and redo it
   (`POST /examination/{id}/flow`) or tighten the flow prompt;
@@ -29,32 +27,27 @@ Without DATABASE_URL the one from the environment or `.env` is used.
 import sys
 from collections import Counter
 
-from pymongo import MongoClient
-
-from claude_exam.api import collections
-from claude_exam.api.config import database_url
+from claude_exam.api.catalogs.objectives import for_section, normalize_section
+from claude_exam.api.catalogs.scenarios import unknown_paragraph
+from claude_exam.api.content.question_view import key_free
+from claude_exam.api.content.records import has_flow, matches
+from claude_exam.api.content.schemas import BackgroundCheck, DecisionFlow, OptionFlows
+from claude_exam.api.content.stored import read_analogy, read_background, read_decomposition
+from claude_exam.api.core import collections
 from claude_exam.api.findings.repository import EntityCatalogRepository
-from claude_exam.api.game.domain import correct_indices, has_valid_key, is_playable
-from claude_exam.api.objective_catalog import for_section, normalize_section
-from claude_exam.api.pipeline import compose, decompose, hold
 from claude_exam.api.pipeline import keys as pipeline_keys
-from claude_exam.api.pipeline.background import background_warnings
-from claude_exam.api.pipeline.background_check import check_warnings
-from claude_exam.api.pipeline.briefing import briefing_warnings, read_analogy, read_background
-from claude_exam.api.pipeline.flow import leak_warning
+from claude_exam.api.pipeline import switches
 from claude_exam.api.pipeline.records import Records
-from claude_exam.api.pipeline.option_flows import option_flows_warnings
-from claude_exam.api.pipeline.highlights import (
-    contrast_of,
-    highlights_warnings,
-    read_highlights,
-    texts_of,
-)
-from claude_exam.api.pipeline.playout import playout_warnings
-from claude_exam.api.pipeline.question_view import key_free
 from claude_exam.api.pipeline.stages import STAGES, stages_of
-from claude_exam.api.scenario_catalog import unknown_paragraph
-from claude_exam.api.schemas.decomposition import BackgroundCheck, DecisionFlow, OptionFlows, Playout
+from claude_exam.api.pipeline.steps import compose
+from claude_exam.api.pipeline.steps.background import background_warnings
+from claude_exam.api.pipeline.steps.background_check import check_warnings
+from claude_exam.api.pipeline.steps.briefing import briefing_warnings
+from claude_exam.api.pipeline.steps.flow import leak_warning
+from claude_exam.api.pipeline.steps.option_flows import option_flows_warnings
+from claude_exam.api.questions import hold
+from claude_exam.api.questions.domain import correct_indices, has_valid_key, is_playable
+from claude_exam.cli.session import sync_database
 
 
 def stage_states(
@@ -66,13 +59,12 @@ def stage_states(
     entity_catalog: dict | None = None,
     entity_links: list | None = None,
     problems: list | None = None,
-    title: str | None = None,
     capability_map: dict | None = None,
     case: dict | None = None,
     explainer: dict | None = None,
 ) -> dict:
     """For each step of the full pipeline: "current", "outdated" or "missing", by the
-    same rule as the job (`pipeline_keys.state`), on records already read (the entity
+    same rule as the job (`pipeline/keys.py`), on records already read (the entity
     catalog and the question's links too, which compose draws the icons from, and its
     case and explainer, which compose puts in the key)."""
     records = Records(
@@ -83,7 +75,6 @@ def stage_states(
         entity_catalog=entity_catalog,
         entity_links=entity_links,
         problems=problems,
-        title=title,
         capability_map=capability_map,
         case=case,
         explainer=explainer,
@@ -110,7 +101,7 @@ def main() -> int:
     source = argv[argv.index("--source") + 1] if "--source" in argv else None
     skip = {argv.index("--source") + 1} if "--source" in argv else set()
     args = [a for i, a in enumerate(argv) if not a.startswith("--") and i not in skip]
-    db = MongoClient(database_url(args[0] if args else None)).get_default_database()
+    db = sync_database(args[0] if args else None)
 
     docs = list(db["examination"].find({"source": source} if source else {}))
     tags = {r["question_id"]: r for r in db["question_objectives"].find()}
@@ -120,14 +111,12 @@ def main() -> int:
     cases = {r["question_id"]: r for r in db[collections.CASE].find()}
     explainers = {r["question_id"]: r for r in db[collections.EXPLAINER].find()}
     catalog, links = load_entity_inputs(db)
-    # What the highlights step reads of the vault's passes: the hubs and the titles.
+    # What places a developer question in its chapter (the frame step): hubs and map.
     hubs: dict[str, list] = {}
     # In the vault's order, as `ProblemRepository.with_question` gives them to the job.
     for problem in db[collections.PROBLEMS].find().sort([("order", 1), ("key", 1)]):
         for qid in problem.get("question_ids") or []:
             hubs.setdefault(qid, []).append(problem)
-    titles = {r["question_id"]: r.get("title") for r in db[collections.QUESTION_FINDINGS].find()}
-    # With the hubs, what places a developer question in its chapter (the story step).
     capability_map = db[collections.CAPABILITY_MAP].find_one({"key": "claude"})
 
     states = {stage: Counter() for stage in REPORTED}
@@ -140,7 +129,6 @@ def main() -> int:
     uncomposed: Counter = Counter()
     not_composed = 0
     leaks: list[tuple[str, str]] = []
-    spoilers: list[tuple[str, str]] = []
     telling: list[tuple[str, str]] = []
     unbriefed: list[tuple[str, str]] = []
     with_background = 0
@@ -149,9 +137,6 @@ def main() -> int:
     # Background facts the check (`background_check.py`) dropped, with its reason.
     dropped_background: list[tuple[str, str]] = []
     views: Counter = Counter()
-    with_highlights = 0
-    keyword_use: Counter = Counter()
-    loose_keywords: list[tuple[str, str]] = []
 
     for doc in docs:
         question_id = str(doc["_id"])
@@ -165,14 +150,13 @@ def main() -> int:
             catalog,
             links.get(question_id),
             hubs.get(question_id),
-            titles.get(question_id),
             capability_map,
             cases.get(question_id),
             explainers.get(question_id),
         )
         for stage, state in question_states.items():
             states[stage][state] += 1
-        if decompose.matches(record, doc) and decompose.has_flow(record):
+        if matches(record, doc) and has_flow(record):
             try:
                 flow = DecisionFlow.model_validate(record["flow"])
             except ValueError:
@@ -182,23 +166,14 @@ def main() -> int:
                 warning = leak_warning(doc, flow)
                 if warning:
                     leaks.append((question_id, warning))
-        if decompose.matches(record, doc) and record.get("playout") and has_valid_key(doc):
-            try:
-                playout = Playout.model_validate(record["playout"])
-            except ValueError:
-                playout = None
-            if playout is not None:
-                spoilers += [(question_id, w) for w in playout_warnings(doc, playout)]
-        if decompose.matches(record, doc) and record.get("option_flows") and has_valid_key(doc):
+        if matches(record, doc) and record.get("option_flows") and has_valid_key(doc):
             try:
                 steps = OptionFlows.model_validate(record["option_flows"])
             except ValueError:
                 steps = None
             if steps is not None:
-                telling += [
-                    (question_id, w) for w in option_flows_warnings(steps, correct_indices(doc))
-                ]
-        found = decompose.read_decomposition(record, doc)
+                telling += [(question_id, w) for w in option_flows_warnings(steps, correct_indices(doc))]
+        found = read_decomposition(record, doc)
         stored = read_background(record) if found is not None else None
         if found is not None and record.get("background_check"):
             try:
@@ -211,19 +186,12 @@ def main() -> int:
             with_background += 1
             if has_valid_key(doc):
                 telling_background += [
-                    (question_id, w)
-                    for w in background_warnings(doc, stored, correct_indices(doc))
+                    (question_id, w) for w in background_warnings(doc, stored, correct_indices(doc))
                 ]
         # Read the setups of a backfill: no word check can tell a paraphrase of the fix.
         with_analogy += found is not None and read_analogy(record) is not None
         if found is not None:
             unbriefed += [(question_id, w) for w in briefing_warnings(found, key_free(doc))]
-        phrases = read_highlights(record) if found is not None else []
-        if phrases:
-            with_highlights += 1
-            keyword_use.update({p.lower() for p in phrases})
-            texts = texts_of(doc, record, tags.get(question_id))
-            loose_keywords += [(question_id, w) for w in highlights_warnings(texts, phrases)]
         held += hold.is_held(doc)
         unplayable += not is_playable(doc) and not hold.is_held(doc)
         # Composed whatever its number of answers; the game serves at most 4 of them.
@@ -238,21 +206,25 @@ def main() -> int:
             paragraphs[" ".join(paragraph.split())[:70]] += 1
         difficulty[(tags.get(question_id) or {}).get("difficulty", 0)] += 1
 
-    print(f"{len(docs)} questions" + (f" from {source}" if source else "") + f", {unplayable} the game cannot play"
-          + (f", {held} held for manual processing (not played yet)" if held else "")
-          + (f", {not_composed} without a game document (not served)" if not_composed else "") + "\n")
+    print(
+        f"{len(docs)} questions"
+        + (f" from {source}" if source else "")
+        + f", {unplayable} the game cannot play"
+        + (f", {held} held for manual processing (not played yet)" if held else "")
+        + (f", {not_composed} without a game document (not served)" if not_composed else "")
+        + "\n"
+    )
     print(f"  {'step':<16}{'current':>9}{'outdated':>10}{'missing':>9}")
     for stage in REPORTED:
         c = states[stage]
-        off = "   off (PIPELINE_DISABLED_STEPS)" if hold.is_disabled(stage) else ""
+        off = "   off (PIPELINE_DISABLED_STEPS)" if switches.is_disabled(stage) else ""
         print(f"  {stage:<16}{c['current']:>9}{c['outdated']:>10}{c['missing']:>9}{off}")
     print("\n  difficulty: " + ", ".join(f"{d or 'untagged'}: {difficulty[d]}" for d in (1, 2, 3, 0)))
     print(f"  questions with background facts: {with_background}")
     print(f"  questions with an analogy: {with_analogy}")
-    print(f"  questions with keywords: {with_highlights}")
     print("  flow views: " + (", ".join(f"{v} {c}" for v, c in views.most_common()) or "(none)"))
 
-    # A step switched off (`hold.DISABLED`) is never run, so it is no work to do.
+    # A step switched off (`switches.DISABLED`) is never run, so it is no work to do.
     todo = sum(states[s]["outdated"] + states[s]["missing"] for s in stages_of("full"))
     print("\nNEEDS WORK")
     print(f"  game steps to run (POST /examination/pipeline/backfill): {todo}")
@@ -265,11 +237,8 @@ def main() -> int:
     print(f"  pre-answer flows that may point at the correct answer: {len(leaks)}")
     for question_id, warning in leaks:
         print(f"    {question_id}: {warning}")
-    # For reading only (never fails --check): redo one with `POST /examination/{id}/playout`.
-    print(f"  wrong strategies that may point at the correct answer: {len(spoilers)}")
-    for question_id, warning in spoilers:
-        print(f"    {question_id}: {warning}")
-    # For reading only: redo one with `POST /examination/{id}/option-flows`.
+    # For reading only: (never fails --check): redo one with
+    # `POST /examination/{id}/option-flows`.
     print(f"  answer steps that may single out the correct answer: {len(telling)}")
     for question_id, warning in telling:
         print(f"    {question_id}: {warning}")
@@ -281,20 +250,6 @@ def main() -> int:
     for question_id, warning in telling_background:
         print(f"    {question_id}: {warning}")
     shown = 20
-    # For reading only: a keyword many questions share marks the topic, not the decisive
-    # fact; redo one with `POST /examination/{id}/highlights`.
-    common = [(k, n) for k, n in keyword_use.most_common(shown) if n >= 5]
-    print(f"  keywords shared by 5 or more questions: {len(common)}")
-    for keyword, count in common:
-        print(f"    {keyword!r}: {count} questions")
-    print(
-        f"  keyword warnings: {len({q for q, _ in loose_keywords})} questions, "
-        f"{len(loose_keywords)} warnings"
-    )
-    for question_id, warning in loose_keywords[:shown]:
-        print(f"    {question_id}: {warning}")
-    if len(loose_keywords) > shown:
-        print(f"    ... and {len(loose_keywords) - shown} more")
     print(
         f"  briefings that leave out a stated value or condition: "
         f"{len({q for q, _ in unbriefed})} questions, {len(unbriefed)} warnings"

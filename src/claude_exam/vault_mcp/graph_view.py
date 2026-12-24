@@ -11,9 +11,8 @@ from pathlib import Path
 
 import networkx as nx
 
-from claude_exam.knowledge import checks
+from claude_exam.knowledge import checks, link_records
 from claude_exam.knowledge import graph as kg
-from claude_exam.knowledge import link_records
 from claude_exam.knowledge import relations as kr
 from claude_exam.knowledge import vault as kv
 from claude_exam.knowledge.routes import Route, chapter_routes
@@ -21,19 +20,19 @@ from claude_exam.knowledge.tiers import objective_tiers
 from claude_exam.vault_mcp import notes_io
 from claude_exam.vault_mcp.models import (
     CampaignPlaceOut,
+    GraphFindingOut,
     GraphNeighbourOut,
     GraphNodeOut,
     GraphQuestionOut,
-    GraphRoutePlaceOut,
-    GraphFindingOut,
     GraphRelationOut,
+    GraphRoutePlaceOut,
     GraphSummaryOut,
     QuestionLinkOut,
     RouteBriefOut,
     RouteLinkOut,
     RouteOut,
-    RouteStationOut,
     RoutesSummaryOut,
+    RouteStationOut,
 )
 
 
@@ -74,10 +73,17 @@ def question_view(vault: Path, ref: str) -> GraphQuestionOut | None:
         ids = [i for _, i in path]
         if qid in ids:
             n = ids.index(qid)
-            places.append(CampaignPlaceOut(
-                campaign=c["title"], domain=c["domain"], act=path[n][0]["title"], position=n + 1, of=len(ids),
-                previous=ids[n - 1] if n else "", next=ids[n + 1] if n + 1 < len(ids) else "",
-            ))
+            places.append(
+                CampaignPlaceOut(
+                    campaign=c["title"],
+                    domain=c["domain"],
+                    act=path[n][0]["title"],
+                    position=n + 1,
+                    of=len(ids),
+                    previous=ids[n - 1] if n else "",
+                    next=ids[n + 1] if n + 1 < len(ids) else "",
+                )
+            )
     following = {p.next for p in places}
 
     def views(edges: list[dict]) -> list[QuestionLinkOut]:
@@ -85,18 +91,29 @@ def question_view(vault: Path, ref: str) -> GraphQuestionOut | None:
         for e in edges:
             if qid in (e["source"], e["target"]):
                 other = e["target"] if e["source"] == qid else e["source"]
-                out.append(QuestionLinkOut(
-                    direction="out" if e["source"] == qid else "in", other=other,
-                    other_title=title(records.get(other) or {}),
-                    **{k: e[k] for k in ("type", "answer", "line", "why", "audit", "audit_reason", "served")},
-                ))
+                out.append(
+                    QuestionLinkOut(
+                        direction="out" if e["source"] == qid else "in",
+                        other=other,
+                        other_title=title(records.get(other) or {}),
+                        **{
+                            k: e[k]
+                            for k in ("type", "answer", "line", "why", "audit", "audit_reason", "served")
+                        },
+                    )
+                )
         return sorted(out, key=lambda x: (x.direction == "in", x.other not in following, x.type, x.other))
 
     stored = kv.question_links(vault)
     return GraphQuestionOut(
-        id=qid, title=title(data), problems=[p["key"] for p in data.get("problems") or []],
-        case=data.get("case") or {}, explainer=data.get("explainer") or {},
-        links=views(stored["links"]), dropped=views(stored["dropped"]), campaigns=places,
+        id=qid,
+        title=title(data),
+        problems=[p["key"] for p in data.get("problems") or []],
+        case=data.get("case") or {},
+        explainer=data.get("explainer") or {},
+        links=views(stored["links"]),
+        dropped=views(stored["dropped"]),
+        campaigns=places,
     )
 
 
@@ -110,14 +127,22 @@ def node_view(vault: Path, ref: str, reviewed_only: bool = False, neighbours: in
         if n not in (u, v):
             continue
         other = v if u == n else u
-        relations.append(GraphRelationOut(
-            type=d["type"], direction="out" if u == n else "in", other=g.nodes[other]["key"],
-            other_title=g.nodes[other].get("title", ""), why=d.get("why", ""), status=d.get("status", ""),
-        ))
+        relations.append(
+            GraphRelationOut(
+                type=d["type"],
+                direction="out" if u == n else "in",
+                other=g.nodes[other]["key"],
+                other_title=g.nodes[other].get("title", ""),
+                why=d.get("why", ""),
+                status=d.get("status", ""),
+            )
+        )
     # Evidence is not on the graph's edges; read it back from the vault's relations.
     side = "hubs" if kind == "hub" else "objectives"
-    evidence = {(e.get("source"), e.get("target"), e.get("type")): e.get("evidence") or []
-                for e in (kv.relations(vault) or {}).get(side) or []}
+    evidence = {
+        (e.get("source"), e.get("target"), e.get("type")): e.get("evidence") or []
+        for e in (kv.relations(vault) or {}).get(side) or []
+    }
     key = g.nodes[n]["key"]
     for r in relations:
         pair = (key, r.other) if r.direction == "out" else (r.other, key)
@@ -131,8 +156,14 @@ def node_view(vault: Path, ref: str, reviewed_only: bool = False, neighbours: in
     tiers = _tiers(inputs.relations, reviewed_only)
     tier = tiers.get(key, 0)
     if kind == "hub":
-        own = [tiers.get(g.nodes[o]["key"], 0) for q in questions for o in kg.targets(g, q, "TEACHES", main=True)]
-        tier = int(statistics.median(own)) if own and any(d["type"] == "REQUIRES" for *_, d in kg.curated_edges(g, "obj")) else None
+        own = [
+            tiers.get(g.nodes[o]["key"], 0) for q in questions for o in kg.targets(g, q, "TEACHES", main=True)
+        ]
+        tier = (
+            int(statistics.median(own))
+            if own and any(d["type"] == "REQUIRES" for *_, d in kg.curated_edges(g, "obj"))
+            else None
+        )
     near = []
     if kind == "hub":
         related = {r.other for r in relations}
@@ -140,15 +171,27 @@ def node_view(vault: Path, ref: str, reviewed_only: bool = False, neighbours: in
             if key not in (c.a, c.b):
                 continue
             other = c.b if c.a == key else c.a
-            near.append(GraphNeighbourOut(
-                key=other, title=g.nodes[kg.node("hub", other)].get("title", ""), score=c.score,
-                confusions=c.confusions, shared_objectives=c.shared_objectives, related=other in related,
-            ))
+            near.append(
+                GraphNeighbourOut(
+                    key=other,
+                    title=g.nodes[kg.node("hub", other)].get("title", ""),
+                    score=c.score,
+                    confusions=c.confusions,
+                    shared_objectives=c.shared_objectives,
+                    related=other in related,
+                )
+            )
             if len(near) >= neighbours:
                 break
     return GraphNodeOut(
-        kind="hub" if kind == "hub" else "objective", key=key, title=g.nodes[n].get("title", ""),
-        questions=len(questions), tier=tier, relations=relations, neighbours=near, chapters=dict(chapters),
+        kind="hub" if kind == "hub" else "objective",
+        key=key,
+        title=g.nodes[n].get("title", ""),
+        questions=len(questions),
+        tier=tier,
+        relations=relations,
+        neighbours=near,
+        chapters=dict(chapters),
         routes=_places(key, _routes(vault, inputs)) if kind == "hub" else [],
     )
 
@@ -174,7 +217,8 @@ def summary_view(vault: Path, reviewed_only: bool = False) -> GraphSummaryOut:
         campaigns={c["title"]: len(link_records.places(c)) for c in kv.campaigns(vault)},
         relations=dict(sorted(counts.items())),
         objective_tiers=[[g.nodes[n]["key"] for n in tier] for tier in tiers]
-        if any(d["type"] == "REQUIRES" for *_, d in kg.curated_edges(g, "obj")) else [],
+        if any(d["type"] == "REQUIRES" for *_, d in kg.curated_edges(g, "obj"))
+        else [],
         cycles=cycles,
         hubs_without_relation=sorted(g.nodes[h]["key"] for h in kg.nodes_of(g, "hub") if h not in touched),
         unrelated_pairs=unrelated,
@@ -212,10 +256,15 @@ def _places(hub: str, routes: dict[str, Route]) -> list[GraphRoutePlaceOut]:
         keys = [s.key for s in route.stations]
         if hub in keys:
             i = keys.index(hub)
-            out.append(GraphRoutePlaceOut(
-                chapter=chapter, position=i + 1, of=len(keys),
-                previous=keys[i - 1] if i else "", next=keys[i + 1] if i + 1 < len(keys) else "",
-            ))
+            out.append(
+                GraphRoutePlaceOut(
+                    chapter=chapter,
+                    position=i + 1,
+                    of=len(keys),
+                    previous=keys[i - 1] if i else "",
+                    next=keys[i + 1] if i + 1 < len(keys) else "",
+                )
+            )
     return out
 
 
@@ -237,17 +286,27 @@ def route_view(vault: Path, chapter: str, reviewed_only: bool = True) -> RouteOu
     story = _story(vault)
     key = _chapter_key(story, routes, chapter)
     route = routes.get(key) or Route(chapter=key)
-    scenario = next((c for c in story.get("scenarios") or [] if isinstance(c, dict) and c.get("key") == key), {})
+    scenario = next(
+        (c for c in story.get("scenarios") or [] if isinstance(c, dict) and c.get("key") == key), {}
+    )
     titles = {p["key"]: p.get("title", p["key"]) for p in inputs.problems}
     also: dict[str, dict[str, int]] = {}
     for p in route.passages:
         also.setdefault(p.problem, {})[p.chapter] = p.count
     return RouteOut(
-        chapter=key, title=scenario.get("title", ""), district=scenario.get("district", ""),
+        chapter=key,
+        title=scenario.get("title", ""),
+        district=scenario.get("district", ""),
         reviewed_only=reviewed_only,
         stations=[
-            RouteStationOut(key=s.key, title=titles.get(s.key, s.key), count=s.count, tier=s.tier,
-                            stage=s.stage, also_in=also.get(s.key, {}))
+            RouteStationOut(
+                key=s.key,
+                title=titles.get(s.key, s.key),
+                count=s.count,
+                tier=s.tier,
+                stage=s.stage,
+                also_in=also.get(s.key, {}),
+            )
             for s in route.stations
         ],
         links=[RouteLinkOut(**x) for x in route.links],
@@ -260,13 +319,21 @@ def routes_summary(vault: Path, reviewed_only: bool = True, first: int = 4) -> R
     with one station or none, hubs on no route): listed, never a fault."""
     inputs = kv.graph_inputs(vault, reviewed_only)
     routes = _routes(vault, inputs)
-    titles = {c.get("key"): c.get("title", "") for c in _story(vault).get("scenarios") or [] if isinstance(c, dict)}
+    titles = {
+        c.get("key"): c.get("title", "") for c in _story(vault).get("scenarios") or [] if isinstance(c, dict)
+    }
     on_route = Counter(s.key for r in routes.values() for s in r.stations)
     return RoutesSummaryOut(
         reviewed_only=reviewed_only,
         chapters=[
-            RouteBriefOut(chapter=ch, title=titles.get(ch, ""), stations=len(r.stations), links=len(r.links),
-                          unplaced=r.unplaced, first=[s.key for s in r.stations[:first]])
+            RouteBriefOut(
+                chapter=ch,
+                title=titles.get(ch, ""),
+                stations=len(r.stations),
+                links=len(r.links),
+                unplaced=r.unplaced,
+                first=[s.key for s in r.stations[:first]],
+            )
             for ch, r in routes.items()
         ],
         thin=[ch for ch, r in routes.items() if len(r.stations) < 2],

@@ -69,8 +69,8 @@ the questions two problems share are read from `problems` and `problem_colours` 
 from pymongo import ReturnDocument
 from pymongo.asynchronous.collection import AsyncCollection
 
-from claude_exam.api.clock import utc_now
-from claude_exam.api.pipeline.records import RecordRepository, upsert_fields
+from claude_exam.api.core.clock import utc_now
+from claude_exam.api.core.repository import RecordRepository, SingleDocumentRepository, upsert_fields
 
 
 class QuestionFindingsRepository(RecordRepository):
@@ -90,15 +90,15 @@ class QuestionFindingsRepository(RecordRepository):
         if links:
             await self.upsert(question_id, {"entities": links})
         else:
-            await self.collection.update_one(
-                {"question_id": question_id}, {"$unset": {"entities": ""}}
-            )
+            await self.collection.update_one({"question_id": question_id}, {"$unset": {"entities": ""}})
 
     async def clear_titles(self, question_ids: list[str]) -> None:
         """Remove these records' titles (the first step of a push that renames, so titles
         can swap without a unique-index clash); the push then sets the new ones."""
         if question_ids:
-            await self.collection.update_many({"question_id": {"$in": question_ids}}, {"$unset": {"title": ""}})
+            await self.collection.update_many(
+                {"question_id": {"$in": question_ids}}, {"$unset": {"title": ""}}
+            )
 
 
 class ProblemRepository:
@@ -186,70 +186,23 @@ class ProblemColourRepository:
         return new
 
 
-class CapabilityMapRepository:
+class CapabilityMapRepository(SingleDocumentRepository):
     """`capability_map`: the vault's capability map, one document."""
 
-    KEY = "claude"
     FIELDS = ("root", "domains", "relations")
 
-    def __init__(self, collection: AsyncCollection) -> None:
-        self.collection = collection
 
-    async def get(self) -> dict | None:
-        return await self.collection.find_one({"key": self.KEY})
-
-    async def replace(self, fields: dict) -> dict:
-        """Store the map (`FIELDS`), keeping `created_at`."""
-        return await self.collection.find_one_and_update(
-            {"key": self.KEY},
-            upsert_fields(fields, utc_now()),
-            upsert=True,
-            return_document=ReturnDocument.AFTER,
-        )
-
-
-class EntityCatalogRepository:
+class EntityCatalogRepository(SingleDocumentRepository):
     """`entity_catalog`: the vault's entity catalog, one document."""
 
-    KEY = "claude"
-
-    def __init__(self, collection: AsyncCollection) -> None:
-        self.collection = collection
-
-    async def get(self) -> dict | None:
-        return await self.collection.find_one({"key": self.KEY})
-
-    async def replace(self, entities: list[dict]) -> dict:
-        """Store the catalog, keeping `created_at`."""
-        return await self.collection.find_one_and_update(
-            {"key": self.KEY},
-            upsert_fields({"entities": entities}, utc_now()),
-            upsert=True,
-            return_document=ReturnDocument.AFTER,
-        )
+    FIELDS = ("entities",)
 
 
-class KnowledgeRelationRepository:
+class KnowledgeRelationRepository(SingleDocumentRepository):
     """`knowledge_relations`: the vault's curated relations between problem hubs and
     between learning objectives, one document."""
 
-    KEY = "claude"
     FIELDS = ("hubs", "objectives")
-
-    def __init__(self, collection: AsyncCollection) -> None:
-        self.collection = collection
-
-    async def get(self) -> dict | None:
-        return await self.collection.find_one({"key": self.KEY})
-
-    async def replace(self, fields: dict) -> dict:
-        """Store the relations (`FIELDS`), keeping `created_at`."""
-        return await self.collection.find_one_and_update(
-            {"key": self.KEY},
-            upsert_fields(fields, utc_now()),
-            upsert=True,
-            return_document=ReturnDocument.AFTER,
-        )
 
 
 class CampaignRepository:

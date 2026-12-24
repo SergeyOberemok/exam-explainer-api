@@ -2,8 +2,9 @@
 
 Usage: python -I scripts/normalize_tags.py [vault] [--dry-run]
 (vault defaults to VAULT_PATH, else ../claude-exam-questions)
-The synonym map lives in qlib.MAP (shared with new_from_raw.py).
+The synonym map lives in TAG_SYNONYMS (shared with new_from_raw.py).
 """
+
 import collections
 import glob
 import os
@@ -11,7 +12,8 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I removes it
-from qlib import MAP, parse_flags, resolve_vault  # noqa: E402
+from qlib.notes import TAG_SYNONYMS
+from qlib.vault import parse_flags, resolve_vault
 
 _args, _flags = parse_flags(sys.argv[1:], {"--dry-run"})
 if len(_args) > 1:
@@ -34,7 +36,7 @@ for f in glob.glob(os.path.join(vault, "Questions", "**", "*.md"), recursive=Tru
     old = re.findall(r"^[ \t]+- (.+?)\s*$", tm.group(1), re.M)
     new = []
     for x in old:
-        y = MAP.get(x, x)
+        y = TAG_SYNONYMS.get(x, x)
         if y != x:
             used[x] += 1
         if y not in new:

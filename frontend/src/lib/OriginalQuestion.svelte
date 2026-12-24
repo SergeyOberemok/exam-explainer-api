@@ -45,7 +45,7 @@
 
     <ol class="my-1.5 space-y-1">
       {#each o.answers as a, i}
-        <li class="rounded-md border px-2 py-1.5" class:border-ok={a.correct} class:border-line={!a.correct}>
+        <li class={["rounded-md border px-2 py-1.5", a.correct ? "border-ok" : "border-line"]}>
           <span class="mr-1.5 font-bold">{LETTER(i)}</span>{a.text}
           {#if a.correct}<Chip tone="ok">correct</Chip>{/if}
           {#if a.feedback}<div class="mt-0.5 text-xs text-muted">{a.feedback}</div>{/if}

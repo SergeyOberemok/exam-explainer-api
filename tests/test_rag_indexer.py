@@ -2,10 +2,9 @@ import pytest
 
 pytest.importorskip("lancedb")
 
-from rag_fixtures import SUBAGENT, TOKEN, FakeEmbedder, make_vault, question_note
-
 from claude_exam.rag import chunking, indexer
 from claude_exam.rag.store import VaultIndex
+from rag_fixtures import SUBAGENT, TOKEN, FakeEmbedder, make_vault, question_note
 
 QDIR = "Questions/Agents and Workflows/"
 QPATH = QDIR + SUBAGENT["title"] + ".md"
@@ -64,9 +63,7 @@ def test_rename_keeps_ids_and_reembeds_only_that_note(env):
     new_title = "Delegation prompt carries the PR specifics"
     new_path = QDIR + new_title + ".md"
     (vault / QPATH).unlink()
-    (vault / new_path).write_text(
-        question_note(SUBAGENT, title=new_title), encoding="utf-8"
-    )
+    (vault / new_path).write_text(question_note(SUBAGENT, title=new_title), encoding="utf-8")
     embedder.documents.clear()
     report = indexer.sync(vault, index, embedder)
     assert report.files_removed == [QPATH] and report.files_changed == [new_path]
@@ -150,9 +147,7 @@ def test_duplicate_id_stays_with_the_file_that_held_it(env, monkeypatch, redo):
         report = indexer.sync(vault, index, embedder)
     else:
         report = indexer.sync(vault, index, embedder, rebuild=True)
-    assert report.warnings == [
-        f"{copy}: id {SUBAGENT['id']} is also {QPATH}; indexed by path"
-    ]
+    assert report.warnings == [f"{copy}: id {SUBAGENT['id']} is also {QPATH}; indexed by path"]
     assert _ids(index, QPATH) == before
     assert {r["note_id"] for r in index.rows() if r["path"] == copy} == {copy}
 

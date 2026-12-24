@@ -15,18 +15,11 @@ Without DATABASE_URL the one from the environment or `.env` is used.
 import sys
 from collections import Counter
 
-from pymongo import MongoClient
-
-from claude_exam.api.config import database_url
-from claude_exam.api.game.domain import is_playable
-from claude_exam.api.objective_catalog import (
-    BY_KEY,
-    OBJECTIVES,
-    for_section,
-    normalize_section,
-)
+from claude_exam.api.catalogs.objectives import BY_KEY, OBJECTIVES, for_section, normalize_section
 from claude_exam.api.pipeline import keys as pipeline_keys
 from claude_exam.api.pipeline.records import Records
+from claude_exam.api.questions.domain import is_playable
+from claude_exam.cli.session import sync_database
 
 
 def main() -> int:
@@ -34,7 +27,7 @@ def main() -> int:
     minimum = int(argv[argv.index("--min") + 1]) if "--min" in argv else 2
     skip = {argv.index("--min") + 1} if "--min" in argv else set()
     args = [a for i, a in enumerate(argv) if not a.startswith("--") and i not in skip]
-    db = MongoClient(database_url(args[0] if args else None)).get_default_database()
+    db = sync_database(args[0] if args else None)
 
     questions = {str(d["_id"]): d for d in db["examination"].find() if is_playable(d)}
     tags = {t["question_id"]: t for t in db["question_objectives"].find()}
@@ -65,8 +58,10 @@ def main() -> int:
             if item and item.get("confused_with") in BY_KEY:
                 confused[(keys[0], item["confused_with"])] += 1
 
-    print(f"{len(OBJECTIVES)} objectives, "
-          f"{len(questions)} playable questions, {len(questions) - len(untagged)} tagged\n")
+    print(
+        f"{len(OBJECTIVES)} objectives, "
+        f"{len(questions)} playable questions, {len(questions) - len(untagged)} tagged\n"
+    )
     section = None
     thin: list[str] = []
     for objective in OBJECTIVES:
@@ -86,8 +81,10 @@ def main() -> int:
     print("\nNEEDS WORK")
     for name, count in sorted(no_catalog.items()):
         print(f"  section without objectives: {name!r} ({count} questions)")
-    print(f"  objectives with fewer than {minimum} main questions: {len(thin)}"
-          + (f" ({', '.join(thin)})" if thin else ""))
+    print(
+        f"  objectives with fewer than {minimum} main questions: {len(thin)}"
+        + (f" ({', '.join(thin)})" if thin else "")
+    )
     print(f"  untagged playable questions: {len(untagged)}")
     for question_id in untagged[:20]:
         print(f"    {question_id}  {normalize_section(questions[question_id].get('section'))}")

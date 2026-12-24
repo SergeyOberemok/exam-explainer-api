@@ -3,4 +3,4 @@
   let { tone = "", children } = $props();
 </script>
 
-<span class="chip" class:chip-ok={tone === "ok"} class:chip-bad={tone === "bad"} class:chip-warn={tone === "warn"}>{@render children?.()}</span>
+<span class={["chip", tone && `chip-${tone}`]}>{@render children?.()}</span>

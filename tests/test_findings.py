@@ -1,18 +1,14 @@
 """The vault's findings: the rules, the push (`FindingsService.push`) and the read routes."""
 
-import importlib.util
 from pathlib import Path
 
 import pytest
 from bson import ObjectId
-from fakes import FakeCollection, FakeStore
 from fastapi.testclient import TestClient
 
-from claude_exam.api.dependencies import (
-    get_async_collection,
-    get_async_problems_collection,
-    get_async_question_findings_collection,
-)
+from claude_exam.api.catalogs.objectives import OBJECTIVES
+from claude_exam.api.catalogs.scenarios import SCENARIOS
+from claude_exam.api.core import collections
 from claude_exam.api.findings import rules
 from claude_exam.api.findings.errors import FindingInvalid
 from claude_exam.api.findings.repository import (
@@ -23,29 +19,23 @@ from claude_exam.api.findings.repository import (
     ProblemRepository,
     QuestionFindingsRepository,
 )
+from claude_exam.api.findings.schemas import VaultIteration
 from claude_exam.api.findings.service import FindingsService
 from claude_exam.api.main import app
-from claude_exam.api.objective_catalog import OBJECTIVES
 from claude_exam.api.questions.repository import QuestionRepository
-from claude_exam.api.scenario_catalog import SCENARIOS
-from claude_exam.api.schemas.findings import VaultIteration
+from fakes import DB, FakeCollection, FakeStore
+from qlib.text import page_name
 
 pytestmark = pytest.mark.anyio
 
 ROOT = Path(__file__).resolve().parents[1]
-A, B, C = (str(ObjectId()) for _ in range(3))
+# Fixed, so that every process of a parallel run gives the tests the same names.
+A, B, C = (f"65f0000000000000000000{n}" for n in ("aa", "bb", "cc"))
 
 
 @pytest.fixture
 def anyio_backend():
     return "asyncio"
-
-
-def qlib():
-    spec = importlib.util.spec_from_file_location("qlib", ROOT / "scripts" / "qlib.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 class Db:
@@ -80,14 +70,23 @@ def iteration(questions=None, problems=None, capability_map=None):
             "questions": questions
             if questions is not None
             else [
-                {"question_id": A, "title": "Fresh reviewer catches self-approved refunds", "tags": ["support", "domain-4"]},
+                {
+                    "question_id": A,
+                    "title": "Fresh reviewer catches self-approved refunds",
+                    "tags": ["support", "domain-4"],
+                },
                 {"question_id": B, "title": "Delegation prompt carries the findings", "tags": ["dev-tools"]},
             ],
             "problems": problems
             if problems is not None
             else [
-                {"title": "A model grading its own work", "summary": "Self-review shares blind spots.",
-                 "question_ids": [A], "see": ["Self-assessment is not evidence"], "synthesis": "Use a fresh context."},
+                {
+                    "title": "A model grading its own work",
+                    "summary": "Self-review shares blind spots.",
+                    "question_ids": [A],
+                    "see": ["Self-assessment is not evidence"],
+                    "synthesis": "Use a fresh context.",
+                },
                 {"title": "A subagent knows only what it is given", "question_ids": [B, A]},
             ],
         }
@@ -99,19 +98,28 @@ def iteration(questions=None, problems=None, capability_map=None):
 
 @pytest.mark.parametrize(
     "title",
-    ["Ends with a dot.", "Has a: colon", "Links [[x]]", "Notes CLAUDE.md", "Two  spaces", " Padded", "", "Hash #1"],
+    [
+        "Ends with a dot.",
+        "Has a: colon",
+        "Links [[x]]",
+        "Notes CLAUDE.md",
+        "Two  spaces",
+        " Padded",
+        "",
+        "Hash #1",
+    ],
 )
 def test_titles_qlib_would_change_are_refused(title):
     assert rules.title_faults(title)
     # The vault's own rule agrees: page_name changes the title, or (".md", which page_name
     # keeps) load_problems and new_from_raw refuse or extend it.
     if title.strip() and not title.endswith(".md"):
-        assert qlib().page_name(title) != title
+        assert page_name(title) != title
 
 
 def test_a_plain_title_passes_and_qlib_keeps_it():
     title = "Pass subagent definitions to claude -p with --agents"
-    assert rules.title_faults(title) == [] and qlib().page_name(title) == title
+    assert rules.title_faults(title) == [] and page_name(title) == title
 
 
 def test_tags_are_kebab_case_and_listed_once():
@@ -149,7 +157,10 @@ async def test_a_push_stores_the_pass_and_a_second_one_writes_nothing():
 
     found = await service.question(A)
     assert found.title == "Fresh reviewer catches self-approved refunds"
-    assert [p.key for p in found.problems] == ["a-model-grading-its-own-work", "a-subagent-knows-only-what-it-is-given"]
+    assert [p.key for p in found.problems] == [
+        "a-model-grading-its-own-work",
+        "a-subagent-knows-only-what-it-is-given",
+    ]
 
     writes = db.problems.writes + db.findings.writes
     again = await service.push(iteration())
@@ -170,8 +181,12 @@ async def test_a_renamed_hub_keeps_its_key_and_a_dropped_one_is_deleted():
     service = db.service()
     keys = (await service.push(iteration())).keys
     renamed = [
-        {"key": keys["A model grading its own work"], "title": "Self-review shares blind spots",
-         "question_ids": [A, C], "synthesis": "Use a fresh context."},
+        {
+            "key": keys["A model grading its own work"],
+            "title": "Self-review shares blind spots",
+            "question_ids": [A, C],
+            "synthesis": "Use a fresh context.",
+        },
     ]
     report = await service.push(iteration(problems=renamed))
     changes = {c.ref: c for c in report.problems}
@@ -195,8 +210,16 @@ async def test_a_title_change_of_a_question_is_reported_by_field():
     service = db.service()
     await service.push(iteration())
     questions = [
-        {"question_id": A, "title": "Independent reviewer instead of self-review", "tags": ["support", "domain-4"]},
-        {"question_id": B, "title": "Delegation prompt carries the findings", "tags": ["dev-tools", "domain-1"]},
+        {
+            "question_id": A,
+            "title": "Independent reviewer instead of self-review",
+            "tags": ["support", "domain-4"],
+        },
+        {
+            "question_id": B,
+            "title": "Delegation prompt carries the findings",
+            "tags": ["dev-tools", "domain-1"],
+        },
     ]
     report = await service.push(iteration(questions=questions))
     assert [(c.ref, c.fields) for c in report.questions] == [(A, ["title"]), (B, ["tags"])]
@@ -205,19 +228,41 @@ async def test_a_title_change_of_a_question_is_reported_by_field():
 @pytest.mark.parametrize(
     ("questions", "problems", "fault"),
     [
-        ([{"question_id": A, "title": "Same", "tags": []}, {"question_id": B, "title": "same", "tags": []}], [], "also question"),
-        ([{"question_id": A, "title": "One", "tags": []}, {"question_id": A, "title": "Two", "tags": []}], [], "listed twice"),
+        (
+            [
+                {"question_id": A, "title": "Same", "tags": []},
+                {"question_id": B, "title": "same", "tags": []},
+            ],
+            [],
+            "also question",
+        ),
+        (
+            [{"question_id": A, "title": "One", "tags": []}, {"question_id": A, "title": "Two", "tags": []}],
+            [],
+            "listed twice",
+        ),
         ([{"question_id": str(ObjectId()), "title": "Ghost", "tags": []}], [], "no such question"),
         ([{"question_id": "not-an-id", "title": "Ghost", "tags": []}], [], "no such question"),
         ([{"question_id": A, "title": "Bad: colon", "tags": []}], [], "holds one of"),
         ([{"question_id": A, "title": "Fine", "tags": ["Not Kebab"]}], [], "kebab-case"),
         ([{"question_id": A, "title": OBJECTIVES[0].title, "tags": []}], [], "name of a wiki page"),
-        ([{"question_id": A, "title": "Shared", "tags": []}], [{"title": "Shared", "question_ids": [A]}], "also a problem"),
+        (
+            [{"question_id": A, "title": "Shared", "tags": []}],
+            [{"title": "Shared", "question_ids": [A]}],
+            "also a problem",
+        ),
         ([], [{"title": "Empty", "question_ids": []}], "lists no question"),
         ([], [{"title": "Twice", "question_ids": [A, A]}], "listed twice"),
         ([], [{"title": "Unknown", "question_ids": [str(ObjectId())]}], "the bank has no question"),
         ([], [{"title": "X", "question_ids": [A]}, {"title": "x", "question_ids": [B]}], "title used twice"),
-        ([], [{"key": "k", "title": "X", "question_ids": [A]}, {"key": "k", "title": "Y", "question_ids": [B]}], "used twice"),
+        (
+            [],
+            [
+                {"key": "k", "title": "X", "question_ids": [A]},
+                {"key": "k", "title": "Y", "question_ids": [B]},
+            ],
+            "used twice",
+        ),
     ],
 )
 async def test_a_pass_that_breaks_a_rule_writes_nothing(questions, problems, fault):
@@ -249,7 +294,10 @@ async def test_questions_can_swap_titles_and_pass_one_on():
         {"question_id": B, "title": "Subagent gets the findings in its prompt", "tags": []},
     ]
     await service.push(iteration(questions=chain))
-    assert {f["question_id"]: f["title"] for f in db.findings.docs} == {A: chain[0]["title"], B: chain[1]["title"]}
+    assert {f["question_id"]: f["title"] for f in db.findings.docs} == {
+        A: chain[0]["title"],
+        B: chain[1]["title"],
+    }
     assert (await service.push(iteration(questions=chain))).questions == []
 
 
@@ -319,15 +367,21 @@ async def test_a_new_problem_takes_the_next_colour_and_a_removed_one_keeps_its_o
     # The first problem goes; a new one comes in first in the list.
     after = [
         {"title": "A brand new problem", "question_ids": [C]},
-        {"key": keys["A subagent knows only what it is given"], "title": "A subagent knows only what it is given",
-         "question_ids": [B, A]},
+        {
+            "key": keys["A subagent knows only what it is given"],
+            "title": "A subagent knows only what it is given",
+            "question_ids": [B, A],
+        },
     ]
     report = await service.push(iteration(problems=after))
     assert report.colours_assigned == 1
     assert db.colour_of() == {GRADING: 0, SUBAGENT: 1, "a-brand-new-problem": 2}
     # It comes back: its colour again, nobody else's.
-    back = await service.push(iteration(problems=[*after, {"key": GRADING, "title": "A model grading its own work",
-                                                            "question_ids": [A]}]))
+    back = await service.push(
+        iteration(
+            problems=[*after, {"key": GRADING, "title": "A model grading its own work", "question_ids": [A]}]
+        )
+    )
     assert back.colours_assigned == 0 and db.colour_of()[GRADING] == 0
 
 
@@ -398,9 +452,9 @@ def stored():
 
     db = Db()
     anyio.run(db.service().push, iteration())
-    app.dependency_overrides[get_async_collection] = lambda: db.examination
-    app.dependency_overrides[get_async_problems_collection] = lambda: db.problems
-    app.dependency_overrides[get_async_question_findings_collection] = lambda: db.findings
+    DB[collections.EXAMINATION] = db.examination
+    DB[collections.PROBLEMS] = db.problems
+    DB[collections.QUESTION_FINDINGS] = db.findings
     return db
 
 
@@ -444,10 +498,17 @@ def a_map(**over):
     cmap = {
         "root": "Claude",
         "domains": [
-            {"key": "agents", "title": "Agents and orchestration", "summary": "When the model drives.",
-             "capabilities": [{"title": "Coordinator and subagents", "problems": [SUBAGENT_TITLE]}]},
-            {"key": "eval", "title": "Evaluation and release",
-             "capabilities": [{"title": "Independent review", "problems": [GRADING_TITLE]}]},
+            {
+                "key": "agents",
+                "title": "Agents and orchestration",
+                "summary": "When the model drives.",
+                "capabilities": [{"title": "Coordinator and subagents", "problems": [SUBAGENT_TITLE]}],
+            },
+            {
+                "key": "eval",
+                "title": "Evaluation and release",
+                "capabilities": [{"title": "Independent review", "problems": [GRADING_TITLE]}],
+            },
         ],
         "relations": [{"source": "eval", "target": "agents", "label": "outputs need a check"}],
     }
@@ -463,35 +524,85 @@ def resolved(refs):
     [
         ({"root": " "}, "the root is empty"),
         ({"domains": []}, "no domain"),
-        ({"domains": [{"key": "Bad Key", "title": "X", "capabilities": [{"title": "c", "problems": ["p"]}]}]},
-         "not a kebab-case slug"),
-        ({"domains": [{"key": "a", "title": "X", "capabilities": [{"title": "c", "problems": ["p"]}]},
-                      {"key": "a", "title": "Y", "capabilities": [{"title": "c", "problems": ["q"]}]}]},
-         "key used twice"),
-        ({"domains": [{"key": "a", "title": "X", "capabilities": [{"title": "c", "problems": ["p"]}]},
-                      {"key": "b", "title": "x", "capabilities": [{"title": "c", "problems": ["q"]}]}]},
-         "used twice"),
+        (
+            {
+                "domains": [
+                    {"key": "Bad Key", "title": "X", "capabilities": [{"title": "c", "problems": ["p"]}]}
+                ]
+            },
+            "not a kebab-case slug",
+        ),
+        (
+            {
+                "domains": [
+                    {"key": "a", "title": "X", "capabilities": [{"title": "c", "problems": ["p"]}]},
+                    {"key": "a", "title": "Y", "capabilities": [{"title": "c", "problems": ["q"]}]},
+                ]
+            },
+            "key used twice",
+        ),
+        (
+            {
+                "domains": [
+                    {"key": "a", "title": "X", "capabilities": [{"title": "c", "problems": ["p"]}]},
+                    {"key": "b", "title": "x", "capabilities": [{"title": "c", "problems": ["q"]}]},
+                ]
+            },
+            "used twice",
+        ),
         ({"domains": [{"key": "a", "title": "X", "capabilities": []}]}, "no capability"),
-        ({"domains": [{"key": "a", "title": "X", "capabilities": [{"title": "c", "problems": []}]}]},
-         "places no problem"),
-        ({"domains": [{"key": "a", "title": "X", "capabilities": [{"title": "c", "problems": ["nope"]}]}]},
-         "no problem 'nope'"),
-        ({"domains": [{"key": "a", "title": "X", "capabilities": [{"title": "c", "problems": ["p"]},
-                                                                   {"title": "d", "problems": ["P"]}]}]},
-         "already placed"),
-        ({"domains": [{"key": "a", "title": "X", "capabilities": [{"title": "c", "problems": ["p"]},
-                                                                   {"title": "C", "problems": ["q"]}]}]},
-         "title used twice in the domain"),
+        (
+            {"domains": [{"key": "a", "title": "X", "capabilities": [{"title": "c", "problems": []}]}]},
+            "places no problem",
+        ),
+        (
+            {"domains": [{"key": "a", "title": "X", "capabilities": [{"title": "c", "problems": ["nope"]}]}]},
+            "no problem 'nope'",
+        ),
+        (
+            {
+                "domains": [
+                    {
+                        "key": "a",
+                        "title": "X",
+                        "capabilities": [
+                            {"title": "c", "problems": ["p"]},
+                            {"title": "d", "problems": ["P"]},
+                        ],
+                    }
+                ]
+            },
+            "already placed",
+        ),
+        (
+            {
+                "domains": [
+                    {
+                        "key": "a",
+                        "title": "X",
+                        "capabilities": [
+                            {"title": "c", "problems": ["p"]},
+                            {"title": "C", "problems": ["q"]},
+                        ],
+                    }
+                ]
+            },
+            "title used twice in the domain",
+        ),
         ({"relations": [{"source": "eval", "target": "nowhere"}]}, "no domain 'nowhere'"),
         ({"relations": [{"source": "eval", "target": "eval"}]}, "cannot build on itself"),
-        ({"relations": [{"source": "eval", "target": "agents"}, {"source": "eval", "target": "agents"}]},
-         "listed twice"),
-        ({"relations": [{"source": "eval", "target": "agents"}, {"source": "agents", "target": "eval"}]},
-         "opposite relation"),
+        (
+            {"relations": [{"source": "eval", "target": "agents"}, {"source": "eval", "target": "agents"}]},
+            "listed twice",
+        ),
+        (
+            {"relations": [{"source": "eval", "target": "agents"}, {"source": "agents", "target": "eval"}]},
+            "opposite relation",
+        ),
     ],
 )
 def test_capability_map_rules(change, fault):
-    from claude_exam.api.schemas.findings import PushedCapabilityMap
+    from claude_exam.api.findings.schemas import PushedCapabilityMap
 
     cmap = PushedCapabilityMap.model_validate(a_map(**change))
     faults = rules.capability_map_faults(cmap, resolved(["p", "q", GRADING_TITLE, SUBAGENT_TITLE]))
@@ -499,9 +610,14 @@ def test_capability_map_rules(change, fault):
 
 
 def test_a_good_capability_map_has_no_fault():
-    from claude_exam.api.schemas.findings import PushedCapabilityMap
+    from claude_exam.api.findings.schemas import PushedCapabilityMap
 
-    assert rules.capability_map_faults(PushedCapabilityMap.model_validate(a_map()), resolved([GRADING_TITLE, SUBAGENT_TITLE])) == []
+    assert (
+        rules.capability_map_faults(
+            PushedCapabilityMap.model_validate(a_map()), resolved([GRADING_TITLE, SUBAGENT_TITLE])
+        )
+        == []
+    )
 
 
 async def test_a_push_stores_the_map_by_key_and_a_second_one_leaves_it():
@@ -568,11 +684,25 @@ async def test_a_pass_without_a_map_lists_what_the_stored_map_places_that_is_gon
 
 # --- the entity catalog and links -------------------------------------------------------
 
-ENTITY_CATALOG = {"entities": [
-    {"key": "hook-pre-tool-use", "name": "PreToolUse hook", "kind": "claude", "type": "system",
-     "icons": ["before-tool"], "aliases": ["pretooluse"]},
-    {"key": "report", "name": "Report", "kind": "scene", "type": "artifact", "icons": ["report", "summary"]},
-]}
+ENTITY_CATALOG = {
+    "entities": [
+        {
+            "key": "hook-pre-tool-use",
+            "name": "PreToolUse hook",
+            "kind": "claude",
+            "type": "system",
+            "icons": ["before-tool"],
+            "aliases": ["pretooluse"],
+        },
+        {
+            "key": "report",
+            "name": "Report",
+            "kind": "scene",
+            "type": "artifact",
+            "icons": ["report", "summary"],
+        },
+    ]
+}
 
 
 def with_entities(catalog=ENTITY_CATALOG, links=None):
@@ -584,7 +714,9 @@ def with_entities(catalog=ENTITY_CATALOG, links=None):
 
 async def test_a_pass_stores_the_catalog_and_the_links_and_again_writes_nothing():
     db = Db()
-    links = [{"question_id": A, "entities": [{"ref": "e2", "name": "PreToolUse Hook", "key": "hook-pre-tool-use"}]}]
+    links = [
+        {"question_id": A, "entities": [{"ref": "e2", "name": "PreToolUse Hook", "key": "hook-pre-tool-use"}]}
+    ]
     report = await db.service().push(with_entities(links=links))
     assert (report.entity_catalog, report.entity_links_changed) == ("added", 1)
     stored = await EntityCatalogRepository(db.catalog).get()
@@ -598,7 +730,9 @@ async def test_a_pass_stores_the_catalog_and_the_links_and_again_writes_nothing(
     assert (await db.service().push(with_entities(None, None))).entity_catalog == "none"
     assert await QuestionFindingsRepository(db.findings).links(A) == links[0]["entities"]
     dropped = await db.service().push(with_entities(links=[]))
-    assert dropped.entity_links_changed == 1 and await QuestionFindingsRepository(db.findings).links(A) is None
+    assert (
+        dropped.entity_links_changed == 1 and await QuestionFindingsRepository(db.findings).links(A) is None
+    )
 
 
 async def test_a_bad_catalog_or_link_writes_nothing():
@@ -608,6 +742,8 @@ async def test_a_bad_catalog_or_link_writes_nothing():
         await db.service().push(with_entities(bad))
     assert "not in the icon catalog" in "\n".join(caught.value.faults)
     with pytest.raises(FindingInvalid) as caught:
-        await db.service().push(with_entities(links=[{"question_id": A, "entities": [{"ref": "e1", "name": "n", "key": "nope"}]}]))
+        await db.service().push(
+            with_entities(links=[{"question_id": A, "entities": [{"ref": "e1", "name": "n", "key": "nope"}]}])
+        )
     assert "which the catalog has not" in "\n".join(caught.value.faults)
     assert db.catalog.docs == [] and db.problems.docs == [] and db.findings.docs == []

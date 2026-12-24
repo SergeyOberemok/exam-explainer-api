@@ -66,9 +66,12 @@ class Route:
 
 def _edges(relations: dict | None, reviewed_only: bool = True) -> list[dict]:
     return [
-        e for e in (relations or {}).get("hubs") or []
-        if isinstance(e, dict) and (e.get("status") == REVIEWED or not reviewed_only)
-        and isinstance(e.get("source"), str) and isinstance(e.get("target"), str)
+        e
+        for e in (relations or {}).get("hubs") or []
+        if isinstance(e, dict)
+        and (e.get("status") == REVIEWED or not reviewed_only)
+        and isinstance(e.get("source"), str)
+        and isinstance(e.get("target"), str)
     ]
 
 
@@ -112,7 +115,8 @@ def walk_order(keys: Sequence[str], edges: Iterable[dict], rank: dict[str, tuple
     while ready:
         best = min(ready, key=lambda k: rank[k])
         paired = {
-            k for k in (ready & partners[walk[-1]] if walk and not pulled else ())
+            k
+            for k in (ready & partners[walk[-1]] if walk and not pulled else ())
             if rank[k][:1] <= rank[best][:1]  # never ahead of an earlier learning tier
         }
         key = min(paired, key=lambda k: rank[k]) if paired else best
@@ -170,10 +174,7 @@ def chapter_routes(
             positions = [stage_index[s] for q in ids if (s := places[q][1]) in stage_index]
             stage = stages[statistics.median_low(positions)] if positions else ""
             stations[key] = Station(key=key, count=len(ids), tier=tier, stage=stage)
-        rank = {
-            k: (s.tier, stage_index.get(s.stage, len(stages)), order[k], k)
-            for k, s in stations.items()
-        }
+        rank = {k: (s.tier, stage_index.get(s.stage, len(stages)), order[k], k) for k, s in stations.items()}
         walk = walk_order(list(stations), edges, rank)
         passages = [
             Passage(problem=key, chapter=other, count=len(held[other][key]))
@@ -185,8 +186,13 @@ def chapter_routes(
             chapter=chapter,
             stations=[stations[k] for k in walk],
             links=[
-                {"source": e["source"], "target": e["target"], "type": e.get("type", ""), "why": e.get("why", ""),
-                 "status": e.get("status") or "proposed"}
+                {
+                    "source": e["source"],
+                    "target": e["target"],
+                    "type": e.get("type", ""),
+                    "why": e.get("why", ""),
+                    "status": e.get("status") or "proposed",
+                }
                 for e in edges
                 if e["source"] in stations and e["target"] in stations
             ],

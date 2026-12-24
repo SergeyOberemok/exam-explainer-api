@@ -40,9 +40,7 @@ class Prepared:
 
 
 class IndexGuard:
-    def __init__(
-        self, vault: Path, index: VaultIndex, embedder: Embedder, writes: bool
-    ) -> None:
+    def __init__(self, vault: Path, index: VaultIndex, embedder: Embedder, writes: bool) -> None:
         self.vault = vault
         self.index = index
         self.embedder = embedder
@@ -85,6 +83,4 @@ class IndexGuard:
 
     def reindex(self, rebuild: bool = False, dry_run: bool = False) -> dict:
         with self.lock:
-            return sync(
-                self.vault, self.index, self.embedder, rebuild=rebuild, dry_run=dry_run
-            ).as_dict()
+            return sync(self.vault, self.index, self.embedder, rebuild=rebuild, dry_run=dry_run).as_dict()

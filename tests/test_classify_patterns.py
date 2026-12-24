@@ -29,10 +29,8 @@ def question(qid="q1", kind="multiple-choice", correct=("b",)):
         "question": "The trace shows a refusal. What should the harness do?",
         "answers": [
             {"letter": "a", "text": "Repeat the rule in capital letters", "feedback": "no"},
-            {"letter": "b", "text": "Branch on the refusal and send it to another model",
-             "feedback": "yes"},
-            {"letter": "c", "text": "Branch on the refusal and send it to the same model",
-             "feedback": "no"},
+            {"letter": "b", "text": "Branch on the refusal and send it to another model", "feedback": "yes"},
+            {"letter": "c", "text": "Branch on the refusal and send it to the same model", "feedback": "no"},
             {"letter": "d", "text": "Buy more memory for the server", "feedback": "no"},
         ],
         "correct_response": list(correct),
@@ -52,14 +50,16 @@ def test_the_message_marks_the_key_and_the_type():
 
 def test_parse_labels_keeps_only_labels_that_hold():
     d = question()
-    parsed = {"labels": [
-        {"label": "near-twin", "options": ["c"], "why": "one clause"},
-        {"label": "near-twin", "options": ["c"], "why": "duplicate"},
-        {"label": "evident", "options": ["a", "d", "b"], "why": "two on their face"},
-        {"label": "one-clause", "options": ["c"], "why": "single answer"},
-        {"label": "use-strict", "options": ["a"], "why": "unknown and names a fix"},
-        "not an object",
-    ]}
+    parsed = {
+        "labels": [
+            {"label": "near-twin", "options": ["c"], "why": "one clause"},
+            {"label": "near-twin", "options": ["c"], "why": "duplicate"},
+            {"label": "evident", "options": ["a", "d", "b"], "why": "two on their face"},
+            {"label": "one-clause", "options": ["c"], "why": "single answer"},
+            {"label": "use-strict", "options": ["a"], "why": "unknown and names a fix"},
+            "not an object",
+        ]
+    }
     labels = cp.parse_labels(parsed, d)
     assert [x["label"] for x in labels] == ["near-twin", "evident"]
     assert labels[1]["options"] == ["a", "d"]  # a correct letter is never an option
@@ -142,11 +142,16 @@ def test_reconcile_adds_rejects_and_removes():
     # A seeded entry (never applied): add what is missing, reject nothing.
     entry = {"labels": [label("near-twin"), label("partial")]}
     assert cp.reconcile(entry, ["eval", "pattern/near-twin"]) == (
-        ["pattern/partial"], [], ["pattern/near-twin", "pattern/partial"], []
+        ["pattern/partial"],
+        [],
+        ["pattern/near-twin", "pattern/partial"],
+        [],
     )
     # The user removed one it applied: rejected, never added again.
-    entry = {"labels": [label("near-twin"), label("partial")],
-             "applied": ["pattern/near-twin", "pattern/partial"]}
+    entry = {
+        "labels": [label("near-twin"), label("partial")],
+        "applied": ["pattern/near-twin", "pattern/partial"],
+    }
     add, remove, now, rejected = cp.reconcile(entry, ["eval", "pattern/near-twin"])
     assert (add, remove, now, rejected) == ([], [], ["pattern/near-twin"], ["pattern/partial"])
     entry.update(applied=now, rejected=rejected)
@@ -156,7 +161,10 @@ def test_reconcile_adds_rejects_and_removes():
     # A relabel drops one it applied: removed; a hand tag it never applied stays.
     entry = {"labels": [], "applied": ["pattern/near-twin"]}
     assert cp.reconcile(entry, ["pattern/near-twin", "pattern/evident"]) == (
-        [], ["pattern/near-twin"], [], []
+        [],
+        ["pattern/near-twin"],
+        [],
+        [],
     )
 
 
@@ -170,8 +178,7 @@ class FakeLlm:
         reply = self.replies.pop(0)
         if isinstance(reply, Exception):
             raise reply
-        return ChatReply(text=reply, model_id=request.model, finish_reason="stop",
-                         stopped_early=False)
+        return ChatReply(text=reply, model_id=request.model, finish_reason="stop", stopped_early=False)
 
 
 def test_classify_retries_then_reports_a_failure(monkeypatch):
@@ -211,8 +218,9 @@ def test_a_malformed_reply_is_retried_and_never_stops_the_others(monkeypatch):
     assert failed == []
     assert [x["label"] for x in done["q1"]] == ["near-twin"]
     assert done["q2"] == [{"label": "partial", "options": [], "why": ""}]
-    assert cp.parse_labels({"labels": [{"label": ["x"]}, {"label": "evident", "options": "a"}]},
-                           question()) == [{"label": "evident", "options": ["a"], "why": ""}]
+    assert cp.parse_labels(
+        {"labels": [{"label": ["x"]}, {"label": "evident", "options": "a"}]}, question()
+    ) == [{"label": "evident", "options": ["a"], "why": ""}]
 
 
 def test_a_crash_in_one_question_is_reported_not_raised(monkeypatch):
@@ -270,8 +278,10 @@ def test_main_writes_the_ledger_and_the_tags(tmp_path, monkeypatch):
     changed = question("q1")
     changed["answers"][2]["feedback"] = "corrected"
     (vault / "raw" / "q1.json").write_text(json.dumps(changed), encoding="utf8")
-    note.write_text(NOTE.replace("  - eval-testing-debug\n", "  - eval-testing-debug\n  - pattern/partial\n"),
-                    encoding="utf8")
+    note.write_text(
+        NOTE.replace("  - eval-testing-debug\n", "  - eval-testing-debug\n  - pattern/partial\n"),
+        encoding="utf8",
+    )
     ledger["q1"].update(labels=[label("partial")], applied=["pattern/partial"], rejected=[])
     (vault / "Wiki" / "pattern_labels.json").write_text(json.dumps(ledger), encoding="utf8")
 

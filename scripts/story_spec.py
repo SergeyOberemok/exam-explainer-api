@@ -5,7 +5,7 @@ Usage:
       [--kind developer] [--max-answers 6] [--vault DIR] [--out FILE] [--export] [--no-similar]
 
 The chapter's questions of one exam (`--kind`, developer by default), in the order an
-ordered round with `walk: "route"` serves them (`CardService.route_walk`, the code the game
+ordered round with `walk: "route"` serves them (`Walks.route_walk`, the code the game
 runs): station by station along the chapter's route (`knowledge/routes.py`: what a problem
 needs first, contrast partners next to each other inside a learning tier, then tier, stage,
 vault order), each problem's questions in its teaching order (the hub's "What sets each one
@@ -34,26 +34,26 @@ from collections import Counter
 from datetime import date
 from pathlib import Path
 
-from pymongo import AsyncMongoClient
-
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import qlib  # noqa: E402
-
-from claude_exam.api.config import database_url  # noqa: E402
-from claude_exam.api.game.card_findings import CardFindings  # noqa: E402
-from claude_exam.api.game.card_repository import CardRepository, Scope  # noqa: E402
-from claude_exam.api.game.card_service import CardService  # noqa: E402
-from claude_exam.api.game.domain import ASSESSMENT_ANY  # noqa: E402
-from claude_exam.api.game.repository import RoundRepository  # noqa: E402
-from claude_exam.api import collections as names  # noqa: E402
-from claude_exam.api.findings.repository import (  # noqa: E402
+from claude_exam.api.catalogs.scenarios import BY_KEY, STAGES
+from claude_exam.api.core import collections as names
+from claude_exam.api.findings.repository import (
     CapabilityMapRepository,
     KnowledgeRelationRepository,
     ProblemColourRepository,
     ProblemRepository,
     QuestionFindingsRepository,
 )
-from claude_exam.api.scenario_catalog import BY_KEY, STAGES  # noqa: E402
+from claude_exam.api.game.browse import BrowseService
+from claude_exam.api.game.card_findings import CardFindings
+from claude_exam.api.game.card_repository import CardRepository, Scope
+from claude_exam.api.game.cards import GameData
+from claude_exam.api.game.domain import ASSESSMENT_ANY
+from claude_exam.api.game.repository import RoundRepository
+from claude_exam.api.game.walks import Walks
+from claude_exam.cli.session import open_database, run
+from qlib.pages import APART_HEADING
+from qlib.vault import default_vault
 
 ROOT = Path(__file__).resolve().parents[1]
 SIMILAR_MIN = 0.75
@@ -81,13 +81,14 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
 # ---------- reading ----------
 
+
 def apart_lines(synthesis: str) -> dict[str, str]:
     """The hub's "What sets each one apart" item per linked note title."""
-    start = synthesis.find(qlib.APART_HEADING)
+    start = synthesis.find(APART_HEADING)
     lines = {}
     if start == -1:
         return lines
-    for line in synthesis[start + len(qlib.APART_HEADING):].splitlines():
+    for line in synthesis[start + len(APART_HEADING) :].splitlines():
         if line.startswith("#"):
             break
         m = re.match(r"^\s*-\s*\[\[([^\]|#]+)(?:\|[^\]]*)?\]\](.*)$", line)
@@ -117,12 +118,15 @@ def nearest(index, raw_of: dict, qid: str, kind: str, chapter: str) -> list[str]
         other = by_title.get(hit.title) or {}
         where = ""
         if other.get("kind") != kind or (other.get("scenario") or {}).get("key") != chapter:
-            where = f" ({other.get('kind', '?')}, {(other.get('scenario') or {}).get('title') or 'no chapter'})"
+            where = (
+                f" ({other.get('kind', '?')}, {(other.get('scenario') or {}).get('title') or 'no chapter'})"
+            )
         out.append(f"[[{hit.title}]]{where} · {hit.score:.2f}")
     return out
 
 
 # ---------- writing ----------
+
 
 def step_block(n: str, raw: dict, stage: str, hub_line: str, near: list[str] | None) -> list[str]:
     story = raw.get("story") or {}
@@ -131,8 +135,11 @@ def step_block(n: str, raw: dict, stage: str, hub_line: str, near: list[str] | N
     multi = raw.get("assessment_type") == "multi-select"
     out = [f"### {n}. {raw.get('title') or raw['id']}", ""]
     tags = [t.split("/", 1)[1] for t in raw.get("tags") or [] if t.startswith("pattern/")]
-    meta = [f"`{raw['id']}`", f"stage **{stage or '?'}**",
-            f"difficulty {(raw.get('objectives') or {}).get('difficulty', '?')}"]
+    meta = [
+        f"`{raw['id']}`",
+        f"stage **{stage or '?'}**",
+        f"difficulty {(raw.get('objectives') or {}).get('difficulty', '?')}",
+    ]
     if multi:
         meta.append("multi-select")
     if tags:
@@ -190,8 +197,13 @@ def mermaid(stations, links, title) -> list[str]:
     for s in stations:
         label = title.get(s.key, s.key).replace('"', "'")
         out.append(f'  {node[s.key]}["{node[s.key][1:]} · {label}"]')
-    arrows = {"LEADS_TO": "-- leads to -->", "REQUIRES": "-- needs -->", "ADVANCED_OF": "-- harder case of -->",
-              "SAME_PRINCIPLE": "== same principle ==>", "CONTRASTS_WITH": "-. contrasts .-"}
+    arrows = {
+        "LEADS_TO": "-- leads to -->",
+        "REQUIRES": "-- needs -->",
+        "ADVANCED_OF": "-- harder case of -->",
+        "SAME_PRINCIPLE": "== same principle ==>",
+        "CONTRASTS_WITH": "-. contrasts .-",
+    }
     for link in links:
         if link["source"] in node and link["target"] in node:
             out.append(f"  {node[link['source']]} {arrows.get(link['type'], '---')} {node[link['target']]}")
@@ -199,10 +211,8 @@ def mermaid(stations, links, title) -> list[str]:
 
 
 async def build(args: argparse.Namespace) -> str:
-    vault = args.vault or qlib.default_vault()
-    mongo = AsyncMongoClient(database_url(args.database_url))
-    try:
-        db = mongo.get_default_database()
+    vault = args.vault or default_vault()
+    async with open_database(args.database_url) as db:
         findings = CardFindings(
             ProblemRepository(db[names.PROBLEMS]),
             QuestionFindingsRepository(db[names.QUESTION_FINDINGS]),
@@ -210,14 +220,13 @@ async def build(args: argparse.Namespace) -> str:
             CapabilityMapRepository(db[names.CAPABILITY_MAP]),
             KnowledgeRelationRepository(db[names.KNOWLEDGE_RELATIONS]),
         )
-        service = CardService(CardRepository(db[names.GAME_QUESTION]), RoundRepository(db[names.ROUNDS]),
-                              findings=findings)
+        data = GameData(
+            CardRepository(db[names.GAME_QUESTION]), RoundRepository(db[names.ROUNDS]), findings=findings
+        )
         scope = Scope(ASSESSMENT_ANY, args.kind, args.max_answers)
-        stations, docs = await service.route_walk(args.chapter, scope)
-        route = await service.route(args.chapter, scope)
+        stations, docs = await Walks(data).route_walk(args.chapter, scope)
+        route = await BrowseService(data).route(args.chapter, scope)
         problems = {p["key"]: p async for p in db[names.PROBLEMS].find({}, {"_id": 0})}
-    finally:
-        await mongo.close()
 
     raw_of = {}
     for d in docs:
@@ -266,8 +275,9 @@ async def build(args: argparse.Namespace) -> str:
         "",
         f"**{len(docs)} {args.kind} questions** of the chapter, in **{len(stations)} stations**, in the order "
         "the game's route round plays them (`POST /v2/game/rounds` with `ordered`, "
-        f"`scenario: {args.chapter}`, `walk: \"route\"`, `kind: {args.kind}`). Stages: "
-        + ", ".join(f"{s.key} {stages[s.key]}" for s in STAGES) + ".",
+        f'`scenario: {args.chapter}`, `walk: "route"`, `kind: {args.kind}`). Stages: '
+        + ", ".join(f"{s.key} {stages[s.key]}" for s in STAGES)
+        + ".",
         "",
         "## How to use this file",
         "",
@@ -289,18 +299,29 @@ async def build(args: argparse.Namespace) -> str:
     ]
     passages: dict[str, list[str]] = {}
     for p in route.passages:
-        passages.setdefault(p.problem, []).append(f"{BY_KEY[p.chapter].title if p.chapter in BY_KEY else p.chapter} {p.count}")
+        passages.setdefault(p.problem, []).append(
+            f"{BY_KEY[p.chapter].title if p.chapter in BY_KEY else p.chapter} {p.count}"
+        )
     for i, s in enumerate(stations):
-        out.append(f"| {i + 1} | {title.get(s.key, s.key)} | {s.tier} | {s.stage} | "
-                   f"{len(by_station.get(s.key, []))} | {', '.join(passages.get(s.key, [])) or '-'} |")
+        out.append(
+            f"| {i + 1} | {title.get(s.key, s.key)} | {s.tier} | {s.stage} | "
+            f"{len(by_station.get(s.key, []))} | {', '.join(passages.get(s.key, [])) or '-'} |"
+        )
     if by_station.get(""):
         out.append(f"| - | in no problem | | | {len(by_station[''])} | |")
     links = [link.model_dump() for link in route.links]
-    out += ["", "**Order rule** (`knowledge/routes.py`): a problem comes after what it needs (REQUIRES and "
-            "ADVANCED_OF put the target first, LEADS_TO the source); a CONTRASTS_WITH partner follows its "
-            "station when that skips no learning tier; otherwise tier, stage, vault order. Inside a station: "
-            "the hub's *What sets each one apart* list.", "", "## The relations (reviewed)", "",
-            *mermaid(stations, links, title), ""]
+    out += [
+        "",
+        "**Order rule** (`knowledge/routes.py`): a problem comes after what it needs (REQUIRES and "
+        "ADVANCED_OF put the target first, LEADS_TO the source); a CONTRASTS_WITH partner follows its "
+        "station when that skips no learning tier; otherwise tier, stage, vault order. Inside a station: "
+        "the hub's *What sets each one apart* list.",
+        "",
+        "## The relations (reviewed)",
+        "",
+        *mermaid(stations, links, title),
+        "",
+    ]
 
     n = 0
     for i, s in enumerate(stations):
@@ -309,9 +330,14 @@ async def build(args: argparse.Namespace) -> str:
             continue
         synthesis = problems.get(s.key, {}).get("synthesis") or ""
         hub_lines = apart_lines(synthesis)
-        out += ["---", "", f"## Station {i + 1}. {title.get(s.key, s.key)}", "",
-                f"- **Route position {i + 1} of {len(stations)}**, tier {s.tier}, stage {s.stage}, "
-                f"{len(ids)} questions."]
+        out += [
+            "---",
+            "",
+            f"## Station {i + 1}. {title.get(s.key, s.key)}",
+            "",
+            f"- **Route position {i + 1} of {len(stations)}**, tier {s.tier}, stage {s.stage}, "
+            f"{len(ids)} questions.",
+        ]
         if problems.get(s.key, {}).get("summary"):
             out.append(f"- **The problem:** {problems[s.key]['summary']}")
         rel = relation_lines(s.key, links, title)
@@ -334,14 +360,19 @@ async def build(args: argparse.Namespace) -> str:
             n += 1
             out += step_block(f"{n:03d}", raw_of[qid], stage_of[qid], "", None)
 
-    out += ["---", "", "## Appendix: ids in walk order", "", "| # | Station | Stage | Question id | Title |",
-            "|---|---|---|---|---|"]
+    out += [
+        "---",
+        "",
+        "## Appendix: ids in walk order",
+        "",
+        "| # | Station | Stage | Question id | Title |",
+        "|---|---|---|---|---|",
+    ]
     n = 0
     for i, s in enumerate(stations):
         for qid in by_station.get(s.key, []):
             n += 1
-            out.append(f"| {n:03d} | {i + 1} | {stage_of[qid]} | `{qid}` | "
-                       f"{raw_of[qid].get('title', '')} |")
+            out.append(f"| {n:03d} | {i + 1} | {stage_of[qid]} | `{qid}` | {raw_of[qid].get('title', '')} |")
     return "\n".join(out).rstrip() + "\n"
 
 
@@ -355,7 +386,7 @@ def main(argv: list[str]) -> int:
     out.write_text(text, encoding="utf-8")
     print(f"wrote {out}")
     if args.export:
-        exported = Path(args.vault or qlib.default_vault()) / "exports" / out.name
+        exported = Path(args.vault or default_vault()) / "exports" / out.name
         exported.parent.mkdir(exist_ok=True)
         exported.write_text(text, encoding="utf-8")
         print(f"wrote {exported}")
@@ -363,4 +394,4 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    run(main)

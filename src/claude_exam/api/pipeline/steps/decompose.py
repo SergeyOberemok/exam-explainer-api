@@ -1,5 +1,5 @@
 """Question decomposition (a model call): stage 1 of
-`docs/question_decomposition_decision_flow_spec.md`.
+`docs/spec.md`.
 
 The model reads the ORIGINAL question and its answers, and nothing of the answer key
 (no correct letter, feedback or explanation), and writes what the question means:

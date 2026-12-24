@@ -16,7 +16,7 @@ The map is curated, not derived. Claude decides where each hub goes; the scripts
 | Stored map | DB `capability_map`, served by `GET /v2/game/capability-map` | `push_findings.py` |
 | Copy in raw | vault `raw/_capability_map.json` (never edit) | `export_raw.py` |
 
-Domain order is the list order in the file; the push stores it as `order` 0..n-1. Colours are not part of the map: each hub keeps its crate colour from `problem_colours` (hex from `api/problem_palette.py`), so moving a hub changes no colour.
+Domain order is the list order in the file; the push stores it as `order` 0..n-1. Colours are not part of the map: each hub keeps its crate colour from `problem_colours` (hex from `api/catalogs/palette.py`), so moving a hub changes no colour.
 
 ## 1. See what needs placing
 

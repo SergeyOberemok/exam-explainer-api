@@ -55,7 +55,7 @@ def synced_items(
         elif not record.get("beat"):
             changes.append(f"{item.get('hash')}: the live record has no beat, kept")
         else:
-            # A live record without win / fail lines (the story step is switched off and
+            # A live record without win / fail lines (the story step is gone and
             # its lines pruned since 2026-12-20) leaves the file's hand-written ones.
             lines = [k for k in LINES if record.get(k)]
             changed = [k for k in lines if record.get(k) != item.get(k)]

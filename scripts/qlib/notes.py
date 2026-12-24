@@ -131,7 +131,7 @@ def _outcome_body(o, misconception):
 
 
 def _explainer_block(d):
-    """The "In simple words" callout (`pipeline/explainer.py`), with the cause and the
+    """The "In simple words" callout (`pipeline/steps/explainer.py`), with the cause and the
     result of each wrong answer from the question's case; [] without an explainer."""
     e = d.get("explainer")
     if not e:

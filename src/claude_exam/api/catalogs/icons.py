@@ -6,8 +6,8 @@ client's business: today each key is drawn with the Lucide glyph in `lucide`
 another icon set or to custom art means changing that column (or the script), not the
 stored questions.
 
-`meaning` is what a model reads when it picks a flow node's icon (the flow, answer-step
-and resolution prompts list `PICKABLE`), so keep it short and concrete. Removing a key is
+`meaning` is what a model reads when it picks a flow node's icon (the flow and answer-step
+prompts list `PICKABLE`), so keep it short and concrete. Removing a key is
 safe: stored uses of it are served as "no icon". The icons of the cast, the actions, the
 answers and the question come from the vault's entity catalog (`content/entity_catalog.py`),
 whose entries may use any key here.

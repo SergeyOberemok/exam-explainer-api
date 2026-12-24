@@ -268,7 +268,7 @@ class FlowNode(BaseModel):
     # Pre-answer flow: the one decision node that is the question itself; the answer
     # cards hang on it, so it has no outgoing edges.
     is_question: bool
-    # Resolution flow: added by the correct answer's mechanism.
+    # Always false: only the removed resolution flow added nodes.
     added: bool
 
 

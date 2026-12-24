@@ -1,5 +1,5 @@
 """The pre-answer decision flow of a question (a model call, key-free): stage 2 of
-`docs/question_decomposition_decision_flow_spec.md`, before answering.
+`docs/spec.md`, before answering.
 
 The flow is built from the decomposition only. It shows the situation as nodes and
 edges (what happens, where it goes wrong, the conditions that branch it) and ends in

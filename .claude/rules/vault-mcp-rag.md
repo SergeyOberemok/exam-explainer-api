@@ -11,11 +11,12 @@ paths:
 
 ## `src/claude_exam` and the `claude-exam-vault` MCP server
 
-The MCP server serves the study vault (`../claude-exam-questions`, `RagSettings.vault`) through the vault search index (see "Vault search index"). The old in-repo card tooling (`vault_scan.py`, `search_cards.py`) is gone. Retrieval only: no model is asked inside the server, and the calling Claude reasons over what it returns.
+The MCP server serves the study vault (`../claude-exam-questions`, `RagSettings.vault`) through the vault search index (see "Vault search index"). Retrieval only: no model is asked inside the server, and the calling Claude reasons over what it returns.
 
 - **Entry point**: `uv run --extra rag python -m claude_exam.mcp_server [--allow-writes]` (`mcp_server.py`, stdio). stdout carries the protocol, so logging goes to stderr and nothing prints. Without the `rag` extra it says so on stderr and exits 2.
 - **Package** (`vault_mcp/`):
-  - `server.py`: `build_server(vault, index, embedder, allow_writes)` is a factory, so tests pass a made-up vault and `FakeEmbedder`. It also holds the `INSTRUCTIONS` and `ToolError` for faults the model can fix.
+  - `server.py`: `build_server(vault, index, embedder, allow_writes)` is a factory, so tests pass a made-up vault and `FakeEmbedder`. It also holds the `INSTRUCTIONS`.
+  - `tools/`: the tools by group (`search.py`, `notes.py`, `graph.py`, `status.py`), each with a `register(mcp, guard)`; `params.py` has the parameters they share. A fault the model can fix is a `ToolError`.
   - `models.py`: the Pydantic return models, which give structured output.
   - `freshness.py`: `IndexGuard`, which decides when to sync.
   - `notes_io.py`: reads notes from files, so it needs no index, and makes the byte-preserving edits.

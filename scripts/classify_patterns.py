@@ -10,7 +10,7 @@ Each question in `raw/` (`export_raw.py`, key included) is sent to the model (IC
 rejected}}`), then the note's `pattern/*` tags are brought in line with it (`reconcile`).
 Push with `push_findings.py`, then `export_raw.py`, as for any tag. The game shows these
 tags on the card before an answer (a shape, not the fix; title, icon and summary from
-`claude_exam.api.pattern_catalog`, whose keys must match `TAGS`); `options` and `why`
+`claude_exam.api.catalogs.patterns`, whose keys must match `TAGS`); `options` and `why`
 stay in the ledger.
 
 Which questions are sent: those not in the ledger or whose message changed since (`hash`

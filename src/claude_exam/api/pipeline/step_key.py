@@ -4,7 +4,7 @@ A step's key is a hash of the exact messages it sends to the model (system and u
 passed to `llm.ask.ask_json` / `ask_validated`) plus its module's `CODE_VERSION`, for
 what the messages do not show (the gates, parsing, pruning, derived entities). A stored
 result is current while its key equals the key of the messages the step would send
-today (`pipeline_keys.is_current`), so a changed prompt, catalog, chapter or upstream
+today (`keys.is_current`), so a changed prompt, catalog, chapter or upstream
 result makes it outdated without a version to bump. Not in the key: the model id, the
 reply format (a provider may fall back from a strict schema) and repair notes (they
 depend on a reply).

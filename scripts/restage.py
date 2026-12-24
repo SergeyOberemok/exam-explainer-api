@@ -5,7 +5,7 @@ Usage:
       [--only ID[,ID]] [--limit N] [--concurrency 3] [--model M] [--write] [--out FILE]
 
 Every question of `--kind` (developer by default) whose `question_story` record was written
-by a model (`origin` "ica": the switched-off story step, which saw the key; or "frame") is
+by a model (`origin` "ica": the removed story step, which saw the key; or "frame") is
 framed again by `frame.frame_item` from the key-free view, with the same inputs the
 pipeline's frame step reads (`steps.frame_inputs`). Hand-placed seed records are never
 touched.

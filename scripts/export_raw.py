@@ -4,9 +4,9 @@ The files land in the study vault's `raw/` folder (`VAULT_PATH`, else
 `../claude-exam-questions`),
 from where they are turned into Obsidian cards. Each file carries the question with its
 answer key and what the pipeline derived: learning objectives (with the misconception
-behind each wrong answer), the place in the game's story (with its win / fail lines) and
-the play-through of the composed game document (briefing, maps as Mermaid, the outcome
-and play-out of every answer), and what the vault's last pushed improvement pass found
+behind each wrong answer), the place in the game's story and
+the play-through of the composed game document (briefing, map as Mermaid, the outcome
+of every answer), and what the vault's last pushed improvement pass found
 (`title`, `tags`, `problems`; `scripts/push_findings.py`). A record written for an older text of the question, or a
 held game document, is left out (null). `_catalog.json` holds the story and objective
 catalogs, `_problems.json` the problem groups (with each hub's synthesis and its crate
@@ -17,8 +17,8 @@ question's links as Wiki/entities.json and Wiki/entity_links.json hold them (whe
 `_relations.json` the curated relations as Wiki/relations.json holds them (when pushed),
 `_question_links.json` the links between questions with their reason, line and audit (and
 those the audit dropped) and `_campaigns.json` the campaigns the game plays (when there are
-any). A question with a case (`pipeline/case.py`, its inputs and outputs) carries it as `case`,
-one explained in simple words (`pipeline/explainer.py`) carries that as `explainer`.
+any). A question with a case (`pipeline/steps/case.py`, its inputs and outputs) carries it as `case`,
+one explained in simple words (`pipeline/steps/explainer.py`) carries that as `explainer`.
 `game.cast` and `game.actions` are the card's cast and actions with the catalog entity each
 was drawn as (`content/entity_catalog.py`): what `link_entities.py` and the search index's
 `entity` rows read. Read-only on the database; a file is rewritten only when its content changed,

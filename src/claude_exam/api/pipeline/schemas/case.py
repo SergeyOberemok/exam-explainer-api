@@ -1,4 +1,4 @@
-"""A question as one step of a story: its inputs and outputs (`pipeline/case.py`)."""
+"""A question as one step of a story: its inputs and outputs (`pipeline/steps/case.py`)."""
 
 from datetime import datetime
 

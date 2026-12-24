@@ -1,4 +1,4 @@
-"""Explain questions in simple words with ICA (`pipeline/explainer.py`), for one section of
+"""Explain questions in simple words with ICA (`pipeline/steps/explainer.py`), for one section of
 the bank: named questions, a capability-map domain or a chapter.
 
 It runs the ordinary "explainer" job, so a question whose explainer is current is skipped

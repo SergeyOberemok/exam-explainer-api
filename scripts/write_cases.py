@@ -1,4 +1,4 @@
-"""Describe questions by their inputs and outputs with ICA (`pipeline/case.py`), for one
+"""Describe questions by their inputs and outputs with ICA (`pipeline/steps/case.py`), for one
 section of the bank: a capability-map domain, a chapter or named questions.
 
 The first step of linking questions into a story; the links are found from these texts.

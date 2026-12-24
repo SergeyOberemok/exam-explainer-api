@@ -5,8 +5,7 @@ messages the step would send today). The job (`batch`), the backfills (`service.
 the hold (`hold_service.py`) all decide from here.
 """
 
-from claude_exam.api.pipeline import keys as pipeline_keys
-from claude_exam.api.pipeline import switches
+from claude_exam.api.pipeline import keys, switches
 from claude_exam.api.pipeline.records import Records
 from claude_exam.api.pipeline.schemas.jobs import JobMode, JobStage
 from claude_exam.api.pipeline.stores import Stores
@@ -47,9 +46,8 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
         "option_flows",
     ),
     "flow": ("flow",),
-    # Unlike the other step modes this one composes (no model call), so a backfill of
-    # play-outs reaches the game without asking any upstream step again.
-    # The same for the answer steps: drawn from the stored decomposition, then composed.
+    # The answer steps, asked from the stored decomposition, then composed: a backfill
+    # reaches the game without asking any upstream step again.
     "option_flows": ("option_flows", "compose"),
     # And for the briefing (no model call at all): rebuilt, then composed.
     "briefing": ("briefing", "compose"),
@@ -82,7 +80,7 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
     # whose key holds it. Not in "full": only the developer questions have one.
     "explainer": ("explainer", "compose"),
     # The frame (key-free: the beat and the place in the story, `frame.py`), then the
-    # game document. It replaces the story and beat steps, switched off since 2026-12-20.
+    # game document.
     "frame": ("frame", "compose"),
 }
 
@@ -94,19 +92,19 @@ def stages_of(mode: JobMode) -> tuple[JobStage, ...]:
 
 
 async def load_records(stores: Stores, doc: dict) -> Records:
-    """The question's stored records, as `pipeline_keys` reads them."""
+    """The question's stored records, as `keys` reads them."""
     return await stores.records.load(str(doc["_id"]))
 
 
 async def is_current(stage: JobStage, stores: Stores, doc: dict) -> bool:
     """Whether the question already has what `stage` would store, written from today's
-    inputs (`pipeline_keys.is_current`; a seed story record counts as current). A job
+    inputs (`keys.is_current`; a seed story record counts as current). A job
     with `only_missing` skips such a step, which is what makes running it again cheap."""
-    return pipeline_keys.is_current(stage, doc, await load_records(stores, doc))
+    return keys.is_current(stage, doc, await load_records(stores, doc))
 
 
 async def missing_stages(mode: JobMode, stores: Stores, doc: dict) -> list[JobStage]:
     """The steps of `mode` a question still needs (its records are read once); a step
     switched off (`switches.DISABLED`) is never needed."""
     records = await load_records(stores, doc)
-    return [s for s in stages_of(mode) if not pipeline_keys.is_current(s, doc, records)]
+    return [s for s in stages_of(mode) if not keys.is_current(s, doc, records)]

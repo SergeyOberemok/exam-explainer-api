@@ -1,4 +1,4 @@
-"""A question explained in simple words after it is answered (`pipeline/explainer.py`)."""
+"""A question explained in simple words after it is answered (`pipeline/steps/explainer.py`)."""
 
 from datetime import datetime
 

@@ -30,7 +30,7 @@ def open_doors(entry: dict, picks: list[int]) -> list[GameDoor]:
 
 def held_back(outcome: GameOutcome) -> GameOutcome:
     """An outcome as a multi-select pick shows it before the question is scored: only
-    what the play-out's spoiler gate covers (the rest may name another correct card)."""
+    what names no other card (the rest may give another correct one away)."""
     return GameOutcome(
         index=outcome.index,
         verdict=outcome.verdict,

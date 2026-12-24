@@ -64,7 +64,7 @@ def stage_states(
     explainer: dict | None = None,
 ) -> dict:
     """For each step of the full pipeline: "current", "outdated" or "missing", by the
-    same rule as the job (`pipeline_keys.state`), on records already read (the entity
+    same rule as the job (`pipeline/keys.py`), on records already read (the entity
     catalog and the question's links too, which compose draws the icons from, and its
     case and explainer, which compose puts in the key)."""
     records = Records(

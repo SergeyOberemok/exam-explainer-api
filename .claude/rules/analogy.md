@@ -1,7 +1,7 @@
 ---
 paths:
-  - "src/claude_exam/api/pipeline/analogy.py"
-  - "src/claude_exam/api/pipeline/analogy_payoff.py"
+  - "src/claude_exam/api/pipeline/steps/analogy.py"
+  - "src/claude_exam/api/pipeline/steps/analogy_payoff.py"
   - "tests/test_analogy.py"
 ---
 
@@ -24,7 +24,7 @@ An everyday picture of the problem makes a question click. The reference case is
   - Stored as `analogy_payoff`, `analogy_payoff_ica`, `analogy_payoff_input_key`.
 - **Briefing**: `briefing.parts_from(..., background, analogy)` adds one `analogy` part (`entity_ids` from the mapping) after the background, before the goal. It sits outside the caps and is dropped when it leaks. `briefing.input_key` covers it only when there is a setup, so the stored briefings stayed current. `compose.BRIEFING_ORDER` puts `analogy` after `background`.
 - **Game**: compose puts the payoff into `key.analogy` only while the composed briefing shows the setup it finishes (not when the briefing dropped it as a leak or is older than the analogy), dumped only when not empty, so documents without one kept their key. `GameCardAnswerResult.analogy` carries it once scored (held back before a multi-select question's scoring pick), an additive contract change. The Unity client still has to give the `analogy` part a look of its own and show the payoff.
-- **Optional** (`hold.OPTIONAL_STAGES`), both. No word-based soft check: read the setups of a backfill run (`pipeline_report.py` counts them).
+- **Optional** (`switches.OPTIONAL_STAGES`), both. No word-based soft check: read the setups of a backfill run (`pipeline_report.py` counts them).
 - **Running it**: part of `full` and `decompose`.
   - `POST /examination/{id}/analogy` and `POST /examination/{id}/analogy-payoff`.
   - `POST /examination/analogy/backfill` (`only_missing`, `source`, `limit`, `include_manual`; mode `analogy` = `analogy, analogy_payoff, briefing, compose`).

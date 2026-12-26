@@ -682,7 +682,7 @@ async def explainer_item(
     `note` starts from an earlier text instead (`repair_note`, `cli/rewrite_failing.py`); it is
     no part of the input key, since the text answers the same messages."""
     system, user = messages(doc, tags, case, background)
-    tokens = 0
+    calls: list[CallMeta] = []
     usable: list[tuple[ExplainerReply, CallMeta, ExplainerGrade]] = []
     for attempt in range(1 + MAX_REWRITES):
         reply, meta = await ask_step(
@@ -695,7 +695,7 @@ async def explainer_item(
             what="explainer",
             errors=lambda parsed: explainer_errors(doc, tags, parsed),
         )
-        tokens += meta.total_tokens
+        calls.append(meta)
         graded = await grade.grade_item(
             llm,
             doc,
@@ -724,8 +724,7 @@ async def explainer_item(
         raise rejected
     # The fewest faults; of two as good, the later one, written with the reasons.
     reply, meta, graded = min(reversed(usable), key=lambda u: len(grade.faults(u[2])))
-    meta.total_tokens = tokens
-    return reply, meta, graded
+    return reply, meta.with_tokens_of(calls), graded
 
 
 async def _run_explainer(call: StepCall) -> QuestionExplainer:

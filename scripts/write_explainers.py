@@ -20,8 +20,10 @@ Usage: uv run python scripts/write_explainers.py [DATABASE_URL]
               grade (print, or --out FILE)
   --regrade   grade the stored explainers again, rewriting none
   --failing   only the measured texts that miss a limit (`quality.py measure`): each is written
-              again with the reasons and measured, and stored only when it is better; then the
-              game documents are composed. --out FILE gets every text before and after
+              again with the reasons and measured, and stored and composed only when it is
+              better. Leaves out old texts (no "problem"; write them without --failing) and
+              questions whose key the documentation contradicts. --out FILE gets every text
+              before and after
   --show      print the stored explainers afterwards
   --out FILE  write the stored explainers as Markdown, for a review (holds the answer key)
 
@@ -47,7 +49,7 @@ from claude_exam.cli.questions import section_docs, spread
 from claude_exam.cli.rewrite_failing import as_markdown as rewrites_as_markdown
 from claude_exam.cli.rewrite_failing import failing, rewrite_failing
 from claude_exam.cli.session import open_database, open_llm, run
-from claude_exam.cli.write_step import add_run, run_job, write_step
+from claude_exam.cli.write_step import add_run, write_step
 
 
 def as_markdown(doc: dict, record: dict) -> str:
@@ -134,8 +136,9 @@ async def preview(db, docs: list[dict], args: argparse.Namespace) -> int:
 
 async def improve(db, docs: list[dict], args: argparse.Namespace) -> int:
     stores = Stores.from_db(db)
-    docs = await failing(stores, docs)
-    print(f"{len(docs)} texts miss a limit")
+    docs, left_out = await failing(stores, docs)
+    print(f"{len(docs)} texts miss a limit, {len(left_out)} more are not for this loop")
+    print("\n".join(f"  {question_id}: {why}" for question_id, why in left_out.items()))
     if args.dry_run or not docs:
         print("\n".join(f"  {d['_id']}" for d in docs))
         return 0
@@ -144,12 +147,7 @@ async def improve(db, docs: list[dict], args: argparse.Namespace) -> int:
         if args.out:
             args.out.write_text(rewrites_as_markdown(done), encoding="utf-8", newline="\n")
             print(f"wrote {args.out}")
-        better = {r.question_id for r in done if r.better}
-        composed = [d for d in docs if str(d["_id"]) in better]
-        if composed:
-            job = await run_job(db, llm, "write_explainers.py", "compose", composed, args)
-            print(f"composed {job.succeeded}, failed {job.failed}")
-    print(f"{len(better)} of {len(done)} stored, {sum(r.tokens for r in done)} tokens")
+    print(f"{sum(r.better for r in done)} of {len(done)} stored, {sum(r.tokens for r in done)} tokens")
     return 1 if any(r.error for r in done) else 0
 
 

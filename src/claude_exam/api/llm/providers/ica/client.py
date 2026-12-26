@@ -43,12 +43,15 @@ def reply_of(data: dict[str, Any], model_id: str) -> ChatReply:
     `usage`) as a `ChatReply`."""
     choice = (data.get("choices") or [{}])[0]
     finish_reason = choice.get("finish_reason")
+    usage = data.get("usage") or {}
     return ChatReply(
         text=(choice.get("message") or {}).get("content") or "",
         model_id=model_id,
         finish_reason=finish_reason,
         stopped_early=bool(finish_reason) and finish_reason != "stop",
-        total_tokens=(data.get("usage") or {}).get("total_tokens", 0),
+        total_tokens=usage.get("total_tokens", 0),
+        input_tokens=usage.get("prompt_tokens"),
+        output_tokens=usage.get("completion_tokens"),
     )
 
 

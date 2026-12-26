@@ -43,6 +43,11 @@ class ChatReply:
     # True when the model did not finish its reply (token limit, filter, ...).
     stopped_early: bool
     total_tokens: int = 0
+    # Of the total: what was sent, how much of that came from the provider's cache, and what
+    # came back (None: the provider does not say).
+    input_tokens: int | None = None
+    cached_tokens: int | None = None
+    output_tokens: int | None = None
 
 
 class CallMeta(BaseModel):
@@ -55,3 +60,14 @@ class CallMeta(BaseModel):
     total_tokens: int
     # Replies asked for (the first one plus repairs, `ask.ask_validated`).
     attempts: int = 1
+    input_tokens: int | None = None
+    cached_tokens: int | None = None
+    output_tokens: int | None = None
+    # What its gate found wrong with each reply before the accepted one.
+    rejected: list[list[str]] = []
+
+    def with_tokens_of(self, calls: "list[CallMeta]") -> "CallMeta":
+        """This call's record with the tokens of all `calls` (itself among them)."""
+        names = ("total_tokens", "input_tokens", "cached_tokens", "output_tokens")
+        given = {n: [v for c in calls if (v := getattr(c, n)) is not None] for n in names}
+        return self.model_copy(update={n: sum(v) if v else None for n, v in given.items()})

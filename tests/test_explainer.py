@@ -178,6 +178,7 @@ def test_a_documentation_fact_has_a_page_and_is_found_by_whole_names():
                 "https://www.anthropic.com/engineering/",
                 "https://www.anthropic.com/news/contextual-retrieval",
                 "https://modelcontextprotocol.io/specification/",
+                "https://modelcontextprotocol.io/docs/",
             )
         )
     assert feature_facts.facts_for("A skillful team reviews its hooked rugs.") == []

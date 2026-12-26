@@ -9,8 +9,8 @@ choice, 2026-12-24).
 An entry has the `names` a question may write it by, its `facts` in plain words, the
 documentation page they come from (`source`), and `checked` is the day all of them were
 last compared with the pages. Entries exist for the developer questions of "Claude Code
-configuration", "Context and sessions", "Automation and CI", "Hooks and permissions" and
-"Security and data" (some from Anthropic's engineering articles or the MCP specification);
+configuration", "Context and sessions", "Automation and CI", "Hooks and permissions",
+"Security and data" and "Messages API" (some from Anthropic's engineering articles or the MCP specification);
 another category gets its own before its explainers are written. To change one, read its
 page first: a changed fact outdates the explainers of the questions that name it.
 """

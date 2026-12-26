@@ -35,6 +35,8 @@ logger = logging.getLogger(__name__)
 # small default, which cut off large decompositions (finish_reason "length", and once
 # "tool_calls"). It is a ceiling, not a cost, and not part of an input key.
 DEFAULT_MAX_TOKENS = 16000
+# How much of a gate's fault is kept with the call's record.
+MAX_FAULT_CHARS = 300
 
 
 async def ask_json(
@@ -98,6 +100,9 @@ async def ask_json(
         model_id=reply.model_id,
         finish_reason=reply.finish_reason,
         total_tokens=reply.total_tokens,
+        input_tokens=reply.input_tokens,
+        cached_tokens=reply.cached_tokens,
+        output_tokens=reply.output_tokens,
     )
 
 
@@ -166,7 +171,8 @@ async def ask_validated(
     """
     errors: list[str] = []
     parsed: dict = {}
-    tokens = 0
+    calls: list[CallMeta] = []
+    rejected: list[list[str]] = []
     note = ""
     for attempt in range(1, max_attempts + 1):
         try:
@@ -182,16 +188,17 @@ async def ask_validated(
         except LlmNotJson as exc:
             if attempt == max_attempts:
                 raise
+            rejected.append(["no JSON object"])
             note = json_note(exc.reply or "", str(exc.__cause__ or "no object found"))
             continue
-        tokens += meta.total_tokens
+        calls.append(meta)
         if transform is not None:
             parsed = transform(parsed)
         errors = validate(parsed)
         if not errors:
-            meta.total_tokens = tokens
-            meta.attempts = attempt
-            return parsed, meta
+            meta = meta.with_tokens_of(calls)
+            return parsed, meta.model_copy(update={"attempts": attempt, "rejected": rejected})
+        rejected.append([clip(e, MAX_FAULT_CHARS) for e in errors])
         note = repair_note(parsed, errors)
         logger.info(
             "%s of %s rejected by its gate on reply %d of %d: %s",

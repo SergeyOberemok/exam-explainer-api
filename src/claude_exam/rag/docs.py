@@ -15,7 +15,7 @@ import hashlib
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -206,6 +206,15 @@ def pages_by_path(root: Path) -> dict[str, dict]:
         path.relative_to(root).as_posix(): split_frontmatter(path.read_text(encoding="utf-8"))[0]
         for path in sorted((root / FOLDER).rglob("*.md"))
     }
+
+
+def changed_since(root: Path, page: str, chosen_at: datetime) -> bool:
+    """Whether the page's text changed after passages of it were chosen: `save_page` writes a
+    file only for a new text. `chosen_at` is UTC, with or without saying so, as MongoDB
+    returns it. False for a page that is not saved."""
+    path = root / file_of(page)
+    chosen = chosen_at.replace(tzinfo=UTC) if chosen_at.tzinfo is None else chosen_at
+    return path.is_file() and path.stat().st_mtime > chosen.timestamp()
 
 
 def _is_section(section: str, fragment: str) -> bool:

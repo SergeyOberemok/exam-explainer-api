@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import time
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 from bson import ObjectId
@@ -65,14 +65,13 @@ async def _heartbeat(jobs: JobRepository, job_id: ObjectId) -> AsyncGenerator[No
         task.cancel()
 
 
-async def _with_retry(operation) -> None:
-    """Run `operation()`, retrying transient model failures with backoff."""
+async def with_retry[T](operation: Callable[[], Awaitable[T]]) -> T:
+    """What `operation()` returns, retrying transient model failures with backoff."""
     attempt = 0
     while True:
         try:
             with bind(attempt=attempt + 1):
-                await operation()
-            return
+                return await operation()
         except ApiError as exc:
             limit = RETRIES_BY_STATUS.get(exc.status_code, 0)
             if not exc.retryable or attempt >= limit:
@@ -177,7 +176,7 @@ async def _process(
                         skipped += 1
                         continue
                     started = time.monotonic()
-                    await _with_retry(lambda stage=stage: run_step(stage, llm, stores, doc, model_id))
+                    await with_retry(lambda stage=stage: run_step(stage, llm, stores, doc, model_id))
                     logger.info("step %s stored in %.1fs", stage, time.monotonic() - started)
                 stored += 1
             except ApiError as exc:

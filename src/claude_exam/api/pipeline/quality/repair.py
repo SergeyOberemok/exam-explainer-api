@@ -5,9 +5,16 @@ from claude_exam.api.pipeline.quality.scores import failed_gates
 from claude_exam.api.pipeline.schemas.quality import QualityScores
 
 
-def reasons(record: dict) -> list[str]:
+def _lost(record: dict, before: dict) -> list[str]:
+    """The vital facts the texts of `before` told and those of `record` do not."""
+    told = {n["id"] for n in before["needs"] if n["told"]}
+    return [n["text"] for n in record["needs"] if n["vital"] and not n["told"] and n["id"] in told]
+
+
+def reasons(record: dict, before: dict | None = None) -> list[str]:
     """Why the texts of a `question_quality` record fail, as sentences the writer can act on.
-    Only what fails a gate: a warning is no reason to touch a text."""
+    Only what fails a gate: a warning is no reason to touch a text. A rewrite of the texts of
+    `before` must also not lose a vital fact they told (`is_better`)."""
     failed = failed_gates(QualityScores(**record["scores"]))
     sources = {s["id"]: s for s in record["sources"]}
     found = []
@@ -41,6 +48,8 @@ def reasons(record: dict) -> list[str]:
     if "kept_back" in failed:
         kept = record["kept_back"]
         found.append(f"{kept['quote']!r} gives the answer away. {kept['reason']}")
+    if before is not None:
+        found += [f"fact no longer tells this: {text} Tell it again" for text in _lost(record, before)]
     return found
 
 

@@ -19,6 +19,8 @@ FROM_QUESTION = ("Q", "F", "X")
 _SENTENCES = re.compile(r"(?<=[.!?])\s+|\n+")
 _WORDS = re.compile(r"[a-z0-9]+")
 _REFERENCES = re.compile(r"\s*References?:\s*https?://.*", re.DOTALL)
+# The address of a Markdown link: a reader who copies the sentence leaves it out.
+_ADDRESS = re.compile(r"\]\([^)\s]*\)?")
 # Fewer words than this prove nothing.
 MIN_QUOTE_WORDS = 3
 
@@ -38,7 +40,12 @@ def words(text: str) -> str:
 
 
 def stands_in(quote: str, text: str) -> bool:
-    return len(words(quote).split()) >= MIN_QUOTE_WORDS and words(quote) in words(text)
+    """Whether the quote's words stand in the text in this order, with or without the addresses
+    of its links."""
+    if len(words(quote).split()) < MIN_QUOTE_WORDS:
+        return False
+    bare_quote, bare_text = (words(_ADDRESS.sub("] ", t)) for t in (quote, text))
+    return words(quote) in words(text) or (bool(bare_quote.strip()) and bare_quote in bare_text)
 
 
 def sentences(text: str) -> list[str]:

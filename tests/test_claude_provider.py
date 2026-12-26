@@ -108,14 +108,14 @@ async def test_a_session_gets_the_two_messages_and_nothing_else(sdk, monkeypatch
     assert not Path(options.cwd).exists()
 
 
-async def test_a_schema_is_asked_for_and_its_object_is_the_reply(sdk):
-    sdk.script = [init(tools=["StructuredOutput"]), result(structured_output={"name": "é"}, result="Done.")]
+async def test_a_schema_is_not_sent_since_the_reply_would_have_to_be_a_tool_call(sdk):
+    sdk.script = [init(), result(result='{"name": "é"}')]
     parsed, meta = await ask_json(
         service.ClaudeInterrogationService(), MODEL, "u", system="s", what="x", schema=Shape
     )
     assert parsed == {"name": "é"} and meta.model_id == MODEL
-    sent = sdk.calls[0][2].output_format
-    assert sent["type"] == "json_schema" and sent["schema"]["additionalProperties"] is False
+    options = sdk.calls[0][2]
+    assert options.output_format is None and options.max_turns == 1
 
 
 @pytest.mark.parametrize(
@@ -149,7 +149,7 @@ FAILED = {"is_error": True, "result": "API Error"}
         ([said("model_not_found"), result(**FAILED)], errors.LlmRejected, False),
         ([result(**FAILED, api_error_status=400)], errors.LlmRejected, False),
         ([said("max_output_tokens"), result(**FAILED)], errors.LlmCutOff, False),
-        ([result(is_error=True, subtype="error_max_structured_output_retries")], errors.LlmBadReply, True),
+        ([result(is_error=True, subtype="error_max_turns")], errors.LlmBadReply, True),
     ],
 )
 async def test_failures_become_the_pipelines_errors(sdk, script, error, retried):

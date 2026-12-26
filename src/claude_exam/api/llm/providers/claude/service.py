@@ -11,11 +11,13 @@ For the owner's own work while ICA is down, not for serving others. What is spec
   session that reports a key is stopped.
 - **Its own event loop.** `uvicorn --reload` runs a `SelectorEventLoop` on Windows, which
   cannot start a subprocess, so each call runs in a thread with a loop that can.
+- **No reply schema.** Claude Code takes one only as a tool call. Our prompts ask for a bare JSON
+  object, so the model at times wrote it as text and had to send it all again as the call (31%
+  of the explainers, 2026-12-26). Every prompt describes its object and every step checks it.
 - **Usage limits.** Once a limit is reached, calls for that model fail at once until it resets.
 """
 
 import asyncio
-import json
 import logging
 import sys
 import time
@@ -51,7 +53,6 @@ from claude_exam.api.llm.errors import (
     LlmUnavailable,
     LlmUsageLimit,
 )
-from claude_exam.api.llm.strict_schema import strict_schema
 from claude_exam.api.llm.types import ChatReply, ChatRequest
 
 logger = logging.getLogger(__name__)
@@ -59,16 +60,13 @@ logger = logging.getLogger(__name__)
 TIMEOUT_SECONDS = 300
 # Thinking counts against the token limit before the visible answer (always on in Sonnet 5.6).
 THINKING_RESERVE = 5000
-# A reply with a schema is a call of the tool the SDK adds; a wrong one is asked for again.
-SCHEMA_TURNS = 6
-SCHEMA_TOOL = "StructuredOutput"
 # What would send the call to another account or address than the login of Claude Code.
 _BLANKED = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL")
 
 _NO_LOGIN = frozenset({"authentication_failed", "oauth_org_not_allowed", "account_on_hold"})
 _REFUSED = frozenset({"invalid_request", "model_not_found", "billing_error"})
 _REFUSED_STATUSES = frozenset({400, 402, 404, 413, 422})
-_NO_USABLE_REPLY = frozenset({"error_max_structured_output_retries", "error_max_turns"})
+_NO_USABLE_REPLY = frozenset({"error_max_turns"})
 _UNFINISHED = frozenset({"max_tokens", "refusal", "model_context_window_exceeded"})
 
 
@@ -91,12 +89,10 @@ def _options(request: ChatRequest, folder: Path) -> ClaudeAgentOptions:
     env = dict.fromkeys(_BLANKED, "") | {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
     if request.max_tokens is not None:
         env["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] = str(request.max_tokens + THINKING_RESERVE)
-    schema = request.schema
     return ClaudeAgentOptions(
         model=request.model,
         system_prompt={"type": "file", "path": str(system)},
-        output_format=None if schema is None else {"type": "json_schema", "schema": strict_schema(schema)},
-        max_turns=1 if schema is None else SCHEMA_TURNS,
+        max_turns=1,
         tools=[],
         setting_sources=[],
         strict_mcp_config=True,
@@ -110,7 +106,7 @@ def _options(request: ChatRequest, folder: Path) -> ClaudeAgentOptions:
 
 def _check_session(data: dict[str, Any]) -> None:
     """Stops a session that is not isolated or would bill an API key (its init message)."""
-    tools = [t for t in data.get("tools") or [] if t != SCHEMA_TOOL]
+    tools = data.get("tools") or []
     servers = [s.get("name") if isinstance(s, dict) else s for s in data.get("mcp_servers") or []]
     key = data.get("apiKeySource")
     logger.debug(
@@ -230,16 +226,15 @@ class ClaudeInterrogationService:
             prompt + completion,
             time.monotonic() - started,
         )
-        if result.structured_output is not None:
-            text = json.dumps(result.structured_output, ensure_ascii=False)
-        else:
-            text = result.result or ""
         return ChatReply(
-            text=text,
+            text=result.result or "",
             model_id=request.model,
             finish_reason=result.stop_reason,
             stopped_early=result.stop_reason in _UNFINISHED,
             total_tokens=prompt + completion,
+            input_tokens=prompt,
+            cached_tokens=usage.get("cache_read_input_tokens") or 0,
+            output_tokens=completion,
         )
 
     async def _session(self, request: ChatRequest, outcome: _Outcome) -> None:

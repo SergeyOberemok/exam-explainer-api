@@ -16,7 +16,6 @@ another one (`quality.judge.JUDGE_MODEL`).
 """
 
 from claude_exam.api.catalogs.scenarios import text_hash
-from claude_exam.api.content.records import matches
 from claude_exam.api.content.source import source_parts
 from claude_exam.api.core.errors import MissingInput
 from claude_exam.api.llm.prompting import schema_skeleton
@@ -24,6 +23,7 @@ from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
 from claude_exam.api.pipeline.model_step import ask_step, parsed_model
 from claude_exam.api.pipeline.quality import names, scores
+from claude_exam.api.pipeline.quality.judge import require_judge
 from claude_exam.api.pipeline.quality.sources import (
     FROM_QUESTION,
     Source,
@@ -48,6 +48,7 @@ from claude_exam.api.pipeline.schemas.quality import (
 from claude_exam.api.pipeline.step import Step, StepCall
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
 from claude_exam.api.pipeline.steps.needs import documented, question_with_key
+from claude_exam.api.pipeline.steps.needs import is_current as needs_are_current
 
 # Bump when the gate or the parsing changes what is stored from the same reply.
 CODE_VERSION = "1"
@@ -297,17 +298,18 @@ def record_fields(
 def input_key(doc: dict, records) -> str | None:
     """The key the scores would have today (None: no texts, or no current needed facts)."""
     shown = shown_texts(doc, records.case, records.explainer)
-    if shown is None or not matches(records.needs, doc) or not matches(records.evidence, doc):
+    if shown is None or not needs_are_current(doc, records.needs, records.evidence):
         return None
     return key_or_none(lambda: key_of(doc, records.evidence, records.needs, shown))
 
 
 async def _run_measure(call: StepCall) -> QuestionQuality:
+    require_judge(call.model_id)
     records = await call.stores.records.load(call.question_id)
     shown = shown_texts(call.doc, records.case, records.explainer)
     if shown is None:
         raise MissingInput("question has no current explainer to measure")
-    if not matches(records.needs, call.doc):
+    if not needs_are_current(call.doc, records.needs, records.evidence):
         raise MissingInput("question has no current needed facts")
     reply, meta = await measure_item(
         call.llm, call.doc, records.evidence, records.needs, shown, call.model_id, call.max_tokens
@@ -323,5 +325,6 @@ STEP = Step(
     result=lambda r: r.quality,
     expected=input_key,
     run=_run_measure,
+    needs="needs",
     optional=True,
 )

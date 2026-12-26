@@ -29,9 +29,15 @@ def add_run(parser: argparse.ArgumentParser) -> None:
 
 
 async def run_job(
-    db, llm: InterrogationService, source: str, mode: JobStage, docs: list[dict], args: argparse.Namespace
+    db,
+    llm: InterrogationService,
+    source: str,
+    mode: JobStage,
+    docs: list[dict],
+    args: argparse.Namespace,
+    stages: tuple[JobStage, ...] | None = None,
 ) -> SimplificationJob:
-    """The ordinary job `mode` over `docs`, to its end. A question whose result is current is
+    """The ordinary job `mode` over `docs` (only its `stages`, when given), to its end. A question whose result is current is
     skipped unless `args.force`, so an interrupted run is simply started again."""
     jobs = JobRepository.from_db(db)
     ids = [d["_id"] for d in docs]
@@ -47,6 +53,7 @@ async def run_job(
         mode,
         not args.force,
         args.concurrency,
+        stages,
     )
     return await jobs.read(job_id)
 

@@ -10,14 +10,17 @@ capability map. None of them changes a text.
 
 Usage: uv run --extra rag python scripts/quality.py docs [--refresh] [--limit N]
        uv run --extra rag python scripts/quality.py evidence CHOICE [--force]
-       uv run --extra claude python scripts/quality.py measure CHOICE [--model M]
+       uv run --extra claude python scripts/quality.py measure CHOICE [--needs-only | --old]
                                                         [--concurrency 2] [--force]
        uv run python scripts/quality.py rescore CHOICE
        uv run python scripts/quality.py report CHOICE [--out FILE]
   CHOICE      --ids ID,ID,... | --domain KEY | --chapter KEY | --all, with [--kind developer]
               [--sample N]; every command takes [--database-url URL]
-  --refresh   ask for saved pages again too, and list the questions whose passages came from a
-              page that changed
+  --refresh   ask for saved pages again too. Every `docs` run lists the questions whose
+              passages came from a page that changed
+  --needs-only  only the needed facts, before the texts are written: shows what the
+              documentation lacks and where it contradicts a key
+  --old       also texts from before the explainer had a "problem" (left out otherwise)
   --limit N   only the N pages cited most (a first look)
 
 Run `scripts/claude_health.py` before `measure`; do not
@@ -42,7 +45,7 @@ from claude_exam.api.pipeline.quality.judge import JUDGE_MODEL
 from claude_exam.api.pipeline.quality.report import as_markdown, section_rows
 from claude_exam.api.pipeline.steps import measure
 from claude_exam.api.pipeline.stores import Stores
-from claude_exam.cli.arguments import add_model, add_section
+from claude_exam.cli.arguments import add_section
 from claude_exam.cli.questions import section_docs, spread
 from claude_exam.cli.session import open_database, open_llm, run
 from claude_exam.cli.write_step import run_job
@@ -103,14 +106,15 @@ async def docs_command(db, args) -> int:
         f"index: {report.chunks_total} passages, {len(report.files_changed)} pages read "
         f"in {time.monotonic() - started:.0f}s"
     )
-    if args.refresh and changed:
-        touched = [
-            r["question_id"]
-            async for r in db[collections.EVIDENCE].find(
-                {"passages.url": {"$in": changed}}, {"question_id": 1}
-            )
-        ]
+    # From the stored passages, not from this run: an earlier one may have been stopped here.
+    touched = [
+        r["question_id"]
+        async for r in db[collections.EVIDENCE].find({})
+        if any(docs.changed_since(root, p["url"], r["updated_at"]) for p in r["passages"])
+    ]
+    if touched:
         print(f"{len(touched)} questions have passages of a changed page: {','.join(touched)}")
+        print("choose them again with `quality.py evidence --ids ... --force`")
     return 0
 
 
@@ -141,14 +145,26 @@ async def evidence_command(db, args) -> int:
     return 0
 
 
+async def is_written(db, doc: dict) -> bool:
+    """Whether the question's texts are the explainer's own. An older one never passed (0 of
+    36 on 2026-12-26), so measuring it before it is rewritten tells nothing new."""
+    record = await Stores.from_db(db).explainer.get(str(doc["_id"]))
+    return matches(record, doc) and bool(record.get("problem"))
+
+
 async def measure_command(db, args) -> int:
     docs = await chosen(db, args)
     ready = [d for d in docs if matches(await Stores.from_db(db).evidence.get(str(d["_id"])), d)]
     print(f"{len(docs)} questions, {len(docs) - len(ready)} without passages are left out")
+    stages = ("needs",) if args.needs_only else None
+    if not (args.needs_only or args.old):
+        written = [d for d in ready if await is_written(db, d)]
+        print(f"{len(ready) - len(written)} old texts are left out: rewrite them first (or --old)")
+        ready = written
     if not ready:
         return 1
     async with open_llm() as llm:
-        job = await run_job(db, llm, "quality.py", "measure", ready, args)
+        job = await run_job(db, llm, "quality.py", "measure", ready, args, stages)
     print(f"job {job.id}: {job.status}, wrote {job.succeeded}, skipped {job.skipped}, failed {job.failed}")
     for e in job.errors:
         print(f"  {e.question_id} {e.stage}: {e.status_code} {e.detail[:400]}")
@@ -213,7 +229,9 @@ def parser() -> argparse.ArgumentParser:
         if name in ("evidence", "measure"):
             sub.add_argument("--force", action="store_true")
         if name == "measure":
-            add_model(sub)
+            which = sub.add_mutually_exclusive_group()
+            which.add_argument("--needs-only", action="store_true")
+            which.add_argument("--old", action="store_true")
             sub.set_defaults(model=JUDGE_MODEL)
             sub.add_argument("--concurrency", type=int, default=2)
         if name == "report":

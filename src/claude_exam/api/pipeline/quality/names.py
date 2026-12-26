@@ -30,7 +30,12 @@ _PLACEHOLDER = re.compile(r"^/[a-z-]*name$|\.\.\.|(?:^|/)[a-z]\.\w+$")
 
 
 def _known(name: str, text: str) -> bool:
-    return words(name).strip() != "" and words(name) in text
+    """Whether the name stands in the text with its marks: "resume" is not --resume, and
+    "Opus 5.5" does not name Opus 5."""
+    name = " ".join(name.split())
+    return bool(words(name).strip()) and bool(
+        re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-]|\.\d)", " ".join(text.split()), re.IGNORECASE)
+    )
 
 
 def names_in(text: str) -> list[str]:
@@ -45,7 +50,7 @@ def _counted(needed: list[str], sources: list[Source]) -> list[str]:
     """The needed names a reader could look up. One that no documentation source of the question
     has is the team's own (its tool, its file) and says nothing outside this question; a flag is
     always the product's."""
-    documented = words("\n".join(s.text for s in sources if is_from(s.id, DOCUMENTATION)))
+    documented = "\n".join(s.text for s in sources if is_from(s.id, DOCUMENTATION))
     return [
         n for n in needed if not set(n.split("|")) <= _TOOLS and (n.startswith("--") or _known(n, documented))
     ]
@@ -55,12 +60,11 @@ def compare(needed: list[str], texts: list[str], sources: list[Source], answers:
     """The needed names the texts use, and the names and numbers of the texts that neither a
     source nor an answer has."""
     needed = _counted(needed, sources)
-    told_text = words(" ".join(texts))
+    told_text = "\n".join(texts)
     # "settings.json" tells ".claude/settings.json" to a reader who sees the options.
     short = {n: n.rstrip("/").rsplit("/", 1)[-1] if _FILE.search(n) else n for n in needed}
     everything = "\n".join([*(s.text for s in sources), *answers])
-    known = words(everything)
-    invented = [n for t in texts for n in names_in(t) if not _known(n, known)]
+    invented = [n for t in texts for n in names_in(t) if not _known(n, everything)]
     invented += invented_numbers(everything, texts)
     return Names(
         frozenset(needed),

@@ -21,8 +21,8 @@ from claude_exam.api.core.errors import ApiError
 from claude_exam.api.core.ids import object_id_or_none
 from claude_exam.api.pipeline.quality import scores
 from claude_exam.api.pipeline.quality.judge import JUDGE_MODEL
-from claude_exam.api.pipeline.quality.planted import planted
-from claude_exam.api.pipeline.quality.texts import shown_texts
+from claude_exam.api.pipeline.quality.planted import Planted, planted
+from claude_exam.api.pipeline.quality.texts import Shown, shown_texts
 from claude_exam.api.pipeline.schemas.quality import QualityScores
 from claude_exam.api.pipeline.steps import measure
 from claude_exam.api.pipeline.stores import Stores
@@ -46,6 +46,23 @@ def agreement(items: list[dict], failed: dict[str, list[str]]) -> dict[str, list
     return dict(found)
 
 
+def reusable(results: list[dict], model: str) -> dict[tuple[str, str, str], dict]:
+    """The stored judgements this run may use again, by question, case and input key: made by
+    the same model from the same messages. Failed calls and results without a key are not."""
+    return {
+        (r["id"], r["case"], r["key"]): r
+        for r in results
+        if "ok" in r and "key" in r and r.get("model") == model
+    }
+
+
+def trials(shown: Shown, needs: list[dict], correct: str, missed: list[str]) -> list[Planted]:
+    """The untouched text and its damaged ones. A damage must make a gate fail that the text
+    passes (`missed`: those it misses already), or catching it proves nothing."""
+    damaged = [p for p in planted(shown, needs, correct) if p.fails not in missed]
+    return [Planted("untouched again", shown, ""), *damaged]
+
+
 async def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--out", type=Path, required=True)
@@ -58,8 +75,20 @@ async def main(argv: list[str]) -> int:
     items = [i for i in json.loads(REFERENCE.read_text(encoding="utf-8")) if i["split"] == args.split]
     # A run the usage limit stopped goes on where it was.
     before = json.loads(args.out.read_text(encoding="utf-8"))["results"] if args.out.exists() else []
-    results: list[dict] = [r for r in before if "ok" in r]
-    done = {(r["id"], r["case"]) for r in results}
+    done = reusable(before, args.model)
+    # Results of other prompts and models stay in the file, but not in this report.
+    kept = [r for r in before if r not in done.values()]
+    results: list[dict] = []
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+
+    def save(agreed: dict | None = None) -> None:
+        # After every reply: each one was paid for.
+        every = [*kept, *done.values(), *(r for r in results if r not in done.values())]
+        args.out.write_text(
+            json.dumps({"agreement": agreed, "results": every}, indent=1, ensure_ascii=False),
+            encoding="utf-8",
+        )
+
     slots = asyncio.Semaphore(args.concurrency)
     async with open_database() as db, open_llm() as llm:
         stores, loaded, missed, passes = Stores.from_db(db), [], {}, {}
@@ -74,7 +103,9 @@ async def main(argv: list[str]) -> int:
         passing = spread([x for x in loaded if passes[str(x[0]["_id"])]], args.sample)
 
         async def judge(doc, records, name, shown, expected):
-            if (str(doc["_id"]), name) in done:
+            key = measure.key_of(doc, records.evidence, records.needs, shown)
+            if stored := done.get((str(doc["_id"]), name, key)):
+                results.append(stored)
                 return
             async with slots:
                 try:
@@ -91,6 +122,8 @@ async def main(argv: list[str]) -> int:
                 {
                     "id": str(doc["_id"]),
                     "case": name,
+                    "key": key,
+                    "model": args.model,
                     "expected": expected,
                     "failed": found,
                     "ok": expected in found if expected else not scores.failed_gates(scored),
@@ -99,21 +132,19 @@ async def main(argv: list[str]) -> int:
                     "faults": fields["faults"],
                 }
             )
+            save()
 
         jobs = []
         for doc, records in passing:
             shown = shown_texts(doc, records.case, records.explainer)
             correct = answers_of(doc)[correct_indices(doc)[0]]
-            jobs.append(judge(doc, records, "untouched again", shown, ""))
             jobs += [
                 judge(doc, records, p.name, p.shown, p.fails)
-                for p in planted(shown, records.quality["needs"], correct)
+                for p in trials(shown, records.quality["needs"], correct, missed[str(doc["_id"])])
             ]
         await asyncio.gather(*jobs)
     agreed = agreement(items, missed)
-    args.out.write_text(
-        json.dumps({"agreement": agreed, "results": results}, indent=1, ensure_ascii=False), encoding="utf-8"
-    )
+    save(agreed)
     print(f"{len(loaded)} of {len(items)} {args.split} questions measured, {len(passing)} passing ones tried")
     by_case: dict[str, list[dict]] = defaultdict(list)
     for r in results:

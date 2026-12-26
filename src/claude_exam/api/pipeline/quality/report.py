@@ -5,9 +5,10 @@ from typing import NamedTuple
 
 from claude_exam.api.content.source import source_parts
 from claude_exam.api.pipeline.quality.scores import MIN_SECTION_PASSED, failed_gates, warnings
+from claude_exam.api.pipeline.quality.sources import sources_of
 from claude_exam.api.pipeline.records import Records
 from claude_exam.api.pipeline.schemas.quality import QualityScores
-from claude_exam.api.pipeline.steps import measure
+from claude_exam.api.pipeline.steps import measure, needs
 
 METRICS = (
     ("fact_precision", "Fact precision"),
@@ -26,6 +27,8 @@ class Row(NamedTuple):
     current: bool
     # "passed", "not passed" or "not graded": the pass/fail grader (`steps/grade.py`).
     grader: str
+    # Where the documentation contradicts the answer key, as (page, quote, reason).
+    against_key: tuple[tuple[str, str, str], ...] = ()
 
     @property
     def failed(self) -> list[str]:
@@ -46,6 +49,13 @@ def _grader(records: Records) -> str:
     return "not graded" if not grade else "passed" if grade["passed"] else "not passed"
 
 
+def _against_key(doc: dict, records: Records) -> tuple[tuple[str, str, str], ...]:
+    if not needs.is_current(doc, records.needs, records.evidence):
+        return ()
+    url = {s.id: s.url for s in sources_of(doc, records.evidence)}
+    return tuple((url[c["source"]], c["quote"], c["reason"]) for c in records.needs["conflicts"])
+
+
 def section_rows(
     loaded: list[tuple[dict, Records]], capability_map: dict, problems: list[dict]
 ) -> list[Section]:
@@ -64,7 +74,14 @@ def section_rows(
         question_id, quality = str(doc["_id"]), records.quality
         current = bool(quality) and quality.get("input_key") == measure.input_key(doc, records)
         grouped[title_of.get(question_id, "Not on the map")].append(
-            Row(question_id, source_parts(doc)[1], quality, current, _grader(records))
+            Row(
+                question_id,
+                source_parts(doc)[1],
+                quality,
+                current,
+                _grader(records),
+                _against_key(doc, records),
+            )
         )
     return [Section(t, rows) for t, rows in grouped.items() if rows]
 
@@ -168,7 +185,16 @@ def as_markdown(sections: list[Section]) -> str:
         if failing:
             details += [f"## {title}", ""]
             details += [line for r in failing for line in _question(r)]
-        if conflicts := Counter(f["kind"] for r in measured for f in r.quality["faults"]):
-            listed = ", ".join(f"{k.replace('_', ' ')} {n}" for k, n in conflicts.most_common())
+        if kinds := Counter(f["kind"] for r in measured for f in r.quality["faults"]):
+            listed = ", ".join(f"{k.replace('_', ' ')} {n}" for k, n in kinds.most_common())
             details += [f"Faults in {title}: {listed}.", ""]
+    disputed = [
+        f'- `{r.question_id}`: {reason} [{url}: "{quote}"]'
+        for _, rows in sections
+        for r in rows
+        for url, quote, reason in r.against_key
+    ]
+    if disputed:
+        title = "## Documentation against the key"
+        out += ["", title, "", "For a person to decide; their texts are not rewritten.", "", *disputed]
     return "\n".join([*out, "", *details])

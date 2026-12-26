@@ -27,6 +27,7 @@ from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
 from claude_exam.api.pipeline.errors import NotProcessable
 from claude_exam.api.pipeline.model_step import ask_step, parsed_model
+from claude_exam.api.pipeline.quality.judge import require_judge
 from claude_exam.api.pipeline.quality.scores import ratio
 from claude_exam.api.pipeline.quality.sources import (
     DOCUMENTATION,
@@ -48,6 +49,9 @@ MAX_NEEDS = 6
 MAX_PARTS = 5
 MAX_WORDS = 22
 MAX_PART_WORDS = 14
+# What the gate accepts: a line a few words too long is not worth a second call.
+MOST_WORDS = 28
+MOST_PART_WORDS = 18
 
 _SYSTEM = """\
 You prepare the check of two short texts a learner reads before answering a multiple-choice \
@@ -138,6 +142,12 @@ def input_key(doc: dict, evidence: dict | None) -> str | None:
     return key_or_none(lambda: step_key(CODE_VERSION, *messages(doc, evidence)))
 
 
+def is_current(doc: dict, needs: dict | None, evidence: dict | None) -> bool:
+    """Whether the needed facts were written from today's sources: their cites and what they
+    ask for belong to those."""
+    return needs is not None and needs.get("input_key") == input_key(doc, evidence) is not None
+
+
 def needs_errors(doc: dict, sources: list[Source], parsed: dict) -> list[str]:
     """The gate, as sentences the model can act on."""
     reply, errors = parsed_model(NeedsReply, parsed)
@@ -158,14 +168,14 @@ def needs_errors(doc: dict, sources: list[Source], parsed: dict) -> list[str]:
         if not need.cites:
             errors.append(f"need {n} cites no source")
         errors += [f"need {n}: {e}" for c in need.cites if (e := cite_error(c.source, c.quote, by_id))]
-        if len(need.text.split()) > MAX_WORDS:
-            errors.append(f"need {n} has more than {MAX_WORDS} words")
+        if (count := len(need.text.split())) > MOST_WORDS:
+            errors.append(f"need {n} has {count} words, at most {MAX_WORDS}")
         if unknown := [o for o in need.options if o not in letters]:
             errors.append(f"need {n}: there is no option {', '.join(unknown)}")
     errors += [
-        f"part {n} has more than {MAX_PART_WORDS} words: keep one point"
+        f"part {n} has {len(part.text.split())} words, at most {MAX_PART_WORDS}: keep one point"
         for n, part in enumerate(reply.parts, start=1)
-        if len(part.text.split()) > MAX_PART_WORDS
+        if len(part.text.split()) > MOST_PART_WORDS
     ]
     if bare := [x for x in letters if not any(x in n.options for n in reply.needs)]:
         errors.append(f"no need helps to judge option {', '.join(bare)}")
@@ -227,6 +237,7 @@ def record_fields(doc: dict, evidence: dict, reply: NeedsReply, meta: CallMeta) 
 
 
 async def _run_needs(call: StepCall) -> QuestionNeeds:
+    require_judge(call.model_id)
     evidence = await call.stores.evidence.get(call.question_id)
     if not matches(evidence, call.doc):
         raise MissingInput("question has no documentation passages: run scripts/quality.py evidence")

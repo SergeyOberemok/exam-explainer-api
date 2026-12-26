@@ -20,10 +20,11 @@ def test_every_stage_has_one_step_and_every_mode_only_known_steps():
     assert all(s.name == name for name, s in STEPS.items())
 
 
-def test_what_a_step_needs_comes_before_it_in_the_full_job():
-    order = STAGES["full"]
+def test_what_a_step_needs_comes_before_it_in_its_job():
     for name, s in STEPS.items():
         if s.needs:
+            # The quality steps have a job of their own.
+            order = STAGES["full"] if name in STAGES["full"] else STAGES[name]
             assert order.index(s.needs) < order.index(name), name
         assert not s.chained or s.needs, name
 
@@ -39,6 +40,7 @@ def test_the_job_and_the_keys_read_the_table():
         "briefing": "decompose",
         "flow": "decompose",
         "option_flows": "decompose",
+        "measure": "needs",
     }
     assert keys.KEY_FIELD["entities"] == ("decomposition", "entities_input_key")
     assert keys.KEY_FIELD["compose"] == ("game_question", "input_key")

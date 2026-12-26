@@ -74,7 +74,32 @@ async def test_another_provider_drives_a_full_job_to_a_game_document():
         "finish_reason": "end_turn",
         "total_tokens": 7,
         "attempts": 1,
+        "input_tokens": None,
+        "cached_tokens": None,
+        "output_tokens": None,
+        "rejected": [],
     }
+
+
+async def test_a_call_records_the_tokens_and_the_faults_of_every_reply():
+    from claude_exam.api.llm.ask import ask_validated
+
+    class Say:
+        replies = ["no JSON", '{"n": 1}', '{"n": 2}']
+
+        async def complete(self, request):
+            return ChatReply(
+                self.replies.pop(0), "m", "stop", False, 10, input_tokens=8, cached_tokens=3, output_tokens=2
+            )
+
+    def validate(parsed):
+        return [] if parsed["n"] == 2 else ["n must be 2"]
+
+    parsed, meta = await ask_validated(Say(), "m", "u", system="s", what="x", validate=validate)
+    assert parsed == {"n": 2} and meta.attempts == 3
+    assert meta.rejected == [["no JSON object"], ["n must be 2"]]
+    # The reply that was no JSON raised before its tokens were known here.
+    assert (meta.total_tokens, meta.input_tokens, meta.cached_tokens, meta.output_tokens) == (20, 16, 6, 4)
 
 
 async def test_a_reply_the_provider_marks_unfinished_is_a_bad_reply():

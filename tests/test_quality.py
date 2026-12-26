@@ -1,12 +1,19 @@
 """The scores of the texts read before answering: the formulas (`pipeline/quality/`), the
 gates of the two steps that feed them (`needs.py`, `measure.py`) and their job."""
 
+import asyncio
 import copy
+import importlib.util
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+from bson import ObjectId
 
 from claude_exam.api.catalogs.scenarios import text_hash
+from claude_exam.api.core.errors import ApiError
 from claude_exam.api.pipeline.quality import names, repair, scores
+from claude_exam.api.pipeline.quality.judge import JUDGE_MODEL
 from claude_exam.api.pipeline.quality.planted import planted
 from claude_exam.api.pipeline.quality.report import as_markdown, section_rows
 from claude_exam.api.pipeline.quality.sources import Source, sources_of, stands_in
@@ -20,7 +27,10 @@ from claude_exam.api.pipeline.schemas.quality import (
     NeedsReply,
     QualityScores,
 )
+from claude_exam.api.pipeline.step import StepCall
 from claude_exam.api.pipeline.steps import measure, needs
+from fakes import run_job
+from test_jobs import FakeMongo
 
 DOC = {
     "_id": "6b1e884307f8c470f7a60001",
@@ -262,6 +272,14 @@ def test_a_quote_ignores_marks_and_line_breaks_but_not_words():
     assert not stands_in("top the process at", "stop the process at")  # half a word
 
 
+def test_a_quote_may_leave_out_the_address_of_a_link():
+    text = "Check the [stop reason](https://platform.claude.com/docs/en/stop#why) before you parse."
+    assert stands_in("Check the stop reason before you parse", text)
+    assert stands_in("the [stop reason](https://platform.claude.com/docs/en/stop#why) before", text)
+    assert stands_in("Check the [stop reason](https://platform", text)
+    assert not stands_in("Check the reason before you parse", text)
+
+
 def test_names_are_compared_exactly_and_invented_ones_found():
     sources = sources_of(DOC, EVIDENCE)
     answers = DOC["prompt"]["answers"]
@@ -274,6 +292,15 @@ def test_names_are_compared_exactly_and_invented_ones_found():
         "/status",
         "setPermissionMode",
     ]
+
+
+def test_a_word_is_not_the_flag_or_command_that_looks_like_it():
+    said = "They resume the work, review it and read JSON. Opus 5.5 is used."
+    source = [Source("C1", "catalog", said)]
+    needed = ["--resume", "/review", "Opus 5"]
+    found = names.compare(needed, [said, "Run --json."], source, [])
+    assert not found.told and found.invented == ("--json",)
+    assert names.compare(needed, ["Use --resume, /review\nor Opus\n5."], source, []).told >= {"--resume"}
 
 
 def test_a_file_is_told_by_its_name_but_another_settings_file_is_not():
@@ -343,6 +370,20 @@ def test_needs_that_rest_on_nothing_are_refused(change, expected):
     assert expected in needs_faults(change)
 
 
+def test_a_line_slightly_too_long_is_no_reason_for_another_call():
+    def long(need: int, part: int) -> str:
+        return needs_faults(
+            lambda r: (
+                r["needs"][0].update(text="word " * need),
+                r["parts"][0].update(text="word " * part),
+            )
+        )
+
+    assert long(needs.MOST_WORDS, needs.MOST_PART_WORDS) == ""
+    faults = long(needs.MOST_WORDS + 1, needs.MOST_PART_WORDS + 1)
+    assert "need 1 has 29 words, at most 22" in faults and "part 1 has 19 words, at most 14" in faults
+
+
 def measure_faults(change) -> str:
     reply = copy.deepcopy(MEASURE_REPLY)
     change(reply)
@@ -404,6 +445,36 @@ def records(**changes) -> Records:
     return Records(**{**base, **changes})
 
 
+def test_needed_facts_of_other_sources_are_no_yardstick():
+    old = {**needs_record(), "input_key": "old"}
+    assert measure.input_key(DOC, records(needs=old)) is None
+    assert needs.is_current(DOC, needs_record(), EVIDENCE) and not needs.is_current(DOC, old, EVIDENCE)
+    assert not needs.is_current(DOC, {**old, "input_key": None}, None)
+
+
+class NoRecords:
+    async def load(self, _question_id):
+        return records(needs={**needs_record(), "input_key": "old"})
+
+
+@pytest.mark.parametrize(
+    ("model", "expected"),
+    [("claude-sonnet-5-6", "judged by claude-opus-5-5"), (JUDGE_MODEL, "no current needed facts")],
+)
+def test_only_the_judge_scores_and_only_against_current_facts(model, expected):
+    stores = SimpleNamespace(records=NoRecords())
+    with pytest.raises(ApiError) as refused:
+        asyncio.run(measure.STEP.run(StepCall(None, stores, DOC, model)))
+    assert expected in str(refused.value.detail)
+
+
+def test_scores_wait_for_the_needed_facts():
+    doc = {**DOC, "_id": ObjectId(DOC["_id"])}
+    db = FakeMongo([doc]).get_default_database()
+    job = asyncio.run(run_job(db, None, [doc["_id"]], "measure", model=JUDGE_MODEL))
+    assert [e.stage for e in job.errors] == ["needs"]
+
+
 def test_the_scores_are_outdated_by_a_changed_text_source_or_yardstick():
     key = measure.input_key(DOC, records())
     assert key and key == measure.input_key(DOC, records())
@@ -437,6 +508,18 @@ def test_a_failing_text_is_told_only_what_fails_a_gate():
     assert "no source says 'stops the process at once'" in told[0] and "--bare" in told[1]
 
 
+def test_a_rewrite_is_told_which_vital_fact_it_lost():
+    def stored(told: bool) -> dict:
+        reply = copy.deepcopy(MEASURE_REPLY)
+        reply["needs"][0].update(told=told, quote="ends the turn" if told else "")
+        reply = MeasureReply.model_validate(reply)
+        return measure.record_fields(DOC, EVIDENCE, needs_record(), SHOWN, reply, _meta())
+
+    lost = repair.reasons(stored(False), stored(True))
+    assert lost[-1] == "fact no longer tells this: SIGINT ends the turn in progress. Tell it again"
+    assert repair.reasons(stored(False), stored(False)) == repair.reasons(stored(False)) == lost[:-1]
+
+
 def test_a_new_text_is_better_only_when_no_other_gate_or_vital_fact_pays_for_it():
     good, bad = scored(), scored([claim("not_found")])
     assert repair.is_better(good, bad) and not repair.is_better(bad, good)
@@ -463,7 +546,44 @@ def test_the_report_groups_by_section_and_marks_what_was_not_measured():
     assert "name missing → rewrite: --bare" in text
 
 
+def test_the_report_shows_where_the_documentation_contradicts_the_key():
+    conflict = {"source": "D1", "quote": "send SIGINT before", "reason": "The page says otherwise."}
+    disputed = {**needs_record(), "conflicts": [conflict]}
+    text = as_markdown(section_rows([(DOC, records(needs=disputed))], {}, []))
+    assert "## Documentation against the key" in text
+    assert f'`{DOC["_id"]}`: The page says otherwise. [{PASSAGE["url"]}: "send SIGINT before"]' in text
+    assert "against the key" not in as_markdown(section_rows([(DOC, records())], {}, []))
+
+
 # Faults planted to test the judge
+
+
+def calibration():
+    path = Path(__file__).resolve().parents[1] / "scripts" / "calibrate_judge.py"
+    spec = importlib.util.spec_from_file_location("calibrate_judge", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_a_judgement_is_used_again_only_for_the_same_prompt_and_model():
+    good = {"id": "q", "case": "answer added", "key": "k", "model": "m", "ok": True}
+    failed = {k: v for k, v in good.items() if k != "ok"} | {"error": "timeout"}
+    keyless = {k: v for k, v in good.items() if k != "key"}
+    reusable = calibration().reusable
+    assert reusable([good, failed, keyless], "m") == {("q", "answer added", "k"): good}
+    assert reusable([good], "other") == {}
+
+
+def test_a_damage_is_planted_only_where_its_gate_passes():
+    shown = Shown("Story.", "Two ways to stop.\n- SIGINT: ends the turn.\n- SIGKILL: never waits for it.")
+    told = [{"vital": True, "told": True, "quote": "ends the turn"}]
+    trials = calibration().trials
+    every = [p.name for p in trials(shown, told, "Send SIGINT.", [])]
+    assert every[0] == "untouched again" and "line removed" in every
+    assert [p.name for p in trials(shown, told, "Send SIGINT.", ["fact_missing"])] == [
+        n for n in every if n != "line removed"
+    ]
 
 
 def test_planted_faults_change_one_thing_and_name_the_gate_that_must_fail():

@@ -1,7 +1,7 @@
 """The documentation as evidence (`rag/docs.py`): what is fetched, how it is saved, and which
 passages a question gets."""
 
-from datetime import date
+from datetime import UTC, date, datetime
 
 import httpx
 import pytest
@@ -76,6 +76,17 @@ def test_an_unchanged_page_is_not_written_again(tmp_path):
         {"type": "doc", "url": HEADLESS, "fetched": "2026-12-25"}
     ]
     assert docs.save_page(tmp_path, HEADLESS, "# A\n\nother", date(2027, 1, 1))
+
+
+def test_passages_are_outdated_once_their_page_changed(tmp_path):
+    docs.save_page(tmp_path, HEADLESS, "# A\n\ntext", TODAY)
+    saved = (tmp_path / docs.file_of(HEADLESS)).stat().st_mtime
+    before, after = (datetime.fromtimestamp(saved + s, UTC) for s in (-60, 60))
+    assert docs.changed_since(tmp_path, HEADLESS, before)
+    assert not docs.changed_since(tmp_path, HEADLESS, after)
+    assert docs.changed_since(tmp_path, HEADLESS, before.replace(tzinfo=None))  # as MongoDB returns it
+    assert not docs.changed_since(tmp_path, HEADLESS, after.replace(tzinfo=None))
+    assert not docs.changed_since(tmp_path, HOOKS, before)
 
 
 def test_the_cited_section_comes_first_then_what_the_words_find(tmp_path):

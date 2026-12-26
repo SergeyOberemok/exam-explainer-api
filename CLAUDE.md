@@ -21,6 +21,7 @@ Each area's reference lives in `.claude/rules/<topic>.md`, which loads when you 
 | Prompt evaluation page (`/evaluate`, `frontend/`) | `evaluate.md` |
 | Decomposition, briefing, entities, flow, resolution, leaks | `decomposition-briefing-flow.md` |
 | The question in simple words, before and after answering (`explainer`), its grader | `explainer.md` |
+| Quality scores of the texts read before answering, the documentation as evidence, the judge | `quality.md` |
 | Answer steps, background facts, analogy | `option-flows.md`, `background.md`, `analogy.md` |
 | Entity catalog and icons, learning objectives, the story and its themes (swapping the company) | `entity-catalog.md`, `objectives.md`, `story.md` |
 | Knowledge graph, memory-palace layer, curated relations, `graph_report.py`, `propose_relations.py` | `knowledge-graph.md` |

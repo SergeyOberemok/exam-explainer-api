@@ -22,6 +22,7 @@ class BackfillStarted(BaseModel):
 # "objectives": tag questions with learning objectives.
 # "case": each question's inputs and outputs (`case.py`), for the question links.
 # "grade": judges stored explainers again (`grade.py`), rewriting nothing.
+# "measure": scores the texts read before answering (`needs.py`, `measure.py`).
 # Every other mode is one step with what reads its result, up to the game document
 # (icons are no step: compose draws them from the entity catalog, `content/entity_catalog.py`).
 JobMode = Literal[
@@ -39,6 +40,7 @@ JobMode = Literal[
     "case",
     "explainer",
     "grade",
+    "measure",
     "compose",
 ]
 # Which step a per-question job error comes from.
@@ -57,6 +59,8 @@ JobStage = Literal[
     "case",
     "explainer",
     "grade",
+    "needs",
+    "measure",
     "compose",
 ]
 

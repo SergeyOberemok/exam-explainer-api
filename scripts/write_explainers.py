@@ -10,7 +10,7 @@ Usage: uv run python scripts/write_explainers.py [DATABASE_URL]
            (--ids ID,ID,... | --section NAME | --domain KEY | --chapter KEY | --all
             | --flagged)
            [--kind developer] [--sample N] [--model M] [--concurrency 4]
-           [--force] [--dry-run | --preview | --regrade] [--show] [--out FILE]
+           [--force] [--dry-run | --preview | --regrade | --failing] [--show] [--out FILE]
   --section NAME  one category of the exam, by its exact name ("Security and Safety")
   --flagged   the questions players marked (`question_flags`, open marks), with their notes
   --sample N  only N of them, spread evenly over the section
@@ -19,6 +19,9 @@ Usage: uv run python scripts/write_explainers.py [DATABASE_URL]
   --preview   ask the model but store nothing: the stored texts and the new ones, with the
               grade (print, or --out FILE)
   --regrade   grade the stored explainers again, rewriting none
+  --failing   only the measured texts that miss a limit (`quality.py measure`): each is written
+              again with the reasons and measured, and stored only when it is better; then the
+              game documents are composed. --out FILE gets every text before and after
   --show      print the stored explainers afterwards
   --out FILE  write the stored explainers as Markdown, for a review (holds the answer key)
 
@@ -41,8 +44,10 @@ from claude_exam.api.pipeline.stores import Stores
 from claude_exam.api.questions.domain import answers_of, correct_indices, letter
 from claude_exam.cli.arguments import add_section, script_parser
 from claude_exam.cli.questions import section_docs, spread
+from claude_exam.cli.rewrite_failing import as_markdown as rewrites_as_markdown
+from claude_exam.cli.rewrite_failing import failing, rewrite_failing
 from claude_exam.cli.session import open_database, open_llm, run
-from claude_exam.cli.write_step import add_run, write_step
+from claude_exam.cli.write_step import add_run, run_job, write_step
 
 
 def as_markdown(doc: dict, record: dict) -> str:
@@ -127,6 +132,27 @@ async def preview(db, docs: list[dict], args: argparse.Namespace) -> int:
     return 0 if all(ok for _, ok in done) else 1
 
 
+async def improve(db, docs: list[dict], args: argparse.Namespace) -> int:
+    stores = Stores.from_db(db)
+    docs = await failing(stores, docs)
+    print(f"{len(docs)} texts miss a limit")
+    if args.dry_run or not docs:
+        print("\n".join(f"  {d['_id']}" for d in docs))
+        return 0
+    async with open_llm() as llm:
+        done = await rewrite_failing(stores, llm, docs, args.model, args.concurrency)
+        if args.out:
+            args.out.write_text(rewrites_as_markdown(done), encoding="utf-8", newline="\n")
+            print(f"wrote {args.out}")
+        better = {r.question_id for r in done if r.better}
+        composed = [d for d in docs if str(d["_id"]) in better]
+        if composed:
+            job = await run_job(db, llm, "write_explainers.py", "compose", composed, args)
+            print(f"composed {job.succeeded}, failed {job.failed}")
+    print(f"{len(better)} of {len(done)} stored, {sum(r.tokens for r in done)} tokens")
+    return 1 if any(r.error for r in done) else 0
+
+
 async def flagged_docs(db) -> list[dict]:
     """The questions with an open mark. The notes are what players typed: they are printed
     for a person and go into no prompt."""
@@ -160,12 +186,16 @@ async def main(argv: list[str]) -> int:
     which.add_argument("--flagged", action="store_true")
     parser.add_argument("--preview", action="store_true")
     parser.add_argument("--regrade", action="store_true")
+    parser.add_argument("--failing", action="store_true")
     add_run(parser)
     args = parser.parse_args(argv)
     async with open_database(args.database_url) as db:
         docs = await chosen_docs(db, args)
         if args.preview:
             return await preview(db, spread(docs, args.sample), args)
+
+        if args.failing:
+            return await improve(db, spread(docs, args.sample), args)
 
         def prompt_of(doc, records):
             if args.regrade:

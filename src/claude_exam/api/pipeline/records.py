@@ -46,6 +46,11 @@ class Records(NamedTuple):
     case: dict | None = None
     # The question explained in simple words, after the answer (`explainer.py`).
     explainer: dict | None = None
+    # The documentation passages chosen for the question (`scripts/quality.py`).
+    evidence: dict | None = None
+    # What a reader must be told (`needs.py`) and how the texts do (`measure.py`).
+    needs: dict | None = None
+    quality: dict | None = None
 
 
 class ObjectivesRepository(RecordRepository):
@@ -79,6 +84,21 @@ class CaseRepository(RecordRepository):
 class ExplainerRepository(RecordRepository):
     """`question_explainer`: the question explained in simple words (`explainer.py`).
     Part of the answer key."""
+
+
+class EvidenceRepository(RecordRepository):
+    """`question_evidence`: the documentation passages of a question, written by
+    `scripts/quality.py evidence` from the documentation index (`rag/docs.py`)."""
+
+
+class NeedsRepository(RecordRepository):
+    """`question_needs`: what a reader must be told to judge the options (`needs.py`).
+    Part of the answer key."""
+
+
+class QualityRepository(RecordRepository):
+    """`question_quality`: the scores of the texts read before answering and what they rest
+    on (`measure.py`). Part of the answer key."""
 
 
 class GameQuestionRepository(RecordRepository):

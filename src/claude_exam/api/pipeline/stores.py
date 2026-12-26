@@ -12,9 +12,12 @@ from claude_exam.api.findings.repository import (
 from claude_exam.api.pipeline.records import (
     CaseRepository,
     DecompositionRepository,
+    EvidenceRepository,
     ExplainerRepository,
     GameQuestionRepository,
+    NeedsRepository,
     ObjectivesRepository,
+    QualityRepository,
     StoryRepository,
 )
 from claude_exam.api.pipeline.records_service import QuestionRecords
@@ -42,6 +45,11 @@ class Stores(NamedTuple):
     case: CaseRepository | None = None
     # `question_explainer`, each question in simple words (`explainer.py`).
     explainer: ExplainerRepository | None = None
+    # `question_evidence`, `question_needs` and `question_quality`: how good its texts are
+    # (`needs.py`, `measure.py`).
+    evidence: EvidenceRepository | None = None
+    needs: NeedsRepository | None = None
+    quality: QualityRepository | None = None
 
     @classmethod
     def from_db(cls, db) -> "Stores":
@@ -58,6 +66,9 @@ class Stores(NamedTuple):
             CapabilityMapRepository(db[collections.CAPABILITY_MAP]),
             CaseRepository(db[collections.CASE]),
             ExplainerRepository(db[collections.EXPLAINER]),
+            EvidenceRepository(db[collections.EVIDENCE]),
+            NeedsRepository(db[collections.NEEDS]),
+            QualityRepository(db[collections.QUALITY]),
         )
 
     @property
@@ -73,4 +84,7 @@ class Stores(NamedTuple):
             self.capability_map,
             self.case,
             self.explainer,
+            self.evidence,
+            self.needs,
+            self.quality,
         )

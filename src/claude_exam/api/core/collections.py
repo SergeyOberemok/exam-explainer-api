@@ -11,6 +11,12 @@ STORY = "question_story"
 DECOMPOSITION = "question_decomposition"
 CASE = "question_case"
 EXPLAINER = "question_explainer"
+# How good the texts read before answering are (`.claude/rules/quality.md`): the documentation
+# passages of a question, what a reader must be told, the scores, and the prompt trials.
+EVIDENCE = "question_evidence"
+NEEDS = "question_needs"
+QUALITY = "question_quality"
+QUALITY_RUNS = "quality_runs"
 QUESTION_LINKS = "question_links"
 CAMPAIGNS = "campaigns"
 # The theme the game shows (one document: company and chapter texts; `themes/`), written

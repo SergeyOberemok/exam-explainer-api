@@ -154,6 +154,9 @@ class FakeMongo:
             "capability_map": Coll(),
             "question_case": Coll(),
             "question_explainer": Coll(),
+            "question_evidence": Coll(),
+            "question_needs": Coll(),
+            "question_quality": Coll(),
         }
 
     def get_default_database(self):

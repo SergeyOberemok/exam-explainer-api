@@ -1,0 +1,4 @@
+{
+ "note": "Drafts for feature_facts.json, not used by any step until approved. Each has `names`, `source`, `facts`, the `quotes` that stand on the source page and the `ids` of the questions with a claim that needs the fact. Approved drafts move to the catalog and leave this file.",
+ "features": []
+}

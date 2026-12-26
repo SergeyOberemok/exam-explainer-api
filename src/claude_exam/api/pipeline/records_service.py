@@ -16,9 +16,12 @@ from claude_exam.api.findings.repository import (
 from claude_exam.api.pipeline.records import (
     CaseRepository,
     DecompositionRepository,
+    EvidenceRepository,
     ExplainerRepository,
     GameQuestionRepository,
+    NeedsRepository,
     ObjectivesRepository,
+    QualityRepository,
     Records,
     StoryRepository,
 )
@@ -39,6 +42,9 @@ class QuestionRecords:
         capability_map: CapabilityMapRepository | None = None,
         case: CaseRepository | None = None,
         explainer: ExplainerRepository | None = None,
+        evidence: EvidenceRepository | None = None,
+        needs: NeedsRepository | None = None,
+        quality: QualityRepository | None = None,
     ) -> None:
         self.objectives = objectives
         self.story = story
@@ -50,6 +56,9 @@ class QuestionRecords:
         self.capability_map = capability_map
         self.case = case
         self.explainer = explainer
+        self.evidence = evidence
+        self.needs = needs
+        self.quality = quality
 
     async def load(self, question_id: str) -> Records:
         """The question's stored records (None where it has none)."""
@@ -65,6 +74,9 @@ class QuestionRecords:
             capability_map=await self.capability_map.get() if self.capability_map else None,
             case=await self.case.get(question_id) if self.case else None,
             explainer=await self.explainer.get(question_id) if self.explainer else None,
+            evidence=await self.evidence.get(question_id) if self.evidence else None,
+            needs=await self.needs.get(question_id) if self.needs else None,
+            quality=await self.quality.get(question_id) if self.quality else None,
         )
 
     async def decomposition_record(self, question_id: str) -> DecompositionRecord:

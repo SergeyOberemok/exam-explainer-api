@@ -1,0 +1,848 @@
+[
+ {
+  "id": "6b1ee1b8c1f210081aba7dc2",
+  "section": "api",
+  "split": "development",
+  "example": true,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": false,
+   "summary_consistency": false,
+   "kept_back": false
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1d6e6813af21933e292e8d",
+  "section": "api",
+  "split": "development",
+  "example": true,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": false,
+   "summary_consistency": false,
+   "kept_back": false
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1e884307f8c470f7a601b2",
+  "section": "api",
+  "split": "development",
+  "example": true,
+  "labels": {
+   "fact_missing": false,
+   "summary_consistency": false,
+   "kept_back": false
+  },
+  "open": [
+   "fact_precision"
+  ],
+  "by": "claude"
+ },
+ {
+  "id": "6b1e884307f8c470f7a6017e",
+  "section": "api",
+  "split": "held_out",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": false,
+   "summary_consistency": false,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1c38fe4d57ee71a269ef62",
+  "section": "api",
+  "split": "held_out",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": false,
+   "summary_consistency": false,
+   "kept_back": false
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1c29475ec63bc1a685f334",
+  "section": "cost",
+  "split": "development",
+  "example": true,
+  "labels": {
+   "fact_missing": false,
+   "summary_consistency": false
+  },
+  "open": [
+   "fact_precision",
+   "kept_back"
+  ],
+  "by": "claude"
+ },
+ {
+  "id": "6b1c29475ec63bc1a685f345",
+  "section": "cost",
+  "split": "development",
+  "example": true,
+  "labels": {
+   "summary_consistency": false
+  },
+  "open": [
+   "fact_precision",
+   "fact_missing",
+   "kept_back"
+  ],
+  "by": "claude"
+ },
+ {
+  "id": "6b1d6e6813af21933e292e88",
+  "section": "cost",
+  "split": "development",
+  "example": true,
+  "labels": {
+   "fact_precision": true,
+   "summary_consistency": false,
+   "kept_back": false
+  },
+  "open": [
+   "fact_missing"
+  ],
+  "by": "claude"
+ },
+ {
+  "id": "6b1c38fe4d57ee71a269ef5f",
+  "section": "cost",
+  "split": "held_out",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": false,
+   "summary_consistency": false,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1e884307f8c470f7a60199",
+  "section": "cost",
+  "split": "held_out",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": false,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1e9a291a78ac436febf564",
+  "section": "eval",
+  "split": "development",
+  "example": true,
+  "labels": {
+   "fact_missing": false,
+   "summary_consistency": false
+  },
+  "open": [
+   "fact_precision",
+   "kept_back"
+  ],
+  "by": "claude"
+ },
+ {
+  "id": "6b1c29475ec63bc1a685f344",
+  "section": "eval",
+  "split": "held_out",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": false,
+   "summary_consistency": false,
+   "kept_back": false
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1ec5f1c4d1418be15243a0",
+  "section": "eval",
+  "split": "held_out",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": false,
+   "summary_consistency": false,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1e884307f8c470f7a60174",
+  "section": "eval",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": false,
+   "kept_back": false
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1e9a291a78ac436febf57e",
+  "section": "eval",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": false,
+   "summary_consistency": false,
+   "kept_back": false
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1ea87d1a78ac436febf5cd",
+  "section": "output",
+  "split": "held_out",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": false,
+   "summary_consistency": false,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1d6e6813af21933e292eaf",
+  "section": "output",
+  "split": "held_out",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": false,
+   "kept_back": false
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1c38fe4d57ee71a269ef6c",
+  "section": "output",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": false,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1ea87d1a78ac436febf5c7",
+  "section": "output",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": false,
+   "summary_consistency": false,
+   "kept_back": false
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1c29475ec63bc1a685f349",
+  "section": "output",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": false,
+   "summary_consistency": false,
+   "kept_back": false
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1d6e6813af21933e292e93",
+  "section": "prompts",
+  "split": "held_out",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": false,
+   "kept_back": false
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1c29475ec63bc1a685f31f",
+  "section": "prompts",
+  "split": "held_out",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": false,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1d6e6813af21933e292e94",
+  "section": "prompts",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": false,
+   "kept_back": false
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1e884307f8c470f7a60191",
+  "section": "prompts",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": false,
+   "kept_back": false
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1e9a291a78ac436febf552",
+  "section": "ci",
+  "split": "development",
+  "example": true,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1ee1b8c1f210081aba7df4",
+  "section": "ci",
+  "split": "held_out",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1c29475ec63bc1a685f353",
+  "section": "ci",
+  "split": "held_out",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1ea87d1a78ac436febf5ae",
+  "section": "ci",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1c29475ec63bc1a685f34c",
+  "section": "cc",
+  "split": "development",
+  "example": true,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1e9a291a78ac436febf55d",
+  "section": "cc",
+  "split": "held_out",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1e9a291a78ac436febf576",
+  "section": "cc",
+  "split": "held_out",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1c29475ec63bc1a685f324",
+  "section": "cc",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1ea87d1a78ac436febf5aa",
+  "section": "cc",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1d7cf181addcdf3e580c47",
+  "section": "mcp",
+  "split": "development",
+  "example": true,
+  "labels": {
+   "fact_precision": false,
+   "fact_missing": false,
+   "summary_consistency": false
+  },
+  "open": [
+   "kept_back"
+  ],
+  "by": "claude"
+ },
+ {
+  "id": "6b1ec5f1c4d1418be15243c1",
+  "section": "mcp",
+  "split": "held_out",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": false,
+   "summary_consistency": false,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1d7cf181addcdf3e580c46",
+  "section": "mcp",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": false,
+   "kept_back": false
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1ea87d1a78ac436febf5a7",
+  "section": "mcp",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": false,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1d6e6813af21933e292e7f",
+  "section": "security",
+  "split": "development",
+  "example": true,
+  "labels": {},
+  "open": [
+   "fact_precision",
+   "fact_missing",
+   "summary_consistency",
+   "kept_back"
+  ],
+  "by": "claude"
+ },
+ {
+  "id": "6b1d7cf181addcdf3e580c58",
+  "section": "security",
+  "split": "development",
+  "example": true,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1e9a291a78ac436febf572",
+  "section": "security",
+  "split": "held_out",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1d6e6813af21933e292e97",
+  "section": "security",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1c29475ec63bc1a685f35c",
+  "section": "security",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1ec5f1c4d1418be15243b1",
+  "section": "hooks",
+  "split": "development",
+  "example": true,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1ea87d1a78ac436febf5ac",
+  "section": "hooks",
+  "split": "development",
+  "example": true,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1ea87d1a78ac436febf5bc",
+  "section": "hooks",
+  "split": "held_out",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1ee1b8c1f210081aba7df0",
+  "section": "hooks",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1ec5f1c4d1418be15243bd",
+  "section": "hooks",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1ea87d1a78ac436febf5b5",
+  "section": "tools",
+  "split": "held_out",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": false,
+   "summary_consistency": false,
+   "kept_back": false
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1ec5f1c4d1418be15243cc",
+  "section": "tools",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": false,
+   "summary_consistency": false,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1ee1b8c1f210081aba7dda",
+  "section": "tools",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": false,
+   "summary_consistency": false,
+   "kept_back": false
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1e884307f8c470f7a60181",
+  "section": "tools",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": false,
+   "summary_consistency": false,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1c29475ec63bc1a685f33f",
+  "section": "agents",
+  "split": "held_out",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": false,
+   "kept_back": false
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1d7cf181addcdf3e580c1c",
+  "section": "agents",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": false,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1ee1b8c1f210081aba7dca",
+  "section": "agents",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": false,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1d7cf181addcdf3e580c1e",
+  "section": "agents",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": false,
+   "kept_back": false
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1d6e6813af21933e292e6f",
+  "section": "context",
+  "split": "development",
+  "example": true,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1e884307f8c470f7a6017f",
+  "section": "context",
+  "split": "held_out",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1c29475ec63bc1a685f33a",
+  "section": "context",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1d7cf181addcdf3e580c15",
+  "section": "context",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ },
+ {
+  "id": "6b1ec5f1c4d1418be15243a1",
+  "section": "context",
+  "split": "development",
+  "example": false,
+  "labels": {
+   "fact_precision": true,
+   "fact_missing": true,
+   "summary_consistency": true,
+   "kept_back": true
+  },
+  "open": [],
+  "by": "claude"
+ }
+]

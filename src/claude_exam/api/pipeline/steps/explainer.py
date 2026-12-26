@@ -655,6 +655,17 @@ def record_fields(
     }
 
 
+def reply_of(record: dict) -> ExplainerReply:
+    """A stored record as the model answered it, to be written again with what is wrong."""
+    return ExplainerReply.model_validate(
+        {
+            **{k: record[k] for k in ("problem", "fact", "analogy", "tests", "terms", "ignore", "rule")},
+            "options": [{**o, "answer": letter(o["index"])} for o in record["options"]],
+            "trap": {**record["trap"], "answer": letter(record["trap"]["index"])},
+        }
+    )
+
+
 async def explainer_item(
     llm: InterrogationService,
     doc: dict,
@@ -663,12 +674,14 @@ async def explainer_item(
     background: list[str],
     model_id: ModelId,
     max_tokens: int | None = None,
+    note: str = "",
 ) -> tuple[ExplainerReply, CallMeta, ExplainerGrade]:
     """The explainer of one question with its grade, not stored. A text that fails its grade
     is written again with the reasons (`MAX_REWRITES`), and the best of them is returned.
-    `ReplyRejected` (not retried) when each of them is false or gives the answer away."""
+    `ReplyRejected` (not retried) when each of them is false or gives the answer away.
+    `note` starts from an earlier text instead (`repair_note`, `cli/rewrite_failing.py`); it is
+    no part of the input key, since the text answers the same messages."""
     system, user = messages(doc, tags, case, background)
-    note = ""
     tokens = 0
     usable: list[tuple[ExplainerReply, CallMeta, ExplainerGrade]] = []
     for attempt in range(1 + MAX_REWRITES):

@@ -81,6 +81,8 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
     "explainer": ("explainer", "compose"),
     # The grade of the stored explainers again, without rewriting them (`grade.py`).
     "grade": ("grade",),
+    # How good the texts read before answering are, in numbers; rewrites nothing.
+    "measure": ("needs", "measure"),
     # The frame (key-free: the beat and the place in the story, `frame.py`), then the
     # game document.
     "frame": ("frame", "compose"),

@@ -191,32 +191,8 @@ STEPS = (
         Check the background of a decomposed question against its explanation and the
         model it names (`background_check.py`; sees the key, only drops facts, never shown).
         404 without a current decomposition or background, 409 while a job runs. The
-        analogy, the briefing and the game document are outdated until the next background,
+        briefing and the game document are outdated until the next background,
         background_check or full job when a fact was dropped.
-        """,
-    ),
-    StepRoute(
-        "write_analogy",
-        "analogy",
-        "analogy",
-        DecompositionRecord,
-        """
-        (Re)write the analogy of a decomposed question: an everyday picture of its
-        problem (key-free, `analogy.py`; shown in the briefing before answering). Its payoff
-        is cleared: write it with `POST /examination/{id}/analogy-payoff`. 404 without a
-        current decomposition, 409 while a job runs. The briefing and the game document are
-        outdated until the next full, analogy or briefing job.
-        """,
-    ),
-    StepRoute(
-        "write_analogy_payoff",
-        "analogy-payoff",
-        "analogy_payoff",
-        DecompositionRecord,
-        """
-        (Re)write the line that finishes a question's analogy with the correct mechanism
-        (`analogy_payoff.py`; part of the answer key). 404 without a current decomposition
-        or before the analogy step ran, 409 while a job runs.
         """,
     ),
     StepRoute(
@@ -335,23 +311,12 @@ BACKFILLS = (
         "backfill_background_check",
         "background-check",
         "background_check",
-        "Skip questions whose check, analogy, briefing and game document are current",
+        "Skip questions whose check, briefing and game document are current",
         """
         Start a background job (mode "background_check") that checks the stored background
-        of decomposed questions, then writes their analogy and payoff again where the
-        checked facts changed, rebuilds their briefings and composes their game documents.
+        of decomposed questions, then rebuilds their briefings where the checked facts
+        changed and composes their game documents.
         Track it via `GET /examination/jobs/{job_id}`.
-        """,
-    ),
-    BackfillRoute(
-        "backfill_analogy",
-        "analogy",
-        "analogy",
-        "Skip questions whose analogy, payoff, briefing and game document are current",
-        """
-        Start a background job (mode "analogy") that writes the analogy of decomposed
-        questions and its payoff, rebuilds their briefings and composes their game
-        documents; no other step is asked again. Track it via `GET /examination/jobs/{job_id}`.
         """,
     ),
     BackfillRoute(

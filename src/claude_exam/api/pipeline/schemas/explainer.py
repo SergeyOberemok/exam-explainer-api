@@ -108,14 +108,16 @@ class QuestionExplainer(BaseModel):
     fact: str = ""
     # "" on records from before it was a field of its own (2026-12-24).
     analogy: str = ""
-    tests: list[str]
-    options: list[OptionResults]
-    trap: Trap
+    # A record can hold `analogy` alone (copied from the removed analogy step): then
+    # `tests` and `options` are empty and `trap`, `ica` None.
+    tests: list[str] = []
+    options: list[OptionResults] = []
+    trap: Trap | None = None
     terms: list[Term] = []
     ignore: list[str] = []
-    rule: str
+    rule: str = ""
     input_key: str | None = None
-    ica: CallMeta
+    ica: CallMeta | None = None
     grade: ExplainerGrade | None = None
     created_at: datetime
     updated_at: datetime

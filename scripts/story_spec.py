@@ -167,8 +167,9 @@ def step_block(n: str, raw: dict, stage: str, hub_line: str, near: list[str] | N
     facts = [b["text"] for b in game.get("briefing") or [] if b.get("role") == "background"]
     if facts:
         out += ["**Facts**", *[f"- {f}" for f in facts], ""]
-    if game.get("analogy"):
-        out += [f"**Analogy:** {game['analogy']}", ""]
+    pictures = [b["text"] for b in game.get("briefing") or [] if b.get("role") == "analogy"]
+    if pictures:
+        out += [f"**Analogy:** {pictures[0]}", ""]
     if hub_line:
         out += [f"**What sets it apart (hub note):** {hub_line}", ""]
     if near:

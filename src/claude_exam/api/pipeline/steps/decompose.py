@@ -49,8 +49,6 @@ from claude_exam.api.llm.prompting import schema_skeleton
 from claude_exam.api.llm.service import InterrogationService
 from claude_exam.api.llm.types import CallMeta, ModelId
 from claude_exam.api.pipeline.decomposed import (
-    NO_ANALOGY,
-    NO_ANALOGY_PAYOFF,
     NO_BACKGROUND,
     NO_BACKGROUND_CHECK,
     NO_BRIEFING,
@@ -495,7 +493,7 @@ async def store_decomposition(
     decomposition: QuestionDecomposition,
     meta: CallMeta,
 ) -> DecompositionRecord:
-    """Upsert the decomposition of one question; the entities, background, analogy,
+    """Upsert the decomposition of one question; the entities, background,
     briefing, icons, flow and
     answer steps of an earlier decomposition go with it (they
     reference its ids)."""
@@ -510,8 +508,6 @@ async def store_decomposition(
             **NO_ENTITIES,
             **NO_BACKGROUND,
             **NO_BACKGROUND_CHECK,
-            **NO_ANALOGY,
-            **NO_ANALOGY_PAYOFF,
             **NO_BRIEFING,
             **NO_ICONS,
             **NO_FLOW,
@@ -537,8 +533,6 @@ async def _dry(c: DryCall):
     r.decomposition, meta = await decompose_item(c.llm, c.doc, c.model)
     r.parts = []
     r.background = None
-    r.analogy = None
-    r.analogy_payoff = ""
     r.entities = PromptEntities()
     r.icons = None
     r.flow = None

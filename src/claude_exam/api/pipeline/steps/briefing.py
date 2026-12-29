@@ -41,11 +41,6 @@ goal: they are always shown, outside `FILL_PARTS` and `MAX_PARTS`, so they never
 out a scenario fact; one that leaks or repeats a part shown is dropped. They enter the
 input key only when there are some, so a question without a background keeps the key it
 had before the step existed.
-
-The question's analogy (`analogy.py`: an everyday situation mirroring the problem,
-written key-free, stopping before any remedy) follows as one `analogy` part, after the
-background and before the goal, under the same terms: outside the caps, dropped when it
-leaks, in the input key only when there is one.
 """
 
 import json
@@ -61,14 +56,13 @@ from claude_exam.api.content.question_view import (
     the_ask,
 )
 from claude_exam.api.content.schemas import (
-    Analogy,
     Background,
     DecompositionRecord,
     QuestionDecomposition,
     SemanticPart,
 )
 from claude_exam.api.content.source import scenario_view
-from claude_exam.api.content.stored import read_analogy, read_background, read_decomposition
+from claude_exam.api.content.stored import read_background, read_decomposition
 from claude_exam.api.core.errors import MissingInput
 from claude_exam.api.core.text import content_words, normalize
 from claude_exam.api.pipeline.draft import DryCall, need
@@ -422,26 +416,6 @@ def _select(
     return chosen, asked.ask, asked.values, left_out
 
 
-def _analogy_part(
-    analogy: Analogy | None,
-    decomposition: QuestionDecomposition,
-    question: KeyFreeQuestion,
-) -> list[SemanticPart]:
-    """The analogy as a briefing part ([] without one, or when it leaks: the wide set,
-    as its gate); its entities are the ones its mapping names."""
-    if analogy is None or not analogy.setup.strip():
-        return []
-    text = analogy.setup.strip()
-    if leak(text, answer_only(question, decomposition)):
-        return []
-    ids = {e.id for e in scenario_view(decomposition, question).entities}
-    named: list[str] = []
-    for link in analogy.mapping:
-        if link.entity_id in ids and link.entity_id not in named:
-            named.append(link.entity_id)
-    return [SemanticPart(role="analogy", text=text, entity_ids=named)]
-
-
 def _background_parts(
     background: Background | None,
     decomposition: QuestionDecomposition,
@@ -472,18 +446,15 @@ def parts_from(
     decomposition: QuestionDecomposition,
     question: KeyFreeQuestion,
     background: Background | None = None,
-    analogy: Analogy | None = None,
 ) -> list[SemanticPart]:
     """The briefing: the chosen facts (see the module doc) as semantic parts, each with
-    the ids of the entities its text names, the background and the analogy before the
-    goals, then the ask."""
+    the ids of the entities its text names, the background before the goals, then the ask."""
     view = scenario_view(decomposition, question)
     chosen, ask, _, _ = _select(decomposition, question)
     facts = [
         SemanticPart(role=f.role, text=f.text, entity_ids=_mentioned(f.text, view.entities)) for f in chosen
     ]
     extra = _background_parts(background, decomposition, question, [ask, *(f.text for f in chosen)])
-    extra += _analogy_part(analogy, decomposition, question)
     goals = next((i for i, p in enumerate(facts) if p.role == "goal"), len(facts))
     parts = [*facts[:goals], *extra, *facts[goals:]]
     parts.append(SemanticPart(role="ask", text=ask, entity_ids=_mentioned(ask, view.entities)))
@@ -508,22 +479,16 @@ def input_key(
     doc: dict,
     decomposition: QuestionDecomposition,
     background: Background | None = None,
-    analogy: Analogy | None = None,
 ) -> str:
     """The input key of the briefing built from `decomposition` (`step_key.py`): the
-    decomposition and the key-free question it is checked against, the background when
-    it has facts and the analogy when it has a setup (without them, the key is the one
-    from before those steps)."""
+    decomposition and the key-free question it is checked against, and the background
+    when it has facts (without them, the key is the one from before that step)."""
     q = key_free(doc)
     extra = (
         [json.dumps(background.model_dump(mode="json"), sort_keys=True, ensure_ascii=False)]
         if background is not None and background.facts
         else []
     )
-    if analogy is not None and analogy.setup.strip():
-        extra.append(
-            "analogy:" + json.dumps(analogy.model_dump(mode="json"), sort_keys=True, ensure_ascii=False)
-        )
     return step_key(
         CODE_VERSION,
         json.dumps(decomposition.model_dump(mode="json"), sort_keys=True, ensure_ascii=False),
@@ -542,12 +507,11 @@ async def briefing_and_store(store: DecompositionRepository, doc: dict) -> Decom
     if decomposition is None:
         raise MissingInput("question has no current decomposition")
     background = read_background(record)
-    analogy = read_analogy(record)
     stored = await store.set_if_unchanged(
         record,
         {
-            "parts": [p.model_dump() for p in parts_from(decomposition, key_free(doc), background, analogy)],
-            "briefing_input_key": input_key(doc, decomposition, background, analogy),
+            "parts": [p.model_dump() for p in parts_from(decomposition, key_free(doc), background)],
+            "briefing_input_key": input_key(doc, decomposition, background),
         },
         conflict="decomposition changed while the briefing was built; retry",
     )
@@ -556,7 +520,7 @@ async def briefing_and_store(store: DecompositionRepository, doc: dict) -> Decom
 
 async def _dry(c: DryCall):
     decomposition = need(c.result.decomposition, "a decomposition")
-    c.result.parts = parts_from(decomposition, c.q, c.result.background, c.result.analogy)
+    c.result.parts = parts_from(decomposition, c.q, c.result.background)
     c.warnings.extend(briefing_warnings(decomposition, c.q))
     return
 
@@ -571,7 +535,6 @@ STEP = Step(
             doc,
             found,
             read_background(r.decomposition),
-            read_analogy(r.decomposition),
         )
     ),
     run=code_step(briefing_and_store),

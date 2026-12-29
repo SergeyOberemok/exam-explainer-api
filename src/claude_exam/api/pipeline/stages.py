@@ -13,9 +13,8 @@ from claude_exam.api.pipeline.stores import Stores
 # The steps each job mode runs for a question, in order. In "full": the objectives, whose
 # difficulty orders a new story record; the decomposition, then what is built on it: the
 # visual entities (in code), the background (how the components it names work) with its
-# check against the explanation, the analogy that mirrors it and its payoff (with the
-# key), and the briefing that shows them (in code); the frame, whose leak gate reads the
-# decomposition; the flow and the steps of each answer; last the game document, composed
+# check against the explanation, and the briefing that shows them (in code); the frame,
+# whose leak gate reads the decomposition; the flow and the steps of each answer; last the game document, composed
 # in code from all of them.
 STAGES: dict[JobMode, tuple[JobStage, ...]] = {
     "full": (
@@ -24,8 +23,6 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
         "entities",
         "background",
         "background_check",
-        "analogy",
-        "analogy_payoff",
         "briefing",
         "frame",
         "flow",
@@ -38,8 +35,6 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
         "entities",
         "background",
         "background_check",
-        "analogy",
-        "analogy_payoff",
         "briefing",
         "frame",
         "flow",
@@ -55,21 +50,10 @@ STAGES: dict[JobMode, tuple[JobStage, ...]] = {
     "entities": ("entities", "compose"),
     # The background (key-free, from the stored decomposition) goes into the briefing,
     # so both are written again, then composed.
-    # The analogy reads the background, so it is written again too.
-    "background": (
-        "background",
-        "background_check",
-        "analogy",
-        "analogy_payoff",
-        "briefing",
-        "compose",
-    ),
-    # The check of the stored background (sees the key, only drops facts): the analogy
-    # and the briefing read the checked facts, so they follow when a fact was dropped.
-    "background_check": ("background_check", "analogy", "analogy_payoff", "briefing", "compose"),
-    # The analogy (key-free) goes into the briefing and its payoff (with the key) into
-    # the game document's key; then both are composed. The background stays as stored.
-    "analogy": ("analogy", "analogy_payoff", "briefing", "compose"),
+    "background": ("background", "background_check", "briefing", "compose"),
+    # The check of the stored background (sees the key, only drops facts): the briefing
+    # reads the checked facts, so it follows when a fact was dropped.
+    "background_check": ("background_check", "briefing", "compose"),
     "objectives": ("objectives",),
     # The inputs and outputs of a question (`case.py`). A mode of its own, not in "full"
     # while the question links are a pilot (2026-12-22). The game shows its cause and

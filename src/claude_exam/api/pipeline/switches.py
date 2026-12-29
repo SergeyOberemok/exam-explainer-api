@@ -10,7 +10,9 @@ logger = logging.getLogger(__name__)
 OPTIONAL_STAGES: frozenset[str] = frozenset(name for name, step in STEPS.items() if step.optional)
 # Steps that no longer exist. A setting written while they could be switched off may still
 # name them: that is what the setting asks for, so it is no fault.
-REMOVED_STAGES: frozenset[str] = frozenset({"story", "beat", "resolve", "playout", "highlights"})
+REMOVED_STAGES: frozenset[str] = frozenset(
+    {"story", "beat", "resolve", "playout", "highlights", "analogy", "analogy_payoff"}
+)
 
 
 def parse_disabled(value: str) -> frozenset[str]:

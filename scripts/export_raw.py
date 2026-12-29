@@ -234,8 +234,6 @@ def _game(game: dict | None, described: dict[str, str] | None = None) -> dict | 
         "ask": _text((public.get("ask") or {}).get("text")),
         "map_mermaid": _mermaid(public.get("map")),
         "rule": _text(key.get("rule")),
-        # The line that finishes the briefing's analogy part (`analogy_payoff.py`).
-        "analogy": _text(key.get("analogy")),
         # The keywords to highlight after answering (no step picks them any more).
         "highlights": _strings(key.get("highlights")),
         "answer_requirements": _strings(key.get("answer_requirements")),
@@ -436,7 +434,7 @@ def build_export(
         **({"case": link_records.case_of(case)} if case and case.get("text_hash") == text_hash(doc) else {}),
         **(
             {"explainer": link_records.explainer_of(explainer)}
-            if explainer and explainer.get("text_hash") == text_hash(doc)
+            if explainer and explainer.get("tests") and explainer.get("text_hash") == text_hash(doc)
             else {}
         ),
     }

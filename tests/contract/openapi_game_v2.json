@@ -2497,11 +2497,6 @@
     "GameCardAnswerResult": {
       "description": "The result of one answer. A multi-select question (`GameCard.pick_count` > 1) is\nanswered one pick per call; the first `needed` picks are scored, all or nothing.\nBefore the scoring pick (`scored` false) the key stays back: `is_correct` says only\nwhether this card is one of the correct ones, `correct_index` is -1,\n`correct_indices` is [], `outcomes` hold the picked cards only, and each outcome\nkeeps `index`, `verdict`, `impact`, `beats`, `finding` and `next_move`; the rest is\nempty. From the scoring pick on it is the whole key, as for a single answer.",
       "properties": {
-        "analogy": {
-          "default": "",
-          "title": "Analogy",
-          "type": "string"
-        },
         "answer_index": {
           "title": "Answer Index",
           "type": "integer"
@@ -3009,11 +3004,6 @@
     "GameExplainer": {
       "description": "The question in simple words, for after the answer (`pipeline/explainer.py`; one from\nbefore 2026-12-24 has the cause and the results of the wrong answers from\n`pipeline/case.py`). Part of the answer key. Every correct answer passes every test and every wrong one fails at least\none. Without an explainer `tests` is [] and the rest is empty.",
       "properties": {
-        "analogy": {
-          "default": "",
-          "title": "Analogy",
-          "type": "string"
-        },
         "cause": {
           "default": "",
           "title": "Cause",

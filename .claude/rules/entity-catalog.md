@@ -14,7 +14,7 @@ paths:
 
 ## Entity catalog and icons (`content/entity_catalog.py`, `catalogs/icons.py`)
 
-Identity and icons are curated, not picked per question. The decomposition keeps its question-local entities and events (`e1`, `ev1`: the leak gates, briefing, flows and analogy hang on them); the vault's **entity catalog** says which of them are the same thing across the bank, and compose draws every icon from it. There is no icon step (removed 2026-12-16, the user's choice: a model's per-question pick varied from card to card).
+Identity and icons are curated, not picked per question. The decomposition keeps its question-local entities and events (`e1`, `ev1`: the leak gates, briefing and flows hang on them); the vault's **entity catalog** says which of them are the same thing across the bank, and compose draws every icon from it. There is no icon step (removed 2026-12-16, the user's choice: a model's per-question pick varied from card to card).
 
 - **Catalog** (`content/entity_models.py` `EntityCatalog`, DB `entity_catalog`, one document `key` "claude"; vault `Wiki/entities.json`): `entities` [`key` (kebab slug, never renamed), `name`, `kind`, `type`, `icons`, `aliases`, `summary`]. `kind` is `claude` (a thing of Claude, its API, SDKs or Claude Code, one icon; the 112 entries of the old `entity_registry.py` seeded it, `scripts/seed_entity_catalog.py`), `scene` (a generic class of the scenarios, a primary icon plus alternates) or `action` (a verb class for events).
 - **Links** (`question_findings.entities`; vault `Wiki/entity_links.json` `{questions: {id: [{ref, name, key}]}}`) tie one card's member to a key.

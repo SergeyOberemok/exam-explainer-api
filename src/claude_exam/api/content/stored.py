@@ -6,8 +6,6 @@ from pydantic import ValidationError
 
 from claude_exam.api.content.records import matches
 from claude_exam.api.content.schemas import (
-    Analogy,
-    AnalogyPayoff,
     Background,
     BackgroundCheck,
     OptionFlow,
@@ -20,7 +18,7 @@ from claude_exam.api.content.version_facts import version_fault
 
 def read_background(record: dict | None, checked: bool = True) -> Background | None:
     """The stored background of a decomposition record (`background.py`; None without
-    one, or a malformed one). With `checked` (what the briefing and the analogy read),
+    one, or a malformed one). With `checked` (what the briefing reads),
     the facts its stored check dropped are left out (`background_check.py`); without a
     check of these facts (none, a malformed one, or one made of other facts) the facts
     the check's code rule drops are left out (`version_facts.version_fault`)."""
@@ -41,28 +39,6 @@ def read_background(record: dict | None, checked: bool = True) -> Background | N
     if [v.text for v in check.verdicts] != [f.text for f in background.facts]:
         return unchecked
     return Background(facts=[f for f, v in zip(background.facts, check.verdicts) if v.keep])
-
-
-def read_analogy(record: dict | None) -> Analogy | None:
-    """The stored analogy of a decomposition record (`analogy.py`; None without one, a
-    malformed one, or an empty setup: there is nothing to show)."""
-    stored = (record or {}).get("analogy")
-    if not stored:
-        return None
-    try:
-        analogy = Analogy.model_validate(stored)
-    except ValueError:
-        return None
-    return analogy if analogy.setup.strip() else None
-
-
-def read_payoff(record: dict | None) -> str:
-    """The stored payoff text of a decomposition record ("" without one)."""
-    stored = (record or {}).get("analogy_payoff")
-    try:
-        return AnalogyPayoff.model_validate(stored).text.strip() if stored else ""
-    except ValueError:
-        return ""
 
 
 def read_decomposition(record: dict | None, doc: dict) -> QuestionDecomposition | None:

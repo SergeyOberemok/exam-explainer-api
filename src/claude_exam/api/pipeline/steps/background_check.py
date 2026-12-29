@@ -30,7 +30,7 @@ Stored on the decomposition record as `background_check` (one `BackgroundVerdict
 fact of the background, with its text) with `background_check_ica` (None when no call
 was needed: no facts, or none left after the code rule) and
 `background_check_input_key`. `briefing.read_background` applies it, so the briefing,
-the analogy and their keys read the checked facts; without a check of the same facts
+its key read the checked facts; without a check of the same facts
 (none yet, a failed one, a background rewritten since) it still applies the code rule. Writing a background clears it (`decomposed.NO_BACKGROUND_CHECK`). Optional for
 the game (`switches.OPTIONAL_STAGES`).
 """

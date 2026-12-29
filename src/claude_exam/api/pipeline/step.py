@@ -51,9 +51,6 @@ class Step:
     # could not run), this one is not tried (`batch._process`). None: it runs whatever
     # happened before it.
     needs: JobStage | None = None
-    # Its key is compared only while `needs` is current: the payoff finishes
-    # the analogy it was written for.
-    chained: bool = False
     # The game document can do without it: a held question may still lack it when it is
     # released, and `PIPELINE_DISABLED_STEPS` can switch it off.
     optional: bool = False

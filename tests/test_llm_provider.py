@@ -58,7 +58,6 @@ async def test_another_provider_drives_a_full_job_to_a_game_document():
         "objectives",
         "decompose",
         "background",
-        "analogy",
         "frame",
         "flow",
         "option_flows",

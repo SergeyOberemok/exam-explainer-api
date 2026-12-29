@@ -32,7 +32,7 @@ from claude_exam.api.catalogs.scenarios import unknown_paragraph
 from claude_exam.api.content.question_view import key_free
 from claude_exam.api.content.records import has_flow, matches
 from claude_exam.api.content.schemas import BackgroundCheck, DecisionFlow, OptionFlows
-from claude_exam.api.content.stored import read_analogy, read_background, read_decomposition
+from claude_exam.api.content.stored import read_background, read_decomposition
 from claude_exam.api.core import collections
 from claude_exam.api.findings.repository import EntityCatalogRepository
 from claude_exam.api.pipeline import keys as pipeline_keys
@@ -188,8 +188,8 @@ def main() -> int:
                 telling_background += [
                     (question_id, w) for w in background_warnings(doc, stored, correct_indices(doc))
                 ]
-        # Read the setups of a backfill: no word check can tell a paraphrase of the fix.
-        with_analogy += found is not None and read_analogy(record) is not None
+        explained = explainers.get(question_id)
+        with_analogy += matches(explained, doc) and bool(explained.get("analogy"))
         if found is not None:
             unbriefed += [(question_id, w) for w in briefing_warnings(found, key_free(doc))]
         held += hold.is_held(doc)

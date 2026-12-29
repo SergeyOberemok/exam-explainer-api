@@ -19,12 +19,13 @@ from claude_exam.api.questions.domain import GAME_MAX_ANSWERS_LIMIT
 def shown_texts(doc: dict) -> dict:
     """The explaining texts of a game document, as a mark keeps them."""
     explainer = (doc.get("key") or {}).get("explainer") or {}
+    briefing = (doc.get("public") or {}).get("briefing") or []
     return {
         "cause": explainer.get("cause") or "",
         "fact": explainer.get("fact") or "",
-        "analogy": explainer.get("analogy") or "",
+        "analogy": next((p["text"] for p in briefing if p["role"] == "analogy"), ""),
         "options": [o.get("then") or "" for o in explainer.get("options") or []],
-        "briefing": [f"{p['role']}: {p['text']}" for p in (doc.get("public") or {}).get("briefing") or []],
+        "briefing": [f"{p['role']}: {p['text']}" for p in briefing],
     }
 
 

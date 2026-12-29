@@ -6,8 +6,7 @@ Used by `scripts/run_pipeline.py --dry-run` and the prompt evaluation page
 draws the flow of the stored decomposition). The objectives step has no dry form: its stored record is used.
 A dry decomposition clears what is built on it, as storing it would: the `entities` step
 builds the entities and the `briefing` step the briefing (no model call either), with the
-background and analogy a dry `background` / `analogy` step wrote (else the stored ones).
-A dry `analogy_payoff` finishes this run's (or the stored) analogy. The entities are shown
+background a dry `background` step wrote (else the stored one). The entities are shown
 with the icons the game draws for them (`Result.drawn_entities`: the entity catalog and
 the question's links, `content/entity_catalog.py`), and a dry compose draws with the same.
 """

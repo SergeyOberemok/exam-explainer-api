@@ -146,17 +146,16 @@ def test_a_guide_comes_only_on_the_cards_of_a_round_that_asks_for_it(client):
     assert "guide" not in multi_card()["public"]
 
 
-def test_a_plain_guide_replaces_the_background_and_analogy_of_the_briefing(client):
-    """The cause and fact of a plain explainer say what those parts said, so a guided round
-    drops them, and the analogy's payoff too; any other round keeps them. What is said of
-    each answer waits for the score."""
+def test_a_plain_guide_replaces_the_background_of_the_briefing(client):
+    """The cause and fact of a plain explainer say what that part said, so a guided round
+    drops it; any other round keeps it. The analogy stays. What is said of each answer waits
+    for the score."""
     card = multi_card()
     card["public"]["briefing"] = [
         {"role": "context", "text": "CONTEXT", "entity_ids": []},
         {"role": "background", "text": "BACKGROUND", "entity_ids": []},
         {"role": "analogy", "text": "ANALOGY", "entity_ids": []},
     ]
-    card["key"]["analogy"] = "PAYOFF"
     told = card["key"]["explainer"]
     told["plain"] = True
     for option in told["options"]:
@@ -173,10 +172,10 @@ def test_a_plain_guide_replaces_the_background_and_analogy_of_the_briefing(clien
         return roles, pick(client, base, 1).json()
 
     roles, scored = play(guide=True)
-    assert roles == ["context"] and scored["analogy"] == ""
+    assert roles == ["context", "analogy"]
     assert [o["then"] for o in scored["explainer"]["options"]] == ["AFTER"] * 4
-    roles, scored = play(guide=False)
-    assert roles == ["context", "background", "analogy"] and scored["analogy"] == "PAYOFF"
+    roles, _ = play(guide=False)
+    assert roles == ["context", "background", "analogy"]
 
 
 def test_multi_select_is_served_only_when_asked_for(client):
@@ -410,29 +409,3 @@ def test_context_keywords_point_at_no_card():
     # "same request" is in card 1's steps only; "the request" in both cards; "a deny
     # rule" nowhere shown.
     assert context_phrases(phrases, public) == ["the request", "request sent", "retries the call"]
-
-
-def test_a_plain_guide_brings_its_own_analogy_as_a_part_of_the_briefing(client):
-    """It replaces the briefing's background and analogy, before the goal, in the rounds
-    that ask for guides only; the old analogy's payoff has no setup there."""
-    card = multi_card()
-    card["key"]["analogy"] = "OLD-PAYOFF"
-    card["key"]["explainer"] |= {"plain": True, "analogy": "NEW-PICTURE"}
-    roles = ("problem", "background", "analogy", "goal")
-    card["public"]["briefing"] = [{"role": r, "text": f"OLD-{r}", "entity_ids": []} for r in roles]
-    DB[collections.GAME_QUESTION] = FakeCollection([card])
-    asks = {"count": 1, "assessment_type": "any"}
-
-    def played(**extra):
-        created = client.post("/v2/game/rounds", json={**asks, **extra})
-        base = f"/v2/game/rounds/{created.json()['round_id']}"
-        pick(client, base, 0)
-        scored = pick(client, base, 1).json()
-        return [(p["role"], p["text"]) for p in created.json()["items"][0]["briefing"]], created, scored
-
-    briefing, _, scored = played(guide=True)
-    assert briefing == [("problem", "OLD-problem"), ("analogy", "NEW-PICTURE"), ("goal", "OLD-goal")]
-    assert scored["analogy"] == "" and scored["explainer"]["analogy"] == "NEW-PICTURE"
-    briefing, created, scored = played()
-    assert [text for _, text in briefing] == [f"OLD-{r}" for r in roles]
-    assert "NEW-PICTURE" not in created.text and scored["analogy"] == "OLD-PAYOFF"

@@ -26,7 +26,6 @@ def test_what_a_step_needs_comes_before_it_in_its_job():
             # The quality steps have a job of their own.
             order = STAGES["full"] if name in STAGES["full"] else STAGES[name]
             assert order.index(s.needs) < order.index(name), name
-        assert not s.chained or s.needs, name
 
 
 def test_the_job_and_the_keys_read_the_table():
@@ -35,8 +34,6 @@ def test_the_job_and_the_keys_read_the_table():
         "entities": "decompose",
         "background": "decompose",
         "background_check": "background",
-        "analogy": "decompose",
-        "analogy_payoff": "analogy",
         "briefing": "decompose",
         "flow": "decompose",
         "option_flows": "decompose",
@@ -57,8 +54,6 @@ def test_a_new_decomposition_clears_every_step_stored_on_its_record():
         **decompose.NO_ENTITIES,
         **decompose.NO_BACKGROUND,
         **decompose.NO_BACKGROUND_CHECK,
-        **decompose.NO_ANALOGY,
-        **decompose.NO_ANALOGY_PAYOFF,
         **decompose.NO_BRIEFING,
         **decompose.NO_ICONS,
         **decompose.NO_FLOW,

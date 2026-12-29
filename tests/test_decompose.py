@@ -482,7 +482,6 @@ async def test_decompose_job_stores_the_flow_and_resumes():
     assert ica.calls == [
         "decompose",
         "background",
-        "analogy",
         "frame",
         "flow",
         "option_flows",
@@ -516,8 +515,6 @@ async def test_decompose_job_stores_the_flow_and_resumes():
                 if "icon catalog" in system
                 else "background"
                 if "background knowledge" in system
-                else "analogy"
-                if "everyday analogy" in system
                 else "frame"
                 if "You frame one" in system
                 else "other"
@@ -526,14 +523,7 @@ async def test_decompose_job_stores_the_flow_and_resumes():
             return await super().chat_model(model_id, prompt, system=system, **kwargs)
 
     await run_job(FakeMongo([q]), Spy(), [q["_id"]], "decompose")
-    pre_answer = (
-        seen["decompose"]
-        + seen["flow"]
-        + seen["steps"]
-        + seen["background"]
-        + seen["analogy"]
-        + seen["frame"]
-    )
+    pre_answer = seen["decompose"] + seen["flow"] + seen["steps"] + seen["background"] + seen["frame"]
     assert "[CORRECT]" not in pre_answer and "Correct. b" not in pre_answer
     assert "other" not in seen or "[CORRECT]" not in seen["other"]
 
@@ -557,7 +547,6 @@ async def test_a_new_decomposition_replaces_its_parts_and_clears_what_was_built_
     assert ica.calls == [
         "decompose",
         "background",
-        "analogy",
         "flow",
         "option_flows",
     ]

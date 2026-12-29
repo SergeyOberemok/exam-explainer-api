@@ -9,8 +9,8 @@ The document is shaped for how a player meets the question (`schemas.game.GameCa
 
 1. `briefing`: the question's semantic parts in the order context, current state,
    constraint, problem, consequence, background (how the components the question
-   names work, `background.py`), analogy (an everyday picture of the problem,
-   `analogy.py`), goal, shown one by one, then the `ask`.
+   names work, `background.py`), analogy (an everyday picture of the problem, from the
+   explainer), goal, shown one by one, then the `ask`.
 2. `tools`: one per answer: its text, what it proposes (`label`, the decomposition's
    unjudged `answer_options[].mechanism`), the `cast` members it is made of
    (`components`: concepts included, which tell the answers apart) and the steps it
@@ -21,7 +21,7 @@ The document is shaped for how a player meets the question (`schemas.game.GameCa
    icon and key (`entity`), so the game draws it the same way in every question.
 3. `map`: the pre-answer flow, unchanged.
 4. After answering, `key.outcomes[answer]`: the answer's verdict and `impact`, from the
-   key; `key.review`, the question's explanation; and `key.analogy`, the analogy's payoff.
+   key; `key.review`, the question's explanation.
    The other texts of the contract (consequences, misconceptions, beats, rule,
    requirements, win / fail, resolution flow, keywords) stay empty: the steps that wrote
    them were removed because they were barely read.
@@ -35,8 +35,8 @@ with sentinel strings.
 
 A question is composed only when everything it needs is there: a playable question, a
 current decomposition with a briefing and a flow, a usable story record (written by the
-frame step) and objectives. The answer steps, the background, the analogy and the
-explainer are used when there.
+frame step) and objectives. The answer steps, the background and the explainer are
+used when there.
 Otherwise the step answers 422 with what is missing, and an
 older document of the question is deleted (the game stops serving it).
 
@@ -57,13 +57,11 @@ from claude_exam.api.content import entity_catalog
 from claude_exam.api.content.leaks import answer_only_entities
 from claude_exam.api.content.question_view import KeyFreeQuestion, key_free, the_ask
 from claude_exam.api.content.records import difficulty_of, has_flow, objectives_of, story_of, usable_story
-from claude_exam.api.content.schemas import QuestionDecomposition, SemanticPart
+from claude_exam.api.content.schemas import QuestionDecomposition
 from claude_exam.api.content.source import listed_actions
 from claude_exam.api.content.stored import (
-    read_analogy,
     read_decomposition,
     read_option_flows,
-    read_payoff,
 )
 from claude_exam.api.core.clock import utc_now
 from claude_exam.api.game.document import flow_of, game_flow, parts_of, to_review
@@ -77,6 +75,7 @@ from claude_exam.api.game.schemas import (
     GameExplainer,
     GameFlow,
     GameOutcome,
+    GamePart,
     GameTool,
 )
 from claude_exam.api.pipeline.draft import DryCall
@@ -102,23 +101,10 @@ BRIEFING_ORDER = (
     # How the components the question names work (`background.py`): what the reader
     # needs to know, just before the goal and the ask.
     "background",
-    # An everyday picture of the problem (`analogy.py`), after the facts it mirrors.
+    # An everyday picture of the problem (`_analogy_part`), after the facts it mirrors.
     "analogy",
     "goal",
 )
-
-
-def _shown_payoff(record: dict, briefing: list) -> str:
-    """The analogy's payoff, only when the briefing shows the setup it finishes ("" when
-    the briefing dropped the setup as a leak, or is older than the stored analogy): a
-    payoff for a picture the player never saw explains nothing."""
-    analogy = read_analogy(record)
-    if analogy is None:
-        return ""
-    setup = analogy.setup.strip()
-    if not any(p.role == "analogy" and p.text.strip() == setup for p in briefing):
-        return ""
-    return read_payoff(record)
 
 
 # Paired bold marks; the `**` of a file pattern (`**/*.sql`) is none.
@@ -129,6 +115,15 @@ def _unmarked(text: str) -> str:
     """`text` without bold and code marks, which the game would show as they are. Its
     paragraphs stay."""
     return _BOLD.sub(r"\1", text).replace("`", "")
+
+
+def _analogy_part(doc: dict, record: dict | None) -> list[GamePart]:
+    """The explainer's analogy as a briefing part, while it was written for the question's
+    text as it is ([] without one). A record may hold nothing else."""
+    if not record or record.get("text_hash") != text_hash(doc):
+        return []
+    text = _unmarked(record.get("analogy") or "").strip()
+    return [GamePart(role="analogy", text=text)] if text else []
 
 
 def _explainer(doc: dict, case: dict | None, record: dict | None) -> GameExplainer:
@@ -169,7 +164,6 @@ def _explainer(doc: dict, case: dict | None, record: dict | None) -> GameExplain
         found.plain = True
         found.cause = _unmarked(record["problem"])
         found.fact = _unmarked(found.fact)
-        found.analogy = _unmarked(record.get("analogy") or "")
         found.trap.shared = _unmarked(found.trap.shared)
         found.trap.difference = _unmarked(found.trap.difference)
         found.rule = _unmarked(found.rule)
@@ -277,13 +271,15 @@ def _actions(
 
 
 def _briefing_and_ask(
-    decomposition: dict | None, q: KeyFreeQuestion, refs: set[str]
-) -> tuple[list[SemanticPart], GameAsk]:
+    decomposition: dict | None, q: KeyFreeQuestion, refs: set[str], analogy: list[GamePart]
+) -> tuple[list[GamePart], GameAsk]:
     """The parts of the briefing in reading order, and what the question asks."""
     parts = parts_of(decomposition)
     asks = [p for p in parts if p.role == "ask"]
     rank = {role: i for i, role in enumerate(BRIEFING_ORDER)}
-    briefing = sorted((p for p in parts if p.role != "ask"), key=lambda p: rank.get(p.role, len(rank)))
+    # A briefing stored before the analogy came from the explainer may still hold one.
+    shown = [p for p in parts if p.role not in ("ask", "analogy")] + analogy
+    briefing = sorted(shown, key=lambda p: rank.get(p.role, len(rank)))
     ask = (
         GameAsk(text=asks[-1].text, entity_ids=[i for i in asks[-1].entity_ids if i in refs])
         if asks
@@ -319,7 +315,7 @@ def _tools(
     return tools
 
 
-def _key(doc: dict, analogy: str, explained: GameExplainer) -> dict:
+def _key(doc: dict, explained: GameExplainer) -> dict:
     """What is sent only with an answer's result. What a question has none of is left out,
     as before the field existed, so its document keeps its input key (`key_of`)."""
     count = len(answers_of(doc))
@@ -337,16 +333,13 @@ def _key(doc: dict, analogy: str, explained: GameExplainer) -> dict:
         correct_indices=correct,
         review=to_review(doc),
         outcomes=outcomes,
-        analogy=analogy,
         explainer=explained,
     )
     empty: dict = {"highlights": True}
-    if not key.analogy:
-        empty["analogy"] = True
     if not key.explainer.tests:
         empty["explainer"] = True
-    elif left_out := {k for k in ("plain", "analogy") if not getattr(key.explainer, k)}:
-        empty["explainer"] = left_out
+    elif not key.explainer.plain:
+        empty["explainer"] = {"plain"}
     return key.model_dump(exclude=empty)
 
 
@@ -377,7 +370,7 @@ def compose(
     drawing = entity_catalog.draw(semantic, q, count, catalog, links, decomposition)
     cast = _cast(semantic, q, drawing)
     refs = {member.ref for member in cast}
-    briefing, ask = _briefing_and_ask(decomposition, q, refs)
+    briefing, ask = _briefing_and_ask(decomposition, q, refs, _analogy_part(doc, explainer))
     card = GameCard(
         id=str(doc["_id"]),
         section=doc.get("section") or "",
@@ -411,7 +404,7 @@ def compose(
         "count": count,
         # The guide is made from the key for the rounds that ask for it (`cards.guided`).
         "public": card.model_dump(exclude={"guide"}),
-        "key": _key(doc, _shown_payoff(decomposition, briefing), _explainer(doc, case, explainer)),
+        "key": _key(doc, _explainer(doc, case, explainer)),
     }, []
 
 

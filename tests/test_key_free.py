@@ -9,10 +9,8 @@ analogy's payoff) do get them."""
 from dataclasses import fields
 
 from claude_exam.api.content.question_view import KeyFreeQuestion, key_free
-from claude_exam.api.content.schemas import Analogy, QuestionDecomposition
+from claude_exam.api.content.schemas import QuestionDecomposition
 from claude_exam.api.pipeline.steps import (
-    analogy,
-    analogy_payoff,
     background,
     decompose,
     flow,
@@ -59,13 +57,9 @@ def test_no_pre_answer_prompt_carries_the_key():
     assert leaks(*frame.messages(q)) == []
     assert leaks(*option_flows.messages(q, d)) == []
     assert leaks(*background.messages(q, d)) == []
-    assert leaks(*analogy.messages(q, d)) == []
     # Built from the view: the same messages whatever the record it came from holds.
     assert option_flows.input_key(DOC, d) == option_flows.input_key({**DOC, "correct_response": ["a"]}, d)
 
 
 def test_the_steps_shown_after_answering_do_read_the_key():
     assert EXPLANATION in "\n".join(objectives.messages(DOC))
-    d = QuestionDecomposition.model_validate(decomposition_reply())
-    told = Analogy(setup="A cook keeps a card.", mapping=[{"element": "card", "entity_id": "e1"}])
-    assert EXPLANATION in "\n".join(analogy_payoff.messages(DOC, d, told))

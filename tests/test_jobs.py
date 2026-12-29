@@ -375,9 +375,6 @@ class ScriptedIca(OverIca):
         "objectives": objectives_reply,
         # No facts: always passes the gate, and leaves the briefing as it was.
         "background": lambda: {"facts": []},
-        # No analogy: passes the gate, the payoff then makes no call.
-        "analogy": lambda: {"setup": "", "mapping": []},
-        "analogy_payoff": lambda: {"text": ""},
     }
     # Kinds whose default reply is built from the prompt.
     FROM_PROMPT = {"background_check": background_check_reply}
@@ -391,8 +388,6 @@ class ScriptedIca(OverIca):
         flow=(),
         option_flows=(),
         background=(),
-        analogy=(),
-        analogy_payoff=(),
         background_check=(),
     ):
         self.queues = {
@@ -404,8 +399,6 @@ class ScriptedIca(OverIca):
             "option_flows": list(option_flows),
             "background": list(background),
             "background_check": list(background_check),
-            "analogy": list(analogy),
-            "analogy_payoff": list(analogy_payoff),
         }
         self.calls = []
         self.prompts = []
@@ -454,10 +447,6 @@ class ScriptedIca(OverIca):
             if "You write the background knowledge" in system
             else "background_check"
             if "You check the background facts" in system
-            else "analogy"
-            if "You write one everyday analogy" in system
-            else "analogy_payoff"
-            if "You write its payoff" in system
             else "icons"
             if "icon catalog" in system
             else "objectives"
@@ -515,7 +504,6 @@ async def test_decompose_mode_stores_parts_entities_and_flow():
     assert ica.calls == [
         "decompose",
         "background",
-        "analogy",
         "frame",
         "flow",
         "option_flows",
@@ -790,7 +778,6 @@ def test_an_import_takes_its_kind_from_the_uploader_or_the_file_name():
                 "objectives",
                 "decompose",
                 "background",
-                "analogy",
                 "frame",
                 "flow",
                 "option_flows",

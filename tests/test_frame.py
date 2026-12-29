@@ -109,7 +109,7 @@ async def test_a_full_job_frames_the_question_and_composes_verdicts_from_the_key
     mongo, ica = FakeMongo([q]), ScriptedIca()
     job = await run_job(mongo, ica, [q["_id"]], "full")
     assert (job.failed, job.errors) == (0, [])
-    assert ica.calls == ["objectives", "decompose", "background", "analogy", "frame", "flow", "option_flows"]
+    assert ica.calls == ["objectives", "decompose", "background", "frame", "flow", "option_flows"]
 
     db = mongo.get_default_database()
     story = db["question_story"].docs[0]

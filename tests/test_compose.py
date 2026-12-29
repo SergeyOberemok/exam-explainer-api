@@ -7,6 +7,7 @@ import json
 
 import pytest
 
+from claude_exam.api.catalogs.scenarios import text_hash
 from claude_exam.api.core.errors import ApiError
 from claude_exam.api.game.schemas import GameCard, GameCardKey
 from claude_exam.api.pipeline import batch
@@ -149,17 +150,41 @@ async def test_the_explainer_is_in_the_key_and_never_in_what_is_sent_before_answ
     assert told.trap.index == 0 and told.terms[0].term == "MARKER-TERM" and told.ignore == ["MARKER-IGNORE"]
 
 
+@pytest.mark.parametrize("current", [True, False])
+async def test_the_analogy_of_the_explainer_is_a_part_of_the_briefing(current):
+    """Also from a record that holds nothing else, and only while it was written for the
+    question's text as it is."""
+    q = in_chapter(section=TAGGABLE)
+    mongo = FakeMongo([q])
+    db = mongo.get_default_database()
+    db["question_explainer"].docs.append(
+        {
+            "question_id": str(q["_id"]),
+            "text_hash": text_hash(q) if current else "old",
+            "analogy": "A **picture** of the problem.",
+        }
+    )
+    job = await run_job(
+        mongo, ScriptedIca(decompose=[reply(decomposition_with_plan_mode())]), [q["_id"]], "full"
+    )
+    assert (job.failed, job.errors) == (0, [])
+    doc = db["game_question"].docs[0]
+    parts = [p for p in doc["public"]["briefing"] if p["role"] == "analogy"]
+    assert [p["text"] for p in parts] == (["A picture of the problem."] if current else [])
+    assert "explainer" not in doc["key"]
+
+
 async def test_a_plain_explainer_brings_its_own_cause_and_a_line_for_every_answer():
     old = await _with_explainer()
     # So its input key is what it was.
-    assert not {"plain", "analogy"} & set(old["key"]["explainer"])
+    assert "plain" not in old["key"]["explainer"]
     options = [
         {"index": 0, "results": [{"passes": False, "result": "No"}], "why": "MARKER-WHY-A"},
         {"index": 1, "results": [{"passes": True, "result": "Yes"}], "why": "MARKER-WHY-B"},
     ]
     fact = "MARKER-FACT\n\n**Rules** load for `**/*.sql` files."
     doc = await _with_explainer(problem="MARKER-PROBLEM", fact=fact, options=options, grade={"passed": True})
-    assert doc["key"]["explainer"]["plain"] and "analogy" not in doc["key"]["explainer"]
+    assert doc["key"]["explainer"]["plain"]
     assert "MARKER" not in json.dumps(doc["public"])
     told = GameCardKey.model_validate(doc["key"]).explainer
     assert told.plain and told.cause == "MARKER-PROBLEM"

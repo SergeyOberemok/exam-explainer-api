@@ -80,7 +80,6 @@ from claude_exam.api.pipeline.schemas.explainer import ExplainerGrade, Explainer
 from claude_exam.api.pipeline.step import Step, StepCall
 from claude_exam.api.pipeline.step_key import key_or_none, step_key
 from claude_exam.api.pipeline.steps import grade
-from claude_exam.api.pipeline.steps.analogy import IDENTIFIER, RESOLVING
 from claude_exam.api.pipeline.steps.briefing import restates
 from claude_exam.api.questions.domain import correct_indices, letter
 
@@ -112,6 +111,26 @@ LIMITS = {
     "ignore": (15, 20),
     "rule": (50, 60),
 }
+
+# What shows a way out of an analogy's problem. Refused whatever the question says: a stem
+# may well ask "What should the developer do?".
+RESOLVING = [
+    re.compile(rf"\b{w}\b", re.IGNORECASE)
+    for w in (
+        r"have to",
+        r"has to",
+        r"need to",
+        r"needs to",
+        r"must",
+        r"should",
+        r"instead",
+        r"so you",
+        r"the fix",
+        r"the solution",
+    )
+]
+# An identifier: backticks, snake_case, camelCase, dotted names.
+IDENTIFIER = re.compile(r"`|\b\w+_\w+\b|\b[a-z]+[A-Z]\w*\b|\b\w+\.\w+\b")
 
 # Where the analogy may be set. Each question is written on its
 # own, so none knows what the others compare with: asked for "an everyday comparison", 34 of
@@ -749,7 +768,7 @@ STEP = Step(
     "explainer",
     "explainer",
     "input_key",
-    result=lambda r: r.explainer,
+    result=lambda r: r.explainer if (r.explainer or {}).get("tests") else None,
     expected=lambda doc, r: input_key(doc, r.objectives, r.case, background_facts(doc, r.decomposition)),
     run=_run_explainer,
     optional=True,

@@ -3,7 +3,7 @@
 A FastAPI backend for a Claude certification exam question bank, plus the Obsidian vault (study cards and roadmap) it grew out of. It:
 
 - stores practice-exam questions in MongoDB and serves them through study routes (with answer key) and a game API (`/v2/game`, no answer key until answered) for a Unity client;
-- turns an uploaded exam file into playable questions through an IBM Consulting Advantage (ICA) pipeline: learning objectives, a decomposition, its visual entities, background facts, analogy and briefing, the line that introduces the question, the pre-answer flow and the steps of each answer, composed into one game document per question;
+- turns an uploaded exam file into playable questions through an IBM Consulting Advantage (ICA) pipeline: learning objectives, a decomposition, its visual entities, background facts and briefing, the line that introduces the question, the pre-answer flow and the steps of each answer, composed into one game document per question;
 - builds an Obsidian study vault from the database, with a search index (local embeddings) and an MCP server over it.
 
 See [CLAUDE.md](CLAUDE.md) for the rules that hold everywhere and `.claude/rules/` for the design of each part.
@@ -64,7 +64,7 @@ The page is a Svelte 5 + Tailwind v4 app in `frontend/`, built into `src/claude_
 
 ## Adding questions
 
-Upload a practice-exam JSON file to `POST /examination/import` (use `?dry_run=true` first to see the report: new, duplicates, unplayable, unknown scenarios/sections). The import starts a `full` job: `objectives → decompose → entities → background → background_check → analogy → analogy_payoff → briefing → frame → flow → option_flows → compose`. Re-uploading the same file is safe (duplicates are skipped).
+Upload a practice-exam JSON file to `POST /examination/import` (use `?dry_run=true` first to see the report: new, duplicates, unplayable, unknown scenarios/sections). The import starts a `full` job: `objectives → decompose → entities → background → background_check → briefing → frame → flow → option_flows → compose`. Re-uploading the same file is safe (duplicates are skipped).
 
 To resume a broken import or apply a changed prompt or catalog, call `POST /examination/pipeline/backfill` (each step's input key notices what changed). The `ingest-exam` Claude Code skill runs this end to end.
 

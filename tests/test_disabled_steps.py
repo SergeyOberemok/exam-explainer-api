@@ -23,7 +23,7 @@ def test_only_optional_steps_can_be_switched_off():
 
 def test_the_removed_steps_are_ignored_with_a_warning(caplog):
     """An environment written while they could be switched off still starts the API."""
-    assert switches.parse_disabled("highlights,story,beat,resolve,playout,analogy") == {"analogy"}
+    assert switches.parse_disabled("highlights,story,beat,resolve,playout,option_flows") == {"option_flows"}
     assert "removed steps" in caplog.text and "playout" in caplog.text
 
 

@@ -36,7 +36,6 @@ FULL = [
     "objectives",
     "decompose",
     "background",
-    "analogy",
     "frame",
     "flow",
     "option_flows",
@@ -110,7 +109,6 @@ async def test_a_failed_step_does_not_stop_the_steps_that_do_not_need_it():
     assert ica.calls == [
         "decompose",
         "background",
-        "analogy",
         "flow",
         "option_flows",
     ]

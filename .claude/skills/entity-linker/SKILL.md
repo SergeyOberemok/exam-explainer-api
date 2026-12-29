@@ -5,7 +5,7 @@ description: Use when the game's cards should draw the same thing with the same 
 
 # Entity linker
 
-Identity and icons come from a curated catalog, not from a model's pick per question. The decomposition keeps its question-local entities (`e1`, `ev1`...: the leak gates, briefing, flows and analogy hang on those ids); the catalog says which of them are the same thing across the bank, and compose draws every icon from it (`api/content/entity_catalog.py`).
+Identity and icons come from a curated catalog, not from a model's pick per question. The decomposition keeps its question-local entities (`e1`, `ev1`...: the leak gates, briefing and flows hang on those ids); the catalog says which of them are the same thing across the bank, and compose draws every icon from it (`api/content/entity_catalog.py`).
 
 | What | Where | Who writes it |
 | --- | --- | --- |

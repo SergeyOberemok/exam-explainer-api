@@ -8,8 +8,6 @@ literal, so the API's schema names the steps) and its place in `stages.STAGES`.
 from claude_exam.api.pipeline.schemas.jobs import JobStage
 from claude_exam.api.pipeline.step import Step
 from claude_exam.api.pipeline.steps import (
-    analogy,
-    analogy_payoff,
     background,
     background_check,
     briefing,
@@ -34,8 +32,6 @@ _MODULES = (
     entities,
     background,
     background_check,
-    analogy,
-    analogy_payoff,
     briefing,
     flow,
     option_flows,

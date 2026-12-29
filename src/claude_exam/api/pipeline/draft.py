@@ -9,8 +9,6 @@ from claude_exam.api.content.entity_catalog import with_picks
 from claude_exam.api.content.question_view import key_free
 from claude_exam.api.content.records import has_flow
 from claude_exam.api.content.schemas import (
-    Analogy,
-    AnalogyPayoff,
     Background,
     DecisionFlow,
     OptionFlows,
@@ -19,10 +17,8 @@ from claude_exam.api.content.schemas import (
     SemanticPart,
 )
 from claude_exam.api.content.stored import (
-    read_analogy,
     read_background,
     read_decomposition,
-    read_payoff,
     stored_entities,
 )
 from claude_exam.api.llm.service import InterrogationService
@@ -52,10 +48,6 @@ class Draft:
         self.parts: list[SemanticPart] = []
         # How the components the question names work (`background.py`).
         self.background: Background | None = None
-        # An everyday picture of the problem (`analogy.py`; None: none, or not run) and
-        # the line that finishes it (`analogy_payoff.py`; "" without one).
-        self.analogy: Analogy | None = None
-        self.analogy_payoff: str = ""
         self.entities: PromptEntities | None = None
         # The icons the old icon step stored by id (only read now; None after a dry
         # decomposition, whose ids they no longer name).
@@ -107,8 +99,6 @@ class Draft:
             "semantic": self.decomposition.model_dump(),
             "parts": [p.model_dump() for p in self.parts],
             "background": self.background.model_dump() if self.background is not None else None,
-            "analogy": self.analogy.model_dump() if self.analogy is not None else None,
-            "analogy_payoff": AnalogyPayoff(text=self.analogy_payoff).model_dump(),
             "entities": entities.model_dump(),
             "icons": self.icons.model_dump() if drawn else None,
             "icons_ica": {"dry": True} if drawn else None,
@@ -141,8 +131,6 @@ class Draft:
                 result.parts = []
             result.entities = stored_entities(decomposition)
             result.background = read_background(decomposition)
-            result.analogy = read_analogy(decomposition)
-            result.analogy_payoff = read_payoff(decomposition)
             try:
                 result.icons = (
                     QuestionIcons.model_validate(decomposition["icons"])
@@ -168,8 +156,6 @@ class Draft:
             "decomposition": dump(self.decomposition),
             "parts": [p.model_dump(mode="json") for p in self.parts],
             "background": dump(self.background),
-            "analogy": dump(self.analogy),
-            "analogy_payoff": self.analogy_payoff,
             "entities": dump(self.drawn_entities(doc)),
             "icons": dump(self.icons),
             "flow": dump(self.flow),

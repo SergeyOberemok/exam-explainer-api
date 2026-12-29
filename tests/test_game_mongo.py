@@ -134,21 +134,6 @@ async def test_answer_once_eliminated_blocked_and_recorded(db):
     assert await svc.recorded_answer(rid, qid) == result
 
 
-@pytest.mark.parametrize("guide", [True, False])
-async def test_an_answer_knows_whether_its_round_is_guided(db, guide):
-    """The payoff of an analogy a guided round did not show stays out of its results: every
-    read and write behind a result has to fetch the round's `guide`."""
-    svc, ids = await make_service(db, 1)
-    told = {"key.analogy": "PAYOFF", "key.explainer": {"cause": "C", "fact": "F", "plain": True}}
-    await db["game_question"].update_one({"question_id": ids[0]}, {"$set": told})
-    rid = ObjectId((await svc.create(GameRoundRequest(count=1, guide=guide))).round_id)
-
-    result = await svc.answer(rid, ids[0], 1)
-    assert result.explainer.plain and result.analogy == ("" if guide else "PAYOFF")
-    assert await svc.recorded_answer(rid, ids[0]) == result
-    assert (await svc.round_state(rid)).answers[0].analogy == result.analogy
-
-
 async def test_multi_select_picks_are_conditional_on_the_picks_before(db):
     """A multi-select question (B and D correct): the first pick matches a missing
     `picks` field (an equality on [] would not), a pick decided on stale picks misses,

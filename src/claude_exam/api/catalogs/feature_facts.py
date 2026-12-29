@@ -10,7 +10,8 @@ An entry has the `names` a question may write it by, its `facts` in plain words,
 documentation page they come from (`source`), and `checked` is the day all of them were
 last compared with the pages. Entries exist for the developer questions of "Claude Code
 configuration", "Context and sessions", "Automation and CI", "Hooks and permissions",
-"Security and data" and "Messages API" (some from Anthropic's engineering articles or the MCP specification);
+"Security and data", "Messages API",
+"Cost and throughput", "Evaluation and release", "Structured output", "Prompt engineering", "MCP", "Tool use" and "Agents" (some from Anthropic's engineering articles or the MCP specification);
 another category gets its own before its explainers are written. To change one, read its
 page first: a changed fact outdates the explainers of the questions that name it.
 """

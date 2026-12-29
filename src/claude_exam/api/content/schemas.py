@@ -77,8 +77,7 @@ class PromptEntities(BaseModel):
 
 # "background": how a component the question names works (`pipeline/background.py`),
 # the knowledge a reader needs to judge the options; never about what an answer proposes.
-# "analogy": an everyday situation mirroring the scenario's problem (`pipeline/analogy.py`),
-# stopping before any remedy.
+# "analogy": an everyday picture of the problem, added by compose from the explainer.
 PartRole = Literal[
     "context",
     "current_state",
@@ -366,30 +365,6 @@ class BackgroundCheckReply(BaseModel):
     verdicts: list[Item]
 
 
-class AnalogyLink(BaseModel):
-    """One everyday element of an analogy's setup (its words in the setup) and the id of
-    the scenario entity it stands for."""
-
-    element: str
-    entity_id: str
-
-
-class Analogy(BaseModel):
-    """An everyday situation that mirrors the scenario and what goes wrong in it
-    (`pipeline/analogy.py`): key-free, shown in the briefing before answering, and it
-    stops at the problem. An empty `setup` means the question has none."""
-
-    setup: str
-    mapping: list[AnalogyLink]
-
-
-class AnalogyPayoff(BaseModel):
-    """The line that finishes an analogy with the correct mechanism
-    (`pipeline/analogy_payoff.py`). Part of the answer key; "" without an analogy."""
-
-    text: str
-
-
 class QuestionIcons(BaseModel):
     """The icon step's picks by decomposition id (`icons.py`): every entity of the
     decomposition (concepts included) and every scenario event (an action), plus the
@@ -407,7 +382,7 @@ class QuestionIcons(BaseModel):
 class DecompositionRecord(BaseModel):
     """A `question_decomposition` document: the decomposition and everything built on
     it, so all of it names the same entity ids. Writing the decomposition clears every
-    step built on it (entities, background, analogy and its payoff, briefing, icons,
+    step built on it (entities, background, briefing, icons,
     flow, answer steps)."""
 
     question_id: str
@@ -442,19 +417,11 @@ class DecompositionRecord(BaseModel):
     background_ica: CallMeta | None = None
     background_input_key: str | None = None
     # The background's facts checked against the explanation and the model the question
-    # names (`background_check.py`; sees the key, only drops facts). The briefing and the
-    # analogy read the background through it (`briefing.read_background`).
+    # names (`background_check.py`; sees the key, only drops facts). The briefing
+    # reads the background through it (`briefing.read_background`).
     background_check: BackgroundCheck | None = None
     background_check_ica: CallMeta | None = None
     background_check_input_key: str | None = None
-    # An everyday analogy of the scenario (`analogy.py`; key-free, shown in the
-    # briefing) and its payoff (`analogy_payoff.py`; sees the key, in the answer key).
-    analogy: Analogy | None = None
-    analogy_ica: CallMeta | None = None
-    analogy_input_key: str | None = None
-    analogy_payoff: AnalogyPayoff | None = None
-    analogy_payoff_ica: CallMeta | None = None
-    analogy_payoff_input_key: str | None = None
     created_at: datetime
     updated_at: datetime
 
@@ -463,8 +430,6 @@ class DecompositionRecord(BaseModel):
         "option_flows",
         "background",
         "background_check",
-        "analogy",
-        "analogy_payoff",
         mode="wrap",
     )
     @classmethod
@@ -474,5 +439,5 @@ class DecompositionRecord(BaseModel):
         try:
             return handler(value)
         except ValidationError as exc:
-            logger.warning("ignoring a malformed stored flow, answer steps, background or analogy: %s", exc)
+            logger.warning("ignoring a malformed stored flow, answer steps or background: %s", exc)
             return None

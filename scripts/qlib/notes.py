@@ -283,8 +283,6 @@ def build_context(d, title, tags, rating):
         if game.get("resolution_mermaid")
         else [],
         "requirements": [{"requirement": md(r)} for r in game.get("answer_requirements") or []],
-        # The payoff of the briefing's analogy, shown after answering.
-        "analogy": [{"analogy_payoff": md(game["analogy"])}] if plain(game.get("analogy")) else [],
         "story_lines": [{}] if story.get("win") or story.get("fail") else [],
     }
     return ctx, blocks

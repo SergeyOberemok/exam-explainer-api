@@ -46,16 +46,6 @@ NO_BACKGROUND_CHECK: dict = {
     "background_check_input_key": None,
 }
 
-# The same for the analogy (`analogy.py`) and its payoff (`analogy_payoff.py`); writing an
-# analogy clears its payoff too.
-NO_ANALOGY: dict = {"analogy": None, "analogy_ica": None, "analogy_input_key": None}
-
-NO_ANALOGY_PAYOFF: dict = {
-    "analogy_payoff": None,
-    "analogy_payoff_ica": None,
-    "analogy_payoff_input_key": None,
-}
-
 
 async def decomposed_record(store: DecompositionRepository, doc: dict) -> tuple[dict, QuestionDecomposition]:
     """The question's record and its decomposition; `MissingInput` (404) without a current one."""

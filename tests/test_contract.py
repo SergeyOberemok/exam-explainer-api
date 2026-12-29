@@ -96,11 +96,6 @@ DECOMPOSITION = [
                 "text": "The API authenticates each request before it processes it.",
                 "entity_ids": ["e1"],
             },
-            {
-                "role": "analogy",
-                "text": "A guard stops a visitor who holds the pass the wrong way.",
-                "entity_ids": ["e1"],
-            },
             {"role": "ask", "text": "Which header carries the API key?", "entity_ids": ["e1"]},
         ],
         "entities": {
@@ -232,12 +227,6 @@ V2_DECOMPOSITION = {
     "icons": V2_ICONS,
     "icons_ica": {"model_id": "claude-sonnet-5-5", "finish_reason": "stop", "total_tokens": 1, "attempts": 1},
     "flow": flow_reply(),
-    # The analogy's setup is the briefing's `analogy` part above; the payoff is key.
-    "analogy": {
-        "setup": "A guard stops a visitor who holds the pass the wrong way.",
-        "mapping": [{"element": "the pass", "entity_id": "e1"}],
-    },
-    "analogy_payoff": {"text": "The guard reads the pass only in its own slot."},
     # Q1's tools carry their steps; the multi-select and developer cards have none, as
     # a question composed before the step ran.
     "option_flows": option_flows_reply(3),
@@ -311,8 +300,18 @@ def with_answer_texts(composed: dict, story: dict, tags: dict, highlights=(), pa
     return {**composed, "key": key, "public": {**composed["public"], "requirements": needs}}
 
 
+# An explainer record with an analogy alone: it is the briefing's `analogy` part.
+V2_EXPLAINER = {
+    "question_id": str(Q1),
+    "text_hash": text_hash(EXAM[0]),
+    "analogy": "A guard stops a visitor who holds the pass the wrong way.",
+}
+
+
 def v2_cards() -> list[dict]:
-    composed, lacks = compose.compose(EXAM[0], TAGS[0], STORY[0], V2_DECOMPOSITION, V2_ENTITY_CATALOG)
+    composed, lacks = compose.compose(
+        EXAM[0], TAGS[0], STORY[0], V2_DECOMPOSITION, V2_ENTITY_CATALOG, explainer=V2_EXPLAINER
+    )
     assert lacks == []
     # The keywords (`/rounds/{id}/highlights/{question_id}`): all of them after answering,
     # the ones that only add context before.

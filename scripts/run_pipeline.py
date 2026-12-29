@@ -187,14 +187,6 @@ def show(doc: dict, result: Draft) -> None:
         if not result.background.facts:
             print("  (no facts)")
 
-    if result.analogy is not None:
-        print("\nANALOGY")
-        print(f"  setup:  {result.analogy.setup}")
-        for link in result.analogy.mapping:
-            print(f"    {link.element} -> {link.entity_id}")
-        if result.analogy_payoff:
-            print(f"  payoff: {result.analogy_payoff}  (after answering)")
-
     if result.parts:
         print("\nPARTS")
         for part in result.parts:

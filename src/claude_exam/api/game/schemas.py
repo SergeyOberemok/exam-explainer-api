@@ -611,9 +611,6 @@ class GameExplainer(BaseModel):
 
     cause: str = ""
     fact: str = ""
-    # An everyday picture of the problem. A round with guides shows it before answering, as
-    # the briefing's `analogy` part (`cards.guided`). Stored only when there is one.
-    analogy: str = ""
     tests: list[str] = []
     # One per answer, by index.
     options: list[GameExplainedAnswer] = []
@@ -642,9 +639,6 @@ class GameCardKey(BaseModel):
     fail: str = ""
     # The map continued with the correct mechanism (nodes and edges marked `added`).
     resolution_flow: GameFlow = Field(default_factory=lambda: GameFlow())
-    # The line that finishes the briefing's analogy with the correct mechanism
-    # (`pipeline/analogy_payoff.py`; "" without one). Stored only when there is one.
-    analogy: str = ""
     # The keywords (`pipeline/highlights.py`): phrases the client finds and highlights
     # in what it shows (`GET .../rounds/{id}/highlights/{question_id}`: all of them once
     # scored, before only the ones `domain.context_phrases` keeps).
@@ -797,9 +791,6 @@ class GameCardAnswerResult(BaseModel):
     rule: str = ""
     answer_requirements: list[str] = []
     resolution_flow: GameFlow = Field(default_factory=lambda: GameFlow())
-    # The line that finishes the briefing's `analogy` part with the correct mechanism
-    # ("" without an analogy, and before a multi-select question is scored).
-    analogy: str = ""
     # The question in simple words; empty (`tests` []) without one and before scoring.
     explainer: GameExplainer = Field(default_factory=lambda: GameExplainer())
     # The question's `pattern/*` tags (its shape: "pattern/near-twin", ...), as the round

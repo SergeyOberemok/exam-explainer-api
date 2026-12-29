@@ -39,12 +39,8 @@ def stored_key(stage: JobStage, records: Records) -> str | None:
 
 def expected_key(stage: JobStage, doc: dict, records: Records) -> str | None:
     """The input key `stage` would have if it ran today (None when it can't run: an
-    input it needs is missing, or its builder refuses the question). A chained step
-    (the analogy's payoff) has none while the step it continues is not current."""
-    found = step(stage)
-    if found.chained and not is_current(found.needs, doc, records):
-        return None
-    return found.expected(doc, records)
+    input it needs is missing, or its builder refuses the question)."""
+    return step(stage).expected(doc, records)
 
 
 def is_current(stage: JobStage, doc: dict, records: Records) -> bool:

@@ -464,18 +464,16 @@ def test_an_unclaimed_architect_paragraph_still_counts():
 
 def test_the_step_is_required_and_comes_right_after_the_decomposition_and_background():
     assert "briefing" not in OPTIONAL_STAGES
-    # The background (`background.py`) and the analogy (`analogy.py`, with its payoff)
-    # go into the briefing, so they come between. The visual entities (`entities.py`)
+    # The background (`background.py`) and its check go into the briefing, so they come
+    # between. The visual entities (`entities.py`)
     # come first, right after the decomposition.
     assert STAGES["full"].index("background") == STAGES["full"].index("entities") + 1
-    assert STAGES["full"].index("briefing") == STAGES["full"].index("analogy_payoff") + 1
-    assert STAGES["decompose"][:7] == (
+    assert STAGES["full"].index("briefing") == STAGES["full"].index("background_check") + 1
+    assert STAGES["decompose"][:5] == (
         "decompose",
         "entities",
         "background",
         "background_check",
-        "analogy",
-        "analogy_payoff",
         "briefing",
     )
     assert STAGES["briefing"] == ("briefing", "compose")

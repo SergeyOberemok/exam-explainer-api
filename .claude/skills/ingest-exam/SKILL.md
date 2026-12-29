@@ -6,7 +6,7 @@ description: Use when the user wants to add practice-exam questions to the game'
 # Ingest practice-exam questions
 
 One upload does everything for a new question: learning objectives, its decomposition and
-what is built on it (visual entities, background facts, an analogy, the briefing), the
+what is built on it (visual entities, background facts, the briefing), the
 frame (its place in the game's story and the line shown before it, written without the
 key), the flow shown before answering and each answer's steps, and last the game document
 the game serves (`compose`: the question as briefing, ask, tools, map and outcomes, put

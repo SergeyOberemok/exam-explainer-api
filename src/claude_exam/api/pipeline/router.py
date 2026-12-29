@@ -26,7 +26,7 @@ async def get_question_decomposition(
 ) -> DecompositionRecord:
     """The stored decomposition of one question and what is built on it (404
     `missing_input` when it has none, or only one of an older shape). Includes what was
-    written with the answer key (the analogy's payoff)."""
+    written with the answer key."""
     return await records.decomposition_record(str(question_id))
 
 

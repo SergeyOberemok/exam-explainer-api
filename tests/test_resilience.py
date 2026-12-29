@@ -127,10 +127,10 @@ def test_a_wrong_setting_is_not_hidden(monkeypatch):
 
 def test_the_pipeline_settings_need_no_database(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
-    monkeypatch.setenv("PIPELINE_DISABLED_STEPS", "analogy")
+    monkeypatch.setenv("PIPELINE_DISABLED_STEPS", "option_flows")
     with pytest.raises(ValidationError):
         config.Settings(_env_file=None)
-    assert switches._from_settings() == {"analogy"}
+    assert switches._from_settings() == {"option_flows"}
 
 
 async def test_mongo_is_closed_when_the_startup_fails(monkeypatch):

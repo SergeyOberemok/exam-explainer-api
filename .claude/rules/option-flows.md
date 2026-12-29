@@ -31,7 +31,7 @@ The player sees the problem's diagram before answering (`public.map`). The step 
     - a decision is the answer's own check, so the explicit-condition rule does not apply.
   - `MIN_NODES`..`MAX_NODES` (3..7) nodes each, and at most `MAX_SPREAD` (2) nodes between the largest and the smallest diagram.
   - No single diagram longer than all the others: the largest size is shared by at least two. A detailed correct answer next to thin wrong ones would point at it, and this rule is the same for every answer, so the gate never needs the key.
-  - No `VERDICT_WORDS` (correct, best, fixes, solves, fails, effective, reliable, guaranteed, ...) unless the scenario, the stem or that answer itself uses the word. `verdict_words` (shared with the background and analogy gates) lets "fixed" before a noun ("a fixed checklist": unchanging) and a "pass or fail" grade through; "fixed" as a verb or predicate ("is fixed", "fixed it") and "fail" alone still judge.
+  - No `VERDICT_WORDS` (correct, best, fixes, solves, fails, effective, reliable, guaranteed, ...) unless the scenario, the stem or that answer itself uses the word. `verdict_words` (shared with the background gate) lets "fixed" before a noun ("a fixed checklist": unchanging) and a "pass or fail" grade through; "fixed" as a verb or predicate ("is fixed", "fixed it") and "fail" alone still judge.
   - No entity only another answer names, neither in a label nor in a node's `entity_ids` (which reach the card as cast icons), and no other answer's text or mechanism (`cross_answer_errors`).
   - No answer letter.
 
